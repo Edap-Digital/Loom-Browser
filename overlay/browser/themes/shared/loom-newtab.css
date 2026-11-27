@@ -3,74 +3,176 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 /* ==========================================================================
- * Loom Minimalist New Tab — Quiet Matte Studio Aesthetic (Zero AI Gradients)
+ * Loom Minimalist New Tab — Conflict-Free Studio Flow (Nova & Classic Safe)
+ * Zero Firefox Widgets, Zero Overlapping Elements, Live Mood & Accent Sync
  * ========================================================================== */
 
 :root {
   color-scheme: dark;
   --loom-nt-bg: #0c0d10;
+  --loom-nt-bg-top: #101216;
   --loom-nt-surface: #141519;
-  --loom-nt-surface-hover: #191b20;
+  --loom-nt-surface-hover: #1a1c22;
   --loom-nt-border: rgba(255, 255, 255, 0.08);
   --loom-nt-border-focus: rgba(255, 255, 255, 0.22);
   --loom-nt-text: #eceef2;
   --loom-nt-muted: #8a8f9a;
+  --loom-nt-accent: #e5e7ec;
+  --loom-nt-accent-ink: #0c0d10;
   --loom-nt-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 
   --newtab-background-color: var(--loom-nt-bg) !important;
   --newtab-text-primary-color: var(--loom-nt-text) !important;
 }
 
+:root[data-loom-mood="slate"] {
+  --loom-nt-bg: #0c1015;
+  --loom-nt-bg-top: #111720;
+  --loom-nt-surface: #131922;
+  --loom-nt-surface-hover: #19212c;
+}
+
+:root[data-loom-mood="noir"] {
+  --loom-nt-bg: #100e0e;
+  --loom-nt-bg-top: #161313;
+  --loom-nt-surface: #181515;
+  --loom-nt-surface-hover: #211d1d;
+}
+
+:root[data-loom-mood="pine"] {
+  --loom-nt-bg: #0b100e;
+  --loom-nt-bg-top: #101815;
+  --loom-nt-surface: #131b18;
+  --loom-nt-surface-hover: #192420;
+}
+
+:root[data-loom-mood="graphite"] {
+  --loom-nt-bg: #09090a;
+  --loom-nt-bg-top: #0d0d0f;
+  --loom-nt-surface: #121214;
+  --loom-nt-surface-hover: #18181b;
+}
+
+:root[data-loom-accent="slate"] {
+  --loom-nt-accent: #a6bdd8;
+}
+
+:root[data-loom-accent="pine"] {
+  --loom-nt-accent: #95c5aa;
+}
+
+:root[data-loom-accent="sand"] {
+  --loom-nt-accent: #d3bfa7;
+}
+
+:root[data-loom-accent="indigo"] {
+  --loom-nt-accent: #adb5e2;
+}
+
+:root[data-loom-accent="amber"] {
+  --loom-nt-accent: #d9b485;
+}
+
+html,
 body.activity-stream {
-  min-height: 100vh;
-  margin: 0;
+  min-height: 100vh !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+body.activity-stream {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 22px !important;
+  padding: clamp(40px, 9vh, 92px) 24px 22px 24px !important;
+  box-sizing: border-box !important;
   background-color: var(--loom-nt-bg) !important;
-  background-image: linear-gradient(180deg, #101216 0%, #0c0d10 42%, #0a0b0e 100%) !important;
+  background-image: linear-gradient(
+    180deg,
+    var(--loom-nt-bg-top) 0%,
+    var(--loom-nt-bg) 48%
+  ) !important;
   background-attachment: fixed !important;
   color: var(--loom-nt-text) !important;
+  font-family: system-ui, -apple-system, "Segoe UI", Inter, sans-serif !important;
 }
 
-/* Center the minimalist Loom workspace */
-.outer-wrapper {
-  min-height: 100vh !important;
-  display: flex !important;
-  flex-direction: column !important;
-  justify-content: center !important;
-  align-items: center !important;
-  padding: 28px !important;
+/* Completely remove Firefox native Nova/Classic logos, widgets, Pocket, & Personalize UI */
+.sidebar-inline-start,
+.sidebar-inline-end,
+.logo-and-wordmark,
+.logo-and-wordmark-wrapper,
+.widgets-section-container,
+.widgets-wrapper,
+.ds-layout-widgets,
+.content-full-width,
+.ds-outer-wrapper-breakpoint-override,
+.discovery-stream,
+.top-sites-list,
+.top-sites,
+.personalizeButtonWrapper,
+.personalize-button,
+.customize-menu,
+#add-widgets-button,
+.weather-card,
+.weather,
+.weatherWrapper,
+.promo-card,
+.mobileDownloadPromoWrapper,
+.asrouter-message-container,
+.asrouter-newtab-message-wrapper {
+  display: none !important;
 }
 
-.outer-wrapper main {
+/* Collapse native #root strictly to the centered search pill */
+#root {
   width: 100% !important;
-  max-width: 620px !important;
-  margin: auto !important;
-  display: flex !important;
-  flex-direction: column !important;
-  align-items: center !important;
-  justify-content: center !important;
+  max-width: 580px !important;
+  flex-shrink: 0 !important;
 }
 
-.body-wrapper {
-  width: 100% !important;
+:root[data-loom-nt-search="false"] #root {
+  display: none !important;
 }
 
-/* Minimalist Loom brand header */
-.search-wrapper {
+.nova-outer-wrapper,
+.container.nova-enabled,
+.outer-wrapper,
+.outer-wrapper main,
+.nova-enabled .content-main,
+.nova-enabled .content,
+.body-wrapper,
+.non-collapsible-section {
+  display: block !important;
+  min-height: 0 !important;
+  height: auto !important;
   width: 100% !important;
+  max-width: 580px !important;
   padding: 0 !important;
   margin: 0 auto !important;
+  grid-template-columns: none !important;
+  grid-template-rows: none !important;
+  gap: 0 !important;
 }
 
-.search-wrapper .logo-and-wordmark {
-  margin-bottom: 24px !important;
-  justify-content: center !important;
-  opacity: 0.92;
+.sticky-search-sentinel {
+  display: none !important;
 }
 
-/* Quiet matte search pill */
+.search-wrapper {
+  position: static !important;
+  width: 100% !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  background: transparent !important;
+}
+
 .search-wrapper .search-inner-wrapper {
   width: 100% !important;
-  max-width: 560px !important;
+  max-width: 580px !important;
+  min-height: 46px !important;
   margin: 0 auto !important;
 }
 
@@ -80,13 +182,12 @@ body.activity-stream {
   border: 1px solid var(--loom-nt-border) !important;
   border-radius: 13px !important;
   box-shadow:
-    0 8px 24px rgba(0, 0, 0, 0.32),
+    0 8px 24px rgba(0, 0, 0, 0.3),
     inset 0 1px 0 rgba(255, 255, 255, 0.04) !important;
   color: var(--loom-nt-text) !important;
   transition:
-    background-color 180ms var(--loom-nt-ease),
-    border-color 180ms var(--loom-nt-ease),
-    box-shadow 180ms var(--loom-nt-ease) !important;
+    background-color 170ms var(--loom-nt-ease),
+    border-color 170ms var(--loom-nt-ease) !important;
 }
 
 .search-wrapper .search-handoff-button:hover,
@@ -99,127 +200,308 @@ body.activity-stream {
   color: var(--loom-nt-muted) !important;
 }
 
-/* Hide Pocket feed, sponsored tiles, promo cards, weather, and onboarding clutter */
-.ds-outer-wrapper-breakpoint-override,
-.discovery-stream,
-.top-sites-list,
-.personalize-button,
-.weather-card,
-.weather,
-.promo-card,
-.asrouter-message-container {
-  display: none !important;
-}
+/* ==========================================================================
+ * 1. Loom Hero Block (Space Badge + Editorial Clock + Greeting/Date)
+ * ========================================================================== */
 
-/* Minimal Editorial Clock (injected by loom-newtab.js) */
-#loom-nt-clock {
-  position: fixed;
-  top: 26px;
-  left: 30px;
+#loom-nt-hero {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  user-select: none;
-  pointer-events: none;
-  z-index: 5;
-}
-
-.loom-nt-time {
-  font-size: 28px;
-  font-weight: 500;
-  letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
-  color: rgba(236, 238, 242, 0.9);
-  line-height: 1.1;
-}
-
-.loom-nt-date {
-  font-size: 12px;
-  font-weight: 450;
-  color: var(--loom-nt-muted);
-  letter-spacing: 0.01em;
-}
-
-/* Quiet Collapsible Scratchpad (top-right toggle + clean matte card) */
-#loom-nt-notes-wrap {
-  position: fixed;
-  top: 24px;
-  right: 28px;
-  z-index: 20;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
+  align-items: center;
+  text-align: center;
   gap: 8px;
+  user-select: none;
+  width: 100%;
+  max-width: 580px;
 }
 
-#loom-nt-notes-toggle {
-  appearance: none;
+#loom-nt-space-pill {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 7px 12px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.045);
+  border: 1px solid var(--loom-nt-border);
+  color: var(--loom-nt-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+
+  &[hidden] {
+    display: none !important;
+  }
+}
+
+.loom-nt-space-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--loom-nt-accent);
+}
+
+#loom-nt-time {
+  font-size: clamp(42px, 6vw, 56px);
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.05;
+  color: var(--loom-nt-text);
+
+  &[hidden] {
+    display: none !important;
+  }
+}
+
+#loom-nt-wordmark {
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  color: var(--loom-nt-text);
+
+  &[hidden] {
+    display: none !important;
+  }
+}
+
+#loom-nt-subline {
+  font-size: 13.5px;
+  font-weight: 450;
+  color: var(--loom-nt-muted);
+  letter-spacing: 0.005em;
+
+  &[hidden] {
+    display: none !important;
+  }
+}
+
+/* ==========================================================================
+ * 2. Loom Bespoke Widgets Workspace (Quick Links + Scratchpad + Focus Timer)
+ * ========================================================================== */
+
+#loom-nt-workspace {
+  width: 100%;
+  max-width: 680px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+
+  &[hidden] {
+    display: none !important;
+  }
+}
+
+/* Quick Links Bar */
+#loom-nt-links {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+
+  &[hidden] {
+    display: none !important;
+  }
+}
+
+.loom-nt-links-list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.loom-nt-link-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
   border-radius: 10px;
   background-color: var(--loom-nt-surface);
   border: 1px solid var(--loom-nt-border);
+  transition:
+    background-color 150ms var(--loom-nt-ease),
+    border-color 150ms var(--loom-nt-ease);
+
+  &:hover {
+    background-color: var(--loom-nt-surface-hover);
+    border-color: var(--loom-nt-border-focus);
+
+    .loom-nt-link-del {
+      opacity: 1;
+    }
+  }
+}
+
+.loom-nt-link-a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  text-decoration: none;
+  color: var(--loom-nt-text);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.loom-nt-link-badge {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background-color: rgba(255, 255, 255, 0.07);
+  color: var(--loom-nt-accent);
+  font-size: 11px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.loom-nt-link-title {
+  max-width: 140px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.loom-nt-link-del {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--loom-nt-muted);
+  font-size: 14px;
+  line-height: 1;
+  padding: 4px 8px 4px 2px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 130ms var(--loom-nt-ease), color 130ms var(--loom-nt-ease);
+
+  &:hover {
+    color: #ffffff;
+  }
+}
+
+.loom-nt-link-add {
+  appearance: none;
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1px dashed rgba(255, 255, 255, 0.14);
+  background: transparent;
   color: var(--loom-nt-muted);
   font-family: inherit;
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
   transition:
-    color 160ms var(--loom-nt-ease),
-    background-color 160ms var(--loom-nt-ease),
-    border-color 160ms var(--loom-nt-ease);
+    color 150ms var(--loom-nt-ease),
+    border-color 150ms var(--loom-nt-ease),
+    background-color 150ms var(--loom-nt-ease);
+
+  &:hover {
+    color: var(--loom-nt-text);
+    border-color: var(--loom-nt-border-focus);
+    background-color: rgba(255, 255, 255, 0.04);
+  }
 }
 
-#loom-nt-notes-toggle:hover,
-#loom-nt-notes-toggle.is-open {
+.loom-nt-link-form {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background-color: var(--loom-nt-surface);
+  border: 1px solid var(--loom-nt-border);
+
+  &[hidden] {
+    display: none !important;
+  }
+}
+
+.loom-nt-input {
+  appearance: none;
+  padding: 6px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--loom-nt-border);
+  background-color: var(--loom-nt-bg);
   color: var(--loom-nt-text);
-  background-color: var(--loom-nt-surface-hover);
-  border-color: var(--loom-nt-border-focus);
+  font-family: inherit;
+  font-size: 12px;
+  outline: none;
+  width: 155px;
+
+  &:focus {
+    border-color: var(--loom-nt-border-focus);
+  }
 }
 
-#loom-nt-notes-panel {
-  width: 300px;
+/* Bespoke Widgets Grid (Scratchpad + Focus Timer) */
+#loom-nt-widgets-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+
+  &[data-cols="1"] {
+    grid-template-columns: minmax(0, 440px);
+    justify-content: center;
+  }
+
+  &[hidden] {
+    display: none !important;
+  }
+}
+
+@media (max-width: 680px) {
+  #loom-nt-widgets-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.loom-nt-card {
   border-radius: 14px;
-  background-color: #131418;
+  background-color: var(--loom-nt-surface);
   border: 1px solid var(--loom-nt-border);
   box-shadow:
-    0 18px 44px rgba(0, 0, 0, 0.48),
-    inset 0 1px 0 rgba(255, 255, 255, 0.04);
-  overflow: hidden;
+    0 12px 32px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.035);
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+
+  &[hidden] {
+    display: none !important;
+  }
 }
 
-#loom-nt-notes-panel[hidden] {
-  display: none !important;
-}
-
-.loom-nt-notes-head {
+.loom-nt-card-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 13px;
+  gap: 8px;
+  padding: 10px 14px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
-  color: var(--loom-nt-muted);
+  color: #cfd4de;
 }
 
-.loom-nt-notes-status {
-  font-weight: 450;
+.loom-nt-card-meta {
   font-size: 11px;
+  font-weight: 450;
   color: rgba(138, 143, 154, 0.72);
 }
 
 #loom-nt-notes-area {
   width: 100%;
-  min-height: 170px;
-  max-height: 360px;
+  min-height: 132px;
+  max-height: 280px;
   resize: vertical;
   box-sizing: border-box;
-  padding: 12px 13px;
+  padding: 12px 14px;
   border: none;
   outline: none;
   background: transparent;
@@ -227,24 +509,143 @@ body.activity-stream {
   font-family: inherit;
   font-size: 13px;
   line-height: 1.55;
+
+  &::placeholder {
+    color: rgba(138, 143, 154, 0.55);
+  }
 }
 
-#loom-nt-notes-area::placeholder {
-  color: rgba(138, 143, 154, 0.55);
+/* Focus Timer Widget */
+.loom-nt-timer-presets {
+  display: inline-flex;
+  gap: 3px;
 }
 
-/* Subtle bottom signature: by Edap Digital */
-body.activity-stream::after {
-  content: "Loom  ·  by Edap Digital";
-  position: fixed;
-  bottom: 18px;
-  left: 50%;
-  transform: translateX(-50%);
-  font-family: system-ui, -apple-system, "Segoe UI", Inter, sans-serif;
+.loom-nt-preset {
+  appearance: none;
+  padding: 3px 7px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--loom-nt-muted);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--loom-nt-text);
+  }
+
+  &.is-active {
+    background-color: rgba(255, 255, 255, 0.09);
+    border-color: rgba(255, 255, 255, 0.08);
+    color: #ffffff;
+  }
+}
+
+.loom-nt-timer-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 18px 14px;
+}
+
+.loom-nt-timer-display {
+  font-size: 34px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--loom-nt-text);
+}
+
+.loom-nt-timer-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.loom-nt-btn {
+  appearance: none;
+  padding: 6px 13px;
+  border-radius: 8px;
+  border: 1px solid var(--loom-nt-border);
+  background: rgba(255, 255, 255, 0.04);
+  color: #cfd4de;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color 140ms var(--loom-nt-ease),
+    color 140ms var(--loom-nt-ease),
+    border-color 140ms var(--loom-nt-ease);
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.09);
+    color: #ffffff;
+  }
+}
+
+.loom-nt-btn-primary {
+  background-color: var(--loom-nt-accent);
+  color: var(--loom-nt-accent-ink);
+  border-color: transparent;
+
+  &:hover {
+    background-color: #ffffff;
+    color: #0c0d10;
+  }
+}
+
+/* ==========================================================================
+ * 3. Clean Non-Overlapping Footer
+ * ========================================================================== */
+
+#loom-nt-footer {
+  margin-top: auto;
+  width: 100%;
+  max-width: 680px;
+  padding-top: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.loom-nt-brand {
   font-size: 11.5px;
   font-weight: 500;
-  letter-spacing: 0.06em;
-  color: rgba(160, 166, 178, 0.42);
-  pointer-events: none;
+  letter-spacing: 0.05em;
+  color: rgba(160, 166, 178, 0.48);
   user-select: none;
+}
+
+#loom-nt-customize-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 8px;
+  border: 1px solid var(--loom-nt-border);
+  background-color: var(--loom-nt-surface);
+  color: var(--loom-nt-muted);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    color 150ms var(--loom-nt-ease),
+    background-color 150ms var(--loom-nt-ease),
+    border-color 150ms var(--loom-nt-ease);
+
+  &:hover {
+    color: var(--loom-nt-text);
+    background-color: var(--loom-nt-surface-hover);
+    border-color: var(--loom-nt-border-focus);
+  }
 }

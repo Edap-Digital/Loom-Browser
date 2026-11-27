@@ -5,7 +5,7 @@
 /* ==========================================================================
  * Loom Browser UI — by Edap Digital
  * Refined Quiet-Luxury Studio Aesthetic (Matte Surfaces, Hairline Borders,
- * Zero Neon Clutter, High Ergonomics)
+ * Top-Mounted Tools, Fixed-Height Spaces Bar, Zero Hover-Jump / Reflow Bugs)
  * ========================================================================== */
 
 :root[loom-ui="true"] {
@@ -13,6 +13,10 @@
   --loom-ambient-rgb: 184, 192, 210;
   --loom-ambient-bg-alpha: 0.055;
   --loom-ambient-sidebar-alpha: 0.05;
+
+  /* Custom studio accent (changeable from Loom Studio) */
+  --loom-accent: #e5e7ec;
+  --loom-accent-ink: #0c0d10;
 
   /* Live-configurable geometry */
   --loom-sidebar-collapsed-width: 52px;
@@ -24,8 +28,8 @@
 
   /* Obsidian matte studio palette */
   --loom-shell-bg: #0c0d10;
-  --loom-surface: rgba(19, 20, 24, 0.86);
-  --loom-surface-expanded: rgba(18, 19, 23, 0.96);
+  --loom-surface: rgba(19, 20, 24, 0.88);
+  --loom-surface-expanded: rgba(18, 19, 23, 0.97);
   --loom-surface-elevated: #181a1f;
   --loom-border: rgba(255, 255, 255, 0.075);
   --loom-border-strong: rgba(255, 255, 255, 0.15);
@@ -42,41 +46,71 @@
 
   /* Crisp cubic-bezier motion */
   --loom-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --loom-duration-fast: 160ms;
-  --loom-duration-normal: 230ms;
-  --loom-duration-slow: 360ms;
+  --loom-duration-fast: 150ms;
+  --loom-duration-normal: 220ms;
+  --loom-duration-slow: 340ms;
 
   --sidebar-motion-easing: var(--loom-ease-out);
   --sidebar-motion-duration-enter: var(--loom-duration-normal);
-  --sidebar-motion-duration-exit: 200ms;
+  --sidebar-motion-duration-exit: 190ms;
   --sidebar-expand-on-hover-duration: var(--loom-duration-normal);
 }
 
 /* Understated Surface Mood Presets */
 :root[loom-ui="true"][data-loom-mood="slate"] {
   --loom-shell-bg: #0c1015;
-  --loom-surface: rgba(17, 22, 29, 0.88);
-  --loom-surface-expanded: rgba(16, 21, 28, 0.96);
+  --loom-surface: rgba(17, 22, 29, 0.9);
+  --loom-surface-expanded: rgba(16, 21, 28, 0.97);
 }
 
 :root[loom-ui="true"][data-loom-mood="noir"] {
   --loom-shell-bg: #100e0e;
-  --loom-surface: rgba(24, 21, 21, 0.88);
-  --loom-surface-expanded: rgba(22, 19, 19, 0.96);
+  --loom-surface: rgba(24, 21, 21, 0.9);
+  --loom-surface-expanded: rgba(22, 19, 19, 0.97);
 }
 
 :root[loom-ui="true"][data-loom-mood="pine"] {
   --loom-shell-bg: #0b100e;
-  --loom-surface: rgba(17, 24, 21, 0.88);
-  --loom-surface-expanded: rgba(15, 22, 19, 0.96);
+  --loom-surface: rgba(17, 24, 21, 0.9);
+  --loom-surface-expanded: rgba(15, 22, 19, 0.97);
 }
 
 :root[loom-ui="true"][data-loom-mood="graphite"] {
   --loom-shell-bg: #09090a;
-  --loom-surface: rgba(16, 16, 18, 0.92);
+  --loom-surface: rgba(16, 16, 18, 0.94);
   --loom-surface-expanded: rgba(15, 15, 17, 0.98);
   --loom-ambient-bg-alpha: 0;
   --loom-ambient-sidebar-alpha: 0;
+}
+
+/* Refined Studio Accents */
+:root[loom-ui="true"][data-loom-accent="slate"] {
+  --loom-accent: #a6bdd8;
+}
+
+:root[loom-ui="true"][data-loom-accent="pine"] {
+  --loom-accent: #95c5aa;
+}
+
+:root[loom-ui="true"][data-loom-accent="sand"] {
+  --loom-accent: #d3bfa7;
+}
+
+:root[loom-ui="true"][data-loom-accent="indigo"] {
+  --loom-accent: #adb5e2;
+}
+
+:root[loom-ui="true"][data-loom-accent="amber"] {
+  --loom-accent: #d9b485;
+}
+
+/* Density Presets */
+:root[loom-ui="true"][data-loom-density="compact"] {
+  --tab-min-height: 30px;
+}
+
+:root[loom-ui="true"][data-loom-density="spacious"] {
+  --tab-min-height: 40px;
 }
 
 /* Ambient Tint Intensity */
@@ -115,6 +149,10 @@
   transition:
     background-color var(--loom-duration-slow) var(--loom-ease-out),
     background-image var(--loom-duration-slow) var(--loom-ease-out);
+}
+
+:root[loom-ui="true"] #browser {
+  position: relative;
 }
 
 :root[loom-ui="true"]:not([inFullscreen], [inDOMFullscreen], [data-loom-floating="false"], [loom-focus-mode="true"]) #browser {
@@ -219,7 +257,8 @@
 }
 
 /* --------------------------------------------------------------------------
- * 3. Vertical Tab Sidebar (52px Compact <-> Configurable Expanded Width)
+ * 3. Vertical Tab Sidebar — Synced Strictly With Gecko [sidebar-launcher-expanded]
+ *    (Zero Page Reflow / Zero Double-Transition Glitch)
  * -------------------------------------------------------------------------- */
 
 :root[loom-ui="true"] #sidebar-container {
@@ -240,12 +279,8 @@
   backdrop-filter: var(--loom-blur);
   border: 1px solid var(--loom-border);
   box-shadow: inset 0 1px 0 var(--loom-rim);
-  transform: translateZ(0);
-  will-change: width, transform, opacity;
+  box-sizing: border-box;
   transition:
-    width var(--loom-duration-normal) var(--loom-ease-out),
-    min-width var(--loom-duration-normal) var(--loom-ease-out),
-    transform var(--loom-duration-normal) var(--loom-ease-out),
     background-color var(--loom-duration-normal) var(--loom-ease-out),
     border-color var(--loom-duration-normal) var(--loom-ease-out),
     box-shadow var(--loom-duration-normal) var(--loom-ease-out);
@@ -257,7 +292,8 @@
   border-inline-start: none;
 }
 
-:root[loom-ui="true"] #sidebar-container:is(:hover, :focus-within, [sidebar-launcher-expanded]) {
+/* Expanded state (driven cleanly by Gecko's SidebarController, no bare :hover fighting!) */
+:root[loom-ui="true"] #sidebar-container[sidebar-launcher-expanded] {
   width: var(--loom-sidebar-expanded-width);
   min-width: var(--loom-sidebar-expanded-width);
   background-color: var(--loom-surface-expanded);
@@ -267,7 +303,12 @@
     inset 0 1px 0 var(--loom-rim);
 }
 
+/* Expand-on-hover floating overlay alignment (keeps page 100% stationary!) */
 :root[loom-ui="true"][sidebar-expand-on-hover] #sidebar-container[sidebar-launcher-expanded] {
+  top: 0;
+  bottom: var(--loom-canvas-gap);
+  inset-inline-start: var(--loom-canvas-gap);
+  inset-inline-end: auto;
   color: var(--loom-tab-text);
   background-color: var(--loom-surface-expanded);
   background-image: linear-gradient(
@@ -284,10 +325,28 @@
     inset 0 1px 0 var(--loom-rim);
 }
 
+:root[loom-ui="true"][sidebar-expand-on-hover] #sidebar-container[sidebar-launcher-expanded][sidebar-positionend] {
+  inset-inline-start: auto;
+  inset-inline-end: var(--loom-canvas-gap);
+}
+
+:root[loom-ui="true"][sidebar-expand-on-hover][data-loom-floating="false"] #sidebar-container[sidebar-launcher-expanded] {
+  top: 0;
+  bottom: 0;
+  inset-inline-start: 0;
+  border-radius: 0;
+}
+
+:root[loom-ui="true"][sidebar-expand-on-hover][data-loom-floating="false"] #sidebar-container[sidebar-launcher-expanded][sidebar-positionend] {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+}
+
 :root[loom-ui="true"] #sidebar-container > sidebar-main {
   width: 100%;
   flex: 1;
   min-height: 0;
+  order: 0;
 }
 
 :root[loom-ui="true"] #vertical-tabs {
@@ -295,7 +354,286 @@
 }
 
 /* --------------------------------------------------------------------------
- * 4. Tactile Tabs (Minimal Loom Thread, Quiet Hover, Dimmed Sleeping Tabs)
+ * 4. Top-Mounted Sidebar Utility Bar & Fixed-Height Spaces Bar
+ *    (Identical vertical height collapsed vs expanded -> ZERO vertical jump!)
+ * -------------------------------------------------------------------------- */
+
+:root[loom-ui="true"] #loom-sidebar-top {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  order: -10;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.065);
+  padding: 6px 6px 5px 6px;
+  gap: 4px;
+
+  &[hidden] {
+    display: none !important;
+  }
+}
+
+/* Optional bottom placement when user explicitly chooses "Alt" in Settings */
+:root[loom-ui="true"][data-loom-tools-pos="bottom"] #loom-sidebar-top {
+  order: 10;
+  border-bottom: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.065);
+  padding: 5px 6px 6px 6px;
+}
+
+:root[loom-ui="true"] #loom-sidebar-utility {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  min-height: 30px;
+  gap: 4px;
+
+  &[hidden] {
+    display: none !important;
+  }
+}
+
+:root[loom-ui="true"] .loom-sidebar-identity {
+  appearance: none;
+  display: none;
+  align-items: center;
+  gap: 7px;
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #e4e7ee;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+
+  &:hover {
+    background-color: rgba(255, 255, 255, 0.06);
+  }
+}
+
+:root[loom-ui="true"] .loom-header-space-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background-color: var(--loom-accent);
+}
+
+:root[loom-ui="true"] .loom-header-space-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+:root[loom-ui="true"] .loom-util-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+:root[loom-ui="true"] .loom-util-btn {
+  appearance: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #8f95a3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background-color 140ms var(--loom-ease-out),
+    color 140ms var(--loom-ease-out);
+
+  &[hidden] {
+    display: none !important;
+  }
+
+  &:hover {
+    color: #ffffff;
+    background-color: rgba(255, 255, 255, 0.08);
+  }
+}
+
+:root[loom-ui="true"] .loom-util-expanded-only {
+  display: none;
+}
+
+:root[loom-ui="true"] #sidebar-container[sidebar-launcher-expanded],
+:root[loom-ui="true"][loom-focus-mode="true"][loom-focus-reveal-sidebar="true"] #sidebar-container {
+  #loom-sidebar-utility {
+    justify-content: space-between;
+  }
+
+  .loom-sidebar-identity {
+    display: flex;
+  }
+
+  .loom-util-expanded-only:not([hidden]) {
+    display: inline-flex;
+  }
+}
+
+/* Spaces Bar — Fixed 30px height in BOTH collapsed and expanded states! */
+:root[loom-ui="true"] #loom-spaces-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  min-height: 30px;
+  flex-shrink: 0;
+
+  &[hidden] {
+    display: none !important;
+  }
+}
+
+:root[loom-ui="true"] .loom-space-collapsed-btn {
+  appearance: none;
+  position: relative;
+  width: 32px;
+  height: 28px;
+  padding: 0;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.05);
+  color: #eceef2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition:
+    background-color 140ms var(--loom-ease-out),
+    border-color 140ms var(--loom-ease-out);
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(255, 255, 255, 0.16);
+  }
+}
+
+:root[loom-ui="true"] .loom-space-active-dot {
+  position: absolute;
+  bottom: 3px;
+  right: 3px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+}
+
+:root[loom-ui="true"] .loom-spaces-strip {
+  display: none;
+  align-items: center;
+  gap: 3px;
+  width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+:root[loom-ui="true"] .loom-space-btn {
+  appearance: none;
+  position: relative;
+  flex: 1 0 28px;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 4px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #828794;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition:
+    background-color 140ms var(--loom-ease-out),
+    color 140ms var(--loom-ease-out),
+    border-color 140ms var(--loom-ease-out);
+
+  &:hover {
+    color: #f0f2f6;
+    background-color: rgba(255, 255, 255, 0.06);
+  }
+
+  &.is-active {
+    color: #ffffff;
+    background-color: rgba(255, 255, 255, 0.1);
+    border-color: rgba(255, 255, 255, 0.1);
+
+    .loom-space-dot {
+      opacity: 1;
+      transform: translateX(-50%) scaleX(1);
+    }
+  }
+}
+
+:root[loom-ui="true"] .loom-space-dot {
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  width: 10px;
+  height: 2px;
+  border-radius: 99px;
+  opacity: 0;
+  transform: translateX(-50%) scaleX(0.4);
+  transition:
+    opacity 150ms var(--loom-ease-out),
+    transform 180ms var(--loom-ease-out);
+}
+
+:root[loom-ui="true"] .loom-space-add-btn {
+  appearance: none;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  padding: 0;
+  border-radius: 6px;
+  border: 1px dashed rgba(255, 255, 255, 0.12);
+  background: transparent;
+  color: #7d828d;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+
+  &:hover {
+    color: #ffffff;
+    border-color: rgba(255, 255, 255, 0.28);
+    background-color: rgba(255, 255, 255, 0.06);
+  }
+}
+
+:root[loom-ui="true"] #sidebar-container[sidebar-launcher-expanded],
+:root[loom-ui="true"][loom-focus-mode="true"][loom-focus-reveal-sidebar="true"] #sidebar-container {
+  .loom-space-collapsed-btn {
+    display: none;
+  }
+
+  .loom-spaces-strip {
+    display: flex;
+  }
+}
+
+/* --------------------------------------------------------------------------
+ * 5. Tactile Vertical Tabs (Hairline Accent Thread, Dimmed Sleeping Tabs)
  * -------------------------------------------------------------------------- */
 
 @keyframes loom-tab-enter {
@@ -333,13 +671,10 @@
 
   .tabbrowser-tab {
     position: relative;
-    transform: translateZ(0);
-    transition:
-      transform var(--loom-duration-fast) var(--loom-ease-out),
-      opacity var(--loom-duration-fast) var(--loom-ease-out);
+    transition: opacity var(--loom-duration-fast) var(--loom-ease-out);
 
     &[fadein] {
-      animation: loom-tab-enter 190ms var(--loom-ease-out);
+      animation: loom-tab-enter 180ms var(--loom-ease-out);
     }
 
     &:not([fadein]) {
@@ -351,7 +686,7 @@
       transform: scale(0.985);
     }
 
-    /* Hairline Loom Thread active indicator (no neon glow) */
+    /* Hairline Loom Thread active indicator */
     > .tab-stack::before {
       content: "";
       position: absolute;
@@ -360,7 +695,7 @@
       width: 2px;
       height: 46%;
       border-radius: 99px;
-      background-color: #e6e8ee;
+      background-color: var(--loom-accent);
       opacity: 0;
       transform: translateY(-50%) scaleY(0.4);
       pointer-events: none;
@@ -371,7 +706,7 @@
     }
 
     &[selected] > .tab-stack::before {
-      opacity: 0.9;
+      opacity: 0.92;
       transform: translateY(-50%) scaleY(1);
     }
   }
@@ -391,9 +726,7 @@
   }
 
   .tab-label-container {
-    transition:
-      opacity var(--loom-duration-fast) var(--loom-ease-out),
-      transform var(--loom-duration-normal) var(--loom-ease-out);
+    transition: opacity var(--loom-duration-fast) var(--loom-ease-out);
   }
 
   .tab-icon-image {
@@ -411,91 +744,24 @@
   }
 }
 
-:root[loom-ui="true"] #sidebar-container:not(:hover, :focus-within, [sidebar-launcher-expanded]) #vertical-tabs {
+:root[loom-ui="true"]:not([loom-focus-mode="true"]) #sidebar-container:not([sidebar-launcher-expanded]) #vertical-tabs {
   .tab-label-container,
   .tab-close-button {
     opacity: 0;
-    transform: translate3d(-4px, 0, 0);
     pointer-events: none;
   }
 }
 
-:root[loom-ui="true"] #sidebar-container:is(:hover, :focus-within, [sidebar-launcher-expanded]) #vertical-tabs {
+:root[loom-ui="true"] #sidebar-container[sidebar-launcher-expanded] #vertical-tabs,
+:root[loom-ui="true"][loom-focus-mode="true"][loom-focus-reveal-sidebar="true"] #sidebar-container #vertical-tabs {
   .tab-label-container {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
   }
 }
 
 /* --------------------------------------------------------------------------
- * 5. Loom Spaces Bar, Media Dock & Quiet RAM Status Pill
+ * 6. Media Dock & Quiet RAM Status Pill
  * -------------------------------------------------------------------------- */
-
-:root[loom-ui="true"] #loom-spaces-bar {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: 4px 8px 0 8px;
-  padding-top: 6px;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
-  flex-shrink: 0;
-
-  &[hidden] {
-    display: none !important;
-  }
-
-  .loom-space-btn {
-    appearance: none;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    padding: 6px;
-    border-radius: 7px;
-    border: 1px solid transparent;
-    background: transparent;
-    color: #7d828d;
-    font-family: inherit;
-    font-size: 11.5px;
-    font-weight: 500;
-    cursor: pointer;
-    white-space: nowrap;
-    overflow: hidden;
-    transition:
-      background-color 150ms var(--loom-ease-out),
-      color 150ms var(--loom-ease-out),
-      border-color 150ms var(--loom-ease-out);
-
-    &:hover {
-      color: #e6e8ee;
-      background-color: rgba(255, 255, 255, 0.05);
-    }
-
-    &.is-active {
-      color: #ffffff;
-      background-color: rgba(255, 255, 255, 0.09);
-      border-color: rgba(255, 255, 255, 0.08);
-    }
-
-    svg {
-      flex-shrink: 0;
-    }
-  }
-
-  .loom-space-name {
-    display: none;
-  }
-}
-
-:root[loom-ui="true"] #sidebar-container:is(:hover, :focus-within, [sidebar-launcher-expanded]) #loom-spaces-bar {
-  flex-direction: row;
-  padding: 6px 2px 0 2px;
-
-  .loom-space-btn {
-    flex: 1;
-    padding: 6px 4px;
-  }
-}
 
 :root[loom-ui="true"] #loom-media-dock {
   display: flex;
@@ -510,6 +776,7 @@
   border: 1px solid var(--loom-border);
   overflow: hidden;
   flex-shrink: 0;
+  order: 5;
 
   &[hidden] {
     display: none !important;
@@ -542,7 +809,7 @@
     width: 2px;
     height: 11px;
     border-radius: 99px;
-    background-color: #d6dae3;
+    background-color: var(--loom-accent);
     transform-origin: bottom;
     animation: loom-eq-bounce 900ms ease-in-out infinite;
 
@@ -601,7 +868,7 @@
   }
 }
 
-:root[loom-ui="true"] #sidebar-container:is(:hover, :focus-within, [sidebar-launcher-expanded]) #loom-media-dock {
+:root[loom-ui="true"] #sidebar-container[sidebar-launcher-expanded] #loom-media-dock {
   justify-content: space-between;
   padding-inline: 8px;
 
@@ -635,6 +902,7 @@
   overflow: hidden;
   cursor: pointer;
   flex-shrink: 0;
+  order: 6;
   transition:
     background-color 150ms var(--loom-ease-out),
     color 150ms var(--loom-ease-out),
@@ -672,7 +940,7 @@
   }
 }
 
-:root[loom-ui="true"] #sidebar-container:is(:hover, :focus-within, [sidebar-launcher-expanded]) #loom-ram-pill {
+:root[loom-ui="true"] #sidebar-container[sidebar-launcher-expanded] #loom-ram-pill {
   justify-content: flex-start;
   padding-inline: 10px;
 
@@ -686,7 +954,7 @@
 }
 
 /* --------------------------------------------------------------------------
- * 6. Loom Weaver Focus Mode (Alt+Z) — Zero-Reflow Edge Reveal
+ * 7. Loom Weaver Focus Mode (Alt+Z) — Left & Right Edge Aware
  * -------------------------------------------------------------------------- */
 
 #loom-focus-edge-top,
@@ -714,6 +982,11 @@
     width: 6px;
   }
 
+  &[data-loom-sidebar-pos="end"] #loom-focus-edge-left {
+    inset-inline-start: auto;
+    inset-inline-end: 0;
+  }
+
   #navigator-toolbox {
     position: fixed;
     top: 0;
@@ -727,8 +1000,8 @@
     opacity: 0;
     pointer-events: none;
     transition:
-      transform 230ms var(--loom-ease-out),
-      opacity 180ms var(--loom-ease-out);
+      transform 220ms var(--loom-ease-out),
+      opacity 170ms var(--loom-ease-out);
   }
 
   &[loom-focus-reveal-top="true"] #navigator-toolbox {
@@ -749,8 +1022,14 @@
     opacity: 0;
     pointer-events: none;
     transition:
-      transform 230ms var(--loom-ease-out),
-      opacity 180ms var(--loom-ease-out);
+      transform 220ms var(--loom-ease-out),
+      opacity 170ms var(--loom-ease-out);
+  }
+
+  &[data-loom-sidebar-pos="end"] #sidebar-container {
+    inset-inline-start: auto;
+    inset-inline-end: 10px;
+    transform: translate3d(115%, 0, 0);
   }
 
   &[loom-focus-reveal-sidebar="true"] #sidebar-container {
@@ -765,7 +1044,7 @@
 }
 
 /* --------------------------------------------------------------------------
- * 7. Loom Command Bar (Ctrl+K) — Crisp Matte Spotlight (Zero Neon)
+ * 8. Loom Command Bar (Ctrl+K) — Crisp Matte Spotlight
  * -------------------------------------------------------------------------- */
 
 #loom-command-overlay {
@@ -959,7 +1238,7 @@
 }
 
 /* --------------------------------------------------------------------------
- * 8. Loom Glance (Alt+Click Floating Link Preview Modal)
+ * 9. Loom Glance (Alt+Click Floating Link Preview Modal)
  * -------------------------------------------------------------------------- */
 
 #loom-glance-overlay {
@@ -1058,8 +1337,8 @@
 }
 
 .loom-glance-btn-primary {
-  background: #e5e7ec;
-  color: #0c0d10;
+  background: var(--loom-accent);
+  color: var(--loom-accent-ink);
   border-color: transparent;
 
   &:hover {
@@ -1086,7 +1365,7 @@
 }
 
 /* --------------------------------------------------------------------------
- * 9. Edap Digital Dev Kit Drawer & Minimal Perf Pill
+ * 10. Edap Digital Dev Kit Drawer & Non-Overlapping Perf Pill
  * -------------------------------------------------------------------------- */
 
 #loom-devkit-drawer {
@@ -1245,8 +1524,8 @@
 }
 
 .loom-dk-mini-primary {
-  background: #e5e7ec;
-  color: #0c0d10;
+  background: var(--loom-accent);
+  color: var(--loom-accent-ink);
   border-color: transparent;
 
   &:hover {
@@ -1255,11 +1534,11 @@
   }
 }
 
-/* Ultra-clean monochrome Perf Pill */
+/* Positioned at top-right so it NEVER collides with Dev Kit drawer at bottom-right */
 #loom-perf-hud {
   position: fixed;
-  right: 16px;
-  bottom: 16px;
+  top: 56px;
+  right: 18px;
   z-index: 9980;
   padding: 5px 10px;
   border-radius: 7px;
@@ -1304,7 +1583,7 @@
 }
 
 /* --------------------------------------------------------------------------
- * 10. De-Firefox Chrome Cleanup & Quiet Dark Menus
+ * 11. De-Firefox Chrome Cleanup & Quiet Dark Menus
  * -------------------------------------------------------------------------- */
 
 :root[loom-ui="true"] {

@@ -8,15 +8,15 @@
  * Loom Browser Experience Controller — by Edap Digital
  *
  * Quiet, handcrafted studio interactions on top of Gecko:
- * 1. Live Pref Observer (moods, ambient tint, floating canvas, sidebar, features)
- * 2. Ambient Site Tint (subtle, understated favicon/hostname halo)
- * 3. Loom Spaces (4 workspaces with Ctrl+Alt+1..4 & pinned-tab continuity)
+ * 1. Live Pref Sync (moods, custom accents, ambient tint, floating canvas, density, sidebar)
+ * 2. Top-Mounted Sidebar Utility Bar & Custom Spaces Switcher (zero hover-jump)
+ * 3. 100% Customizable Loom Spaces (dynamic list, icons, colors, homeUrl, Ctrl+Alt+1..9,
+ *    SplitView-safe visibility, deleted-space migration, & Tab Context Menu "Move to Space")
  * 4. Loom Split Studio (native Gecko SplitView via Ctrl+Shift+S)
  * 5. Loom Glance (Alt+Click instant floating content preview modal)
- * 6. Edap Digital Dev Kit (Ctrl+Shift+D: Responsive Mode, Domain Storage Clear,
- *    Minimal Perf Pill, and per-domain Loom Boosts CSS via nsIStyleSheetService)
- * 7. Clean Copy Link (Ctrl+Shift+C: strips tracking params automatically)
- * 8. Loom Command Bar (Ctrl+K), Weaver Focus Mode (Alt+Z), Media Dock, RAM Pill
+ * 6. Edap Digital Dev Kit (Ctrl+Shift+D) + Site Boosts + non-overlapping Perf Pill
+ * 7. Clean Copy Link (Ctrl+Shift+C), Command Bar (Ctrl+K), Weaver Focus Mode (Alt+Z),
+ *    Media Dock, and RAM Pill
  */
 (function initLoomExperience() {
   const XHTML_NS = "http://www.w3.org/1999/xhtml";
@@ -41,11 +41,11 @@
     "170, 178, 204",
   ];
 
-  const SPACES = [
-    { id: "general", name: "Genel", icon: "grid" },
-    { id: "work", name: "İş", icon: "briefcase" },
-    { id: "dev", name: "Geliştirme", icon: "code" },
-    { id: "research", name: "Araştırma", icon: "book" },
+  const DEFAULT_SPACES = [
+    { id: "general", name: "Genel", icon: "grid", color: "#d4d7df", homeUrl: "" },
+    { id: "work", name: "İş", icon: "briefcase", color: "#9eb4ce", homeUrl: "" },
+    { id: "dev", name: "Geliştirme", icon: "code", color: "#97bda9", homeUrl: "" },
+    { id: "research", name: "Araştırma", icon: "book", color: "#cbbba8", homeUrl: "" },
   ];
 
   const TRACKING_PARAMS = new Set([
@@ -82,6 +82,28 @@
       '<rect x="2" y="5" width="12" height="8.5" rx="1.5"/><path d="M5.5 5V3.5A1.5 1.5 0 0 1 7 2h2a1.5 1.5 0 0 1 1.5 1.5V5"/><path d="M2 8.5h12"/>',
     code: '<path d="M5.5 4.5 2 8l3.5 3.5"/><path d="M10.5 4.5 14 8l-3.5 3.5"/><path d="M9 3 7 13"/>',
     book: '<path d="M2.5 3.5h4.2A2.3 2.3 0 0 1 9 5.8V13a1.8 1.8 0 0 0-1.8-1.5H2.5z"/><path d="M13.5 3.5H9.3A2.3 2.3 0 0 0 7 5.8V13a1.8 1.8 0 0 1 1.8-1.5h4.7z"/>',
+    compass:
+      '<circle cx="8" cy="8" r="5.5"/><path d="m10.4 5.6-1.4 3.4-3.4 1.4 1.4-3.4z"/>',
+    globe:
+      '<circle cx="8" cy="8" r="5.5"/><path d="M2.5 8h11M8 2.5c1.7 1.6 2.5 3.4 2.5 5.5S9.7 11.9 8 13.5C6.3 11.9 5.5 10.1 5.5 8S6.3 4.1 8 2.5z"/>',
+    layers:
+      '<path d="M8 2.5 13.5 5.5 8 8.5 2.5 5.5z"/><path d="M2.5 8.5 8 11.5l5.5-3"/><path d="M2.5 11.2 8 14.2l5.5-3"/>',
+    terminal:
+      '<rect x="2" y="2.5" width="12" height="11" rx="1.8"/><path d="M4.8 6.5 7 8.5l-2.2 2"/><path d="M8.5 10.5h2.8"/>',
+    pen: '<path d="M11.3 2.7a1.7 1.7 0 0 1 2.4 2.4L6.2 12.6 2.8 13.5l.9-3.4z"/>',
+    music:
+      '<path d="M6.5 11.8V4.2l7-1.4v7.6"/><circle cx="4.8" cy="11.8" r="1.7"/><circle cx="11.8" cy="10.4" r="1.7"/>',
+    film: '<rect x="2" y="3" width="12" height="10" rx="1.6"/><path d="M5 3v10M11 3v10M2 6.5h3M11 6.5h3M2 9.5h3M11 9.5h3"/>',
+    cart: '<path d="M2.2 3h1.8l1.4 6.8h6.8l1.3-4.8H4.6"/><circle cx="6.2" cy="12.5" r="1"/><circle cx="11.4" cy="12.5" r="1"/>',
+    star: '<path d="m8 2.4 1.7 3.5 3.8.6-2.8 2.7.7 3.8L8 11.2 4.6 13l.7-3.8-2.8-2.7 3.8-.6z"/>',
+    folder:
+      '<path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h2.8l1.4 1.6h4.8A1.5 1.5 0 0 1 14 6.1v5.9a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12z"/>',
+    mail: '<rect x="2" y="3.5" width="12" height="9" rx="1.5"/><path d="m2.5 4.5 5.5 4 5.5-4"/>',
+    home: '<path d="M2.5 7.5 8 2.8l5.5 4.7"/><path d="M4 6.5v6.5h8V6.5"/>',
+    settings:
+      '<circle cx="8" cy="8" r="2.2"/><path d="M8 2.2v1.4M8 12.4v1.4M2.2 8h1.4M12.4 8h1.4M3.9 3.9l1 1M11.1 11.1l1 1M12.1 3.9l-1 1M4.9 11.1l-1 1"/>',
+    command:
+      '<path d="M5.5 5.5V4a1.5 1.5 0 1 0-1.5 1.5h8A1.5 1.5 0 1 0 10.5 4v8a1.5 1.5 0 1 0 1.5-1.5H4A1.5 1.5 0 1 0 5.5 12z"/>',
     sleep:
       '<path d="M12.5 9.8A5.5 5.5 0 1 1 6.2 3.5a4.5 4.5 0 0 0 6.3 6.3z"/>',
     focus:
@@ -96,8 +118,6 @@
     shield:
       '<path d="M8 2 13 4v4c0 3.2-2.1 5.1-5 6-2.9-.9-5-2.8-5-6V4z"/>',
     link: '<path d="M6.5 9.5 9.5 6.5"/><path d="M5.2 10.8a2.5 2.5 0 0 1 0-3.5l1.5-1.5a2.5 2.5 0 0 1 3.5 0"/><path d="M10.8 5.2a2.5 2.5 0 0 1 0 3.5l-1.5 1.5a2.5 2.5 0 0 1-3.5 0"/>',
-    terminal:
-      '<rect x="2" y="2.5" width="12" height="11" rx="1.8"/><path d="M4.8 6.5 7 8.5l-2.2 2"/><path d="M8.5 10.5h2.8"/>',
     search:
       '<circle cx="7.2" cy="7.2" r="4.5"/><path d="m10.7 10.7 3 3"/>',
     arrowUpRight: '<path d="M4.5 11.5 11.5 4.5M6 4.5h5.5V10"/>',
@@ -119,8 +139,20 @@
   let sampleCanvas = null;
   let sampleCtx = null;
 
-  let spacesBarEl = null;
+  let spacesList = [...DEFAULT_SPACES];
   let activeSpaceId = "general";
+  let isSyncingSpaces = false;
+
+  let sidebarTopEl = null;
+  let utilityRowEl = null;
+  let spaceHeaderDotEl = null;
+  let spaceHeaderLabelEl = null;
+  let settingsQuickBtn = null;
+  let commandQuickBtn = null;
+  let devkitQuickBtn = null;
+  let spacesBarEl = null;
+  let spaceCollapsedBtn = null;
+  let spaceExpandedStrip = null;
 
   let ramPillEl = null;
   let ramLabelEl = null;
@@ -175,6 +207,50 @@
     } catch {
       return fallback;
     }
+  }
+
+  function readSpacesList() {
+    try {
+      const raw = getPref("loom.spaces.list", "string", "");
+      if (!raw) {
+        return [...DEFAULT_SPACES];
+      }
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed) || !parsed.length) {
+        return [...DEFAULT_SPACES];
+      }
+      const cleaned = [];
+      const seen = new Set();
+      for (const item of parsed) {
+        if (!item || typeof item !== "object") {
+          continue;
+        }
+        const id = String(item.id || "").trim();
+        const name = String(item.name || "").trim();
+        if (!id || !name || seen.has(id)) {
+          continue;
+        }
+        seen.add(id);
+        cleaned.push({
+          id,
+          name,
+          icon: ICON_PATHS[item.icon] ? item.icon : "grid",
+          color:
+            typeof item.color === "string" &&
+            /^#[0-9a-fA-F]{3,8}$/.test(item.color)
+              ? item.color
+              : "#d4d7df",
+          homeUrl: typeof item.homeUrl === "string" ? item.homeUrl.trim() : "",
+        });
+      }
+      return cleaned.length ? cleaned : [...DEFAULT_SPACES];
+    } catch {
+      return [...DEFAULT_SPACES];
+    }
+  }
+
+  function getActiveSpace() {
+    return spacesList.find(s => s.id === activeSpaceId) || spacesList[0];
   }
 
   function getMoodAccentRgb() {
@@ -234,6 +310,16 @@
     }
   }
 
+  function openStudioTab(tabId = "appearance") {
+    try {
+      Services.prefs.setStringPref("loom.studio.pendingTab", tabId);
+    } catch {}
+    window.openPreferences?.("loom");
+    try {
+      Services.obs.notifyObservers(null, "loom-studio-select-tab", tabId);
+    } catch {}
+  }
+
   /* ------------------------------------------------------------------------
    * 1. Live Pref Sync
    * ------------------------------------------------------------------------ */
@@ -241,6 +327,8 @@
   function applyAllPrefs() {
     const root = document.documentElement;
     const mood = getPref("loom.ui.mood", "string", "obsidian");
+    const accent = getPref("loom.ui.accent", "string", "mono");
+    const density = getPref("loom.ui.density", "string", "normal");
     const ambientEnabled = getPref("loom.ui.ambientTint.enabled", "bool", true);
     const ambientIntensity = getPref(
       "loom.ui.ambientTint.intensity",
@@ -252,45 +340,112 @@
       0,
       Math.min(20, getPref("loom.ui.canvasGap", "int", 8))
     );
+    const canvasRadius = Math.max(
+      0,
+      Math.min(20, getPref("loom.ui.canvasRadius", "int", 12))
+    );
     const sidebarWidth = Math.max(
       180,
       Math.min(340, getPref("loom.ui.sidebarWidth", "int", 220))
     );
     const dimDiscarded = getPref("loom.ui.dimDiscardedTabs", "bool", true);
     const showRamPill = getPref("loom.ui.showRamPill", "bool", true);
+    const toolsPosition = getPref("loom.sidebar.toolsPosition", "string", "top");
+    const showSettingsBtn = getPref("loom.sidebar.showSettingsBtn", "bool", true);
+    const showCommandBtn = getPref("loom.sidebar.showCommandBtn", "bool", true);
+    const showDevKitBtn = getPref("loom.sidebar.showDevKitBtn", "bool", false);
     const spacesEnabled = getPref("loom.features.spaces.enabled", "bool", true);
+    const showSpaceName = getPref("loom.spaces.showNameInSidebar", "bool", true);
     const focusEnabled = getPref(
       "loom.features.focusMode.enabled",
       "bool",
       true
     );
     const perfHudEnabled = getPref("loom.devkit.perfHud", "bool", false);
+    const positionStart = getPref("sidebar.position_start", "bool", true);
 
     root.setAttribute("data-loom-mood", mood);
+    root.setAttribute("data-loom-accent", accent);
+    root.setAttribute("data-loom-density", density);
     root.setAttribute(
       "data-loom-ambient",
       ambientEnabled ? ambientIntensity : "off"
     );
     root.setAttribute("data-loom-floating", String(floatingCanvas));
     root.setAttribute("data-loom-dim-discarded", String(dimDiscarded));
+    root.setAttribute(
+      "data-loom-tools-pos",
+      toolsPosition === "bottom" ? "bottom" : "top"
+    );
+    root.setAttribute("data-loom-sidebar-pos", positionStart ? "start" : "end");
     root.style.setProperty("--loom-canvas-gap", `${canvasGap}px`);
+    root.style.setProperty("--loom-canvas-radius", `${canvasRadius}px`);
     root.style.setProperty("--loom-sidebar-expanded-width", `${sidebarWidth}px`);
     root.style.setProperty(
       "--sidebar-expanded-launcher-width",
       `${sidebarWidth}px`
     );
 
-    if (ramPillEl) {
-      ramPillEl.hidden = !showRamPill;
+    // Reload dynamic spaces & migrate any orphaned tabs cleanly
+    spacesList = readSpacesList();
+    const prefActive = getPref("loom.spaces.active", "string", spacesList[0].id);
+    if (spacesList.some(s => s.id === prefActive)) {
+      activeSpaceId = prefActive;
+    } else if (!spacesList.some(s => s.id === activeSpaceId)) {
+      activeSpaceId = spacesList[0].id;
+    }
+    migrateOrphanedSpaceTabs();
+
+    if (settingsQuickBtn) {
+      settingsQuickBtn.hidden = !showSettingsBtn;
+    }
+    if (commandQuickBtn) {
+      commandQuickBtn.hidden =
+        !showCommandBtn ||
+        !getPref("loom.features.commandBar.enabled", "bool", true);
+    }
+    if (devkitQuickBtn) {
+      devkitQuickBtn.hidden =
+        !showDevKitBtn ||
+        !getPref("loom.features.devkit.enabled", "bool", true);
+    }
+
+    if (utilityRowEl) {
+      const anyQuickBtn = showSettingsBtn || showCommandBtn || showDevKitBtn;
+      utilityRowEl.hidden = !anyQuickBtn && (!spacesEnabled || !showSpaceName);
     }
 
     if (spacesBarEl) {
       spacesBarEl.hidden = !spacesEnabled;
+      renderSpacesUI();
       if (!spacesEnabled) {
         revealAllSpaceTabs();
       } else {
         syncSpaceTabsVisibility();
       }
+    }
+
+    if (spaceHeaderDotEl && spaceHeaderLabelEl) {
+      const curSpace = getActiveSpace();
+      if (spacesEnabled && showSpaceName && curSpace) {
+        spaceHeaderDotEl.hidden = false;
+        spaceHeaderDotEl.style.backgroundColor = curSpace.color;
+        spaceHeaderLabelEl.textContent = curSpace.name;
+      } else {
+        spaceHeaderDotEl.hidden = true;
+        spaceHeaderLabelEl.textContent = "Loom";
+      }
+    }
+
+    if (sidebarTopEl) {
+      const hideAll =
+        (!utilityRowEl || utilityRowEl.hidden) &&
+        (!spacesBarEl || spacesBarEl.hidden);
+      sidebarTopEl.hidden = hideAll;
+    }
+
+    if (ramPillEl) {
+      ramPillEl.hidden = !showRamPill;
     }
 
     if (!focusEnabled && root.hasAttribute("loom-focus-mode")) {
@@ -350,7 +505,6 @@
 
     const l = (max + min) / 2;
     const s = delta / (1 - Math.abs(2 * l - 1));
-    // Keep saturation deliberately muted & classy (never neon!)
     const clampedS = Math.min(0.45, Math.max(0.2, s * 0.6));
     const clampedL = Math.min(0.68, Math.max(0.56, l));
 
@@ -504,11 +658,59 @@
   }
 
   /* ------------------------------------------------------------------------
-   * 4. Loom Spaces (Çalışma Alanları — Ctrl+Alt+1..4)
+   * 4. Customizable Loom Spaces + Top Sidebar Dock (Zero Hover Jump)
    * ------------------------------------------------------------------------ */
 
   function getTabSpace(tab) {
-    return tab.getAttribute("loom-space") || "general";
+    const fallback = spacesList[0]?.id || "general";
+    const id = tab?.getAttribute("loom-space");
+    if (id && spacesList.some(s => s.id === id)) {
+      return id;
+    }
+    return fallback;
+  }
+
+  function migrateOrphanedSpaceTabs() {
+    const gBrowser = window.gBrowser;
+    if (!gBrowser || !spacesList.length) {
+      return;
+    }
+    const validIds = new Set(spacesList.map(s => s.id));
+    const fallbackId = spacesList[0].id;
+    for (const tab of gBrowser.tabs) {
+      const current = tab.getAttribute("loom-space");
+      if (current && !validIds.has(current)) {
+        tab.setAttribute("loom-space", fallbackId);
+      }
+    }
+  }
+
+  function isTabGlobalPinned(tab) {
+    return (
+      Boolean(tab?.pinned) && getPref("loom.spaces.pinnedGlobal", "bool", true)
+    );
+  }
+
+  function getSplitGroupTabs(tab) {
+    if (tab?.splitview?.tabs?.length) {
+      return [...tab.splitview.tabs];
+    }
+    return [tab];
+  }
+
+  function setTabSpace(tab, spaceId, notify = false) {
+    const space = spacesList.find(s => s.id === spaceId);
+    if (!tab || !space) {
+      return;
+    }
+    for (const member of getSplitGroupTabs(tab)) {
+      member.setAttribute("loom-space", space.id);
+    }
+    syncSpaceTabsVisibility();
+    scheduleTabStatsUpdate();
+    if (notify) {
+      showToast(`Sekme · ${space.name} alanına taşındı`);
+    }
   }
 
   function revealAllSpaceTabs() {
@@ -527,63 +729,141 @@
     }
   }
 
+  function openNewTabInSpace(spaceId) {
+    const gBrowser = window.gBrowser;
+    if (!gBrowser) {
+      return null;
+    }
+    const space = spacesList.find(s => s.id === spaceId);
+    let url = "about:newtab";
+    if (space?.homeUrl) {
+      url = /^https?:\/\/|^about:/i.test(space.homeUrl)
+        ? space.homeUrl
+        : `https://${space.homeUrl}`;
+    }
+    let created = null;
+    try {
+      created = gBrowser.addTrustedTab(url);
+    } catch {
+      created = gBrowser.addTrustedTab("about:newtab");
+    }
+    created.setAttribute("loom-space", spaceId);
+    return created;
+  }
+
   function syncSpaceTabsVisibility() {
     const gBrowser = window.gBrowser;
-    if (!gBrowser || !getPref("loom.features.spaces.enabled", "bool", true)) {
+    if (
+      !gBrowser ||
+      isSyncingSpaces ||
+      !getPref("loom.features.spaces.enabled", "bool", true)
+    ) {
       return;
     }
 
-    for (const tab of gBrowser.tabs) {
-      if (!tab.hasAttribute("loom-space")) {
-        tab.setAttribute("loom-space", activeSpaceId);
+    isSyncingSpaces = true;
+    try {
+      for (const tab of gBrowser.tabs) {
+        if (!tab.hasAttribute("loom-space")) {
+          tab.setAttribute("loom-space", activeSpaceId);
+        }
       }
-    }
 
-    // Ensure a tab belonging to the active space is selected before hiding others
-    const selected = gBrowser.selectedTab;
-    if (
-      selected &&
-      !selected.pinned &&
-      getTabSpace(selected) !== activeSpaceId
-    ) {
-      const targetTab = [...gBrowser.tabs].find(
-        t => !t.closing && (t.pinned || getTabSpace(t) === activeSpaceId)
-      );
-      if (targetTab) {
-        if (targetTab.hidden) {
-          try {
-            gBrowser.showTab(targetTab);
-          } catch {
-            targetTab.hidden = false;
+      const selected = gBrowser.selectedTab;
+      if (
+        selected &&
+        !isTabGlobalPinned(selected) &&
+        getTabSpace(selected) !== activeSpaceId
+      ) {
+        const targetTab = [...gBrowser.tabs].find(
+          t =>
+            !t.closing &&
+            (isTabGlobalPinned(t) || getTabSpace(t) === activeSpaceId)
+        );
+        if (targetTab) {
+          if (targetTab.hidden) {
+            try {
+              gBrowser.showTab(targetTab);
+            } catch {
+              targetTab.hidden = false;
+            }
+          }
+          gBrowser.selectedTab = targetTab;
+        } else {
+          const created = openNewTabInSpace(activeSpaceId);
+          if (created) {
+            gBrowser.selectedTab = created;
           }
         }
-        gBrowser.selectedTab = targetTab;
-      } else {
-        const created = gBrowser.addTrustedTab("about:newtab");
-        created.setAttribute("loom-space", activeSpaceId);
-        gBrowser.selectedTab = created;
       }
-    }
 
-    for (const tab of gBrowser.tabs) {
-      if (tab.closing) {
-        continue;
-      }
-      const visible =
-        tab.pinned || tab.selected || getTabSpace(tab) === activeSpaceId;
-      try {
-        if (visible && tab.hidden) {
-          gBrowser.showTab(tab);
-        } else if (!visible && !tab.hidden) {
-          gBrowser.hideTab(tab);
+      const activeSelected = gBrowser.selectedTab;
+      const selectedGroup = activeSelected
+        ? new Set(getSplitGroupTabs(activeSelected))
+        : new Set();
+
+      for (const tab of gBrowser.tabs) {
+        if (tab.closing) {
+          continue;
         }
-      } catch {
-        tab.hidden = !visible;
+        const visible =
+          isTabGlobalPinned(tab) ||
+          tab.selected ||
+          selectedGroup.has(tab) ||
+          getTabSpace(tab) === activeSpaceId;
+        try {
+          if (visible && tab.hidden) {
+            gBrowser.showTab(tab);
+          } else if (!visible && !tab.hidden) {
+            gBrowser.hideTab(tab);
+          }
+        } catch {
+          tab.hidden = !visible;
+        }
+      }
+
+      updateSpacesVisualState();
+    } finally {
+      isSyncingSpaces = false;
+    }
+  }
+
+  function updateSpacesVisualState() {
+    const curSpace = getActiveSpace();
+    if (!curSpace) {
+      return;
+    }
+    const showName = getPref("loom.spaces.showNameInSidebar", "bool", true);
+    const spacesEnabled = getPref("loom.features.spaces.enabled", "bool", true);
+
+    if (spaceHeaderDotEl && spaceHeaderLabelEl) {
+      if (spacesEnabled && showName) {
+        spaceHeaderDotEl.hidden = false;
+        spaceHeaderDotEl.style.backgroundColor = curSpace.color;
+        spaceHeaderLabelEl.textContent = curSpace.name;
+      } else {
+        spaceHeaderDotEl.hidden = true;
+        spaceHeaderLabelEl.textContent = "Loom";
       }
     }
 
-    if (spacesBarEl) {
-      for (const btn of spacesBarEl.querySelectorAll(".loom-space-btn")) {
+    if (spaceCollapsedBtn) {
+      spaceCollapsedBtn.replaceChildren(
+        svgIcon(curSpace.icon, 14),
+        el("span", {
+          className: "loom-space-active-dot",
+          style: `background-color: ${curSpace.color}`,
+        })
+      );
+      spaceCollapsedBtn.setAttribute(
+        "title",
+        `Çalışma Alanı: ${curSpace.name} · Değiştirmek için tıkla`
+      );
+      spaceCollapsedBtn.setAttribute("aria-label", curSpace.name);
+    }
+
+    if (spaceExpandedStrip) {
+      for (const btn of spaceExpandedStrip.querySelectorAll(".loom-space-btn")) {
         const isCurrent = btn.getAttribute("data-space") === activeSpaceId;
         btn.classList.toggle("is-active", isCurrent);
         btn.setAttribute("aria-pressed", String(isCurrent));
@@ -591,8 +871,51 @@
     }
   }
 
+  function renderSpacesUI() {
+    if (!spaceExpandedStrip) {
+      return;
+    }
+    spaceExpandedStrip.textContent = "";
+
+    spacesList.forEach((space, idx) => {
+      const shortcutHint = idx < 9 ? ` (Ctrl+Alt+${idx + 1})` : "";
+      const btn = el(
+        "button",
+        {
+          type: "button",
+          className: `loom-space-btn${space.id === activeSpaceId ? " is-active" : ""}`,
+          "data-space": space.id,
+          title: `${space.name}${shortcutHint}`,
+          "aria-label": space.name,
+        },
+        svgIcon(space.icon, 13),
+        el("span", {
+          className: "loom-space-dot",
+          style: `background-color: ${space.color}`,
+        })
+      );
+      btn.addEventListener("click", () => switchSpace(space.id, true));
+      spaceExpandedStrip.appendChild(btn);
+    });
+
+    const manageBtn = el(
+      "button",
+      {
+        type: "button",
+        className: "loom-space-add-btn",
+        title: "Çalışma Alanlarını Özelleştir",
+        "aria-label": "Çalışma Alanlarını Özelleştir",
+      },
+      svgIcon("plus", 12)
+    );
+    manageBtn.addEventListener("click", () => openStudioTab("spaces"));
+    spaceExpandedStrip.appendChild(manageBtn);
+
+    updateSpacesVisualState();
+  }
+
   function switchSpace(spaceId, notify = true) {
-    const space = SPACES.find(s => s.id === spaceId);
+    const space = spacesList.find(s => s.id === spaceId);
     if (!space) {
       return;
     }
@@ -607,42 +930,194 @@
     }
   }
 
-  function mountSpacesBar() {
+  function cycleNextSpace() {
+    if (spacesList.length < 2) {
+      return;
+    }
+    const idx = spacesList.findIndex(s => s.id === activeSpaceId);
+    const next = spacesList[(idx + 1) % spacesList.length];
+    if (next) {
+      switchSpace(next.id, true);
+    }
+  }
+
+  function mountSidebarTopDock() {
     const sidebarContainer = document.getElementById("sidebar-container");
-    if (!sidebarContainer || document.getElementById("loom-spaces-bar")) {
+    if (!sidebarContainer || document.getElementById("loom-sidebar-top")) {
       return;
     }
 
-    activeSpaceId = getPref("loom.spaces.active", "string", "general");
-    if (!SPACES.some(s => s.id === activeSpaceId)) {
-      activeSpaceId = "general";
-    }
+    spacesList = readSpacesList();
+    const prefActive = getPref("loom.spaces.active", "string", spacesList[0].id);
+    activeSpaceId = spacesList.some(s => s.id === prefActive)
+      ? prefActive
+      : spacesList[0].id;
 
-    const bar = el("div", {
-      id: "loom-spaces-bar",
+    // Row 1 (Fixed 34px): Active Space Title / Loom label + Top Utility Icons (Settings, Command Bar, DevKit)
+    const headerDot = el("span", { className: "loom-header-space-dot" });
+    const headerLabel = el("span", { className: "loom-header-space-name" }, "Genel");
+    const headerIdentity = el(
+      "button",
+      {
+        type: "button",
+        className: "loom-sidebar-identity",
+        title: "Çalışma alanlarını özelleştir",
+      },
+      headerDot,
+      headerLabel
+    );
+    headerIdentity.addEventListener("click", () => openStudioTab("spaces"));
+
+    const cmdBtn = el(
+      "button",
+      {
+        type: "button",
+        className: "loom-util-btn loom-util-expanded-only",
+        title: "Komut Paleti (Ctrl+K)",
+        "aria-label": "Komut Paleti",
+      },
+      svgIcon("command", 13)
+    );
+    cmdBtn.addEventListener("click", () => toggleCommandBar());
+
+    const dkBtn = el(
+      "button",
+      {
+        type: "button",
+        className: "loom-util-btn loom-util-expanded-only",
+        title: "Edap Digital Dev Kit (Ctrl+Shift+D)",
+        "aria-label": "Dev Kit",
+      },
+      svgIcon("terminal", 13)
+    );
+    dkBtn.addEventListener("click", () => toggleDevKit());
+
+    const gearBtn = el(
+      "button",
+      {
+        type: "button",
+        className: "loom-util-btn loom-util-primary-gear",
+        title: "Loom Studio Ayarları",
+        "aria-label": "Loom Studio Ayarları",
+      },
+      svgIcon("settings", 14)
+    );
+    gearBtn.addEventListener("click", () => openStudioTab("appearance"));
+
+    const utilActions = el(
+      "div",
+      { className: "loom-util-actions" },
+      cmdBtn,
+      dkBtn,
+      gearBtn
+    );
+
+    const utilityRow = el(
+      "div",
+      { id: "loom-sidebar-utility" },
+      headerIdentity,
+      utilActions
+    );
+
+    // Row 2 (Fixed 32px): Space Switcher (Collapsed single cycle button <-> Expanded icon strip)
+    const collapsedBtn = el("button", {
+      type: "button",
+      className: "loom-space-collapsed-btn",
+    });
+    collapsedBtn.addEventListener("click", cycleNextSpace);
+
+    const expandedStrip = el("div", {
+      className: "loom-spaces-strip",
       role: "toolbar",
       "aria-label": "Çalışma Alanları",
     });
 
-    SPACES.forEach((space, idx) => {
-      const btn = el(
-        "button",
-        {
-          type: "button",
-          className: `loom-space-btn${space.id === activeSpaceId ? " is-active" : ""}`,
-          "data-space": space.id,
-          title: `${space.name} (Ctrl+Alt+${idx + 1})`,
-          "aria-label": space.name,
-        },
-        svgIcon(space.icon, 13),
-        el("span", { className: "loom-space-name" }, space.name)
-      );
-      btn.addEventListener("click", () => switchSpace(space.id, true));
-      bar.appendChild(btn);
-    });
+    const spacesBar = el(
+      "div",
+      { id: "loom-spaces-bar" },
+      collapsedBtn,
+      expandedStrip
+    );
 
-    sidebarContainer.appendChild(bar);
-    spacesBarEl = bar;
+    const topDock = el(
+      "div",
+      { id: "loom-sidebar-top" },
+      utilityRow,
+      spacesBar
+    );
+
+    sidebarContainer.prepend(topDock);
+
+    sidebarTopEl = topDock;
+    utilityRowEl = utilityRow;
+    spaceHeaderDotEl = headerDot;
+    spaceHeaderLabelEl = headerLabel;
+    settingsQuickBtn = gearBtn;
+    commandQuickBtn = cmdBtn;
+    devkitQuickBtn = dkBtn;
+    spacesBarEl = spacesBar;
+    spaceCollapsedBtn = collapsedBtn;
+    spaceExpandedStrip = expandedStrip;
+
+    renderSpacesUI();
+  }
+
+  function mountTabContextSpaceMenu() {
+    const tabContextMenu = document.getElementById("tabContextMenu");
+    if (!tabContextMenu || document.getElementById("loom-context-move-space")) {
+      return;
+    }
+
+    const menu = document.createXULElement("menu");
+    menu.id = "loom-context-move-space";
+    menu.setAttribute("label", "Çalışma Alanına Taşı");
+
+    const popup = document.createXULElement("menupopup");
+    popup.id = "loom-context-move-space-popup";
+    menu.appendChild(popup);
+
+    const anchor =
+      document.getElementById("context_openAndOrganizeSeparator") ||
+      tabContextMenu.firstElementChild;
+    if (anchor && anchor.parentNode === tabContextMenu) {
+      tabContextMenu.insertBefore(menu, anchor);
+    } else {
+      tabContextMenu.appendChild(menu);
+    }
+
+    tabContextMenu.addEventListener("popupshowing", e => {
+      if (e.target !== tabContextMenu) {
+        return;
+      }
+      const spacesEnabled = getPref("loom.features.spaces.enabled", "bool", true);
+      const targetTab = window.TabContextMenu?.contextTab;
+      if (!spacesEnabled || !targetTab || spacesList.length < 2) {
+        menu.hidden = true;
+        return;
+      }
+      menu.hidden = false;
+      popup.textContent = "";
+      const currentTabSpace = getTabSpace(targetTab);
+
+      for (const space of spacesList) {
+        const item = document.createXULElement("menuitem");
+        item.setAttribute("label", space.name);
+        item.setAttribute("type", "radio");
+        if (space.id === currentTabSpace) {
+          item.setAttribute("checked", "true");
+        }
+        item.addEventListener("command", () => {
+          setTabSpace(targetTab, space.id, true);
+        });
+        popup.appendChild(item);
+      }
+
+      const sep = document.createXULElement("menuseparator");
+      const manageItem = document.createXULElement("menuitem");
+      manageItem.setAttribute("label", "Çalışma Alanlarını Özelleştir...");
+      manageItem.addEventListener("command", () => openStudioTab("spaces"));
+      popup.append(sep, manageItem);
+    });
   }
 
   /* ------------------------------------------------------------------------
@@ -677,8 +1152,7 @@
       idx >= 0 ? visibleTabs[idx + 1] || visibleTabs[idx - 1] : null;
 
     if (!partner) {
-      partner = gBrowser.addTrustedTab("about:newtab");
-      partner.setAttribute("loom-space", activeSpaceId);
+      partner = openNewTabInSpace(activeSpaceId);
     }
 
     try {
@@ -1428,9 +1902,8 @@
       muteBtn
     );
 
-    const anchor = spacesBarEl || ramPillEl;
-    if (anchor && anchor.parentNode === sidebarContainer) {
-      sidebarContainer.insertBefore(dock, anchor);
+    if (ramPillEl && ramPillEl.parentNode === sidebarContainer) {
+      sidebarContainer.insertBefore(dock, ramPillEl);
     } else {
       sidebarContainer.appendChild(dock);
     }
@@ -1525,7 +1998,7 @@
 
     const root = document.documentElement;
     const topEdge = el("div", { id: "loom-focus-edge-top" });
-    const leftEdge = el("div", { id: "loom-focus-edge-left" });
+    const sideEdge = el("div", { id: "loom-focus-edge-left" });
     const toolbox = document.getElementById("navigator-toolbox");
     const sidebar = document.getElementById("sidebar-container");
 
@@ -1579,15 +2052,15 @@
     toolbox?.addEventListener("focusin", revealTop);
     toolbox?.addEventListener("focusout", scheduleHideTop);
 
-    leftEdge.addEventListener("mouseenter", revealSidebar);
+    sideEdge.addEventListener("mouseenter", revealSidebar);
     sidebar?.addEventListener("mouseenter", revealSidebar);
     sidebar?.addEventListener("mouseleave", scheduleHideSidebar);
 
-    document.body.append(topEdge, leftEdge);
+    document.body.append(topEdge, sideEdge);
   }
 
   /* ------------------------------------------------------------------------
-   * 12. Loom Command Bar (Ctrl+K — Matte Studio Palette, Crisp SVG Icons)
+   * 12. Loom Command Bar (Ctrl+K)
    * ------------------------------------------------------------------------ */
 
   function isLikelyUrl(input) {
@@ -1691,10 +2164,19 @@
         kind: "action",
         iconName: "sliders",
         title: "Loom Studio Ayarları",
-        subtitle: "Yüzey tonları, çalışma alanları, bellek ve kalkan ayarları",
-        keywords: "ayarlar settings studio preferences",
+        subtitle: "Görünüm, çalışma alanları, kenar çubuğu ve widget özelleştirme",
+        keywords: "ayarlar settings studio preferences ozellestir customize",
         badge: "Studio",
-        run: () => window.openPreferences?.("loom"),
+        run: () => openStudioTab("appearance"),
+      },
+      {
+        kind: "action",
+        iconName: "grid",
+        title: "Çalışma Alanlarını Özelleştir",
+        subtitle: "Alan isimleri, ikonları ve renklerini düzenle veya yenisini ekle",
+        keywords: "calisma alani space ekle duzenle ozellestir",
+        badge: "Spaces",
+        run: () => openStudioTab("spaces"),
       },
       {
         kind: "action",
@@ -1709,7 +2191,7 @@
         kind: "action",
         iconName: "pin",
         title: isPinned ? "Sekme Sabitlemesini Kaldır" : "Aktif Sekmeyi Sabitle",
-        subtitle: "Sabitlenmiş sekmeler tüm alanlarda görünür ve uyutulmaz",
+        subtitle: "Sabitlenmiş sekmeler uyutulmaz",
         keywords: "sabitle pin unpin",
         badge: "Sekme",
         run: () => {
@@ -1722,15 +2204,28 @@
           }
         },
       },
-      ...SPACES.map((space, i) => ({
+      ...spacesList.map((space, i) => ({
         kind: "action",
         iconName: space.icon,
         title: `Çalışma Alanı: ${space.name}`,
         subtitle: `${space.name} alanındaki sekmelere geç`,
         keywords: `space alan calisma ${space.name} ${space.id}`,
-        badge: `Ctrl+Alt+${i + 1}`,
+        badge: i < 9 ? `Ctrl+Alt+${i + 1}` : "Alan",
         run: () => switchSpace(space.id, true),
       })),
+      ...(selectedTab && spacesList.length > 1
+        ? spacesList
+            .filter(s => s.id !== getTabSpace(selectedTab))
+            .map(space => ({
+              kind: "action",
+              iconName: space.icon,
+              title: `Aktif Sekmeyi Taşı → ${space.name}`,
+              subtitle: "Seçili sekmeyi bu çalışma alanına aktar",
+              keywords: `tasi move space alan ${space.name}`,
+              badge: "Taşı",
+              run: () => setTabSpace(selectedTab, space.id, true),
+            }))
+        : []),
       {
         kind: "action",
         iconName: "plus",
@@ -1742,7 +2237,7 @@
           if (window.BrowserCommands?.openTab) {
             window.BrowserCommands.openTab();
           } else {
-            gBrowser?.addTrustedTab("about:newtab");
+            openNewTabInSpace(activeSpaceId);
           }
         },
       },
@@ -1830,14 +2325,16 @@
         }
         const label = tab.label || "Sekme";
         const spec = tab.linkedBrowser?.currentURI?.spec || "";
-        const haystack = `${label} ${spec}`.toLowerCase();
+        const tabSpaceObj = spacesList.find(s => s.id === getTabSpace(tab));
+        const spaceName = tabSpaceObj?.name || "";
+        const haystack = `${label} ${spec} ${spaceName}`.toLowerCase();
         if (!q || haystack.includes(q)) {
           const isSleeping =
             !tab.linkedPanel ||
             tab.hasAttribute("discarded") ||
             tab.hasAttribute("pending");
           const isAudio = tab.soundPlaying || tab.hasAttribute("soundplaying");
-          let badge = "Sekme";
+          let badge = spaceName || "Sekme";
           if (tab.selected) {
             badge = "Aktif";
           } else if (isAudio) {
@@ -2122,6 +2619,8 @@
     toggleCommandBar,
     toggleFocusMode,
     switchSpace,
+    setTabSpace,
+    openStudioTab,
     cleanCopyUrl,
     sleepBackgroundTabsNow,
   };
@@ -2132,10 +2631,11 @@
       return;
     }
 
-    mountSpacesBar();
+    mountSidebarTopDock();
     mountRamPill();
     mountMediaDock();
     mountFocusEdges();
+    mountTabContextSpaceMenu();
     applyAllPrefs();
 
     const tc = gBrowser.tabContainer;
@@ -2150,10 +2650,70 @@
     };
 
     const onTabSelect = () => {
+      // If selection moved onto a tab from another space (e.g. external link / Ctrl+Tab),
+      // sync activeSpaceId cleanly so no hidden tab is ever stuck selected.
+      const selected = gBrowser.selectedTab;
+      if (
+        !isSyncingSpaces &&
+        selected &&
+        !isTabGlobalPinned(selected) &&
+        getPref("loom.features.spaces.enabled", "bool", true)
+      ) {
+        const targetSpace = getTabSpace(selected);
+        if (targetSpace !== activeSpaceId) {
+          activeSpaceId = targetSpace;
+          try {
+            Services.prefs.setStringPref("loom.spaces.active", activeSpaceId);
+          } catch {}
+          syncSpaceTabsVisibility();
+        }
+      }
+
       updateAmbientForActiveTab();
       scheduleTabStatsUpdate();
       updateMediaDock();
       refreshDevKitContext();
+    };
+
+    const onTabClose = event => {
+      const closedTab = event.target;
+      if (
+        !isSyncingSpaces &&
+        closedTab &&
+        getPref("loom.features.spaces.enabled", "bool", true) &&
+        getTabSpace(closedTab) === activeSpaceId
+      ) {
+        const remainingInSpace = [...gBrowser.tabs].some(
+          t =>
+            t !== closedTab &&
+            !t.closing &&
+            (isTabGlobalPinned(t) || getTabSpace(t) === activeSpaceId)
+        );
+        const totalRemaining = [...gBrowser.tabs].filter(
+          t => t !== closedTab && !t.closing
+        ).length;
+        // Keep user anchored in current space if other spaces still have tabs
+        if (!remainingInSpace && totalRemaining > 0) {
+          window.queueMicrotask(() => {
+            if (!window.closed && window.gBrowser) {
+              const hasVisible = [...window.gBrowser.tabs].some(
+                t =>
+                  !t.closing &&
+                  (isTabGlobalPinned(t) || getTabSpace(t) === activeSpaceId)
+              );
+              if (!hasVisible) {
+                const fresh = openNewTabInSpace(activeSpaceId);
+                if (fresh) {
+                  window.gBrowser.selectedTab = fresh;
+                }
+                syncSpaceTabsVisibility();
+              }
+            }
+          });
+        }
+      }
+      scheduleTabStatsUpdate();
+      updateMediaDock();
     };
 
     const onTabAttrModified = event => {
@@ -2245,7 +2805,6 @@
         key === "c" &&
         getPref("loom.features.cleanCopy.enabled", "bool", true)
       ) {
-        // Only intercept when user isn't copying selected text in an input
         const activeTag = document.activeElement?.localName;
         if (activeTag !== "input" && activeTag !== "textarea") {
           e.preventDefault();
@@ -2266,14 +2825,14 @@
         accel &&
         e.altKey &&
         !e.shiftKey &&
-        ["1", "2", "3", "4"].includes(e.key) &&
+        /^[1-9]$/.test(e.key) &&
         getPref("loom.features.spaces.enabled", "bool", true)
       ) {
         const idx = Number(e.key) - 1;
-        if (SPACES[idx]) {
+        if (spacesList[idx]) {
           e.preventDefault();
           e.stopPropagation();
-          switchSpace(SPACES[idx].id, true);
+          switchSpace(spacesList[idx].id, true);
         }
       }
     };
@@ -2284,11 +2843,12 @@
       },
     };
     Services.prefs.addObserver("loom.", prefObserver);
+    Services.prefs.addObserver("sidebar.position_start", prefObserver);
 
     window.addEventListener("keydown", onKeyDown, true);
     tc.addEventListener("TabOpen", onTabOpen);
     tc.addEventListener("TabSelect", onTabSelect);
-    tc.addEventListener("TabClose", onTabChange);
+    tc.addEventListener("TabClose", onTabClose);
     tc.addEventListener("TabPinned", syncSpaceTabsVisibility);
     tc.addEventListener("TabUnpinned", syncSpaceTabsVisibility);
     tc.addEventListener("TabBrowserDiscarded", onTabChange);
@@ -2307,10 +2867,11 @@
       "unload",
       () => {
         Services.prefs.removeObserver("loom.", prefObserver);
+        Services.prefs.removeObserver("sidebar.position_start", prefObserver);
         window.removeEventListener("keydown", onKeyDown, true);
         tc.removeEventListener("TabOpen", onTabOpen);
         tc.removeEventListener("TabSelect", onTabSelect);
-        tc.removeEventListener("TabClose", onTabChange);
+        tc.removeEventListener("TabClose", onTabClose);
         tc.removeEventListener("TabPinned", syncSpaceTabsVisibility);
         tc.removeEventListener("TabUnpinned", syncSpaceTabsVisibility);
         tc.removeEventListener("TabBrowserDiscarded", onTabChange);
