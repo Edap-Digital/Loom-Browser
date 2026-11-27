@@ -1,0 +1,2337 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+"use strict";
+
+/**
+ * Loom Browser Experience Controller — by Edap Digital
+ *
+ * Quiet, handcrafted studio interactions on top of Gecko:
+ * 1. Live Pref Observer (moods, ambient tint, floating canvas, sidebar, features)
+ * 2. Ambient Site Tint (subtle, understated favicon/hostname halo)
+ * 3. Loom Spaces (4 workspaces with Ctrl+Alt+1..4 & pinned-tab continuity)
+ * 4. Loom Split Studio (native Gecko SplitView via Ctrl+Shift+S)
+ * 5. Loom Glance (Alt+Click instant floating content preview modal)
+ * 6. Edap Digital Dev Kit (Ctrl+Shift+D: Responsive Mode, Domain Storage Clear,
+ *    Minimal Perf Pill, and per-domain Loom Boosts CSS via nsIStyleSheetService)
+ * 7. Clean Copy Link (Ctrl+Shift+C: strips tracking params automatically)
+ * 8. Loom Command Bar (Ctrl+K), Weaver Focus Mode (Alt+Z), Media Dock, RAM Pill
+ */
+(function initLoomExperience() {
+  const XHTML_NS = "http://www.w3.org/1999/xhtml";
+  const SVG_NS = "http://www.w3.org/2000/svg";
+
+  const MOOD_ACCENTS = {
+    obsidian: "184, 192, 210",
+    slate: "154, 178, 206",
+    noir: "203, 187, 168",
+    pine: "151, 189, 169",
+    graphite: "160, 164, 172",
+  };
+
+  const CURATED_PALETTE = [
+    "156, 172, 204",
+    "148, 186, 206",
+    "150, 190, 172",
+    "182, 168, 206",
+    "204, 168, 178",
+    "206, 184, 152",
+    "148, 188, 186",
+    "170, 178, 204",
+  ];
+
+  const SPACES = [
+    { id: "general", name: "Genel", icon: "grid" },
+    { id: "work", name: "İş", icon: "briefcase" },
+    { id: "dev", name: "Geliştirme", icon: "code" },
+    { id: "research", name: "Araştırma", icon: "book" },
+  ];
+
+  const TRACKING_PARAMS = new Set([
+    "fbclid",
+    "gclid",
+    "dclid",
+    "gbraid",
+    "wbraid",
+    "yclid",
+    "mc_cid",
+    "mc_eid",
+    "igshid",
+    "si",
+    "ref",
+    "ref_src",
+    "ref_url",
+    "spm",
+    "_hsenc",
+    "_hsmi",
+    "mkt_tok",
+    "vero_id",
+    "oly_anon_id",
+    "oly_enc_id",
+    "wickedid",
+    "twclid",
+    "msclkid",
+    "s",
+    "t",
+  ]);
+
+  const ICON_PATHS = {
+    grid: '<rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/>',
+    briefcase:
+      '<rect x="2" y="5" width="12" height="8.5" rx="1.5"/><path d="M5.5 5V3.5A1.5 1.5 0 0 1 7 2h2a1.5 1.5 0 0 1 1.5 1.5V5"/><path d="M2 8.5h12"/>',
+    code: '<path d="M5.5 4.5 2 8l3.5 3.5"/><path d="M10.5 4.5 14 8l-3.5 3.5"/><path d="M9 3 7 13"/>',
+    book: '<path d="M2.5 3.5h4.2A2.3 2.3 0 0 1 9 5.8V13a1.8 1.8 0 0 0-1.8-1.5H2.5z"/><path d="M13.5 3.5H9.3A2.3 2.3 0 0 0 7 5.8V13a1.8 1.8 0 0 1 1.8-1.5h4.7z"/>',
+    sleep:
+      '<path d="M12.5 9.8A5.5 5.5 0 1 1 6.2 3.5a4.5 4.5 0 0 0 6.3 6.3z"/>',
+    focus:
+      '<path d="M2.5 6V3.5A1 1 0 0 1 3.5 2.5H6M10 2.5h2.5a1 1 0 0 1 1 1V6M13.5 10v2.5a1 1 0 0 1-1 1H10M6 13.5H3.5a1 1 0 0 1-1-1V10"/>',
+    split:
+      '<rect x="2" y="2.5" width="12" height="11" rx="1.8"/><path d="M8 2.5v11"/>',
+    sliders:
+      '<path d="M3 4.5h10M3 8h10M3 11.5h10"/><circle cx="6" cy="4.5" r="1.3" fill="currentColor"/><circle cx="10.5" cy="8" r="1.3" fill="currentColor"/><circle cx="7" cy="11.5" r="1.3" fill="currentColor"/>',
+    user: '<circle cx="8" cy="5.5" r="2.7"/><path d="M3 13.5c.8-2.6 2.8-3.8 5-3.8s4.2 1.2 5 3.8"/>',
+    pin: '<path d="M9.8 2.5 13.5 6.2l-2.3 2.3.5 2.5-1.5 1.5-2.7-2.7-3.5 3.5-.7-.7 3.5-3.5-2.7-2.7L5.6 5l2.5.5z"/>',
+    plus: '<path d="M8 3v10M3 8h10"/>',
+    shield:
+      '<path d="M8 2 13 4v4c0 3.2-2.1 5.1-5 6-2.9-.9-5-2.8-5-6V4z"/>',
+    link: '<path d="M6.5 9.5 9.5 6.5"/><path d="M5.2 10.8a2.5 2.5 0 0 1 0-3.5l1.5-1.5a2.5 2.5 0 0 1 3.5 0"/><path d="M10.8 5.2a2.5 2.5 0 0 1 0 3.5l-1.5 1.5a2.5 2.5 0 0 1-3.5 0"/>',
+    terminal:
+      '<rect x="2" y="2.5" width="12" height="11" rx="1.8"/><path d="M4.8 6.5 7 8.5l-2.2 2"/><path d="M8.5 10.5h2.8"/>',
+    search:
+      '<circle cx="7.2" cy="7.2" r="4.5"/><path d="m10.7 10.7 3 3"/>',
+    arrowUpRight: '<path d="M4.5 11.5 11.5 4.5M6 4.5h5.5V10"/>',
+    volumeOn:
+      '<path d="M2.5 6.3h2.6l3.4-2.8v9L5.1 9.7H2.5z"/><path d="M11 5.8a3.2 3.2 0 0 1 0 4.4M12.8 4a5.6 5.6 0 0 1 0 8"/>',
+    volumeOff:
+      '<path d="M2.5 6.3h2.6l3.4-2.8v9L5.1 9.7H2.5z"/><path d="m11 6.2 3 3.6M14 6.2l-3 3.6"/>',
+    close: '<path d="m4 4 8 8M12 4l-8 8"/>',
+    eye: '<path d="M1.8 8s2.4-4 6.2-4 6.2 4 6.2 4-2.4 4-6.2 4-6.2-4-6.2-4z"/><circle cx="8" cy="8" r="1.7"/>',
+    refresh:
+      '<path d="M13 8a5 5 0 1 1-1.3-3.4"/><path d="M13 2.8v2.6h-2.6"/>',
+    trash:
+      '<path d="M3 4.5h10M6 4.5V3h4v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/>',
+    swatch: '<circle cx="8" cy="8" r="5.2"/><path d="M8 2.8v10.4"/>',
+  };
+
+  const colorCache = new Map();
+  const MAX_CACHE_SIZE = 100;
+  let sampleCanvas = null;
+  let sampleCtx = null;
+
+  let spacesBarEl = null;
+  let activeSpaceId = "general";
+
+  let ramPillEl = null;
+  let ramLabelEl = null;
+  let ramCompactEl = null;
+  let pendingStatsFrame = 0;
+
+  let mediaDockEl = null;
+  let mediaTitleEl = null;
+  let mediaIconEl = null;
+  let mediaMuteBtn = null;
+  let trackedMediaTab = null;
+
+  let commandOverlayEl = null;
+  let commandInputEl = null;
+  let commandListEl = null;
+  let commandItems = [];
+  let commandSelectedIdx = 0;
+  let previousFocusEl = null;
+
+  let glanceOverlayEl = null;
+  let glanceUrlEl = null;
+  let glanceFrameWrapEl = null;
+  let glanceBrowserEl = null;
+  let glanceCurrentUrl = "";
+
+  let devkitDrawerEl = null;
+  let devkitHostEl = null;
+  let devkitCssAreaEl = null;
+  let devkitPerfBtn = null;
+
+  let perfHudEl = null;
+  let perfHudRaf = 0;
+  let perfFrames = 0;
+  let perfLastSample = 0;
+
+  let registeredBoostUri = null;
+
+  let toastEl = null;
+  let toastTimer = null;
+  let focusRevealTopTimer = null;
+  let focusRevealSidebarTimer = null;
+
+  function getPref(name, type, fallback) {
+    try {
+      if (type === "bool") {
+        return Services.prefs.getBoolPref(name, fallback);
+      }
+      if (type === "int") {
+        return Services.prefs.getIntPref(name, fallback);
+      }
+      return Services.prefs.getStringPref(name, fallback);
+    } catch {
+      return fallback;
+    }
+  }
+
+  function getMoodAccentRgb() {
+    const mood = getPref("loom.ui.mood", "string", "obsidian");
+    return MOOD_ACCENTS[mood] || MOOD_ACCENTS.obsidian;
+  }
+
+  function el(tag, attrs = {}, ...children) {
+    const node = document.createElementNS(XHTML_NS, tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (v === undefined || v === null) {
+        continue;
+      }
+      if (k === "className") {
+        node.className = v;
+      } else {
+        node.setAttribute(k, String(v));
+      }
+    }
+    for (const child of children) {
+      if (child === null || child === undefined) {
+        continue;
+      }
+      if (typeof child === "string") {
+        node.appendChild(document.createTextNode(child));
+      } else {
+        node.appendChild(child);
+      }
+    }
+    return node;
+  }
+
+  function svgIcon(name, size = 14) {
+    const svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("width", String(size));
+    svg.setAttribute("height", String(size));
+    svg.setAttribute("viewBox", "0 0 16 16");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "1.5");
+    svg.setAttribute("stroke-linecap", "round");
+    svg.setAttribute("stroke-linejoin", "round");
+    svg.setAttribute("aria-hidden", "true");
+    svg.innerHTML = ICON_PATHS[name] || ICON_PATHS.grid;
+    return svg;
+  }
+
+  function getActiveHostname() {
+    try {
+      const uri = window.gBrowser?.selectedBrowser?.currentURI;
+      if (!uri || !/^https?$/i.test(uri.scheme)) {
+        return "";
+      }
+      return uri.host || "";
+    } catch {
+      return "";
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+   * 1. Live Pref Sync
+   * ------------------------------------------------------------------------ */
+
+  function applyAllPrefs() {
+    const root = document.documentElement;
+    const mood = getPref("loom.ui.mood", "string", "obsidian");
+    const ambientEnabled = getPref("loom.ui.ambientTint.enabled", "bool", true);
+    const ambientIntensity = getPref(
+      "loom.ui.ambientTint.intensity",
+      "string",
+      "subtle"
+    );
+    const floatingCanvas = getPref("loom.ui.floatingCanvas", "bool", true);
+    const canvasGap = Math.max(
+      0,
+      Math.min(20, getPref("loom.ui.canvasGap", "int", 8))
+    );
+    const sidebarWidth = Math.max(
+      180,
+      Math.min(340, getPref("loom.ui.sidebarWidth", "int", 220))
+    );
+    const dimDiscarded = getPref("loom.ui.dimDiscardedTabs", "bool", true);
+    const showRamPill = getPref("loom.ui.showRamPill", "bool", true);
+    const spacesEnabled = getPref("loom.features.spaces.enabled", "bool", true);
+    const focusEnabled = getPref(
+      "loom.features.focusMode.enabled",
+      "bool",
+      true
+    );
+    const perfHudEnabled = getPref("loom.devkit.perfHud", "bool", false);
+
+    root.setAttribute("data-loom-mood", mood);
+    root.setAttribute(
+      "data-loom-ambient",
+      ambientEnabled ? ambientIntensity : "off"
+    );
+    root.setAttribute("data-loom-floating", String(floatingCanvas));
+    root.setAttribute("data-loom-dim-discarded", String(dimDiscarded));
+    root.style.setProperty("--loom-canvas-gap", `${canvasGap}px`);
+    root.style.setProperty("--loom-sidebar-expanded-width", `${sidebarWidth}px`);
+    root.style.setProperty(
+      "--sidebar-expanded-launcher-width",
+      `${sidebarWidth}px`
+    );
+
+    if (ramPillEl) {
+      ramPillEl.hidden = !showRamPill;
+    }
+
+    if (spacesBarEl) {
+      spacesBarEl.hidden = !spacesEnabled;
+      if (!spacesEnabled) {
+        revealAllSpaceTabs();
+      } else {
+        syncSpaceTabsVisibility();
+      }
+    }
+
+    if (!focusEnabled && root.hasAttribute("loom-focus-mode")) {
+      setFocusMode(false, false);
+    }
+
+    setPerfHudActive(perfHudEnabled);
+    syncBoostStylesheet();
+    updateAmbientForActiveTab();
+    updateMediaDock();
+  }
+
+  /* ------------------------------------------------------------------------
+   * 2. Ambient Site Tint (Understated & Refined)
+   * ------------------------------------------------------------------------ */
+
+  function hashHostnameToRgb(urlStr) {
+    if (!urlStr || urlStr.startsWith("about:")) {
+      return getMoodAccentRgb();
+    }
+    try {
+      const host = new URL(urlStr).hostname || urlStr;
+      let hash = 0;
+      for (let i = 0; i < host.length; i++) {
+        hash = (hash * 31 + host.charCodeAt(i)) | 0;
+      }
+      return CURATED_PALETTE[Math.abs(hash) % CURATED_PALETTE.length];
+    } catch {
+      return getMoodAccentRgb();
+    }
+  }
+
+  function normalizeAmbientRgb(r, g, b) {
+    const rn = r / 255;
+    const gn = g / 255;
+    const bn = b / 255;
+    const max = Math.max(rn, gn, bn);
+    const min = Math.min(rn, gn, bn);
+    const delta = max - min;
+
+    if (delta < 0.14) {
+      return null;
+    }
+
+    let h = 0;
+    if (max === rn) {
+      h = ((gn - bn) / delta) % 6;
+    } else if (max === gn) {
+      h = (bn - rn) / delta + 2;
+    } else {
+      h = (rn - gn) / delta + 4;
+    }
+    h = Math.round(h * 60);
+    if (h < 0) {
+      h += 360;
+    }
+
+    const l = (max + min) / 2;
+    const s = delta / (1 - Math.abs(2 * l - 1));
+    // Keep saturation deliberately muted & classy (never neon!)
+    const clampedS = Math.min(0.45, Math.max(0.2, s * 0.6));
+    const clampedL = Math.min(0.68, Math.max(0.56, l));
+
+    const c = (1 - Math.abs(2 * clampedL - 1)) * clampedS;
+    const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+    const m = clampedL - c / 2;
+
+    let r1 = 0;
+    let g1 = 0;
+    let b1 = 0;
+    if (h < 60) {
+      [r1, g1, b1] = [c, x, 0];
+    } else if (h < 120) {
+      [r1, g1, b1] = [x, c, 0];
+    } else if (h < 180) {
+      [r1, g1, b1] = [0, c, x];
+    } else if (h < 240) {
+      [r1, g1, b1] = [0, x, c];
+    } else if (h < 300) {
+      [r1, g1, b1] = [x, 0, c];
+    } else {
+      [r1, g1, b1] = [c, 0, x];
+    }
+
+    return `${Math.round((r1 + m) * 255)}, ${Math.round((g1 + m) * 255)}, ${Math.round((b1 + m) * 255)}`;
+  }
+
+  function sampleFaviconColor(iconUrl, fallbackUrl, onResolved) {
+    if (!iconUrl) {
+      onResolved(hashHostnameToRgb(fallbackUrl));
+      return;
+    }
+
+    if (colorCache.has(iconUrl)) {
+      onResolved(colorCache.get(iconUrl));
+      return;
+    }
+
+    const img = new Image();
+    img.decoding = "async";
+    img.onload = () => {
+      try {
+        if (!sampleCanvas) {
+          sampleCanvas = document.createElementNS(XHTML_NS, "canvas");
+          sampleCanvas.width = 8;
+          sampleCanvas.height = 8;
+          sampleCtx = sampleCanvas.getContext("2d", {
+            willReadFrequently: true,
+          });
+        }
+        sampleCtx.clearRect(0, 0, 8, 8);
+        sampleCtx.drawImage(img, 0, 0, 8, 8);
+        const data = sampleCtx.getImageData(0, 0, 8, 8).data;
+
+        let rSum = 0;
+        let gSum = 0;
+        let bSum = 0;
+        let weightSum = 0;
+
+        for (let i = 0; i < data.length; i += 4) {
+          const a = data[i + 3];
+          if (a < 128) {
+            continue;
+          }
+          const r = data[i];
+          const g = data[i + 1];
+          const b = data[i + 2];
+          const spread = Math.max(r, g, b) - Math.min(r, g, b);
+          if (spread < 24) {
+            continue;
+          }
+          const weight = (spread / 255) * (a / 255);
+          rSum += r * weight;
+          gSum += g * weight;
+          bSum += b * weight;
+          weightSum += weight;
+        }
+
+        let resolved = null;
+        if (weightSum > 0.1) {
+          resolved = normalizeAmbientRgb(
+            rSum / weightSum,
+            gSum / weightSum,
+            bSum / weightSum
+          );
+        }
+        const finalRgb = resolved || hashHostnameToRgb(fallbackUrl);
+        if (colorCache.size >= MAX_CACHE_SIZE) {
+          colorCache.delete(colorCache.keys().next().value);
+        }
+        colorCache.set(iconUrl, finalRgb);
+        onResolved(finalRgb);
+      } catch {
+        onResolved(hashHostnameToRgb(fallbackUrl));
+      }
+    };
+    img.onerror = () => {
+      onResolved(hashHostnameToRgb(fallbackUrl));
+    };
+    img.src = iconUrl;
+  }
+
+  function applyAmbientRgb(rgb) {
+    document.documentElement.style.setProperty("--loom-ambient-rgb", rgb);
+  }
+
+  function updateAmbientForActiveTab() {
+    if (!getPref("loom.ui.ambientTint.enabled", "bool", true)) {
+      applyAmbientRgb(getMoodAccentRgb());
+      return;
+    }
+
+    const gBrowser = window.gBrowser;
+    const tab = gBrowser?.selectedTab;
+    if (!tab) {
+      applyAmbientRgb(getMoodAccentRgb());
+      return;
+    }
+
+    const urlStr = tab.linkedBrowser?.currentURI?.spec || "";
+    const iconUrl = tab.image || "";
+    const targetTab = tab;
+
+    sampleFaviconColor(iconUrl, urlStr, rgb => {
+      if (
+        window.gBrowser?.selectedTab === targetTab &&
+        getPref("loom.ui.ambientTint.enabled", "bool", true)
+      ) {
+        applyAmbientRgb(rgb);
+      }
+    });
+  }
+
+  /* ------------------------------------------------------------------------
+   * 3. Quiet Floating Toast
+   * ------------------------------------------------------------------------ */
+
+  function showToast(message) {
+    if (!toastEl) {
+      toastEl = el("div", { id: "loom-toast", role: "status" });
+      document.body.appendChild(toastEl);
+    }
+    toastEl.textContent = message;
+    toastEl.classList.add("is-visible");
+    if (toastTimer) {
+      window.clearTimeout(toastTimer);
+    }
+    toastTimer = window.setTimeout(() => {
+      toastEl?.classList.remove("is-visible");
+    }, 2200);
+  }
+
+  /* ------------------------------------------------------------------------
+   * 4. Loom Spaces (Çalışma Alanları — Ctrl+Alt+1..4)
+   * ------------------------------------------------------------------------ */
+
+  function getTabSpace(tab) {
+    return tab.getAttribute("loom-space") || "general";
+  }
+
+  function revealAllSpaceTabs() {
+    const gBrowser = window.gBrowser;
+    if (!gBrowser) {
+      return;
+    }
+    for (const tab of gBrowser.tabs) {
+      if (tab.hidden) {
+        try {
+          gBrowser.showTab(tab);
+        } catch {
+          tab.hidden = false;
+        }
+      }
+    }
+  }
+
+  function syncSpaceTabsVisibility() {
+    const gBrowser = window.gBrowser;
+    if (!gBrowser || !getPref("loom.features.spaces.enabled", "bool", true)) {
+      return;
+    }
+
+    for (const tab of gBrowser.tabs) {
+      if (!tab.hasAttribute("loom-space")) {
+        tab.setAttribute("loom-space", activeSpaceId);
+      }
+    }
+
+    // Ensure a tab belonging to the active space is selected before hiding others
+    const selected = gBrowser.selectedTab;
+    if (
+      selected &&
+      !selected.pinned &&
+      getTabSpace(selected) !== activeSpaceId
+    ) {
+      const targetTab = [...gBrowser.tabs].find(
+        t => !t.closing && (t.pinned || getTabSpace(t) === activeSpaceId)
+      );
+      if (targetTab) {
+        if (targetTab.hidden) {
+          try {
+            gBrowser.showTab(targetTab);
+          } catch {
+            targetTab.hidden = false;
+          }
+        }
+        gBrowser.selectedTab = targetTab;
+      } else {
+        const created = gBrowser.addTrustedTab("about:newtab");
+        created.setAttribute("loom-space", activeSpaceId);
+        gBrowser.selectedTab = created;
+      }
+    }
+
+    for (const tab of gBrowser.tabs) {
+      if (tab.closing) {
+        continue;
+      }
+      const visible =
+        tab.pinned || tab.selected || getTabSpace(tab) === activeSpaceId;
+      try {
+        if (visible && tab.hidden) {
+          gBrowser.showTab(tab);
+        } else if (!visible && !tab.hidden) {
+          gBrowser.hideTab(tab);
+        }
+      } catch {
+        tab.hidden = !visible;
+      }
+    }
+
+    if (spacesBarEl) {
+      for (const btn of spacesBarEl.querySelectorAll(".loom-space-btn")) {
+        const isCurrent = btn.getAttribute("data-space") === activeSpaceId;
+        btn.classList.toggle("is-active", isCurrent);
+        btn.setAttribute("aria-pressed", String(isCurrent));
+      }
+    }
+  }
+
+  function switchSpace(spaceId, notify = true) {
+    const space = SPACES.find(s => s.id === spaceId);
+    if (!space) {
+      return;
+    }
+    activeSpaceId = space.id;
+    try {
+      Services.prefs.setStringPref("loom.spaces.active", space.id);
+    } catch {}
+    syncSpaceTabsVisibility();
+    scheduleTabStatsUpdate();
+    if (notify) {
+      showToast(`Çalışma Alanı · ${space.name}`);
+    }
+  }
+
+  function mountSpacesBar() {
+    const sidebarContainer = document.getElementById("sidebar-container");
+    if (!sidebarContainer || document.getElementById("loom-spaces-bar")) {
+      return;
+    }
+
+    activeSpaceId = getPref("loom.spaces.active", "string", "general");
+    if (!SPACES.some(s => s.id === activeSpaceId)) {
+      activeSpaceId = "general";
+    }
+
+    const bar = el("div", {
+      id: "loom-spaces-bar",
+      role: "toolbar",
+      "aria-label": "Çalışma Alanları",
+    });
+
+    SPACES.forEach((space, idx) => {
+      const btn = el(
+        "button",
+        {
+          type: "button",
+          className: `loom-space-btn${space.id === activeSpaceId ? " is-active" : ""}`,
+          "data-space": space.id,
+          title: `${space.name} (Ctrl+Alt+${idx + 1})`,
+          "aria-label": space.name,
+        },
+        svgIcon(space.icon, 13),
+        el("span", { className: "loom-space-name" }, space.name)
+      );
+      btn.addEventListener("click", () => switchSpace(space.id, true));
+      bar.appendChild(btn);
+    });
+
+    sidebarContainer.appendChild(bar);
+    spacesBarEl = bar;
+  }
+
+  /* ------------------------------------------------------------------------
+   * 5. Loom Split Studio (Native Split View — Ctrl+Shift+S)
+   * ------------------------------------------------------------------------ */
+
+  function toggleSplitView() {
+    const gBrowser = window.gBrowser;
+    if (!gBrowser) {
+      return;
+    }
+    const current = gBrowser.selectedTab;
+    if (!current) {
+      return;
+    }
+
+    if (current.splitview) {
+      try {
+        current.splitview.unsplitTabs();
+        showToast("Bölünmüş görünüm kapatıldı");
+      } catch (e) {
+        console.error(e);
+      }
+      return;
+    }
+
+    const visibleTabs = [...gBrowser.tabs].filter(
+      t => !t.closing && !t.hidden && !t.pinned && !t.splitview
+    );
+    const idx = visibleTabs.indexOf(current);
+    let partner =
+      idx >= 0 ? visibleTabs[idx + 1] || visibleTabs[idx - 1] : null;
+
+    if (!partner) {
+      partner = gBrowser.addTrustedTab("about:newtab");
+      partner.setAttribute("loom-space", activeSpaceId);
+    }
+
+    try {
+      gBrowser.addTabSplitView([current, partner], { insertBefore: current });
+      showToast("Bölünmüş görünüm açıldı");
+    } catch (e) {
+      console.error(e);
+      showToast("Bu sekme bölünmüş görünüm için uygun değil");
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+   * 6. Clean Copy Link (Ctrl+Shift+C)
+   * ------------------------------------------------------------------------ */
+
+  function stripTrackingFromUrl(rawUrl) {
+    try {
+      const url = new URL(rawUrl);
+      let removed = 0;
+      const toDelete = [];
+      for (const key of url.searchParams.keys()) {
+        const lower = key.toLowerCase();
+        if (lower.startsWith("utm_") || TRACKING_PARAMS.has(lower)) {
+          toDelete.push(key);
+        }
+      }
+      for (const k of toDelete) {
+        url.searchParams.delete(k);
+        removed++;
+      }
+      return { cleanUrl: url.toString(), removed };
+    } catch {
+      return { cleanUrl: rawUrl, removed: 0 };
+    }
+  }
+
+  function cleanCopyUrl(rawUrl) {
+    const target =
+      rawUrl || window.gBrowser?.selectedBrowser?.currentURI?.spec || "";
+    if (!target) {
+      return;
+    }
+    const { cleanUrl, removed } = stripTrackingFromUrl(target);
+    try {
+      Cc["@mozilla.org/widget/clipboardhelper;1"]
+        .getService(Ci.nsIClipboardHelper)
+        .copyString(cleanUrl);
+      showToast(
+        removed > 0
+          ? `Temiz bağlantı kopyalandı (${removed} izleyici parametresi silindi)`
+          : "Bağlantı kopyalandı"
+      );
+    } catch (e) {
+      console.error(e);
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+   * 7. Loom Glance (Alt+Click Floating Link Preview Modal)
+   * ------------------------------------------------------------------------ */
+
+  function closeGlance() {
+    if (!glanceOverlayEl || glanceOverlayEl.hidden) {
+      return;
+    }
+    glanceOverlayEl.classList.remove("is-open");
+    glanceOverlayEl.hidden = true;
+    if (glanceBrowserEl) {
+      try {
+        glanceBrowserEl.remove();
+      } catch {}
+      glanceBrowserEl = null;
+    }
+    glanceCurrentUrl = "";
+  }
+
+  function openGlance(url) {
+    if (!url || !getPref("loom.features.glance.enabled", "bool", true)) {
+      return;
+    }
+
+    if (!glanceOverlayEl) {
+      const urlLabel = el("span", { className: "loom-glance-url" }, "");
+
+      const copyBtn = el(
+        "button",
+        {
+          type: "button",
+          className: "loom-glance-btn",
+          title: "Temiz bağlantıyı kopyala",
+        },
+        svgIcon("link", 13),
+        el("span", {}, "Kopyala")
+      );
+      copyBtn.addEventListener("click", () => cleanCopyUrl(glanceCurrentUrl));
+
+      const expandBtn = el(
+        "button",
+        {
+          type: "button",
+          className: "loom-glance-btn loom-glance-btn-primary",
+          title: "Tam sekmede aç",
+        },
+        svgIcon("arrowUpRight", 13),
+        el("span", {}, "Sekmede Aç")
+      );
+      expandBtn.addEventListener("click", () => {
+        const target = glanceCurrentUrl;
+        closeGlance();
+        if (target && typeof window.openTrustedLinkIn === "function") {
+          window.openTrustedLinkIn(target, "tab");
+        }
+      });
+
+      const closeBtn = el(
+        "button",
+        {
+          type: "button",
+          className: "loom-glance-icon-btn",
+          title: "Kapat (Esc)",
+        },
+        svgIcon("close", 14)
+      );
+      closeBtn.addEventListener("click", closeGlance);
+
+      const header = el(
+        "div",
+        { className: "loom-glance-header" },
+        el(
+          "div",
+          { className: "loom-glance-meta" },
+          svgIcon("eye", 13),
+          urlLabel
+        ),
+        el(
+          "div",
+          { className: "loom-glance-actions" },
+          copyBtn,
+          expandBtn,
+          closeBtn
+        )
+      );
+
+      const frameWrap = el("div", { className: "loom-glance-frame-wrap" });
+
+      const modal = el(
+        "div",
+        {
+          id: "loom-glance-modal",
+          role: "dialog",
+          "aria-label": "Loom Glance Önizleme",
+        },
+        header,
+        frameWrap
+      );
+
+      const overlay = el(
+        "div",
+        { id: "loom-glance-overlay", hidden: "" },
+        modal
+      );
+      overlay.addEventListener("mousedown", e => {
+        if (e.target === overlay) {
+          closeGlance();
+        }
+      });
+
+      document.body.appendChild(overlay);
+      glanceOverlayEl = overlay;
+      glanceUrlEl = urlLabel;
+      glanceFrameWrapEl = frameWrap;
+    }
+
+    if (glanceBrowserEl) {
+      try {
+        glanceBrowserEl.remove();
+      } catch {}
+      glanceBrowserEl = null;
+    }
+
+    glanceCurrentUrl = url;
+    try {
+      const parsed = new URL(url);
+      glanceUrlEl.textContent = `${parsed.hostname}${parsed.pathname}`;
+    } catch {
+      glanceUrlEl.textContent = url;
+    }
+
+    const browser = document.createXULElement("browser");
+    browser.setAttribute("type", "content");
+    browser.setAttribute("remote", "true");
+    browser.setAttribute("maychangeremoteness", "true");
+    browser.setAttribute("disableglobalhistory", "true");
+    browser.setAttribute("flex", "1");
+    browser.className = "loom-glance-browser";
+
+    glanceFrameWrapEl.appendChild(browser);
+    glanceBrowserEl = browser;
+
+    glanceOverlayEl.hidden = false;
+    window.requestAnimationFrame(() => {
+      glanceOverlayEl.classList.add("is-open");
+      try {
+        browser.loadURI(Services.io.newURI(url), {
+          triggeringPrincipal:
+            Services.scriptSecurityManager.getSystemPrincipal(),
+        });
+      } catch (e) {
+        console.error(e);
+      }
+    });
+  }
+
+  /* ------------------------------------------------------------------------
+   * 8. Edap Digital Dev Kit (Ctrl+Shift+D), Site Boosts & Minimal Perf Pill
+   * ------------------------------------------------------------------------ */
+
+  function readBoostRules() {
+    try {
+      const parsed = JSON.parse(getPref("loom.boosts.rules", "string", "{}"));
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function writeBoostRules(rules) {
+    Services.prefs.setStringPref("loom.boosts.rules", JSON.stringify(rules));
+    syncBoostStylesheet();
+  }
+
+  function syncBoostStylesheet() {
+    try {
+      const sss = Cc["@mozilla.org/content/style-sheet-service;1"].getService(
+        Ci.nsIStyleSheetService
+      );
+      if (registeredBoostUri) {
+        try {
+          if (sss.sheetRegistered(registeredBoostUri, sss.USER_SHEET)) {
+            sss.unregisterSheet(registeredBoostUri, sss.USER_SHEET);
+          }
+        } catch {}
+        registeredBoostUri = null;
+      }
+
+      const rules = readBoostRules();
+      const blocks = [];
+      for (const [host, css] of Object.entries(rules)) {
+        if (!host || !css || !css.trim()) {
+          continue;
+        }
+        const safeHost = host.replace(/[^a-zA-Z0-9.-]/g, "");
+        if (!safeHost) {
+          continue;
+        }
+        blocks.push(`@-moz-document domain("${safeHost}") {\n${css}\n}`);
+      }
+      if (!blocks.length) {
+        return;
+      }
+
+      const cssData = `data:text/css;charset=utf-8,${encodeURIComponent(blocks.join("\n"))}`;
+      const uri = Services.io.newURI(cssData);
+      sss.loadAndRegisterSheet(uri, sss.USER_SHEET);
+      registeredBoostUri = uri;
+    } catch (e) {
+      console.error("Loom Boosts sync failed:", e);
+    }
+  }
+
+  function toggleResponsiveMode() {
+    try {
+      const { require } = ChromeUtils.importESModule(
+        "resource://devtools/shared/loader/Loader.sys.mjs"
+      );
+      const ResponsiveUIManager = require("devtools/client/responsive/manager");
+      ResponsiveUIManager.toggle(window, window.gBrowser.selectedTab);
+    } catch (e) {
+      console.error(e);
+      showToast("Responsive görünüm başlatılamadı");
+    }
+  }
+
+  function clearActiveDomainData() {
+    const host = getActiveHostname();
+    if (!host) {
+      showToast("Yalnızca web sayfaları için geçerlidir");
+      return;
+    }
+    try {
+      const flags =
+        Ci.nsIClearDataService.CLEAR_COOKIES |
+        Ci.nsIClearDataService.CLEAR_DOM_STORAGES |
+        Ci.nsIClearDataService.CLEAR_NETWORK_CACHE;
+      Services.clearData.deleteDataFromHost(host, true, flags, () => {
+        showToast(`${host} çerez ve önbelleği temizlendi`);
+        try {
+          window.gBrowser?.selectedBrowser?.reloadWithFlags(
+            Ci.nsIWebNavigation.LOAD_FLAGS_BYPASS_CACHE
+          );
+        } catch {}
+      });
+    } catch (e) {
+      console.error(e);
+    }
+  }
+
+  function setPerfHudActive(enabled) {
+    if (!enabled) {
+      if (perfHudRaf) {
+        window.cancelAnimationFrame(perfHudRaf);
+        perfHudRaf = 0;
+      }
+      if (perfHudEl) {
+        perfHudEl.hidden = true;
+      }
+      if (devkitPerfBtn) {
+        devkitPerfBtn.classList.remove("is-active");
+      }
+      return;
+    }
+
+    if (!perfHudEl) {
+      perfHudEl = el("div", { id: "loom-perf-hud" }, "60 FPS");
+      document.body.appendChild(perfHudEl);
+    }
+    perfHudEl.hidden = false;
+    if (devkitPerfBtn) {
+      devkitPerfBtn.classList.add("is-active");
+    }
+
+    if (!perfHudRaf) {
+      perfFrames = 0;
+      perfLastSample = performance.now();
+      const tick = now => {
+        perfFrames++;
+        const delta = now - perfLastSample;
+        if (delta >= 650) {
+          const fps = Math.round((perfFrames * 1000) / delta);
+          const frameMs = (delta / perfFrames).toFixed(1);
+          const tabCount = window.gBrowser?.tabs?.length || 0;
+          perfHudEl.textContent = `${fps} FPS · ${frameMs} ms · ${tabCount} sekme`;
+          perfFrames = 0;
+          perfLastSample = now;
+        }
+        perfHudRaf = window.requestAnimationFrame(tick);
+      };
+      perfHudRaf = window.requestAnimationFrame(tick);
+    }
+  }
+
+  function refreshDevKitContext() {
+    if (!devkitDrawerEl || devkitDrawerEl.hidden) {
+      return;
+    }
+    const host = getActiveHostname();
+    devkitHostEl.textContent = host || "Yerel sayfa";
+    const rules = readBoostRules();
+    devkitCssAreaEl.value = host ? rules[host] || "" : "";
+    devkitCssAreaEl.disabled = !host;
+    if (devkitPerfBtn) {
+      devkitPerfBtn.classList.toggle(
+        "is-active",
+        getPref("loom.devkit.perfHud", "bool", false)
+      );
+    }
+  }
+
+  function toggleDevKit() {
+    if (!getPref("loom.features.devkit.enabled", "bool", true)) {
+      return;
+    }
+
+    if (!devkitDrawerEl) {
+      const hostTag = el("span", { className: "loom-dk-host" }, "");
+      const closeBtn = el(
+        "button",
+        { type: "button", className: "loom-glance-icon-btn", title: "Kapat" },
+        svgIcon("close", 13)
+      );
+      closeBtn.addEventListener("click", () => {
+        devkitDrawerEl.hidden = true;
+      });
+
+      const rdmBtn = el(
+        "button",
+        { type: "button", className: "loom-dk-action" },
+        svgIcon("split", 13),
+        el("span", {}, "Responsive")
+      );
+      rdmBtn.addEventListener("click", toggleResponsiveMode);
+
+      const reloadBtn = el(
+        "button",
+        { type: "button", className: "loom-dk-action" },
+        svgIcon("refresh", 13),
+        el("span", {}, "Sert Yenile")
+      );
+      reloadBtn.addEventListener("click", () => {
+        try {
+          window.gBrowser?.selectedBrowser?.reloadWithFlags(
+            Ci.nsIWebNavigation.LOAD_FLAGS_BYPASS_CACHE
+          );
+          showToast("Önbelleksiz yenileniyor");
+        } catch {}
+      });
+
+      const clearBtn = el(
+        "button",
+        { type: "button", className: "loom-dk-action" },
+        svgIcon("trash", 13),
+        el("span", {}, "Site Verisi Sil")
+      );
+      clearBtn.addEventListener("click", clearActiveDomainData);
+
+      const perfBtn = el(
+        "button",
+        { type: "button", className: "loom-dk-action" },
+        svgIcon("terminal", 13),
+        el("span", {}, "FPS Göstergesi")
+      );
+      perfBtn.addEventListener("click", () => {
+        const cur = getPref("loom.devkit.perfHud", "bool", false);
+        Services.prefs.setBoolPref("loom.devkit.perfHud", !cur);
+      });
+
+      const cssArea = el("textarea", {
+        className: "loom-dk-textarea",
+        spellcheck: "false",
+        placeholder:
+          "/* Aktif site için özel CSS (Loom Boosts) */\nbody { max-width: 960px; margin: auto; }",
+      });
+
+      const darkPresetBtn = el(
+        "button",
+        { type: "button", className: "loom-dk-mini-btn" },
+        "Koyu Mod Zorla"
+      );
+      darkPresetBtn.addEventListener("click", () => {
+        cssArea.value =
+          "html { filter: invert(0.92) hue-rotate(180deg) !important; background: #111 !important; }\nimg, video, picture, canvas { filter: invert(1) hue-rotate(180deg) !important; }";
+      });
+
+      const clearBoostBtn = el(
+        "button",
+        { type: "button", className: "loom-dk-mini-btn" },
+        "Temizle"
+      );
+      clearBoostBtn.addEventListener("click", () => {
+        const host = getActiveHostname();
+        if (!host) {
+          return;
+        }
+        const rules = readBoostRules();
+        delete rules[host];
+        cssArea.value = "";
+        writeBoostRules(rules);
+        showToast(`${host} için Boost kaldırıldı`);
+      });
+
+      const applyBoostBtn = el(
+        "button",
+        {
+          type: "button",
+          className: "loom-dk-mini-btn loom-dk-mini-primary",
+        },
+        "Uygula"
+      );
+      applyBoostBtn.addEventListener("click", () => {
+        const host = getActiveHostname();
+        if (!host) {
+          return;
+        }
+        const rules = readBoostRules();
+        if (cssArea.value.trim()) {
+          rules[host] = cssArea.value;
+          writeBoostRules(rules);
+          showToast(`${host} için CSS Boost uygulandı`);
+        } else {
+          delete rules[host];
+          writeBoostRules(rules);
+          showToast(`${host} için Boost temizlendi`);
+        }
+      });
+
+      const drawer = el(
+        "aside",
+        {
+          id: "loom-devkit-drawer",
+          hidden: "",
+          role: "dialog",
+          "aria-label": "Loom Dev Kit",
+        },
+        el(
+          "div",
+          { className: "loom-dk-head" },
+          el(
+            "div",
+            { className: "loom-dk-title-row" },
+            svgIcon("terminal", 13),
+            el("span", { className: "loom-dk-title" }, "Dev Kit"),
+            hostTag
+          ),
+          closeBtn
+        ),
+        el(
+          "div",
+          { className: "loom-dk-actions" },
+          rdmBtn,
+          reloadBtn,
+          clearBtn,
+          perfBtn
+        ),
+        el(
+          "div",
+          { className: "loom-dk-boost-section" },
+          el(
+            "div",
+            { className: "loom-dk-boost-head" },
+            el("span", {}, "Loom Boosts (Site CSS)"),
+            darkPresetBtn
+          ),
+          cssArea,
+          el(
+            "div",
+            { className: "loom-dk-boost-foot" },
+            el("span", { className: "loom-dk-sig" }, "by Edap Digital"),
+            el(
+              "div",
+              { className: "loom-dk-boost-btns" },
+              clearBoostBtn,
+              applyBoostBtn
+            )
+          )
+        )
+      );
+
+      document.body.appendChild(drawer);
+      devkitDrawerEl = drawer;
+      devkitHostEl = hostTag;
+      devkitCssAreaEl = cssArea;
+      devkitPerfBtn = perfBtn;
+    }
+
+    devkitDrawerEl.hidden = !devkitDrawerEl.hidden;
+    if (!devkitDrawerEl.hidden) {
+      refreshDevKitContext();
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+   * 9. Tactile RAM Pulse Pill + Sleep Action
+   * ------------------------------------------------------------------------ */
+
+  function updateTabStatsNow() {
+    pendingStatsFrame = 0;
+    const gBrowser = window.gBrowser;
+    if (!gBrowser || !ramPillEl || !ramLabelEl || !ramCompactEl) {
+      return;
+    }
+
+    let activeCount = 0;
+    let sleepingCount = 0;
+
+    for (const tab of gBrowser.tabs) {
+      if (tab.closing) {
+        continue;
+      }
+      const isSleeping =
+        !tab.linkedPanel ||
+        tab.hasAttribute("discarded") ||
+        tab.hasAttribute("pending");
+      if (isSleeping) {
+        sleepingCount++;
+      } else {
+        activeCount++;
+      }
+    }
+
+    ramCompactEl.textContent = String(activeCount);
+    ramLabelEl.textContent =
+      sleepingCount > 0
+        ? `${activeCount} aktif · ${sleepingCount} uykuda`
+        : `${activeCount} aktif sekme`;
+    ramPillEl.setAttribute(
+      "title",
+      sleepingCount > 0
+        ? `Bellek: ${activeCount} aktif, ${sleepingCount} uykuda. Arka plan sekmelerini uyutmak için tıklayın.`
+        : `Bellek: ${activeCount} aktif sekme. Arka plan sekmelerini uyutmak için tıklayın.`
+    );
+    ramPillEl.toggleAttribute("has-sleeping", sleepingCount > 0);
+  }
+
+  function scheduleTabStatsUpdate() {
+    if (!pendingStatsFrame) {
+      pendingStatsFrame = window.requestAnimationFrame(updateTabStatsNow);
+    }
+  }
+
+  async function sleepBackgroundTabsNow() {
+    const gBrowser = window.gBrowser;
+    if (!gBrowser) {
+      return 0;
+    }
+
+    let discardedCount = 0;
+    for (const tab of [...gBrowser.tabs]) {
+      if (
+        !tab ||
+        tab.selected ||
+        tab.pinned ||
+        tab.closing ||
+        !tab.linkedPanel ||
+        tab.hasAttribute("pending") ||
+        tab.hasAttribute("discarded") ||
+        tab.soundPlaying ||
+        tab.hasAttribute("soundplaying") ||
+        tab.hasAttribute("pictureinpicture") ||
+        tab.hasAttribute("sharing") ||
+        tab.hasAttribute("busy") ||
+        tab.undiscardable
+      ) {
+        continue;
+      }
+
+      await gBrowser.prepareDiscardBrowser(tab);
+      if (
+        tab.isConnected &&
+        !tab.selected &&
+        !tab.pinned &&
+        !tab.closing &&
+        tab.linkedPanel &&
+        !tab.soundPlaying
+      ) {
+        if (
+          gBrowser.discardBrowser(tab, {
+            forceDiscard: false,
+            renderDiscarded: true,
+            skipOnClose: false,
+          })
+        ) {
+          discardedCount++;
+        }
+      }
+    }
+
+    if (ramPillEl && discardedCount > 0 && ramLabelEl) {
+      ramLabelEl.textContent = `${discardedCount} sekme uyutuldu`;
+      window.setTimeout(scheduleTabStatsUpdate, 1800);
+    } else {
+      scheduleTabStatsUpdate();
+    }
+
+    showToast(
+      discardedCount > 0
+        ? `${discardedCount} arka plan sekmesi uyutuldu`
+        : "Uyutulacak arka plan sekmesi yok"
+    );
+    return discardedCount;
+  }
+
+  function mountRamPill() {
+    const sidebarContainer = document.getElementById("sidebar-container");
+    if (!sidebarContainer || document.getElementById("loom-ram-pill")) {
+      return;
+    }
+
+    const pill = el(
+      "button",
+      { id: "loom-ram-pill", type: "button" },
+      el("span", { className: "loom-ram-dot" }),
+      el("span", { className: "loom-ram-compact" }, "1"),
+      el("span", { className: "loom-ram-label" }, "1 aktif sekme")
+    );
+    pill.addEventListener("click", () => {
+      sleepBackgroundTabsNow().catch(console.error);
+    });
+
+    sidebarContainer.appendChild(pill);
+    ramPillEl = pill;
+    ramCompactEl = pill.querySelector(".loom-ram-compact");
+    ramLabelEl = pill.querySelector(".loom-ram-label");
+  }
+
+  /* ------------------------------------------------------------------------
+   * 10. Sidebar Live Media Dock (Monochrome SVG, Zero Emojis)
+   * ------------------------------------------------------------------------ */
+
+  function mountMediaDock() {
+    const sidebarContainer = document.getElementById("sidebar-container");
+    if (!sidebarContainer || document.getElementById("loom-media-dock")) {
+      return;
+    }
+
+    const eq = el(
+      "span",
+      { className: "loom-media-eq", "aria-hidden": "true" },
+      el("span", { className: "loom-eq-bar" }),
+      el("span", { className: "loom-eq-bar" }),
+      el("span", { className: "loom-eq-bar" })
+    );
+
+    const icon = el("img", { className: "loom-media-favicon", alt: "" });
+    const title = el("span", { className: "loom-media-title" }, "");
+
+    const jumpBtn = el(
+      "button",
+      {
+        type: "button",
+        className: "loom-media-jump",
+        title: "Ses çalan sekmeye git",
+      },
+      eq,
+      icon,
+      title
+    );
+    jumpBtn.addEventListener("click", () => {
+      if (trackedMediaTab?.isConnected && window.gBrowser) {
+        if (trackedMediaTab.hidden) {
+          switchSpace(getTabSpace(trackedMediaTab), false);
+        }
+        window.gBrowser.selectedTab = trackedMediaTab;
+      }
+    });
+
+    const muteBtn = el(
+      "button",
+      {
+        type: "button",
+        className: "loom-media-mute",
+        title: "Sesi Kapat / Aç",
+      },
+      svgIcon("volumeOn", 13)
+    );
+    muteBtn.addEventListener("click", e => {
+      e.stopPropagation();
+      if (trackedMediaTab?.isConnected) {
+        trackedMediaTab.toggleMuteAudio();
+        window.requestAnimationFrame(updateMediaDock);
+      }
+    });
+
+    const dock = el(
+      "div",
+      { id: "loom-media-dock", hidden: "" },
+      jumpBtn,
+      muteBtn
+    );
+
+    const anchor = spacesBarEl || ramPillEl;
+    if (anchor && anchor.parentNode === sidebarContainer) {
+      sidebarContainer.insertBefore(dock, anchor);
+    } else {
+      sidebarContainer.appendChild(dock);
+    }
+
+    mediaDockEl = dock;
+    mediaTitleEl = title;
+    mediaIconEl = icon;
+    mediaMuteBtn = muteBtn;
+  }
+
+  function updateMediaDock() {
+    if (!mediaDockEl || !window.gBrowser) {
+      return;
+    }
+    if (!getPref("loom.features.mediaBar.enabled", "bool", true)) {
+      mediaDockEl.hidden = true;
+      trackedMediaTab = null;
+      return;
+    }
+
+    const tabs = [...window.gBrowser.tabs].filter(t => !t.closing);
+    const bgAudioTab = tabs.find(
+      t => !t.selected && (t.soundPlaying || t.hasAttribute("soundplaying"))
+    );
+    const anyAudioTab =
+      bgAudioTab ||
+      tabs.find(t => t.soundPlaying || t.hasAttribute("soundplaying"));
+
+    let target = anyAudioTab;
+    if (
+      !target &&
+      trackedMediaTab?.isConnected &&
+      !trackedMediaTab.closing &&
+      trackedMediaTab.muted
+    ) {
+      target = trackedMediaTab;
+    }
+
+    trackedMediaTab = target || null;
+
+    if (!trackedMediaTab) {
+      mediaDockEl.hidden = true;
+      return;
+    }
+
+    mediaDockEl.hidden = false;
+    const isMuted = Boolean(trackedMediaTab.muted);
+    mediaDockEl.classList.toggle("is-muted", isMuted);
+    mediaTitleEl.textContent = trackedMediaTab.label || "Medya Oynatılıyor";
+    if (trackedMediaTab.image) {
+      mediaIconEl.src = trackedMediaTab.image;
+      mediaIconEl.hidden = false;
+    } else {
+      mediaIconEl.hidden = true;
+    }
+    mediaMuteBtn.replaceChildren(svgIcon(isMuted ? "volumeOff" : "volumeOn", 13));
+    mediaMuteBtn.setAttribute("title", isMuted ? "Sesi Aç" : "Sesi Kapat");
+  }
+
+  /* ------------------------------------------------------------------------
+   * 11. Loom Weaver Focus Mode (Alt+Z)
+   * ------------------------------------------------------------------------ */
+
+  function setFocusMode(enabled, notify = true) {
+    const root = document.documentElement;
+    if (enabled) {
+      root.setAttribute("loom-focus-mode", "true");
+      if (notify) {
+        showToast("Odak Modu açık · Çıkmak için Alt+Z");
+      }
+    } else {
+      root.removeAttribute("loom-focus-mode");
+      root.removeAttribute("loom-focus-reveal-top");
+      root.removeAttribute("loom-focus-reveal-sidebar");
+      if (notify) {
+        showToast("Odak Modu kapatıldı");
+      }
+    }
+  }
+
+  function toggleFocusMode() {
+    if (!getPref("loom.features.focusMode.enabled", "bool", true)) {
+      return;
+    }
+    setFocusMode(!document.documentElement.hasAttribute("loom-focus-mode"), true);
+  }
+
+  function mountFocusEdges() {
+    if (document.getElementById("loom-focus-edge-top")) {
+      return;
+    }
+
+    const root = document.documentElement;
+    const topEdge = el("div", { id: "loom-focus-edge-top" });
+    const leftEdge = el("div", { id: "loom-focus-edge-left" });
+    const toolbox = document.getElementById("navigator-toolbox");
+    const sidebar = document.getElementById("sidebar-container");
+
+    const revealTop = () => {
+      if (!root.hasAttribute("loom-focus-mode")) {
+        return;
+      }
+      if (focusRevealTopTimer) {
+        window.clearTimeout(focusRevealTopTimer);
+        focusRevealTopTimer = null;
+      }
+      root.setAttribute("loom-focus-reveal-top", "true");
+    };
+
+    const scheduleHideTop = () => {
+      if (focusRevealTopTimer) {
+        window.clearTimeout(focusRevealTopTimer);
+      }
+      focusRevealTopTimer = window.setTimeout(() => {
+        if (toolbox && !toolbox.matches(":hover, :focus-within")) {
+          root.removeAttribute("loom-focus-reveal-top");
+        }
+      }, 280);
+    };
+
+    const revealSidebar = () => {
+      if (!root.hasAttribute("loom-focus-mode")) {
+        return;
+      }
+      if (focusRevealSidebarTimer) {
+        window.clearTimeout(focusRevealSidebarTimer);
+        focusRevealSidebarTimer = null;
+      }
+      root.setAttribute("loom-focus-reveal-sidebar", "true");
+    };
+
+    const scheduleHideSidebar = () => {
+      if (focusRevealSidebarTimer) {
+        window.clearTimeout(focusRevealSidebarTimer);
+      }
+      focusRevealSidebarTimer = window.setTimeout(() => {
+        if (sidebar && !sidebar.matches(":hover, :focus-within")) {
+          root.removeAttribute("loom-focus-reveal-sidebar");
+        }
+      }, 280);
+    };
+
+    topEdge.addEventListener("mouseenter", revealTop);
+    toolbox?.addEventListener("mouseenter", revealTop);
+    toolbox?.addEventListener("mouseleave", scheduleHideTop);
+    toolbox?.addEventListener("focusin", revealTop);
+    toolbox?.addEventListener("focusout", scheduleHideTop);
+
+    leftEdge.addEventListener("mouseenter", revealSidebar);
+    sidebar?.addEventListener("mouseenter", revealSidebar);
+    sidebar?.addEventListener("mouseleave", scheduleHideSidebar);
+
+    document.body.append(topEdge, leftEdge);
+  }
+
+  /* ------------------------------------------------------------------------
+   * 12. Loom Command Bar (Ctrl+K — Matte Studio Palette, Crisp SVG Icons)
+   * ------------------------------------------------------------------------ */
+
+  function isLikelyUrl(input) {
+    if (/\s/.test(input)) {
+      return false;
+    }
+    if (/^(https?|about|chrome|file|moz-extension):\/\//i.test(input)) {
+      return true;
+    }
+    if (/^about:[a-z0-9-]+/i.test(input)) {
+      return true;
+    }
+    return /^[a-z0-9-]+(\.[a-z0-9-]+)+([/?#].*)?$/i.test(input);
+  }
+
+  async function navigateFromCommandBar(query) {
+    const trimmed = query.trim();
+    if (!trimmed) {
+      return;
+    }
+    let targetUrl = trimmed;
+    if (!isLikelyUrl(trimmed)) {
+      try {
+        const engine = await Services.search.getDefault();
+        const submission = engine?.getSubmission(trimmed);
+        if (submission?.uri?.spec) {
+          targetUrl = submission.uri.spec;
+        } else {
+          targetUrl = `https://duckduckgo.com/?q=${encodeURIComponent(trimmed)}`;
+        }
+      } catch {
+        targetUrl = `https://duckduckgo.com/?q=${encodeURIComponent(trimmed)}`;
+      }
+    } else if (!/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) {
+      targetUrl = `https://${trimmed}`;
+    }
+
+    if (typeof window.openTrustedLinkIn === "function") {
+      window.openTrustedLinkIn(targetUrl, "tab");
+    } else if (window.gBrowser) {
+      window.gBrowser.selectedTab = window.gBrowser.addWebTab(targetUrl, {
+        triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
+      });
+    }
+  }
+
+  function getBuiltinCommands() {
+    const gBrowser = window.gBrowser;
+    const selectedTab = gBrowser?.selectedTab;
+    const isPinned = Boolean(selectedTab?.pinned);
+    const isFocus = document.documentElement.hasAttribute("loom-focus-mode");
+    const isSplit = Boolean(selectedTab?.splitview);
+
+    return [
+      {
+        kind: "action",
+        iconName: "split",
+        title: isSplit ? "Bölünmüş Görünümü Kapat" : "Yan Yana Böl (Split View)",
+        subtitle: "Aktif sekmeyi yanındaki sekmeyle tek tuvalde böl",
+        keywords: "split bol yan yana iki ekran",
+        badge: "Ctrl+Shift+S",
+        run: () => toggleSplitView(),
+      },
+      {
+        kind: "action",
+        iconName: "link",
+        title: "Temiz Bağlantıyı Kopyala",
+        subtitle: "İzleyici parametrelerini silerek aktif URL'yi kopyala",
+        keywords: "link url kopyala clean copy utm gizlilik",
+        badge: "Ctrl+Shift+C",
+        run: () => cleanCopyUrl(),
+      },
+      {
+        kind: "action",
+        iconName: "terminal",
+        title: "Edap Digital Dev Kit Panelini Aç",
+        subtitle: "Responsive görünüm, domain önbellek temizliği ve CSS Boosts",
+        keywords: "dev gelistirici css boost responsive fps",
+        badge: "Ctrl+Shift+D",
+        run: () => toggleDevKit(),
+      },
+      {
+        kind: "action",
+        iconName: "sleep",
+        title: "Arka Plan Sekmelerini Uyut",
+        subtitle: "Sabitlenmemiş ve ses çalmayan sekmeleri bellekten boşalt",
+        keywords: "ram uyut sleep discard bellek",
+        badge: "RAM",
+        run: () => sleepBackgroundTabsNow().catch(console.error),
+      },
+      {
+        kind: "action",
+        iconName: "focus",
+        title: isFocus ? "Odak Modunu Kapat" : "Odak Modunu Aç",
+        subtitle: "Tüm çerçeveyi gizleyip sade okuma/çalışma akışına geç",
+        keywords: "odak focus weaver zen gizle",
+        badge: "Alt+Z",
+        run: () => toggleFocusMode(),
+      },
+      {
+        kind: "action",
+        iconName: "sliders",
+        title: "Loom Studio Ayarları",
+        subtitle: "Yüzey tonları, çalışma alanları, bellek ve kalkan ayarları",
+        keywords: "ayarlar settings studio preferences",
+        badge: "Studio",
+        run: () => window.openPreferences?.("loom"),
+      },
+      {
+        kind: "action",
+        iconName: "user",
+        title: "Mozilla Hesabı ve Eşitleme",
+        subtitle: "Yer imleri, şifreler ve sekmeleri eşitle",
+        keywords: "mozilla hesap account sync",
+        badge: "Sync",
+        run: () => window.openPreferences?.("sync"),
+      },
+      {
+        kind: "action",
+        iconName: "pin",
+        title: isPinned ? "Sekme Sabitlemesini Kaldır" : "Aktif Sekmeyi Sabitle",
+        subtitle: "Sabitlenmiş sekmeler tüm alanlarda görünür ve uyutulmaz",
+        keywords: "sabitle pin unpin",
+        badge: "Sekme",
+        run: () => {
+          if (selectedTab && gBrowser) {
+            if (selectedTab.pinned) {
+              gBrowser.unpinTab(selectedTab);
+            } else {
+              gBrowser.pinTab(selectedTab);
+            }
+          }
+        },
+      },
+      ...SPACES.map((space, i) => ({
+        kind: "action",
+        iconName: space.icon,
+        title: `Çalışma Alanı: ${space.name}`,
+        subtitle: `${space.name} alanındaki sekmelere geç`,
+        keywords: `space alan calisma ${space.name} ${space.id}`,
+        badge: `Ctrl+Alt+${i + 1}`,
+        run: () => switchSpace(space.id, true),
+      })),
+      {
+        kind: "action",
+        iconName: "plus",
+        title: "Yeni Sekme",
+        subtitle: "Aktif çalışma alanında yeni sekme aç",
+        keywords: "yeni sekme new tab",
+        badge: "Ctrl+T",
+        run: () => {
+          if (window.BrowserCommands?.openTab) {
+            window.BrowserCommands.openTab();
+          } else {
+            gBrowser?.addTrustedTab("about:newtab");
+          }
+        },
+      },
+      {
+        kind: "action",
+        iconName: "shield",
+        title: "Yeni Gizli Pencere",
+        subtitle: "İz bırakmadan gezinme oturumu başlat",
+        keywords: "gizli private pencere",
+        badge: "Gizli",
+        run: () => window.OpenBrowserWindow?.({ private: true }),
+      },
+      {
+        kind: "action",
+        iconName: "swatch",
+        title: "Yüzey Tonu: Obsidian",
+        subtitle: "Derin mat grafit yüzey",
+        keywords: "tema mood obsidian grafit",
+        badge: "Ton",
+        run: () => {
+          Services.prefs.setStringPref("loom.ui.mood", "obsidian");
+          showToast("Yüzey · Obsidian");
+        },
+      },
+      {
+        kind: "action",
+        iconName: "swatch",
+        title: "Yüzey Tonu: Slate",
+        subtitle: "Soğuk taş ve arduvaz yüzey",
+        keywords: "tema mood slate mavi",
+        badge: "Ton",
+        run: () => {
+          Services.prefs.setStringPref("loom.ui.mood", "slate");
+          showToast("Yüzey · Slate");
+        },
+      },
+      {
+        kind: "action",
+        iconName: "swatch",
+        title: "Yüzey Tonu: Warm Noir",
+        subtitle: "Sıcak kömür ve kum tonu",
+        keywords: "tema mood noir sicak",
+        badge: "Ton",
+        run: () => {
+          Services.prefs.setStringPref("loom.ui.mood", "noir");
+          showToast("Yüzey · Warm Noir");
+        },
+      },
+      {
+        kind: "action",
+        iconName: "swatch",
+        title: "Yüzey Tonu: Pine",
+        subtitle: "Koyu çam dinginliği",
+        keywords: "tema mood pine yesil",
+        badge: "Ton",
+        run: () => {
+          Services.prefs.setStringPref("loom.ui.mood", "pine");
+          showToast("Yüzey · Pine");
+        },
+      },
+      {
+        kind: "action",
+        iconName: "swatch",
+        title: "Yüzey Tonu: Graphite",
+        subtitle: "Saf monokrom siyah",
+        keywords: "tema mood graphite minimal siyah",
+        badge: "Ton",
+        run: () => {
+          Services.prefs.setStringPref("loom.ui.mood", "graphite");
+          showToast("Yüzey · Graphite");
+        },
+      },
+    ];
+  }
+
+  function buildCommandResults(rawQuery) {
+    const q = rawQuery.trim().toLowerCase();
+    const gBrowser = window.gBrowser;
+    const results = [];
+
+    if (gBrowser && !q.startsWith(">")) {
+      for (const tab of gBrowser.tabs) {
+        if (tab.closing) {
+          continue;
+        }
+        const label = tab.label || "Sekme";
+        const spec = tab.linkedBrowser?.currentURI?.spec || "";
+        const haystack = `${label} ${spec}`.toLowerCase();
+        if (!q || haystack.includes(q)) {
+          const isSleeping =
+            !tab.linkedPanel ||
+            tab.hasAttribute("discarded") ||
+            tab.hasAttribute("pending");
+          const isAudio = tab.soundPlaying || tab.hasAttribute("soundplaying");
+          let badge = "Sekme";
+          if (tab.selected) {
+            badge = "Aktif";
+          } else if (isAudio) {
+            badge = "Ses";
+          } else if (isSleeping) {
+            badge = "Uykuda";
+          } else if (tab.pinned) {
+            badge = "Sabit";
+          }
+
+          let host = spec;
+          try {
+            const u = new URL(spec);
+            host = u.protocol === "about:" ? spec : u.hostname || spec;
+          } catch {}
+
+          results.push({
+            kind: "tab",
+            iconSrc: tab.image || "",
+            title: label,
+            subtitle: host,
+            badge,
+            sleeping: isSleeping,
+            run: () => {
+              if (tab.hidden) {
+                switchSpace(getTabSpace(tab), false);
+              }
+              gBrowser.selectedTab = tab;
+            },
+          });
+        }
+      }
+    }
+
+    const cmdQuery = q.startsWith(">") ? q.slice(1).trim() : q;
+    const commands = getBuiltinCommands().filter(cmd => {
+      if (!cmdQuery) {
+        return true;
+      }
+      return `${cmd.title} ${cmd.subtitle} ${cmd.keywords}`
+        .toLowerCase()
+        .includes(cmdQuery);
+    });
+    results.push(...commands);
+
+    if (rawQuery.trim() && !q.startsWith(">")) {
+      const trimmed = rawQuery.trim();
+      const urlMode = isLikelyUrl(trimmed);
+      results.push({
+        kind: "web",
+        iconName: urlMode ? "arrowUpRight" : "search",
+        title: urlMode ? `Adrese Git: ${trimmed}` : `Web'de Ara: "${trimmed}"`,
+        subtitle: urlMode
+          ? "Yeni sekmede aç"
+          : "Varsayılan arama motorunda ara",
+        badge: "Enter",
+        run: () => navigateFromCommandBar(trimmed).catch(console.error),
+      });
+    }
+
+    return results.slice(0, 12);
+  }
+
+  function renderCommandList() {
+    if (!commandListEl) {
+      return;
+    }
+    commandListEl.textContent = "";
+
+    if (!commandItems.length) {
+      commandListEl.appendChild(
+        el(
+          "div",
+          { className: "loom-cmd-empty" },
+          "Eşleşen sekme veya komut bulunamadı."
+        )
+      );
+      return;
+    }
+
+    commandSelectedIdx = Math.max(
+      0,
+      Math.min(commandSelectedIdx, commandItems.length - 1)
+    );
+
+    commandItems.forEach((item, idx) => {
+      const iconNode = item.iconSrc
+        ? el("img", { className: "loom-cmd-favicon", src: item.iconSrc, alt: "" })
+        : svgIcon(item.iconName || "grid", 14);
+
+      const row = el(
+        "button",
+        {
+          type: "button",
+          className: `loom-cmd-item${idx === commandSelectedIdx ? " is-selected" : ""}${item.sleeping ? " is-sleeping" : ""}`,
+        },
+        el("span", { className: "loom-cmd-icon" }, iconNode),
+        el(
+          "span",
+          { className: "loom-cmd-text" },
+          el("span", { className: "loom-cmd-title" }, item.title),
+          el("span", { className: "loom-cmd-sub" }, item.subtitle || "")
+        ),
+        el("span", { className: "loom-cmd-badge" }, item.badge || "")
+      );
+
+      row.addEventListener("mouseenter", () => {
+        commandSelectedIdx = idx;
+        updateCommandSelectionVisual();
+      });
+      row.addEventListener("click", () => executeCommandItem(idx));
+      commandListEl.appendChild(row);
+    });
+  }
+
+  function updateCommandSelectionVisual() {
+    if (!commandListEl) {
+      return;
+    }
+    const rows = commandListEl.querySelectorAll(".loom-cmd-item");
+    rows.forEach((row, idx) => {
+      const selected = idx === commandSelectedIdx;
+      row.classList.toggle("is-selected", selected);
+      if (selected) {
+        row.scrollIntoView({ block: "nearest" });
+      }
+    });
+  }
+
+  function executeCommandItem(idx) {
+    const item = commandItems[idx];
+    closeCommandBar();
+    if (item?.run) {
+      item.run();
+    }
+  }
+
+  function openCommandBar() {
+    if (!getPref("loom.features.commandBar.enabled", "bool", true)) {
+      return;
+    }
+    mountCommandBar();
+    if (!commandOverlayEl) {
+      return;
+    }
+    previousFocusEl = document.activeElement;
+    commandOverlayEl.hidden = false;
+    commandOverlayEl.classList.add("is-open");
+    commandInputEl.value = "";
+    commandSelectedIdx = 0;
+    commandItems = buildCommandResults("");
+    renderCommandList();
+    window.requestAnimationFrame(() => commandInputEl.focus());
+  }
+
+  function closeCommandBar() {
+    if (!commandOverlayEl || commandOverlayEl.hidden) {
+      return;
+    }
+    commandOverlayEl.classList.remove("is-open");
+    commandOverlayEl.hidden = true;
+    if (previousFocusEl && typeof previousFocusEl.focus === "function") {
+      try {
+        previousFocusEl.focus();
+      } catch {}
+    }
+    previousFocusEl = null;
+  }
+
+  function toggleCommandBar() {
+    if (commandOverlayEl && !commandOverlayEl.hidden) {
+      closeCommandBar();
+    } else {
+      openCommandBar();
+    }
+  }
+
+  function mountCommandBar() {
+    if (commandOverlayEl) {
+      return;
+    }
+
+    const input = el("input", {
+      id: "loom-cmd-input",
+      type: "text",
+      autocomplete: "off",
+      spellcheck: "false",
+      placeholder: "Sekme ara, > komut çalıştır veya adres yaz...",
+    });
+
+    const list = el("div", { id: "loom-cmd-list", role: "listbox" });
+
+    const footer = el(
+      "div",
+      { className: "loom-cmd-footer" },
+      el("span", {}, "↑↓ Gezin · Enter Seç · > Komutlar · Esc Kapat"),
+      el("span", { className: "loom-cmd-brand" }, "Loom · by Edap Digital")
+    );
+
+    const dialog = el(
+      "div",
+      {
+        id: "loom-command-dialog",
+        role: "dialog",
+        "aria-label": "Loom Komut Paleti",
+      },
+      el(
+        "div",
+        { className: "loom-cmd-input-wrap" },
+        el("span", { className: "loom-cmd-search-icon" }, svgIcon("search", 15)),
+        input,
+        el("kbd", { className: "loom-cmd-esc" }, "ESC")
+      ),
+      list,
+      footer
+    );
+
+    const overlay = el(
+      "div",
+      { id: "loom-command-overlay", hidden: "" },
+      dialog
+    );
+
+    overlay.addEventListener("mousedown", e => {
+      if (e.target === overlay) {
+        closeCommandBar();
+      }
+    });
+
+    input.addEventListener("input", () => {
+      commandSelectedIdx = 0;
+      commandItems = buildCommandResults(input.value);
+      renderCommandList();
+    });
+
+    input.addEventListener("keydown", e => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        closeCommandBar();
+      } else if (e.key === "ArrowDown") {
+        e.preventDefault();
+        if (commandItems.length) {
+          commandSelectedIdx = (commandSelectedIdx + 1) % commandItems.length;
+          updateCommandSelectionVisual();
+        }
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        if (commandItems.length) {
+          commandSelectedIdx =
+            (commandSelectedIdx - 1 + commandItems.length) %
+            commandItems.length;
+          updateCommandSelectionVisual();
+        }
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        if (commandItems.length) {
+          executeCommandItem(commandSelectedIdx);
+        } else if (input.value.trim()) {
+          const val = input.value.trim();
+          closeCommandBar();
+          navigateFromCommandBar(val).catch(console.error);
+        }
+      }
+    });
+
+    document.body.appendChild(overlay);
+    commandOverlayEl = overlay;
+    commandInputEl = input;
+    commandListEl = list;
+  }
+
+  /* ------------------------------------------------------------------------
+   * 13. Public Window API & Lifecycle
+   * ------------------------------------------------------------------------ */
+
+  window.LoomBrowser = {
+    openGlance,
+    closeGlance,
+    toggleSplitView,
+    toggleDevKit,
+    toggleCommandBar,
+    toggleFocusMode,
+    switchSpace,
+    cleanCopyUrl,
+    sleepBackgroundTabsNow,
+  };
+
+  function setup() {
+    const gBrowser = window.gBrowser;
+    if (!gBrowser?.tabContainer) {
+      return;
+    }
+
+    mountSpacesBar();
+    mountRamPill();
+    mountMediaDock();
+    mountFocusEdges();
+    applyAllPrefs();
+
+    const tc = gBrowser.tabContainer;
+
+    const onTabOpen = event => {
+      const tab = event.target;
+      if (tab && !tab.hasAttribute("loom-space")) {
+        tab.setAttribute("loom-space", activeSpaceId);
+      }
+      scheduleTabStatsUpdate();
+      updateMediaDock();
+    };
+
+    const onTabSelect = () => {
+      updateAmbientForActiveTab();
+      scheduleTabStatsUpdate();
+      updateMediaDock();
+      refreshDevKitContext();
+    };
+
+    const onTabAttrModified = event => {
+      const changed = event.detail?.changed;
+      if (!changed) {
+        return;
+      }
+      if (
+        event.target === gBrowser.selectedTab &&
+        (changed.includes("image") || changed.includes("label"))
+      ) {
+        updateAmbientForActiveTab();
+      }
+      if (
+        changed.includes("discarded") ||
+        changed.includes("pending") ||
+        changed.includes("pinned")
+      ) {
+        scheduleTabStatsUpdate();
+      }
+      if (
+        changed.includes("soundplaying") ||
+        changed.includes("muted") ||
+        changed.includes("label") ||
+        changed.includes("image")
+      ) {
+        updateMediaDock();
+      }
+    };
+
+    const onTabChange = () => {
+      scheduleTabStatsUpdate();
+      updateMediaDock();
+    };
+
+    const onKeyDown = e => {
+      const key = e.key?.toLowerCase();
+      const accel = e.ctrlKey || e.metaKey;
+
+      if (key === "escape") {
+        if (glanceOverlayEl && !glanceOverlayEl.hidden) {
+          e.preventDefault();
+          e.stopPropagation();
+          closeGlance();
+          return;
+        }
+        if (commandOverlayEl && !commandOverlayEl.hidden) {
+          e.preventDefault();
+          e.stopPropagation();
+          closeCommandBar();
+          return;
+        }
+        if (devkitDrawerEl && !devkitDrawerEl.hidden) {
+          e.preventDefault();
+          e.stopPropagation();
+          devkitDrawerEl.hidden = true;
+          return;
+        }
+      }
+
+      if (
+        accel &&
+        !e.altKey &&
+        !e.shiftKey &&
+        key === "k" &&
+        getPref("loom.features.commandBar.enabled", "bool", true)
+      ) {
+        e.preventDefault();
+        e.stopPropagation();
+        toggleCommandBar();
+      } else if (
+        e.altKey &&
+        !accel &&
+        !e.shiftKey &&
+        key === "z" &&
+        getPref("loom.features.focusMode.enabled", "bool", true)
+      ) {
+        e.preventDefault();
+        e.stopPropagation();
+        toggleFocusMode();
+      } else if (accel && e.shiftKey && !e.altKey && key === "s") {
+        e.preventDefault();
+        e.stopPropagation();
+        toggleSplitView();
+      } else if (
+        accel &&
+        e.shiftKey &&
+        !e.altKey &&
+        key === "c" &&
+        getPref("loom.features.cleanCopy.enabled", "bool", true)
+      ) {
+        // Only intercept when user isn't copying selected text in an input
+        const activeTag = document.activeElement?.localName;
+        if (activeTag !== "input" && activeTag !== "textarea") {
+          e.preventDefault();
+          e.stopPropagation();
+          cleanCopyUrl();
+        }
+      } else if (
+        accel &&
+        e.shiftKey &&
+        !e.altKey &&
+        key === "d" &&
+        getPref("loom.features.devkit.enabled", "bool", true)
+      ) {
+        e.preventDefault();
+        e.stopPropagation();
+        toggleDevKit();
+      } else if (
+        accel &&
+        e.altKey &&
+        !e.shiftKey &&
+        ["1", "2", "3", "4"].includes(e.key) &&
+        getPref("loom.features.spaces.enabled", "bool", true)
+      ) {
+        const idx = Number(e.key) - 1;
+        if (SPACES[idx]) {
+          e.preventDefault();
+          e.stopPropagation();
+          switchSpace(SPACES[idx].id, true);
+        }
+      }
+    };
+
+    const prefObserver = {
+      observe() {
+        applyAllPrefs();
+      },
+    };
+    Services.prefs.addObserver("loom.", prefObserver);
+
+    window.addEventListener("keydown", onKeyDown, true);
+    tc.addEventListener("TabOpen", onTabOpen);
+    tc.addEventListener("TabSelect", onTabSelect);
+    tc.addEventListener("TabClose", onTabChange);
+    tc.addEventListener("TabPinned", syncSpaceTabsVisibility);
+    tc.addEventListener("TabUnpinned", syncSpaceTabsVisibility);
+    tc.addEventListener("TabBrowserDiscarded", onTabChange);
+    tc.addEventListener("TabBrowserInserted", onTabChange);
+    tc.addEventListener("TabAttrModified", onTabAttrModified);
+
+    const progressListener = {
+      onLocationChange() {
+        updateAmbientForActiveTab();
+        refreshDevKitContext();
+      },
+    };
+    gBrowser.addProgressListener(progressListener);
+
+    window.addEventListener(
+      "unload",
+      () => {
+        Services.prefs.removeObserver("loom.", prefObserver);
+        window.removeEventListener("keydown", onKeyDown, true);
+        tc.removeEventListener("TabOpen", onTabOpen);
+        tc.removeEventListener("TabSelect", onTabSelect);
+        tc.removeEventListener("TabClose", onTabChange);
+        tc.removeEventListener("TabPinned", syncSpaceTabsVisibility);
+        tc.removeEventListener("TabUnpinned", syncSpaceTabsVisibility);
+        tc.removeEventListener("TabBrowserDiscarded", onTabChange);
+        tc.removeEventListener("TabBrowserInserted", onTabChange);
+        tc.removeEventListener("TabAttrModified", onTabAttrModified);
+        setPerfHudActive(false);
+        try {
+          gBrowser.removeProgressListener(progressListener);
+        } catch {}
+      },
+      { once: true }
+    );
+
+    syncSpaceTabsVisibility();
+    scheduleTabStatsUpdate();
+    updateMediaDock();
+  }
+
+  if (document.readyState === "complete") {
+    setup();
+  } else {
+    window.addEventListener("load", setup, { once: true });
+  }
+})();
