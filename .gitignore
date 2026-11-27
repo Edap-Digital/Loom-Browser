@@ -1,0 +1,11 @@
+# Large Gecko checkout & compiled object directory (managed via scripts/setup.sh)
+firefox/
+obj-loom/
+dist/
+notes/
+
+# OS / editor artifacts
+.DS_Store
+*.swp
+*.log
+__pycache__/
