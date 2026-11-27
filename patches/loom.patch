@@ -23,10 +23,10 @@ index c06993a8f543..97c0f2fc9a6d 100644
      var where = lazy.BrowserUtils.whereToOpenLink(data);
      if (where == "current") {
 diff --git a/browser/app/profile/firefox.js b/browser/app/profile/firefox.js
-index 58b364b49e21..933107e20f44 100644
+index 58b364b49e21..f045a366e698 100644
 --- a/browser/app/profile/firefox.js
 +++ b/browser/app/profile/firefox.js
-@@ -2354,22 +2354,77 @@ pref("pdfjs.handleOctetStream", true);
+@@ -2354,22 +2354,119 @@ pref("pdfjs.handleOctetStream", true);
  pref("sidebar.position_start", true);
  pref("sidebar.revamp", true);
  pref("sidebar.animation.enabled", true);
@@ -72,6 +72,29 @@ index 58b364b49e21..933107e20f44 100644
 +pref("browser.newtabpage.activity-stream.unifiedAds.spocs.enabled", false);
 +pref("browser.newtabpage.activity-stream.showWeather", false);
 +pref("browser.newtabpage.activity-stream.discoverystream.promoCard.visible", false);
++pref("browser.newtabpage.activity-stream.widgets.enabled", false);
++pref("browser.newtabpage.activity-stream.widgets.system.enabled", false);
++pref("browser.newtabpage.activity-stream.widgets.lists.enabled", false);
++pref("browser.newtabpage.activity-stream.widgets.system.lists.enabled", false);
++pref("browser.newtabpage.activity-stream.widgets.focusTimer.enabled", false);
++pref("browser.newtabpage.activity-stream.widgets.system.focusTimer.enabled", false);
++pref("browser.newtabpage.activity-stream.widgets.clocks.enabled", false);
++pref("browser.newtabpage.activity-stream.widgets.system.clocks.enabled", false);
++pref("browser.newtabpage.activity-stream.widgets.weather.enabled", false);
++pref("browser.newtabpage.activity-stream.widgets.system.weather.enabled", false);
++pref("browser.newtabpage.activity-stream.widgets.weatherForecast.enabled", false);
++pref("browser.newtabpage.activity-stream.widgets.system.weatherForecast.enabled", false);
++pref("browser.newtabpage.activity-stream.widgets.pictureOfTheDay.enabled", false);
++pref("browser.newtabpage.activity-stream.widgets.system.pictureOfTheDay.enabled", false);
++pref("browser.newtabpage.activity-stream.widgets.crossword.enabled", false);
++pref("browser.newtabpage.activity-stream.widgets.system.crossword.enabled", false);
++pref("browser.newtabpage.activity-stream.widgets.privacy.enabled", false);
++pref("browser.newtabpage.activity-stream.widgets.system.privacy.enabled", false);
++pref("browser.newtabpage.activity-stream.widgets.stocks.enabled", false);
++pref("browser.newtabpage.activity-stream.widgets.system.stocks.enabled", false);
++pref("browser.newtabpage.activity-stream.widgets.recentSearches.enabled", false);
++pref("browser.newtabpage.activity-stream.widgets.system.recentSearches.enabled", false);
++pref("browser.widgets.generated.enabled", false);
 +pref("browser.newtabpage.activity-stream.feeds.telemetry", false);
 +pref("browser.newtabpage.activity-stream.telemetry", false);
 +pref("browser.newtabpage.activity-stream.telemetry.privatePing.enabled", false);
@@ -84,13 +107,21 @@ index 58b364b49e21..933107e20f44 100644
 +
 +// Loom Studio UI & Power Features
 +pref("loom.ui.mood", "obsidian");
++pref("loom.ui.accent", "mono");
 +pref("loom.ui.ambientTint.enabled", true);
 +pref("loom.ui.ambientTint.intensity", "subtle");
 +pref("loom.ui.floatingCanvas", true);
 +pref("loom.ui.canvasGap", 8);
++pref("loom.ui.canvasRadius", 12);
++pref("loom.ui.density", "normal");
 +pref("loom.ui.sidebarWidth", 220);
 +pref("loom.ui.dimDiscardedTabs", true);
 +pref("loom.ui.showRamPill", true);
++pref("loom.sidebar.toolsPosition", "top");
++pref("loom.sidebar.showSettingsBtn", true);
++pref("loom.sidebar.showCommandBtn", true);
++pref("loom.sidebar.showDevKitBtn", false);
++pref("loom.sidebar.showNativeCustomize", false);
 +pref("loom.features.commandBar.enabled", true);
 +pref("loom.features.focusMode.enabled", true);
 +pref("loom.features.mediaBar.enabled", true);
@@ -99,15 +130,35 @@ index 58b364b49e21..933107e20f44 100644
 +pref("loom.features.devkit.enabled", true);
 +pref("loom.features.cleanCopy.enabled", true);
 +pref("loom.spaces.active", "general");
++pref("loom.spaces.pinnedGlobal", true);
++pref("loom.spaces.showNameInSidebar", true);
++pref("loom.spaces.list", "[{\"id\":\"general\",\"name\":\"Genel\",\"icon\":\"grid\",\"color\":\"#d4d7df\",\"homeUrl\":\"\"},{\"id\":\"work\",\"name\":\"İş\",\"icon\":\"briefcase\",\"color\":\"#9eb4ce\",\"homeUrl\":\"\"},{\"id\":\"dev\",\"name\":\"Geliştirme\",\"icon\":\"code\",\"color\":\"#97bda9\",\"homeUrl\":\"\"},{\"id\":\"research\",\"name\":\"Araştırma\",\"icon\":\"book\",\"color\":\"#cbbba8\",\"homeUrl\":\"\"}]");
 +pref("loom.devkit.perfHud", false);
 +pref("loom.boosts.rules", "{}");
 +pref("loom.newtab.showClock", true);
++pref("loom.newtab.clock24h", true);
++pref("loom.newtab.showGreeting", true);
++pref("loom.newtab.userName", "");
++pref("loom.newtab.showSearch", true);
++pref("loom.newtab.showQuickLinks", true);
++pref("loom.newtab.quickLinks", "[{\"title\":\"GitHub\",\"url\":\"https://github.com\"},{\"title\":\"YouTube\",\"url\":\"https://youtube.com\"},{\"title\":\"MDN Docs\",\"url\":\"https://developer.mozilla.org\"},{\"title\":\"Wikipedia\",\"url\":\"https://wikipedia.org\"}]");
 +pref("loom.newtab.showScratchpad", true);
++pref("loom.newtab.showFocusTimer", true);
++pref("loom.newtab.showSpaceBadge", true);
 +pref("privacy.query_stripping.enabled", true);
 +pref("privacy.query_stripping.enabled.pbmode", true);
  // Sidebar UI state is stored per-window via session restore. Use this pref
  // as a backup to restore the sidebar UI state when a user has PPB mode on
  // or has history cleared on browser close.
+@@ -2407,7 +2504,7 @@ pref(
+   '{"visibilityPref":"browser.resourceMonitor.enabled"}'
+ );
+ 
+-pref("browser.ml.chat.enabled", true);
++pref("browser.ml.chat.enabled", false);
+ pref("browser.ml.chat.hideLocalhost", true);
+ pref("browser.ml.chat.maxLength", 7000);
+ pref("browser.ml.chat.menu", true);
 diff --git a/browser/base/content/browser.xhtml b/browser/base/content/browser.xhtml
 index 3c0ca972d183..75d10631cca7 100644
 --- a/browser/base/content/browser.xhtml
@@ -381,6 +432,258 @@ index 981ba1075751..39a54f54b97e 100644
          data-l10n-id="pane-about-firefox-title">
        </html:moz-page-nav-button>
        <html:moz-page-nav-button id="category-more-from-mozilla"
+diff --git a/browser/components/sidebar/SidebarManager.sys.mjs b/browser/components/sidebar/SidebarManager.sys.mjs
+index 37bb6e01c214..c0bee976c10e 100644
+--- a/browser/components/sidebar/SidebarManager.sys.mjs
++++ b/browser/components/sidebar/SidebarManager.sys.mjs
+@@ -26,8 +26,7 @@ const DEFAULT_HORIZONTAL_VISIBILITY = "hide-on-close";
+ // New panels that are ready to be introduced to new sidebar users should be added to this list;
+ // ensure your feature flag is enabled at the same time you do this and that its the same value as
+ // what you added to .
+-const DEFAULT_LAUNCHER_TOOLS =
+-  "opentabs,bookmarks,aichat,history,syncedtabs,passwords";
++const DEFAULT_LAUNCHER_TOOLS = "history,bookmarks,syncedtabs";
+ const lazy = {};
+ ChromeUtils.defineESModuleGetters(lazy, {
+   BrowserWindowTracker: "resource:///modules/BrowserWindowTracker.sys.mjs",
+diff --git a/browser/components/sidebar/sidebar-main.css b/browser/components/sidebar/sidebar-main.css
+index 5affb442464e..c5d15ecf453e 100644
+--- a/browser/components/sidebar/sidebar-main.css
++++ b/browser/components/sidebar/sidebar-main.css
+@@ -219,3 +219,38 @@
+ .bottom-actions {
+   align-self: end;
+ }
++
++/* Loom: Clean top-mounted sidebar tools strip (fixed height, zero hover jump) */
++.buttons-wrapper.loom-tools-top {
++  min-height: 36px;
++  padding-block: 3px 5px;
++  border-bottom: 1px solid rgba(255, 255, 255, 0.065);
++  margin-inline: 6px;
++  margin-bottom: 4px;
++
++  :host([expanded]) & {
++    align-items: center;
++  }
++
++  :host(:not([expanded])) & {
++    align-items: center;
++    padding-block-end: 5px;
++  }
++
++  .tools-and-extensions[orientation="horizontal"] {
++    :host([expanded]) & {
++      flex-wrap: wrap;
++      padding-inline: 2px;
++      padding-block: 0;
++      margin-block-start: 0;
++      gap: 2px;
++    }
++  }
++
++  .actions-list > moz-button:not(.tools-overflow) {
++    --button-outer-padding-inline: 2px;
++    --button-outer-padding-block: 0;
++    --button-outer-padding-block-start: 0;
++    --button-outer-padding-block-end: 0;
++  }
++}
+diff --git a/browser/components/sidebar/sidebar-main.mjs b/browser/components/sidebar/sidebar-main.mjs
+index 94e3a232cd31..e8b50e9dae6c 100644
+--- a/browser/components/sidebar/sidebar-main.mjs
++++ b/browser/components/sidebar/sidebar-main.mjs
+@@ -147,6 +147,11 @@ export default class SidebarMain extends MozLitElement {
+     window.addEventListener("SidebarItemChanged", this);
+     window.addEventListener("SidebarItemRemoved", this);
+ 
++    this._loomPrefObserver = {
++      observe: () => this.requestUpdate(),
++    };
++    Services.prefs.addObserver("loom.sidebar.", this._loomPrefObserver);
++
+     this.setCustomize();
+     this.createTabsObservers();
+     this.createSplitter();
+@@ -155,6 +160,10 @@ export default class SidebarMain extends MozLitElement {
+ 
+   disconnectedCallback() {
+     super.disconnectedCallback();
++    if (this._loomPrefObserver) {
++      Services.prefs.removeObserver("loom.sidebar.", this._loomPrefObserver);
++      this._loomPrefObserver = null;
++    }
+     this._sidebarBox.removeEventListener("sidebar-show", this);
+     this._sidebarBox.removeEventListener("sidebar-hide", this);
+     this._sidebarContainer.removeEventListener("contextmenu", this);
+@@ -546,6 +555,13 @@ export default class SidebarMain extends MozLitElement {
+     if (!window.SidebarController.sidebarVerticalTabsEnabled) {
+       return actions;
+     }
++    const showNativeCustomize = Services.prefs.getBoolPref(
++      "loom.sidebar.showNativeCustomize",
++      false
++    );
++    if (!showNativeCustomize) {
++      return actions;
++    }
+     const settingsFirst =
+       this.expanded && !window.SidebarController._positionStart;
+     actions.splice(
+@@ -912,9 +928,14 @@ export default class SidebarMain extends MozLitElement {
+   }
+ 
+   render() {
+-    /* Add 1 to tools and extensions count for "Customize sidebar" option */
++    /* Add 1 to tools and extensions count only if native Customize sidebar icon is enabled */
++    const showNativeCustomize = Services.prefs.getBoolPref(
++      "loom.sidebar.showNativeCustomize",
++      false
++    );
+     let enabledToolsAndExtensionsCount =
+-      this.enabledToolsAndExtensionsCount() + 1;
++      this.enabledToolsAndExtensionsCount() + (showNativeCustomize ? 1 : 0);
++    const hasAnyTools = enabledToolsAndExtensionsCount > 0;
+     let messages = this.fluentStrings.formatMessagesSync([
+       "sidebar-menu-more-tools-label",
+     ]);
+@@ -922,6 +943,71 @@ export default class SidebarMain extends MozLitElement {
+     let moreToolsTooltip = attributes?.find(
+       attr => attr.name === "label"
+     )?.value;
++    const toolsAtTop =
++      window.SidebarController.sidebarVerticalTabsEnabled &&
++      Services.prefs.getStringPref("loom.sidebar.toolsPosition", "top") ===
++        "top";
++    const splitterEl = when(
++      hasAnyTools &&
++        ((enabledToolsAndExtensionsCount > 2 && !this.expanded) ||
++          this.expanded) &&
++        window.SidebarController.sidebarRevampVisibility !==
++          "expand-on-hover" &&
++        window.SidebarController.sidebarVerticalTabsEnabled,
++      () => html`${this.toolsSplitter}`
++    );
++    const buttonsEl = html`
++      <div
++        class=${classMap({
++          "buttons-wrapper": true,
++          "loom-tools-top": toolsAtTop,
++        })}
++        ?hidden=${!hasAnyTools}
++        ?overflowing=${this.shouldShowOverflowButton}
++      >
++        <button-group
++          class="tools-and-extensions actions-list"
++          orientation=${this.isToolsOverflowing() ? "horizontal" : "vertical"}
++          overflowing=${ifDefined(this.shouldShowOverflowButton)}
++        >
++          ${repeat(
++            this.getLauncherActions(),
++            action => action.view,
++            action => this.entrypointTemplate(action)
++          )}
++        </button-group>
++        ${when(
++          !window.SidebarController.sidebarVerticalTabsEnabled,
++          () =>
++            html` <div class="bottom-actions actions-list">
++              ${repeat(
++                this.bottomActions,
++                action => action.view,
++                action => this.entrypointTemplate(action)
++              )}
++            </div>`
++        )}
++        <button-group
++          class="tools-and-extensions actions-list overflow-button"
++          orientation="vertical"
++          part="overflow-button"
++          ?hidden=${!this.shouldShowOverflowButton}
++        >
++          <moz-button
++            class="more-tools-button"
++            type=${this.isOverflowMenuOpen ? "icon" : "icon ghost"}
++            aria-pressed=${this.isOverflowMenuOpen}
++            @click=${window.SidebarController.sidebarRevampVisibility ===
++            "expand-on-hover"
++              ? nothing
++              : this.showOverflowMenu}
++            title=${moreToolsTooltip}
++            .iconSrc=${"chrome://global/skin/icons/chevron.svg"}
++          >
++          </moz-button>
++        </button-group>
++      </div>
++    `;
+     return html`
+       <link
+         rel="stylesheet"
+@@ -932,61 +1018,9 @@ export default class SidebarMain extends MozLitElement {
+         href="chrome://browser/content/sidebar/sidebar-main.css"
+       />
+       <div class="wrapper">
+-        <slot name="tabstrip"></slot>
+-        ${when(
+-          ((enabledToolsAndExtensionsCount > 2 && !this.expanded) ||
+-            this.expanded) &&
+-            window.SidebarController.sidebarRevampVisibility !==
+-              "expand-on-hover" &&
+-            window.SidebarController.sidebarVerticalTabsEnabled,
+-          () => html`${this.toolsSplitter}`
+-        )}
+-        <div
+-          class="buttons-wrapper"
+-          ?overflowing=${this.shouldShowOverflowButton}
+-        >
+-          <button-group
+-            class="tools-and-extensions actions-list"
+-            orientation=${this.isToolsOverflowing() ? "horizontal" : "vertical"}
+-            overflowing=${ifDefined(this.shouldShowOverflowButton)}
+-          >
+-            ${repeat(
+-              this.getLauncherActions(),
+-              action => action.view,
+-              action => this.entrypointTemplate(action)
+-            )}
+-          </button-group>
+-          ${when(
+-            !window.SidebarController.sidebarVerticalTabsEnabled,
+-            () =>
+-              html` <div class="bottom-actions actions-list">
+-                ${repeat(
+-                  this.bottomActions,
+-                  action => action.view,
+-                  action => this.entrypointTemplate(action)
+-                )}
+-              </div>`
+-          )}
+-          <button-group
+-            class="tools-and-extensions actions-list overflow-button"
+-            orientation="vertical"
+-            part="overflow-button"
+-            ?hidden=${!this.shouldShowOverflowButton}
+-          >
+-            <moz-button
+-              class="more-tools-button"
+-              type=${this.isOverflowMenuOpen ? "icon" : "icon ghost"}
+-              aria-pressed=${this.isOverflowMenuOpen}
+-              @click=${window.SidebarController.sidebarRevampVisibility ===
+-              "expand-on-hover"
+-                ? nothing
+-                : this.showOverflowMenu}
+-              title=${moreToolsTooltip}
+-              .iconSrc=${"chrome://global/skin/icons/chevron.svg"}
+-            >
+-            </moz-button>
+-          </button-group>
+-        </div>
++        ${toolsAtTop
++          ? html`${buttonsEl}${splitterEl}<slot name="tabstrip"></slot>`
++          : html`<slot name="tabstrip"></slot>${splitterEl}${buttonsEl}`}
+       </div>
+     `;
+   }
 diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/components/tabbrowser/Tabbrowser.sys.mjs
 index c9438c1d7d1c..e0107bf74840 100644
 --- a/browser/components/tabbrowser/Tabbrowser.sys.mjs
@@ -530,6 +833,33 @@ index c9438c1d7d1c..e0107bf74840 100644
      this.tabContainer.destroy();
      Services.obs.removeObserver(this, "contextual-identity-updated");
      Services.obs.removeObserver(this, "intl:app-locales-changed");
+diff --git a/browser/extensions/newtab/lib/AboutPreferences.sys.mjs b/browser/extensions/newtab/lib/AboutPreferences.sys.mjs
+index 7f040d461158..b71fbcc963f1 100644
+--- a/browser/extensions/newtab/lib/AboutPreferences.sys.mjs
++++ b/browser/extensions/newtab/lib/AboutPreferences.sys.mjs
+@@ -43,7 +43,21 @@ export class AboutPreferences {
+         this.uninit();
+         break;
+       case at.SETTINGS_OPEN:
+-        action._target.window.openPreferences("paneHome");
++        action._target.window.openPreferences("loom");
++        break;
++      case "LOOM_OPEN_STUDIO":
++        if (action.data?.tab) {
++          Services.prefs.setStringPref(
++            "loom.studio.pendingTab",
++            String(action.data.tab)
++          );
++        }
++        action._target.window.openPreferences("loom");
++        Services.obs.notifyObservers(
++          null,
++          "loom-studio-select-tab",
++          String(action.data?.tab || "newtab")
++        );
+         break;
+       // This is used to open the web extension settings page for an extension
+       case at.OPEN_WEBEXT_SETTINGS:
 diff --git a/browser/extensions/newtab/prerendered/activity-stream-debug.html b/browser/extensions/newtab/prerendered/activity-stream-debug.html
 index 7e1cbee72d7e..1bda0bab0c0f 100644
 --- a/browser/extensions/newtab/prerendered/activity-stream-debug.html
@@ -738,3 +1068,71 @@ index 5a6374deafea..c2374e58615d 100644
  
  -smart-window-brand-name =
      { $plural-form ->
+diff --git a/toolkit/modules/AsyncPrefs.sys.mjs b/toolkit/modules/AsyncPrefs.sys.mjs
+index f5bd0ad0277e..2458771fd107 100644
+--- a/toolkit/modules/AsyncPrefs.sys.mjs
++++ b/toolkit/modules/AsyncPrefs.sys.mjs
+@@ -16,6 +16,7 @@ const kPrivilegedAboutPrefs = new Set([
+   "browser.contentblocking.report.hide_vpn_banner",
+   "browser.contentblocking.report.show_mobile_app",
+   "browser.privatebrowsing.introAnimationShown",
++  "loom.newtab.quickLinks",
+ ]);
+ 
+ /**
+diff --git a/toolkit/modules/RemotePageAccessManager.sys.mjs b/toolkit/modules/RemotePageAccessManager.sys.mjs
+index ceb8c7a6864c..8c9f7914edbf 100644
+--- a/toolkit/modules/RemotePageAccessManager.sys.mjs
++++ b/toolkit/modules/RemotePageAccessManager.sys.mjs
+@@ -73,6 +73,25 @@ export let RemotePageAccessManager = {
+       RPMSendAsyncMessage: ["ActivityStream:ContentToMain"],
+       RPMAddMessageListener: ["ActivityStream:MainToContent"],
+       RPMGetFormatURLPref: ["app.support.baseURL"],
++      RPMGetBoolPref: [
++        "loom.newtab.showClock",
++        "loom.newtab.clock24h",
++        "loom.newtab.showGreeting",
++        "loom.newtab.showSearch",
++        "loom.newtab.showQuickLinks",
++        "loom.newtab.showScratchpad",
++        "loom.newtab.showFocusTimer",
++        "loom.newtab.showSpaceBadge",
++      ],
++      RPMGetStringPref: [
++        "loom.ui.mood",
++        "loom.ui.accent",
++        "loom.newtab.userName",
++        "loom.newtab.quickLinks",
++        "loom.spaces.active",
++        "loom.spaces.list",
++      ],
++      RPMSetPref: ["loom.newtab.quickLinks"],
+     },
+     "about:httpsonlyerror": {
+       RPMGetFormatURLPref: ["app.support.baseURL"],
+@@ -166,6 +185,25 @@ export let RemotePageAccessManager = {
+       RPMSendAsyncMessage: ["ActivityStream:ContentToMain"],
+       RPMAddMessageListener: ["ActivityStream:MainToContent"],
+       RPMGetFormatURLPref: ["app.support.baseURL"],
++      RPMGetBoolPref: [
++        "loom.newtab.showClock",
++        "loom.newtab.clock24h",
++        "loom.newtab.showGreeting",
++        "loom.newtab.showSearch",
++        "loom.newtab.showQuickLinks",
++        "loom.newtab.showScratchpad",
++        "loom.newtab.showFocusTimer",
++        "loom.newtab.showSpaceBadge",
++      ],
++      RPMGetStringPref: [
++        "loom.ui.mood",
++        "loom.ui.accent",
++        "loom.newtab.userName",
++        "loom.newtab.quickLinks",
++        "loom.spaces.active",
++        "loom.spaces.list",
++      ],
++      RPMSetPref: ["loom.newtab.quickLinks"],
+     },
+     "about:privatebrowsing": {
+       RPMSendAsyncMessage: [
