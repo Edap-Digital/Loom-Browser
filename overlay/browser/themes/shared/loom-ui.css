@@ -1,0 +1,1340 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+/* ==========================================================================
+ * Loom Browser UI — by Edap Digital
+ * Refined Quiet-Luxury Studio Aesthetic (Matte Surfaces, Hairline Borders,
+ * Zero Neon Clutter, High Ergonomics)
+ * ========================================================================== */
+
+:root[loom-ui="true"] {
+  /* Muted contextual tint (updated per active tab by loom-experience.js) */
+  --loom-ambient-rgb: 184, 192, 210;
+  --loom-ambient-bg-alpha: 0.055;
+  --loom-ambient-sidebar-alpha: 0.05;
+
+  /* Live-configurable geometry */
+  --loom-sidebar-collapsed-width: 52px;
+  --loom-sidebar-expanded-width: 220px;
+  --loom-canvas-gap: 8px;
+  --loom-canvas-radius: 12px;
+  --sidebar-launcher-collapsed-width: var(--loom-sidebar-collapsed-width);
+  --sidebar-expanded-launcher-width: var(--loom-sidebar-expanded-width);
+
+  /* Obsidian matte studio palette */
+  --loom-shell-bg: #0c0d10;
+  --loom-surface: rgba(19, 20, 24, 0.86);
+  --loom-surface-expanded: rgba(18, 19, 23, 0.96);
+  --loom-surface-elevated: #181a1f;
+  --loom-border: rgba(255, 255, 255, 0.075);
+  --loom-border-strong: rgba(255, 255, 255, 0.15);
+  --loom-rim: rgba(255, 255, 255, 0.04);
+  --loom-blur: blur(22px) saturate(135%);
+  --loom-shadow: 0 14px 38px rgba(0, 0, 0, 0.48);
+
+  /* Tab text & states */
+  --loom-tab-text: #a2a7b2;
+  --loom-tab-text-selected: #f1f3f7;
+  --loom-tab-hover-bg: rgba(255, 255, 255, 0.055);
+  --loom-tab-selected-bg: rgba(255, 255, 255, 0.095);
+  --loom-tab-selected-border: rgba(255, 255, 255, 0.1);
+
+  /* Crisp cubic-bezier motion */
+  --loom-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --loom-duration-fast: 160ms;
+  --loom-duration-normal: 230ms;
+  --loom-duration-slow: 360ms;
+
+  --sidebar-motion-easing: var(--loom-ease-out);
+  --sidebar-motion-duration-enter: var(--loom-duration-normal);
+  --sidebar-motion-duration-exit: 200ms;
+  --sidebar-expand-on-hover-duration: var(--loom-duration-normal);
+}
+
+/* Understated Surface Mood Presets */
+:root[loom-ui="true"][data-loom-mood="slate"] {
+  --loom-shell-bg: #0c1015;
+  --loom-surface: rgba(17, 22, 29, 0.88);
+  --loom-surface-expanded: rgba(16, 21, 28, 0.96);
+}
+
+:root[loom-ui="true"][data-loom-mood="noir"] {
+  --loom-shell-bg: #100e0e;
+  --loom-surface: rgba(24, 21, 21, 0.88);
+  --loom-surface-expanded: rgba(22, 19, 19, 0.96);
+}
+
+:root[loom-ui="true"][data-loom-mood="pine"] {
+  --loom-shell-bg: #0b100e;
+  --loom-surface: rgba(17, 24, 21, 0.88);
+  --loom-surface-expanded: rgba(15, 22, 19, 0.96);
+}
+
+:root[loom-ui="true"][data-loom-mood="graphite"] {
+  --loom-shell-bg: #09090a;
+  --loom-surface: rgba(16, 16, 18, 0.92);
+  --loom-surface-expanded: rgba(15, 15, 17, 0.98);
+  --loom-ambient-bg-alpha: 0;
+  --loom-ambient-sidebar-alpha: 0;
+}
+
+/* Ambient Tint Intensity */
+:root[loom-ui="true"][data-loom-ambient="off"] {
+  --loom-ambient-bg-alpha: 0;
+  --loom-ambient-sidebar-alpha: 0;
+}
+
+:root[loom-ui="true"][data-loom-ambient="subtle"] {
+  --loom-ambient-bg-alpha: 0.055;
+  --loom-ambient-sidebar-alpha: 0.05;
+}
+
+:root[loom-ui="true"][data-loom-ambient="balanced"] {
+  --loom-ambient-bg-alpha: 0.095;
+  --loom-ambient-sidebar-alpha: 0.08;
+}
+
+:root[loom-ui="true"][data-loom-ambient="vivid"] {
+  --loom-ambient-bg-alpha: 0.145;
+  --loom-ambient-sidebar-alpha: 0.12;
+}
+
+/* --------------------------------------------------------------------------
+ * 1. Shell & Floating Web Canvas
+ * -------------------------------------------------------------------------- */
+
+:root[loom-ui="true"] body {
+  background-color: var(--loom-shell-bg);
+  background-image: linear-gradient(
+    180deg,
+    rgba(var(--loom-ambient-rgb), var(--loom-ambient-bg-alpha)) 0%,
+    transparent 38%
+  );
+  color: var(--loom-tab-text);
+  transition:
+    background-color var(--loom-duration-slow) var(--loom-ease-out),
+    background-image var(--loom-duration-slow) var(--loom-ease-out);
+}
+
+:root[loom-ui="true"]:not([inFullscreen], [inDOMFullscreen], [data-loom-floating="false"], [loom-focus-mode="true"]) #browser {
+  padding: 0 var(--loom-canvas-gap) var(--loom-canvas-gap) var(--loom-canvas-gap);
+  gap: var(--loom-canvas-gap);
+  background: transparent;
+}
+
+:root[loom-ui="true"]:not([inFullscreen], [inDOMFullscreen], [data-loom-floating="false"], [loom-focus-mode="true"]) #tabbrowser-tabbox {
+  border-radius: var(--loom-canvas-radius);
+  overflow: clip;
+  border: 1px solid var(--loom-border);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36);
+  transition: border-radius var(--loom-duration-normal) var(--loom-ease-out);
+}
+
+:root[loom-ui="true"]:is([inFullscreen], [inDOMFullscreen], [data-loom-floating="false"], [loom-focus-mode="true"]) #tabbrowser-tabbox {
+  border-radius: 0;
+  border: none;
+  box-shadow: none;
+}
+
+/* Clean Top Bar & Minimal URL Pill */
+:root[loom-ui="true"] #navigator-toolbox {
+  background: transparent;
+  border-bottom: none;
+}
+
+:root[loom-ui="true"] #nav-bar {
+  background-color: transparent;
+  border-top: none;
+  padding-block: 4px;
+}
+
+:root[loom-ui="true"] #urlbar-background {
+  background-color: rgba(255, 255, 255, 0.045);
+  border: 1px solid var(--loom-border);
+  border-radius: 10px;
+  transition:
+    background-color var(--loom-duration-fast) var(--loom-ease-out),
+    border-color var(--loom-duration-fast) var(--loom-ease-out);
+}
+
+:root[loom-ui="true"] #urlbar:is([focused], [open]) > #urlbar-background {
+  background-color: #16181d;
+  border-color: var(--loom-border-strong);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+/* --------------------------------------------------------------------------
+ * 2. Hidden Horizontal Tabs & Top-Left Window Controls
+ * -------------------------------------------------------------------------- */
+
+:root[loom-ui="true"] #navigator-toolbox[tabs-hidden] > #TabsToolbar,
+:root[loom-ui="true"]:not([loom-horizontal-tabs]) #TabsToolbar {
+  display: none;
+  visibility: collapse;
+}
+
+:root[loom-ui="true"] #navigator-toolbox > :is(#nav-bar, #toolbar-menubar) > .titlebar-buttonbox-container {
+  order: -100;
+  display: flex;
+  align-items: center;
+  padding-inline: 10px 6px;
+}
+
+:root[loom-ui="true"]:not([popup-window], [mini-window]) #navigator-toolbox[tabs-hidden] > #nav-bar > .titlebar-buttonbox-container,
+:root[loom-ui="true"]:not([popup-window], [mini-window], [loom-horizontal-tabs]) #nav-bar > .titlebar-buttonbox-container {
+  display: flex;
+}
+
+:root[loom-ui="true"] #nav-bar > .titlebar-spacer[type="pre-tabs"] {
+  display: none;
+}
+
+:root[loom-ui="true"] .titlebar-buttonbox {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+:root[loom-ui="true"] .titlebar-button {
+  transition:
+    transform var(--loom-duration-fast) var(--loom-ease-out),
+    opacity var(--loom-duration-fast) var(--loom-ease-out);
+
+  &:active {
+    transform: scale(0.94);
+  }
+}
+
+:root[loom-ui="true"] .titlebar-close {
+  order: 1;
+}
+
+:root[loom-ui="true"] .titlebar-min {
+  order: 2;
+}
+
+:root[loom-ui="true"] :is(.titlebar-max, .titlebar-restore) {
+  order: 3;
+}
+
+/* --------------------------------------------------------------------------
+ * 3. Vertical Tab Sidebar (52px Compact <-> Configurable Expanded Width)
+ * -------------------------------------------------------------------------- */
+
+:root[loom-ui="true"] #sidebar-container {
+  display: flex;
+  flex-direction: column;
+  width: var(--loom-sidebar-collapsed-width);
+  min-width: var(--loom-sidebar-collapsed-width);
+  max-width: var(--loom-sidebar-expanded-width);
+  border-radius: var(--loom-canvas-radius);
+  overflow: hidden;
+  color: var(--loom-tab-text);
+  background-color: var(--loom-surface);
+  background-image: linear-gradient(
+    180deg,
+    rgba(var(--loom-ambient-rgb), var(--loom-ambient-sidebar-alpha)) 0%,
+    transparent 32%
+  );
+  backdrop-filter: var(--loom-blur);
+  border: 1px solid var(--loom-border);
+  box-shadow: inset 0 1px 0 var(--loom-rim);
+  transform: translateZ(0);
+  will-change: width, transform, opacity;
+  transition:
+    width var(--loom-duration-normal) var(--loom-ease-out),
+    min-width var(--loom-duration-normal) var(--loom-ease-out),
+    transform var(--loom-duration-normal) var(--loom-ease-out),
+    background-color var(--loom-duration-normal) var(--loom-ease-out),
+    border-color var(--loom-duration-normal) var(--loom-ease-out),
+    box-shadow var(--loom-duration-normal) var(--loom-ease-out);
+}
+
+:root[loom-ui="true"][data-loom-floating="false"] #sidebar-container {
+  border-radius: 0;
+  border-block: none;
+  border-inline-start: none;
+}
+
+:root[loom-ui="true"] #sidebar-container:is(:hover, :focus-within, [sidebar-launcher-expanded]) {
+  width: var(--loom-sidebar-expanded-width);
+  min-width: var(--loom-sidebar-expanded-width);
+  background-color: var(--loom-surface-expanded);
+  border-color: var(--loom-border-strong);
+  box-shadow:
+    var(--loom-shadow),
+    inset 0 1px 0 var(--loom-rim);
+}
+
+:root[loom-ui="true"][sidebar-expand-on-hover] #sidebar-container[sidebar-launcher-expanded] {
+  color: var(--loom-tab-text);
+  background-color: var(--loom-surface-expanded);
+  background-image: linear-gradient(
+    180deg,
+    rgba(var(--loom-ambient-rgb), var(--loom-ambient-sidebar-alpha)) 0%,
+    transparent 32%
+  );
+  background-size: 100% 100%;
+  backdrop-filter: var(--loom-blur);
+  border: 1px solid var(--loom-border-strong);
+  border-radius: var(--loom-canvas-radius);
+  box-shadow:
+    var(--loom-shadow),
+    inset 0 1px 0 var(--loom-rim);
+}
+
+:root[loom-ui="true"] #sidebar-container > sidebar-main {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+}
+
+:root[loom-ui="true"] #vertical-tabs {
+  width: 100%;
+}
+
+/* --------------------------------------------------------------------------
+ * 4. Tactile Tabs (Minimal Loom Thread, Quiet Hover, Dimmed Sleeping Tabs)
+ * -------------------------------------------------------------------------- */
+
+@keyframes loom-tab-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(-6px, 0, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes loom-eq-bounce {
+  0%,
+  100% {
+    transform: scaleY(0.32);
+  }
+
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+:root[loom-ui="true"] #vertical-tabs {
+  #tabbrowser-tabs[orient="vertical"] {
+    --tab-text-color: var(--loom-tab-text);
+    --tab-text-color-hover: var(--loom-tab-text-selected);
+    --tab-text-color-selected: var(--loom-tab-text-selected);
+    --tab-background-color-hover: var(--loom-tab-hover-bg);
+    --tab-background-color-selected: var(--loom-tab-selected-bg);
+    --tab-border-radius: 8px;
+  }
+
+  .tabbrowser-tab {
+    position: relative;
+    transform: translateZ(0);
+    transition:
+      transform var(--loom-duration-fast) var(--loom-ease-out),
+      opacity var(--loom-duration-fast) var(--loom-ease-out);
+
+    &[fadein] {
+      animation: loom-tab-enter 190ms var(--loom-ease-out);
+    }
+
+    &:not([fadein]) {
+      opacity: 0;
+      transform: translate3d(-6px, 0, 0);
+    }
+
+    &:active > .tab-stack > .tab-background {
+      transform: scale(0.985);
+    }
+
+    /* Hairline Loom Thread active indicator (no neon glow) */
+    > .tab-stack::before {
+      content: "";
+      position: absolute;
+      inset-inline-start: 3px;
+      top: 50%;
+      width: 2px;
+      height: 46%;
+      border-radius: 99px;
+      background-color: #e6e8ee;
+      opacity: 0;
+      transform: translateY(-50%) scaleY(0.4);
+      pointer-events: none;
+      z-index: 2;
+      transition:
+        opacity var(--loom-duration-fast) var(--loom-ease-out),
+        transform var(--loom-duration-normal) var(--loom-ease-out);
+    }
+
+    &[selected] > .tab-stack::before {
+      opacity: 0.9;
+      transform: translateY(-50%) scaleY(1);
+    }
+  }
+
+  .tab-background {
+    border-radius: 8px;
+    border: 1px solid transparent;
+    transition:
+      transform var(--loom-duration-fast) var(--loom-ease-out),
+      background-color var(--loom-duration-fast) var(--loom-ease-out),
+      border-color var(--loom-duration-fast) var(--loom-ease-out);
+
+    &[selected] {
+      background-color: var(--loom-tab-selected-bg);
+      border-color: var(--loom-tab-selected-border);
+    }
+  }
+
+  .tab-label-container {
+    transition:
+      opacity var(--loom-duration-fast) var(--loom-ease-out),
+      transform var(--loom-duration-normal) var(--loom-ease-out);
+  }
+
+  .tab-icon-image {
+    transition: opacity var(--loom-duration-normal) var(--loom-ease-out);
+  }
+}
+
+:root[loom-ui="true"]:not([data-loom-dim-discarded="false"]) #vertical-tabs .tabbrowser-tab:is([discarded], [pending]) {
+  .tab-icon-image {
+    opacity: 0.5;
+  }
+
+  &:not([selected]) .tab-label-container {
+    opacity: 0.62;
+  }
+}
+
+:root[loom-ui="true"] #sidebar-container:not(:hover, :focus-within, [sidebar-launcher-expanded]) #vertical-tabs {
+  .tab-label-container,
+  .tab-close-button {
+    opacity: 0;
+    transform: translate3d(-4px, 0, 0);
+    pointer-events: none;
+  }
+}
+
+:root[loom-ui="true"] #sidebar-container:is(:hover, :focus-within, [sidebar-launcher-expanded]) #vertical-tabs {
+  .tab-label-container {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* --------------------------------------------------------------------------
+ * 5. Loom Spaces Bar, Media Dock & Quiet RAM Status Pill
+ * -------------------------------------------------------------------------- */
+
+:root[loom-ui="true"] #loom-spaces-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 4px 8px 0 8px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  flex-shrink: 0;
+
+  &[hidden] {
+    display: none !important;
+  }
+
+  .loom-space-btn {
+    appearance: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 6px;
+    border-radius: 7px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: #7d828d;
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    transition:
+      background-color 150ms var(--loom-ease-out),
+      color 150ms var(--loom-ease-out),
+      border-color 150ms var(--loom-ease-out);
+
+    &:hover {
+      color: #e6e8ee;
+      background-color: rgba(255, 255, 255, 0.05);
+    }
+
+    &.is-active {
+      color: #ffffff;
+      background-color: rgba(255, 255, 255, 0.09);
+      border-color: rgba(255, 255, 255, 0.08);
+    }
+
+    svg {
+      flex-shrink: 0;
+    }
+  }
+
+  .loom-space-name {
+    display: none;
+  }
+}
+
+:root[loom-ui="true"] #sidebar-container:is(:hover, :focus-within, [sidebar-launcher-expanded]) #loom-spaces-bar {
+  flex-direction: row;
+  padding: 6px 2px 0 2px;
+
+  .loom-space-btn {
+    flex: 1;
+    padding: 6px 4px;
+  }
+}
+
+:root[loom-ui="true"] #loom-media-dock {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 6px 8px 0 8px;
+  padding: 5px 6px;
+  min-height: 30px;
+  border-radius: 8px;
+  background-color: rgba(255, 255, 255, 0.055);
+  border: 1px solid var(--loom-border);
+  overflow: hidden;
+  flex-shrink: 0;
+
+  &[hidden] {
+    display: none !important;
+  }
+
+  .loom-media-jump {
+    appearance: none;
+    background: transparent;
+    border: none;
+    color: #eceef2;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    cursor: pointer;
+    text-align: left;
+  }
+
+  .loom-media-eq {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 11px;
+    flex-shrink: 0;
+  }
+
+  .loom-eq-bar {
+    width: 2px;
+    height: 11px;
+    border-radius: 99px;
+    background-color: #d6dae3;
+    transform-origin: bottom;
+    animation: loom-eq-bounce 900ms ease-in-out infinite;
+
+    &:nth-child(2) {
+      animation-delay: 180ms;
+    }
+
+    &:nth-child(3) {
+      animation-delay: 360ms;
+    }
+  }
+
+  &.is-muted .loom-eq-bar {
+    animation: none;
+    transform: scaleY(0.28);
+    opacity: 0.4;
+  }
+
+  .loom-media-favicon {
+    width: 14px;
+    height: 14px;
+    border-radius: 3px;
+    flex-shrink: 0;
+    display: none;
+  }
+
+  .loom-media-title {
+    font-size: 11px;
+    font-weight: 500;
+    color: #dfe2ea;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: none;
+  }
+
+  .loom-media-mute {
+    appearance: none;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    color: #a6acb8;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+
+    &:hover {
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.08);
+    }
+  }
+}
+
+:root[loom-ui="true"] #sidebar-container:is(:hover, :focus-within, [sidebar-launcher-expanded]) #loom-media-dock {
+  justify-content: space-between;
+  padding-inline: 8px;
+
+  .loom-media-favicon,
+  .loom-media-title {
+    display: inline-block;
+  }
+
+  .loom-media-mute {
+    display: flex;
+  }
+}
+
+:root[loom-ui="true"] #loom-ram-pill {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin: 6px 8px 8px 8px;
+  padding: 6px 8px;
+  min-height: 28px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background-color: rgba(255, 255, 255, 0.03);
+  color: #8f95a1;
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background-color 150ms var(--loom-ease-out),
+    color 150ms var(--loom-ease-out),
+    border-color 150ms var(--loom-ease-out);
+
+  &[hidden] {
+    display: none !important;
+  }
+
+  &:hover {
+    background-color: rgba(255, 255, 255, 0.07);
+    border-color: var(--loom-border-strong);
+    color: #eceef2;
+  }
+
+  .loom-ram-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    background-color: #7d838f;
+  }
+
+  &[has-sleeping] .loom-ram-dot {
+    background-color: #6ab68e;
+  }
+
+  .loom-ram-compact {
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .loom-ram-label {
+    display: none;
+  }
+}
+
+:root[loom-ui="true"] #sidebar-container:is(:hover, :focus-within, [sidebar-launcher-expanded]) #loom-ram-pill {
+  justify-content: flex-start;
+  padding-inline: 10px;
+
+  .loom-ram-compact {
+    display: none;
+  }
+
+  .loom-ram-label {
+    display: inline;
+  }
+}
+
+/* --------------------------------------------------------------------------
+ * 6. Loom Weaver Focus Mode (Alt+Z) — Zero-Reflow Edge Reveal
+ * -------------------------------------------------------------------------- */
+
+#loom-focus-edge-top,
+#loom-focus-edge-left {
+  display: none;
+  position: fixed;
+  z-index: 90;
+  pointer-events: auto;
+}
+
+:root[loom-ui="true"][loom-focus-mode="true"] {
+  #loom-focus-edge-top {
+    display: block;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 6px;
+  }
+
+  #loom-focus-edge-left {
+    display: block;
+    top: 0;
+    bottom: 0;
+    inset-inline-start: 0;
+    width: 6px;
+  }
+
+  #navigator-toolbox {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 95;
+    background-color: rgba(15, 16, 20, 0.94);
+    backdrop-filter: var(--loom-blur);
+    border-bottom: 1px solid var(--loom-border);
+    transform: translate3d(0, -108%, 0);
+    opacity: 0;
+    pointer-events: none;
+    transition:
+      transform 230ms var(--loom-ease-out),
+      opacity 180ms var(--loom-ease-out);
+  }
+
+  &[loom-focus-reveal-top="true"] #navigator-toolbox {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  #sidebar-container {
+    position: fixed;
+    top: 10px;
+    bottom: 10px;
+    inset-inline-start: 10px;
+    z-index: 94;
+    width: var(--loom-sidebar-expanded-width);
+    min-width: var(--loom-sidebar-expanded-width);
+    transform: translate3d(-115%, 0, 0);
+    opacity: 0;
+    pointer-events: none;
+    transition:
+      transform 230ms var(--loom-ease-out),
+      opacity 180ms var(--loom-ease-out);
+  }
+
+  &[loom-focus-reveal-sidebar="true"] #sidebar-container {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  #sidebar-launcher-splitter {
+    display: none !important;
+  }
+}
+
+/* --------------------------------------------------------------------------
+ * 7. Loom Command Bar (Ctrl+K) — Crisp Matte Spotlight (Zero Neon)
+ * -------------------------------------------------------------------------- */
+
+#loom-command-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 13vh;
+  background-color: rgba(6, 7, 10, 0.54);
+  backdrop-filter: blur(6px);
+  opacity: 0;
+  transition: opacity 150ms var(--loom-ease-out);
+
+  &[hidden] {
+    display: none !important;
+  }
+
+  &.is-open {
+    opacity: 1;
+  }
+}
+
+#loom-command-dialog {
+  width: min(580px, calc(100vw - 32px));
+  border-radius: 14px;
+  background-color: #131418;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow:
+    0 24px 70px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  overflow: hidden;
+  transform: translate3d(0, -6px, 0) scale(0.985);
+  transition: transform 170ms var(--loom-ease-out);
+}
+
+#loom-command-overlay.is-open #loom-command-dialog {
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+.loom-cmd-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 13px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.loom-cmd-search-icon {
+  display: flex;
+  color: #8b909a;
+  flex-shrink: 0;
+}
+
+#loom-cmd-input {
+  flex: 1;
+  appearance: none;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #f0f2f6;
+  font-family: inherit;
+  font-size: 14.5px;
+  font-weight: 450;
+
+  &::placeholder {
+    color: #6b707b;
+  }
+}
+
+.loom-cmd-esc {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  font-weight: 500;
+  padding: 2px 6px;
+  border-radius: 5px;
+  color: #8b909a;
+  background: #1d1f25;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+#loom-cmd-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+  max-height: 52vh;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.loom-cmd-item {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #dfe2ea;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 110ms var(--loom-ease-out);
+
+  &.is-selected {
+    background-color: rgba(255, 255, 255, 0.085);
+    color: #ffffff;
+  }
+
+  &.is-sleeping .loom-cmd-favicon {
+    opacity: 0.5;
+  }
+}
+
+.loom-cmd-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.05);
+  color: #b4b9c5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.loom-cmd-favicon {
+  width: 15px;
+  height: 15px;
+  border-radius: 3px;
+}
+
+.loom-cmd-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.loom-cmd-title {
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.loom-cmd-sub {
+  font-size: 11.5px;
+  color: #7d828d;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.loom-cmd-badge {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  font-weight: 500;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #9da3af;
+  flex-shrink: 0;
+}
+
+.loom-cmd-empty {
+  padding: 22px 14px;
+  text-align: center;
+  font-size: 12.5px;
+  color: #7d828d;
+}
+
+.loom-cmd-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 11px;
+  color: #757a85;
+}
+
+.loom-cmd-brand {
+  font-weight: 500;
+  color: #9ea4b0;
+}
+
+/* --------------------------------------------------------------------------
+ * 8. Loom Glance (Alt+Click Floating Link Preview Modal)
+ * -------------------------------------------------------------------------- */
+
+#loom-glance-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9995;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 36px;
+  background-color: rgba(6, 7, 10, 0.56);
+  backdrop-filter: blur(6px);
+  opacity: 0;
+  transition: opacity 160ms var(--loom-ease-out);
+
+  &[hidden] {
+    display: none !important;
+  }
+
+  &.is-open {
+    opacity: 1;
+  }
+}
+
+#loom-glance-modal {
+  width: min(1040px, 88vw);
+  height: min(760px, 84vh);
+  border-radius: 14px;
+  background-color: #121317;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.68);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transform: translate3d(0, 8px, 0) scale(0.985);
+  transition: transform 200ms var(--loom-ease-out);
+}
+
+#loom-glance-overlay.is-open #loom-glance-modal {
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+.loom-glance-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  background-color: #15161b;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.loom-glance-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: #8e94a0;
+  font-size: 12px;
+}
+
+.loom-glance-url {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #cfd4de;
+}
+
+.loom-glance-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.loom-glance-btn,
+.loom-glance-icon-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.04);
+  color: #d8dce5;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: #ffffff;
+  }
+}
+
+.loom-glance-btn-primary {
+  background: #e5e7ec;
+  color: #0c0d10;
+  border-color: transparent;
+
+  &:hover {
+    background: #ffffff;
+    color: #0c0d10;
+  }
+}
+
+.loom-glance-icon-btn {
+  padding: 5px;
+}
+
+.loom-glance-frame-wrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  background: #ffffff;
+}
+
+.loom-glance-browser {
+  width: 100%;
+  height: 100%;
+  flex: 1;
+}
+
+/* --------------------------------------------------------------------------
+ * 9. Edap Digital Dev Kit Drawer & Minimal Perf Pill
+ * -------------------------------------------------------------------------- */
+
+#loom-devkit-drawer {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 9990;
+  width: 340px;
+  border-radius: 13px;
+  background-color: #131418;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.62);
+  color: #eceef2;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+
+  &[hidden] {
+    display: none !important;
+  }
+}
+
+.loom-dk-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.loom-dk-title-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  color: #cfd4de;
+}
+
+.loom-dk-title {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.loom-dk-host {
+  font-size: 11px;
+  color: #7d828d;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.loom-dk-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.loom-dk-action {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.035);
+  color: #d6dae3;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: #ffffff;
+  }
+
+  &.is-active {
+    background: rgba(255, 255, 255, 0.14);
+    border-color: rgba(255, 255, 255, 0.24);
+    color: #ffffff;
+  }
+}
+
+.loom-dk-boost-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 12px 12px;
+}
+
+.loom-dk-boost-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  font-weight: 550;
+  color: #9ba1ad;
+}
+
+.loom-dk-textarea {
+  width: 100%;
+  min-height: 110px;
+  resize: vertical;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #0d0e11;
+  color: #e6e8ee;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11.5px;
+  line-height: 1.5;
+  outline: none;
+
+  &:focus {
+    border-color: rgba(255, 255, 255, 0.22);
+  }
+}
+
+.loom-dk-boost-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.loom-dk-sig {
+  font-size: 10.5px;
+  color: #6d727d;
+}
+
+.loom-dk-boost-btns {
+  display: flex;
+  gap: 6px;
+}
+
+.loom-dk-mini-btn {
+  appearance: none;
+  padding: 5px 9px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: transparent;
+  color: #b4b9c5;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.07);
+    color: #ffffff;
+  }
+}
+
+.loom-dk-mini-primary {
+  background: #e5e7ec;
+  color: #0c0d10;
+  border-color: transparent;
+
+  &:hover {
+    background: #ffffff;
+    color: #0c0d10;
+  }
+}
+
+/* Ultra-clean monochrome Perf Pill */
+#loom-perf-hud {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 9980;
+  padding: 5px 10px;
+  border-radius: 7px;
+  background-color: rgba(16, 17, 21, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  color: #cfd4de;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+
+  &[hidden] {
+    display: none !important;
+  }
+}
+
+/* Quiet Matte Toast */
+#loom-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 22px;
+  z-index: 10000;
+  padding: 8px 14px;
+  border-radius: 9px;
+  background-color: #16171c;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+  color: #eceef2;
+  font-size: 12px;
+  font-weight: 500;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate3d(-50%, 8px, 0);
+  transition:
+    opacity 160ms var(--loom-ease-out),
+    transform 200ms var(--loom-ease-out);
+
+  &.is-visible {
+    opacity: 1;
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+/* --------------------------------------------------------------------------
+ * 10. De-Firefox Chrome Cleanup & Quiet Dark Menus
+ * -------------------------------------------------------------------------- */
+
+:root[loom-ui="true"] {
+  #firefox-view-button,
+  #fxa-toolbar-menu-button {
+    display: none !important;
+  }
+
+  --arrowpanel-background: #141519;
+  --arrowpanel-color: #eceef2;
+  --arrowpanel-border-color: rgba(255, 255, 255, 0.1);
+  --arrowpanel-border-radius: 11px;
+  --panel-separator-color: rgba(255, 255, 255, 0.07);
+  --menu-background-color: #141519;
+  --menu-color: #eceef2;
+  --menu-border-color: rgba(255, 255, 255, 0.1);
+  --menuitem-hover-background-color: rgba(255, 255, 255, 0.08);
+  --toolbarbutton-hover-background: rgba(255, 255, 255, 0.07);
+  --toolbarbutton-active-background: rgba(255, 255, 255, 0.12);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[loom-ui="true"] {
+    --loom-duration-fast: 0.01ms;
+    --loom-duration-normal: 0.01ms;
+    --loom-duration-slow: 0.01ms;
+
+    #vertical-tabs .tabbrowser-tab[fadein],
+    #loom-media-dock .loom-eq-bar {
+      animation: none;
+    }
+  }
+}
