@@ -1,0 +1,580 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+/* ==========================================================================
+ * Loom Studio Settings (about:preferences)
+ * Refined Quiet-Luxury Studio Aesthetic — Matte Surfaces, Hairline Borders,
+ * High Typographic Craft, Zero Neon/AI Clutter
+ * ========================================================================== */
+
+:root {
+  color-scheme: dark;
+  --loom-pref-bg: #0c0d10;
+  --loom-pref-rail: #101115;
+  --loom-pref-surface: #131418;
+  --loom-pref-surface-elevated: #181a1f;
+  --loom-pref-surface-hover: #1c1e24;
+  --loom-pref-border: rgba(255, 255, 255, 0.075);
+  --loom-pref-border-strong: rgba(255, 255, 255, 0.16);
+  --loom-pref-text: #eceef2;
+  --loom-pref-muted: #8b909a;
+  --loom-pref-accent: #e5e7ec;
+  --loom-pref-accent-ink: #0c0d10;
+  --loom-pref-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* Unify all native Gecko settings panes into Loom's calm matte palette */
+  --in-content-page-background: var(--loom-pref-bg) !important;
+  --in-content-box-background: var(--loom-pref-surface) !important;
+  --in-content-box-border-color: var(--loom-pref-border) !important;
+  --in-content-border-color: var(--loom-pref-border) !important;
+  --in-content-primary-button-background: #e5e7ec !important;
+  --in-content-primary-button-text-color: #0c0d10 !important;
+  --in-content-primary-button-background-hover: #ffffff !important;
+  --in-content-accent-color: #cfd5e1 !important;
+  --color-accent-primary: #d8dce6 !important;
+  --background-color-canvas: var(--loom-pref-bg) !important;
+  --background-color-box: var(--loom-pref-surface) !important;
+  --border-color-card: var(--loom-pref-border) !important;
+  --text-color: var(--loom-pref-text) !important;
+  --text-color-deemphasized: var(--loom-pref-muted) !important;
+  --card-border-radius: 12px;
+
+  /* Clean architectural sidebar navigation tokens */
+  --page-nav-margin-inline-start: 0px;
+  --page-nav-margin-block-start: 20px;
+  --page-nav-border-color: var(--loom-pref-border);
+  --page-nav-button-border-radius: 8px;
+  --page-nav-button-padding: 8px 11px;
+  --page-nav-button-gap: 2px;
+  --page-nav-button-background-color-hover: rgba(255, 255, 255, 0.05);
+  --page-nav-button-background-color-selected: rgba(255, 255, 255, 0.09);
+  --page-nav-button-text-color: #969ba6;
+  --page-nav-button-text-color-hover: #eceef2;
+  --page-nav-button-text-color-selected: #ffffff;
+  --page-nav-button-indicator-background-color: #e5e7ec;
+  --page-nav-button-indicator-width: 2px;
+}
+
+/* Understated surface tones matching Loom moods */
+:root[data-loom-mood="slate"] {
+  --loom-pref-bg: #0c1015;
+  --loom-pref-rail: #0f141a;
+  --loom-pref-surface: #131820;
+  --loom-pref-surface-elevated: #181f29;
+}
+
+:root[data-loom-mood="noir"] {
+  --loom-pref-bg: #100e0e;
+  --loom-pref-rail: #141212;
+  --loom-pref-surface: #181515;
+  --loom-pref-surface-elevated: #1f1b1b;
+}
+
+:root[data-loom-mood="pine"] {
+  --loom-pref-bg: #0b100e;
+  --loom-pref-rail: #0f1513;
+  --loom-pref-surface: #131a17;
+  --loom-pref-surface-elevated: #18211d;
+}
+
+:root[data-loom-mood="graphite"] {
+  --loom-pref-bg: #09090a;
+  --loom-pref-rail: #0d0d0f;
+  --loom-pref-surface: #121214;
+  --loom-pref-surface-elevated: #17171a;
+}
+
+#preferences-body {
+  background-color: var(--loom-pref-bg) !important;
+  color: var(--loom-pref-text) !important;
+  transition: background-color 260ms var(--loom-pref-ease);
+}
+
+/* Architectural Left Rail */
+#categories {
+  width: 236px !important;
+  padding: 0 12px 16px 14px;
+  background-color: var(--loom-pref-rail);
+  border-inline-end: 1px solid var(--loom-pref-border);
+}
+
+@media (max-width: 950px) {
+  #categories {
+    width: auto !important;
+    padding-inline: 8px;
+  }
+}
+
+/* Hide Mozilla marketing & Firefox Labs clutter while preserving Account & Sync */
+#category-more-from-mozilla,
+#paneMoreFromMozilla,
+#category-experimental,
+.fxaMobilePromo,
+.fxaSyncIllustration,
+#mozillaVpnBanner,
+.more-from-mozilla-banner {
+  display: none !important;
+}
+
+/* Main Content Area */
+.main-content {
+  background: transparent !important;
+  padding-inline: 40px !important;
+  overflow-y: auto;
+}
+
+.pane-container {
+  width: min(100%, 740px) !important;
+  margin-inline: auto !important;
+  padding-bottom: 72px;
+}
+
+/* Quiet Sticky Search Bar */
+#search-container {
+  background-color: var(--loom-pref-bg) !important;
+  padding-block: 20px 14px !important;
+  margin-inline-start: 0 !important;
+  width: 100% !important;
+  border-bottom: 1px solid transparent;
+}
+
+#searchInput {
+  background-color: var(--loom-pref-surface) !important;
+  border: 1px solid var(--loom-pref-border) !important;
+  border-radius: 10px !important;
+  transition:
+    border-color 160ms var(--loom-pref-ease),
+    background-color 160ms var(--loom-pref-ease);
+}
+
+#searchInput:focus-within {
+  background-color: var(--loom-pref-surface-elevated) !important;
+  border-color: var(--loom-pref-border-strong) !important;
+}
+
+groupbox,
+moz-card,
+.info-box-container,
+.sync-group {
+  border-radius: 12px !important;
+}
+
+/* ==========================================================================
+ * Loom Studio Pane — Clean Editorial & Precision Controls
+ * ========================================================================== */
+
+.loom-studio-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+  padding-top: 6px;
+}
+
+.loom-studio-pane[hidden] {
+  display: none !important;
+}
+
+.loom-studio-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.loom-studio-h1 {
+  margin: 0 !important;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--loom-pref-text);
+}
+
+.loom-studio-subtitle {
+  margin: 5px 0 0 0;
+  font-size: 13px;
+  color: var(--loom-pref-muted);
+}
+
+/* Quiet Metrics Bar */
+.loom-metrics-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 14px 18px;
+  border-radius: 12px;
+  background-color: var(--loom-pref-surface);
+  border: 1px solid var(--loom-pref-border);
+}
+
+.loom-metrics-group {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.loom-metric-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.loom-metric-label {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--loom-pref-muted);
+}
+
+.loom-metric-val {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--loom-pref-text);
+}
+
+.loom-metric-sep {
+  width: 1px;
+  height: 26px;
+  background-color: var(--loom-pref-border);
+}
+
+/* Buttons */
+.loom-btn-primary,
+.loom-btn-secondary {
+  appearance: none;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 550;
+  border-radius: 8px;
+  padding: 7px 13px;
+  cursor: pointer;
+  transition:
+    background-color 150ms var(--loom-pref-ease),
+    border-color 150ms var(--loom-pref-ease),
+    color 150ms var(--loom-pref-ease);
+}
+
+.loom-btn-primary {
+  background-color: var(--loom-pref-accent);
+  color: var(--loom-pref-accent-ink);
+  border: 1px solid transparent;
+}
+
+.loom-btn-primary:hover:not(:disabled) {
+  background-color: #ffffff;
+}
+
+.loom-btn-primary:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.loom-btn-secondary {
+  background-color: transparent;
+  color: var(--loom-pref-muted);
+  border: 1px solid var(--loom-pref-border);
+}
+
+.loom-btn-secondary:hover {
+  color: var(--loom-pref-text);
+  background-color: var(--loom-pref-surface-hover);
+  border-color: var(--loom-pref-border-strong);
+}
+
+/* Grouped Setting Sections (macOS / Linear inspired hairline lists) */
+.loom-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.loom-group-title {
+  margin: 0 !important;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--loom-pref-muted);
+  padding-inline: 2px;
+}
+
+.loom-surface-panel {
+  border-radius: 12px;
+  background-color: var(--loom-pref-surface);
+  border: 1px solid var(--loom-pref-border);
+  overflow: hidden;
+}
+
+.loom-panel-pad {
+  padding: 16px 18px;
+}
+
+.loom-panel-pad + .loom-row,
+.loom-row + .loom-row,
+.loom-row + .loom-panel-pad {
+  border-top: 1px solid rgba(255, 255, 255, 0.055);
+}
+
+/* Understated Surface Tone Cards */
+.loom-mood-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 680px) {
+  .loom-mood-grid {
+    grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
+  }
+}
+
+.loom-mood-card {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 10px;
+  background-color: transparent;
+  border: 1px solid var(--loom-pref-border);
+  color: var(--loom-pref-text);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 160ms var(--loom-pref-ease),
+    background-color 160ms var(--loom-pref-ease);
+}
+
+.loom-mood-card:hover {
+  background-color: rgba(255, 255, 255, 0.03);
+  border-color: var(--loom-pref-border-strong);
+}
+
+.loom-mood-card.is-active {
+  background-color: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.42);
+}
+
+.loom-mood-preview {
+  width: 100%;
+  height: 44px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  display: flex;
+  gap: 4px;
+  padding: 5px;
+  box-sizing: border-box;
+}
+
+.loom-mood-bar {
+  width: 14px;
+  height: 100%;
+  border-radius: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.loom-mood-canvas {
+  flex: 1;
+  height: 100%;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: 4px;
+  box-sizing: border-box;
+}
+
+.loom-mood-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+}
+
+.loom-mood-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--loom-pref-text);
+}
+
+.loom-mood-desc {
+  font-size: 11px;
+  color: var(--loom-pref-muted);
+}
+
+/* Setting Rows */
+.loom-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 14px 18px;
+}
+
+.loom-row-wrap {
+  flex-wrap: wrap;
+}
+
+.loom-row-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 200px;
+  flex: 1;
+}
+
+.loom-row-title {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--loom-pref-text);
+}
+
+.loom-row-desc {
+  font-size: 12px;
+  color: var(--loom-pref-muted);
+  line-height: 1.45;
+}
+
+/* Crisp Minimal Switch */
+.loom-switch {
+  appearance: none;
+  position: relative;
+  width: 38px;
+  height: 22px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background-color: #1f2128;
+  padding: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background-color 180ms var(--loom-pref-ease),
+    border-color 180ms var(--loom-pref-ease);
+}
+
+.loom-switch.is-on {
+  background-color: #e5e7ec;
+  border-color: #e5e7ec;
+}
+
+.loom-switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background-color: #9ea3ae;
+  transition:
+    transform 180ms var(--loom-pref-ease),
+    background-color 180ms var(--loom-pref-ease);
+}
+
+.loom-switch.is-on .loom-switch-thumb {
+  transform: translateX(16px);
+  background-color: #0c0d10;
+}
+
+/* Clean Segmented Selector */
+.loom-segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 9px;
+  background-color: #0d0e11;
+  border: 1px solid var(--loom-pref-border);
+}
+
+.loom-seg-btn {
+  appearance: none;
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--loom-pref-muted);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 150ms var(--loom-pref-ease),
+    color 150ms var(--loom-pref-ease);
+}
+
+.loom-seg-btn:hover:not(.is-active) {
+  color: var(--loom-pref-text);
+}
+
+.loom-seg-btn.is-active {
+  background-color: #23262e;
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.09);
+}
+
+/* Shortcuts Table */
+.loom-shortcuts-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 20px;
+}
+
+@media (max-width: 600px) {
+  .loom-shortcuts-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.loom-shortcut-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5px 0;
+}
+
+.loom-shortcut-label {
+  font-size: 12px;
+  color: var(--loom-pref-muted);
+}
+
+.loom-kbd {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background-color: #1b1d23;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--loom-pref-text);
+  white-space: nowrap;
+}
+
+/* Subtle Footer */
+.loom-studio-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 0 4px 0;
+  font-size: 11.5px;
+  letter-spacing: 0.03em;
+  color: rgba(154, 160, 172, 0.5);
+}
+
+.loom-studio-footer-brand {
+  font-weight: 550;
+  color: rgba(220, 224, 234, 0.72);
+}
+
+.loom-studio-pane button:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.55);
+  outline-offset: 2px;
+}

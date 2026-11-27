@@ -1,0 +1,250 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+/* ==========================================================================
+ * Loom Minimalist New Tab — Quiet Matte Studio Aesthetic (Zero AI Gradients)
+ * ========================================================================== */
+
+:root {
+  color-scheme: dark;
+  --loom-nt-bg: #0c0d10;
+  --loom-nt-surface: #141519;
+  --loom-nt-surface-hover: #191b20;
+  --loom-nt-border: rgba(255, 255, 255, 0.08);
+  --loom-nt-border-focus: rgba(255, 255, 255, 0.22);
+  --loom-nt-text: #eceef2;
+  --loom-nt-muted: #8a8f9a;
+  --loom-nt-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  --newtab-background-color: var(--loom-nt-bg) !important;
+  --newtab-text-primary-color: var(--loom-nt-text) !important;
+}
+
+body.activity-stream {
+  min-height: 100vh;
+  margin: 0;
+  background-color: var(--loom-nt-bg) !important;
+  background-image: linear-gradient(180deg, #101216 0%, #0c0d10 42%, #0a0b0e 100%) !important;
+  background-attachment: fixed !important;
+  color: var(--loom-nt-text) !important;
+}
+
+/* Center the minimalist Loom workspace */
+.outer-wrapper {
+  min-height: 100vh !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: center !important;
+  align-items: center !important;
+  padding: 28px !important;
+}
+
+.outer-wrapper main {
+  width: 100% !important;
+  max-width: 620px !important;
+  margin: auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+.body-wrapper {
+  width: 100% !important;
+}
+
+/* Minimalist Loom brand header */
+.search-wrapper {
+  width: 100% !important;
+  padding: 0 !important;
+  margin: 0 auto !important;
+}
+
+.search-wrapper .logo-and-wordmark {
+  margin-bottom: 24px !important;
+  justify-content: center !important;
+  opacity: 0.92;
+}
+
+/* Quiet matte search pill */
+.search-wrapper .search-inner-wrapper {
+  width: 100% !important;
+  max-width: 560px !important;
+  margin: 0 auto !important;
+}
+
+.search-wrapper .search-handoff-button,
+.search-wrapper input {
+  background-color: var(--loom-nt-surface) !important;
+  border: 1px solid var(--loom-nt-border) !important;
+  border-radius: 13px !important;
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04) !important;
+  color: var(--loom-nt-text) !important;
+  transition:
+    background-color 180ms var(--loom-nt-ease),
+    border-color 180ms var(--loom-nt-ease),
+    box-shadow 180ms var(--loom-nt-ease) !important;
+}
+
+.search-wrapper .search-handoff-button:hover,
+.search-wrapper input:hover {
+  background-color: var(--loom-nt-surface-hover) !important;
+  border-color: var(--loom-nt-border-focus) !important;
+}
+
+.search-wrapper .search-handoff-button .fake-textbox {
+  color: var(--loom-nt-muted) !important;
+}
+
+/* Hide Pocket feed, sponsored tiles, promo cards, weather, and onboarding clutter */
+.ds-outer-wrapper-breakpoint-override,
+.discovery-stream,
+.top-sites-list,
+.personalize-button,
+.weather-card,
+.weather,
+.promo-card,
+.asrouter-message-container {
+  display: none !important;
+}
+
+/* Minimal Editorial Clock (injected by loom-newtab.js) */
+#loom-nt-clock {
+  position: fixed;
+  top: 26px;
+  left: 30px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  user-select: none;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.loom-nt-time {
+  font-size: 28px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: rgba(236, 238, 242, 0.9);
+  line-height: 1.1;
+}
+
+.loom-nt-date {
+  font-size: 12px;
+  font-weight: 450;
+  color: var(--loom-nt-muted);
+  letter-spacing: 0.01em;
+}
+
+/* Quiet Collapsible Scratchpad (top-right toggle + clean matte card) */
+#loom-nt-notes-wrap {
+  position: fixed;
+  top: 24px;
+  right: 28px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+#loom-nt-notes-toggle {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  background-color: var(--loom-nt-surface);
+  border: 1px solid var(--loom-nt-border);
+  color: var(--loom-nt-muted);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    color 160ms var(--loom-nt-ease),
+    background-color 160ms var(--loom-nt-ease),
+    border-color 160ms var(--loom-nt-ease);
+}
+
+#loom-nt-notes-toggle:hover,
+#loom-nt-notes-toggle.is-open {
+  color: var(--loom-nt-text);
+  background-color: var(--loom-nt-surface-hover);
+  border-color: var(--loom-nt-border-focus);
+}
+
+#loom-nt-notes-panel {
+  width: 300px;
+  border-radius: 14px;
+  background-color: #131418;
+  border: 1px solid var(--loom-nt-border);
+  box-shadow:
+    0 18px 44px rgba(0, 0, 0, 0.48),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+#loom-nt-notes-panel[hidden] {
+  display: none !important;
+}
+
+.loom-nt-notes-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 13px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--loom-nt-muted);
+}
+
+.loom-nt-notes-status {
+  font-weight: 450;
+  font-size: 11px;
+  color: rgba(138, 143, 154, 0.72);
+}
+
+#loom-nt-notes-area {
+  width: 100%;
+  min-height: 170px;
+  max-height: 360px;
+  resize: vertical;
+  box-sizing: border-box;
+  padding: 12px 13px;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--loom-nt-text);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+#loom-nt-notes-area::placeholder {
+  color: rgba(138, 143, 154, 0.55);
+}
+
+/* Subtle bottom signature: by Edap Digital */
+body.activity-stream::after {
+  content: "Loom  ·  by Edap Digital";
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: system-ui, -apple-system, "Segoe UI", Inter, sans-serif;
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  color: rgba(160, 166, 178, 0.42);
+  pointer-events: none;
+  user-select: none;
+}

@@ -1,0 +1,740 @@
+diff --git a/browser/actors/ClickHandlerParent.sys.mjs b/browser/actors/ClickHandlerParent.sys.mjs
+index c06993a8f543..97c0f2fc9a6d 100644
+--- a/browser/actors/ClickHandlerParent.sys.mjs
++++ b/browser/actors/ClickHandlerParent.sys.mjs
+@@ -98,6 +98,19 @@ export class ClickHandlerParent extends JSWindowActorParent {
+       /* Skip invalid URIs. */
+     }
+ 
++    // Loom Glance: Alt+Click opens links in an instant floating preview modal.
++    if (
++      data.altKey &&
++      !data.ctrlKey &&
++      !data.metaKey &&
++      data.href &&
++      Services.prefs.getBoolPref("loom.features.glance.enabled", true) &&
++      window.LoomBrowser?.openGlance
++    ) {
++      window.LoomBrowser.openGlance(data.href);
++      return;
++    }
++
+     // This part is based on handleLinkClick.
+     var where = lazy.BrowserUtils.whereToOpenLink(data);
+     if (where == "current") {
+diff --git a/browser/app/profile/firefox.js b/browser/app/profile/firefox.js
+index 58b364b49e21..933107e20f44 100644
+--- a/browser/app/profile/firefox.js
++++ b/browser/app/profile/firefox.js
+@@ -2354,22 +2354,77 @@ pref("pdfjs.handleOctetStream", true);
+ pref("sidebar.position_start", true);
+ pref("sidebar.revamp", true);
+ pref("sidebar.animation.enabled", true);
+-pref("sidebar.animation.expand-on-hover.duration-ms", 200);
+-pref("sidebar.animation.expand-on-hover.delay-duration-ms", 200);
++pref("sidebar.animation.expand-on-hover.duration-ms", 260);
++pref("sidebar.animation.expand-on-hover.delay-duration-ms", 80);
+ 
+ // This pref is used to store user customized tools in the sidebar launcher and shouldn't be changed.
+ // See https://firefox-source-docs.mozilla.org/browser/components/sidebar/docs/index.html for ways
+ // you can introduce a new tool to the sidebar launcher.
+ pref("sidebar.main.tools", "");
+ pref("sidebar.installed.extensions", "");
+-pref("sidebar.verticalTabs", false);
++pref("sidebar.verticalTabs", true);
+ pref("sidebar.verticalTabs.dragToPinPromo.dismissed", false);
+ // One value per behavior, none shared across tab orientations. Vertical tabs:
+ // "always-show", "expand-on-hover", "hide-sidebar". Horizontal tabs:
+ // "hide-on-close" (default) and "hide-launcher" (switcher-only). The default
+ // here is the vertical default; SidebarManager normalizes to the right value
+ // for the current orientation.
+-pref("sidebar.visibility", "always-show");
++pref("sidebar.visibility", "expand-on-hover");
++
++// Loom automatic background tab discarding (sleep inactive tabs to save RAM)
++pref("loom.tabs.autoDiscard.enabled", true);
++pref("loom.tabs.autoDiscard.timeoutMs", 600000);
++pref("loom.tabs.autoDiscard.checkIntervalMs", 60000);
++
++// Loom minimalist New Tab & first-run defaults (no Pocket, no sponsored tiles, no telemetry clutter)
++pref("browser.aboutwelcome.enabled", false);
++pref("datareporting.policy.firstRunURL", "");
++pref("datareporting.policy.dataSubmissionPolicyBypassNotification", true);
++pref("browser.newtabpage.activity-stream.showSearch", true);
++pref("browser.newtabpage.activity-stream.feeds.topsites", false);
++pref("browser.newtabpage.activity-stream.feeds.section.topstories", false);
++pref("browser.newtabpage.activity-stream.feeds.system.topstories", false);
++pref("browser.newtabpage.activity-stream.feeds.section.highlights", false);
++pref("browser.newtabpage.activity-stream.showSponsored", false);
++pref("browser.newtabpage.activity-stream.showSponsoredTopSites", false);
++pref("browser.newtabpage.activity-stream.showSponsoredCheckboxes", false);
++pref("browser.newtabpage.activity-stream.unifiedAds.tiles.enabled", false);
++pref("browser.newtabpage.activity-stream.unifiedAds.spocs.enabled", false);
++pref("browser.newtabpage.activity-stream.showWeather", false);
++pref("browser.newtabpage.activity-stream.discoverystream.promoCard.visible", false);
++pref("browser.newtabpage.activity-stream.feeds.telemetry", false);
++pref("browser.newtabpage.activity-stream.telemetry", false);
++pref("browser.newtabpage.activity-stream.telemetry.privatePing.enabled", false);
++pref("browser.newtabpage.activity-stream.asrouter.userprefs.cfr.addons", false);
++pref("browser.newtabpage.activity-stream.asrouter.userprefs.cfr.features", false);
++pref("browser.preferences.moreFromMozilla", false);
++pref("browser.preferences.experimental.hidden", true);
++pref("browser.firefox-view.feature-tour", "{\"screen\":\"\",\"complete\":true}");
++pref("identity.fxaccounts.toolbar.enabled", false);
++
++// Loom Studio UI & Power Features
++pref("loom.ui.mood", "obsidian");
++pref("loom.ui.ambientTint.enabled", true);
++pref("loom.ui.ambientTint.intensity", "subtle");
++pref("loom.ui.floatingCanvas", true);
++pref("loom.ui.canvasGap", 8);
++pref("loom.ui.sidebarWidth", 220);
++pref("loom.ui.dimDiscardedTabs", true);
++pref("loom.ui.showRamPill", true);
++pref("loom.features.commandBar.enabled", true);
++pref("loom.features.focusMode.enabled", true);
++pref("loom.features.mediaBar.enabled", true);
++pref("loom.features.spaces.enabled", true);
++pref("loom.features.glance.enabled", true);
++pref("loom.features.devkit.enabled", true);
++pref("loom.features.cleanCopy.enabled", true);
++pref("loom.spaces.active", "general");
++pref("loom.devkit.perfHud", false);
++pref("loom.boosts.rules", "{}");
++pref("loom.newtab.showClock", true);
++pref("loom.newtab.showScratchpad", true);
++pref("privacy.query_stripping.enabled", true);
++pref("privacy.query_stripping.enabled.pbmode", true);
+ // Sidebar UI state is stored per-window via session restore. Use this pref
+ // as a backup to restore the sidebar UI state when a user has PPB mode on
+ // or has history cleared on browser close.
+diff --git a/browser/base/content/browser.xhtml b/browser/base/content/browser.xhtml
+index 3c0ca972d183..75d10631cca7 100644
+--- a/browser/base/content/browser.xhtml
++++ b/browser/base/content/browser.xhtml
+@@ -10,6 +10,7 @@
+         xmlns:xul="http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul"
+         xmlns="http://www.w3.org/1999/xhtml"
+         customtitlebar="true"
++        loom-ui="true"
+         windowtype="navigator:browser"
+         macanimationtype="document"
+         macnativefullscreen="true"
+@@ -116,6 +117,7 @@
+ 
+   <script src="chrome://browser/content/global-scripts.js"></script>
+   <script src="chrome://browser/content/browser-main.js"></script>
++  <script defer="defer" src="chrome://browser/content/loom-experience.js"></script>
+ </head>
+ <html:body xmlns="http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul">
+ # All sets except for popupsets (commands, keys, and stringbundles)
+diff --git a/browser/base/content/navigator-toolbox.inc.xhtml b/browser/base/content/navigator-toolbox.inc.xhtml
+index 61a4c0694b71..02e3ac0cb533 100644
+--- a/browser/base/content/navigator-toolbox.inc.xhtml
++++ b/browser/base/content/navigator-toolbox.inc.xhtml
+@@ -2,7 +2,7 @@
+ # License, v. 2.0. If a copy of the MPL was not distributed with this
+ # file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ 
+-<toolbox id="navigator-toolbox">
++<toolbox id="navigator-toolbox" tabs-hidden="true">
+   <script src="chrome://browser/content/navigator-toolbox.js" />
+ 
+   <!-- Menu -->
+diff --git a/browser/base/jar.mn b/browser/base/jar.mn
+index 769a943bea58..8dba569eba74 100644
+--- a/browser/base/jar.mn
++++ b/browser/base/jar.mn
+@@ -50,6 +50,8 @@ browser.jar:
+         content/browser/browser-gestureSupport.js           (content/browser-gestureSupport.js)
+         content/browser/browser-init.js                     (content/browser-init.js)
+         content/browser/browser-main.js                     (content/browser-main.js)
++        content/browser/loom-experience.js                  (content/loom-experience.js)
++        content/browser/loom-newtab.js                      (content/loom-newtab.js)
+         content/browser/browser-menubar.js                  (content/browser-menubar.js)
+         content/browser/browser-pageActions.js              (content/browser-pageActions.js)
+         content/browser/browser-pagestyle.js                (content/browser-pagestyle.js)
+diff --git a/browser/branding/unofficial/configure.sh b/browser/branding/unofficial/configure.sh
+index f42e11ddad27..8698688fed65 100644
+--- a/browser/branding/unofficial/configure.sh
++++ b/browser/branding/unofficial/configure.sh
+@@ -2,5 +2,5 @@
+ # License, v. 2.0. If a copy of the MPL was not distributed with this
+ # file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ 
+-MOZ_APP_DISPLAYNAME=Nightly
+-MOZ_MACBUNDLE_ID=nightlyunofficial
++MOZ_APP_DISPLAYNAME=Loom
++MOZ_MACBUNDLE_ID=loom
+diff --git a/browser/branding/unofficial/content/about-wordmark.svg b/browser/branding/unofficial/content/about-wordmark.svg
+index 1ef3fe6cb337..49c2a340b0c3 100644
+--- a/browser/branding/unofficial/content/about-wordmark.svg
++++ b/browser/branding/unofficial/content/about-wordmark.svg
+@@ -1,8 +1,11 @@
+ <!-- This Source Code Form is subject to the terms of the Mozilla Public
+    - License, v. 2.0. If a copy of the MPL was not distributed with this
+    - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
+-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 372 99">
+-    <path
+-        fill="context-fill"
+-        d="m334.11 76.65-21.99-56.18h15.35l13.39 37.45h2.18l13.39-37.45h14.7l-29.83 76h-15.46zM294.93 78.61c-2.98 0-5.26-.8-6.86-2.4s-2.4-3.92-2.4-6.97V0h15.03v67.83h11.21v10.78h-16.99ZM253.93 78.61c-3.05 0-5.37-.8-6.97-2.4s-2.4-3.92-2.4-6.97V31.25h-11V20.47h11V3.92h15.13v16.55h15.57v10.78h-15.57v36.58h15.57v10.78h-21.34ZM174.68 0h15.02v17.31c0 4.57-.11 8.75-.33 12.52h2.07c2.47-6.97 7.77-10.45 15.9-10.45 6.02 0 10.6 1.81 13.72 5.44s4.68 8.93 4.68 15.9v37.89h-15.13V43.55c0-4.36-.83-7.55-2.5-9.58s-4.32-3.05-7.95-3.05-6.21 1.02-7.95 3.05c-1.67 2.03-2.5 5.23-2.5 9.58v35.06h-15.02V0ZM132.52 97.56c-14.88 0-23.63-5.26-26.24-15.79h15.24v.11c0 1.23.98 2.29 2.94 3.16 2.03.87 4.61 1.31 7.73 1.31 8.57 0 12.85-3.63 12.85-10.89 0-2.9.11-5.88.33-8.93h-2.07c-1.23 3.05-3.27 5.44-6.1 7.19-2.83 1.67-6.28 2.5-10.34 2.5-6.97 0-12.52-2.5-16.66-7.51-4.06-5.01-6.1-11.83-6.1-20.47 0-5.73.94-10.78 2.83-15.13 1.89-4.36 4.54-7.73 7.95-10.13s7.4-3.59 11.98-3.59c4.21 0 7.8 1.02 10.78 3.05s5.19 4.9 6.64 8.6h2.07V20.48h13.83v55.09c0 7.11-2.36 12.56-7.08 16.33s-11.58 5.66-20.58 5.66m0-32.01c4.28 0 7.44-1.16 9.47-3.48s3.05-5.88 3.05-10.67v-6.32c0-4.79-1.02-8.35-3.05-10.67s-5.19-3.48-9.47-3.48-7.44 1.16-9.47 3.48S120 40.29 120 45.08v6.32c0 4.79 1.02 8.35 3.05 10.67s5.19 3.48 9.47 3.48M77.97 31.25H71V20.47h22.1v58.14H77.97zM77.1.22h16.44v12.3H77.1zM0 3.48h18.73l24.82 44.75h2.07c-.22-4.57-.33-9.15-.33-13.72V3.48h15.13v75.13H45.94L16.77 24.39H14.7c.22 4.57.33 9.15.33 13.72v40.5H0z" />
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 68">
++  <text x="0" y="52"
++        fill="context-fill #ffffff"
++        font-family="system-ui, -apple-system, 'Segoe UI', Inter, sans-serif"
++        font-size="56"
++        font-weight="700"
++        letter-spacing="-1.5">Loom</text>
+ </svg>
+diff --git a/browser/branding/unofficial/content/aboutDialog.css b/browser/branding/unofficial/content/aboutDialog.css
+index be57b002fc33..0e3824f27317 100644
+--- a/browser/branding/unofficial/content/aboutDialog.css
++++ b/browser/branding/unofficial/content/aboutDialog.css
+@@ -4,13 +4,14 @@
+ 
+ @media not ((prefers-contrast) and (prefers-color-scheme: light)) {
+   #aboutDialogContainer {
+-    background-color: #130829;
+-    color: #fff;
++    background: radial-gradient(circle at 20% 0%, #1d2333 0%, #0f1117 70%);
++    color: #f4f6fb;
+     color-scheme: dark;
+   }
+ 
+   #bottomBox {
+-    background-color: hsla(235, 43%, 10%, 0.5);
++    background-color: rgba(255, 255, 255, 0.04);
++    border-top: 1px solid rgba(255, 255, 255, 0.08);
+   }
+ }
+ 
+diff --git a/browser/branding/unofficial/content/firefox-wordmark.svg b/browser/branding/unofficial/content/firefox-wordmark.svg
+index 78bf22d247ae..c6da4eb846cc 100644
+--- a/browser/branding/unofficial/content/firefox-wordmark.svg
++++ b/browser/branding/unofficial/content/firefox-wordmark.svg
+@@ -1,11 +1,14 @@
+ <!-- This Source Code Form is subject to the terms of the Mozilla Public
+    - License, v. 2.0. If a copy of the MPL was not distributed with this
+    - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
+-<svg xmlns="http://www.w3.org/2000/svg" fill="context-fill light-dark(#20123a, #fbfbfe)" viewBox="0 0 372 99">
+-    <!-- light-dark() in the fill fallback only resolves with a declared color-scheme. -->
+-    <style>
+-        :root { color-scheme: light dark }
+-    </style>
+-    <path
+-        d="m334.11 76.65-21.99-56.18h15.35l13.39 37.45h2.18l13.39-37.45h14.7l-29.83 76h-15.46zM294.93 78.61c-2.98 0-5.26-.8-6.86-2.4s-2.4-3.92-2.4-6.97V0h15.03v67.83h11.21v10.78h-16.99ZM253.93 78.61c-3.05 0-5.37-.8-6.97-2.4s-2.4-3.92-2.4-6.97V31.25h-11V20.47h11V3.92h15.13v16.55h15.57v10.78h-15.57v36.58h15.57v10.78h-21.34ZM174.68 0h15.02v17.31c0 4.57-.11 8.75-.33 12.52h2.07c2.47-6.97 7.77-10.45 15.9-10.45 6.02 0 10.6 1.81 13.72 5.44s4.68 8.93 4.68 15.9v37.89h-15.13V43.55c0-4.36-.83-7.55-2.5-9.58s-4.32-3.05-7.95-3.05-6.21 1.02-7.95 3.05c-1.67 2.03-2.5 5.23-2.5 9.58v35.06h-15.02V0ZM132.52 97.56c-14.88 0-23.63-5.26-26.24-15.79h15.24v.11c0 1.23.98 2.29 2.94 3.16 2.03.87 4.61 1.31 7.73 1.31 8.57 0 12.85-3.63 12.85-10.89 0-2.9.11-5.88.33-8.93h-2.07c-1.23 3.05-3.27 5.44-6.1 7.19-2.83 1.67-6.28 2.5-10.34 2.5-6.97 0-12.52-2.5-16.66-7.51-4.06-5.01-6.1-11.83-6.1-20.47 0-5.73.94-10.78 2.83-15.13 1.89-4.36 4.54-7.73 7.95-10.13s7.4-3.59 11.98-3.59c4.21 0 7.8 1.02 10.78 3.05s5.19 4.9 6.64 8.6h2.07V20.48h13.83v55.09c0 7.11-2.36 12.56-7.08 16.33s-11.58 5.66-20.58 5.66m0-32.01c4.28 0 7.44-1.16 9.47-3.48s3.05-5.88 3.05-10.67v-6.32c0-4.79-1.02-8.35-3.05-10.67s-5.19-3.48-9.47-3.48-7.44 1.16-9.47 3.48S120 40.29 120 45.08v6.32c0 4.79 1.02 8.35 3.05 10.67s5.19 3.48 9.47 3.48M77.97 31.25H71V20.47h22.1v58.14H77.97zM77.1.22h16.44v12.3H77.1zM0 3.48h18.73l24.82 44.75h2.07c-.22-4.57-.33-9.15-.33-13.72V3.48h15.13v75.13H45.94L16.77 24.39H14.7c.22 4.57.33 9.15.33 13.72v40.5H0z" />
+-</svg>
+\ No newline at end of file
++<svg xmlns="http://www.w3.org/2000/svg" fill="context-fill light-dark(#1a1d24, #f5f7fb)" viewBox="0 0 240 68">
++  <style>
++    :root { color-scheme: light dark; }
++  </style>
++  <text x="120" y="52"
++        text-anchor="middle"
++        font-family="system-ui, -apple-system, 'Segoe UI', Inter, sans-serif"
++        font-size="56"
++        font-weight="700"
++        letter-spacing="-1.5">Loom</text>
++</svg>
+diff --git a/browser/branding/unofficial/locales/en-US/brand.ftl b/browser/branding/unofficial/locales/en-US/brand.ftl
+index 5eaea9a7c4e8..cabc3b3b6002 100644
+--- a/browser/branding/unofficial/locales/en-US/brand.ftl
++++ b/browser/branding/unofficial/locales/en-US/brand.ftl
+@@ -16,12 +16,12 @@
+ ## For further details, consult:
+ ## https://mozilla-l10n.github.io/styleguides/mozilla_general/#brands-copyright-and-trademark
+ 
+--brand-shorter-name = Nightly
+--brand-short-name = Nightly
+--brand-shortcut-name = Nightly
+--brand-full-name = Nightly
++-brand-shorter-name = Loom
++-brand-short-name = Loom
++-brand-shortcut-name = Loom
++-brand-full-name = Loom
+ # This brand name can be used in messages where the product name needs to
+ # remain unchanged across different versions (Nightly, Beta, etc.).
+--brand-product-name = Firefox
+--vendor-short-name = Mozilla
+-trademarkInfo = { " " }
++-brand-product-name = Loom
++-vendor-short-name = Edap Digital
++trademarkInfo = Loom Browser · Crafted by Edap Digital
+diff --git a/browser/branding/unofficial/locales/en-US/brand.properties b/browser/branding/unofficial/locales/en-US/brand.properties
+index 346c3bdb509b..db9a961793e5 100644
+--- a/browser/branding/unofficial/locales/en-US/brand.properties
++++ b/browser/branding/unofficial/locales/en-US/brand.properties
+@@ -2,6 +2,6 @@
+ # License, v. 2.0. If a copy of the MPL was not distributed with this
+ # file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ 
+-brandShorterName=Nightly
+-brandShortName=Nightly
+-brandFullName=Nightly
++brandShorterName=Loom
++brandShortName=Loom
++brandFullName=Loom
+diff --git a/browser/components/preferences/jar.mn b/browser/components/preferences/jar.mn
+index 1fd3a8059cef..d1443f81fba3 100644
+--- a/browser/components/preferences/jar.mn
++++ b/browser/components/preferences/jar.mn
+@@ -4,6 +4,7 @@
+ 
+ browser.jar:
+    content/browser/preferences/preferences.js
++   content/browser/preferences/loom-studio.mjs
+    content/browser/preferences/extensionControlled.js
+ *  content/browser/preferences/preferences.xhtml
+ 
+diff --git a/browser/components/preferences/preferences.js b/browser/components/preferences/preferences.js
+index 3d1fb3e7de7a..f0866fc0443d 100644
+--- a/browser/components/preferences/preferences.js
++++ b/browser/components/preferences/preferences.js
+@@ -191,6 +191,13 @@ XPCOMUtils.defineLazyPreferenceGetter(
+   false
+ );
+ 
++var { gLoomPane } = ChromeUtils.importESModule(
++  "chrome://browser/content/preferences/loom-studio.mjs",
++  {
++    global: "current",
++  }
++);
++
+ var { SettingPaneManager, friendlyPrefCategoryNameToInternalName } =
+   ChromeUtils.importESModule(
+     "chrome://browser/content/preferences/config/SettingPaneManager.mjs",
+@@ -250,8 +257,8 @@ var gCurrentHistoryEntryId = null;
+ const CONFIG_PANES = Object.freeze({
+   about: {
+     l10nId: "about-firefox-header",
+-    iconSrc: "chrome://browser/skin/sidebar/firefox.svg",
+-    groupIds: ["updates", "support", "newsletter"],
++    iconSrc: "chrome://branding/content/about-logo.svg",
++    groupIds: ["updates", "support"],
+     module: "chrome://browser/content/preferences/config/about-firefox.mjs",
+     visible: () => srdSectionPrefs.all,
+   },
+@@ -478,7 +485,6 @@ const CONFIG_PANES = Object.freeze({
+       "importBrowserData",
+       "profiles",
+       "backup",
+-      "referrals",
+     ],
+     module: "chrome://browser/content/preferences/config/account-sync.mjs",
+   },
+@@ -581,6 +587,8 @@ function init_all() {
+ 
+   let redesignEnabled = srdSectionPrefs.all;
+ 
++  register_module("paneLoom", gLoomPane);
++
+   if (!redesignEnabled) {
+     register_module("paneGeneral", gMainPane);
+     document.getElementById("category-general").hidden = false;
+@@ -728,10 +736,8 @@ async function gotoPref(
+ ) {
+   let redesignEnabled = srdSectionPrefs.all;
+   let categories = document.getElementById("categories");
+-  const kDefaultCategoryInternalName = redesignEnabled
+-    ? "paneSync"
+-    : "paneGeneral";
+-  const kDefaultCategory = redesignEnabled ? "sync" : "general";
++  const kDefaultCategoryInternalName = "paneLoom";
++  const kDefaultCategory = "loom";
+   let hash = document.location.hash;
+   let category = aCategory || hash.substring(1) || kDefaultCategoryInternalName;
+ 
+diff --git a/browser/components/preferences/preferences.xhtml b/browser/components/preferences/preferences.xhtml
+index 981ba1075751..39a54f54b97e 100644
+--- a/browser/components/preferences/preferences.xhtml
++++ b/browser/components/preferences/preferences.xhtml
+@@ -24,6 +24,10 @@
+     rel="stylesheet"
+     href="chrome://browser/skin/preferences/preferences.css"
+   />
++  <link
++    rel="stylesheet"
++    href="chrome://browser/skin/loom-preferences.css"
++  />
+   <link rel="stylesheet" href="chrome://browser/content/usercontext/usercontext.css" />
+   <link rel="stylesheet" href="chrome://browser/content/preferences/widgets/setting-group.css" />
+   <link rel="stylesheet" href="chrome://browser/content/preferences/widgets/setting-pane.css" />
+@@ -105,6 +109,11 @@
+   <hbox flex="1">
+ 
+     <html:moz-page-nav id="categories" data-l10n-id="category-nav-heading" allownoselection="true">
++      <html:moz-page-nav-button id="category-loom"
++        view="paneLoom"
++        iconsrc="chrome://branding/content/about-logo.svg"
++        data-l10n-id="pane-loom-title">
++      </html:moz-page-nav-button>
+       <html:moz-page-nav-button id="category-general"
+         hidden="true"
+         view="paneGeneral"
+@@ -180,7 +189,7 @@
+       </html:moz-page-nav-button>
+       <html:moz-page-nav-button id="category-about-firefox"
+         view="paneAbout"
+-        iconsrc="chrome://browser/skin/sidebar/firefox.svg"
++        iconsrc="chrome://branding/content/about-logo.svg"
+         data-l10n-id="pane-about-firefox-title">
+       </html:moz-page-nav-button>
+       <html:moz-page-nav-button id="category-more-from-mozilla"
+diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/components/tabbrowser/Tabbrowser.sys.mjs
+index c9438c1d7d1c..e0107bf74840 100644
+--- a/browser/components/tabbrowser/Tabbrowser.sys.mjs
++++ b/browser/components/tabbrowser/Tabbrowser.sys.mjs
+@@ -12,6 +12,18 @@ const lazy = XPCOMUtils.declareLazy({
+     pref: "browser.tabs.allow_transparent_browser",
+     default: false,
+   },
++  autoDiscardEnabled: {
++    pref: "loom.tabs.autoDiscard.enabled",
++    default: true,
++  },
++  autoDiscardTimeoutMs: {
++    pref: "loom.tabs.autoDiscard.timeoutMs",
++    default: 10 * 60 * 1000,
++  },
++  autoDiscardCheckIntervalMs: {
++    pref: "loom.tabs.autoDiscard.checkIntervalMs",
++    default: 60 * 1000,
++  },
+   ASRouter: "resource:///modules/asrouter/ASRouter.sys.mjs",
+   AsyncTabSwitcher:
+     "moz-src:///browser/components/tabbrowser/AsyncTabSwitcher.sys.mjs",
+@@ -295,6 +307,7 @@ export class Tabbrowser {
+     this.document.querySelector("title").removeAttribute("data-l10n-id");
+ 
+     this.#setupEventListeners();
++    this.#startAutoDiscardTimer();
+     this._initialized = true;
+   }
+ 
+@@ -9864,7 +9877,117 @@ export class Tabbrowser {
+     return "tabpanel-" + ++Tabbrowser.#uniquePanelIDCounter;
+   }
+ 
++  #autoDiscardTimer = null;
++  #autoDiscardRunning = false;
++
++  #startAutoDiscardTimer() {
++    this.#stopAutoDiscardTimer();
++    if (!lazy.autoDiscardEnabled) {
++      return;
++    }
++
++    const intervalMs = Math.max(10000, lazy.autoDiscardCheckIntervalMs);
++    this.#autoDiscardTimer = this.documentGlobal.setInterval(() => {
++      this.#discardInactiveTabs().catch(console.error);
++    }, intervalMs);
++  }
++
++  #stopAutoDiscardTimer() {
++    if (this.#autoDiscardTimer !== null) {
++      this.documentGlobal.clearInterval(this.#autoDiscardTimer);
++      this.#autoDiscardTimer = null;
++    }
++  }
++
++  /**
++   * Automatically discards inactive, non-audio, unpinned background tabs
++   * after the configured inactivity timeout (default: 10 minutes) to minimize
++   * Loom's RAM usage.
++   */
++  async #discardInactiveTabs() {
++    if (
++      this.#autoDiscardRunning ||
++      !lazy.autoDiscardEnabled ||
++      this.#windowIsClosing
++    ) {
++      return;
++    }
++
++    const timeoutMs = lazy.autoDiscardTimeoutMs;
++    if (timeoutMs <= 0) {
++      return;
++    }
++
++    this.#autoDiscardRunning = true;
++    try {
++      const now = Date.now();
++      const candidates = [];
++
++      for (const tab of this.tabs) {
++        if (
++          !tab ||
++          tab.selected ||
++          tab.pinned ||
++          tab.closing ||
++          !tab.linkedPanel ||
++          tab.hasAttribute("pending") ||
++          tab.hasAttribute("discarded") ||
++          tab.soundPlaying ||
++          tab.hasAttribute("soundplaying") ||
++          tab.hasAttribute("pictureinpicture") ||
++          tab.hasAttribute("sharing") ||
++          tab.hasAttribute("busy") ||
++          tab.undiscardable ||
++          tab.splitview?.tabs.some(t => t.selected)
++        ) {
++          continue;
++        }
++
++        const lastAccessed = tab.lastAccessed;
++        if (!lastAccessed || lastAccessed === Infinity) {
++          continue;
++        }
++
++        if (now - lastAccessed >= timeoutMs) {
++          candidates.push(tab);
++        }
++      }
++
++      for (const tab of candidates) {
++        if (this.#windowIsClosing) {
++          break;
++        }
++
++        await this.prepareDiscardBrowser(tab);
++
++        if (
++          this.#windowIsClosing ||
++          !tab.isConnected ||
++          tab.selected ||
++          tab.pinned ||
++          tab.closing ||
++          !tab.linkedPanel ||
++          tab.soundPlaying ||
++          tab.hasAttribute("soundplaying") ||
++          tab.hasAttribute("pictureinpicture") ||
++          tab.hasAttribute("sharing")
++        ) {
++          continue;
++        }
++
++        this.discardBrowser(tab, {
++          forceDiscard: false,
++          renderDiscarded: true,
++          skipOnClose: false,
++        });
++      }
++    } finally {
++      this.#autoDiscardRunning = false;
++    }
++  }
++
+   destroy() {
++    this.#stopAutoDiscardTimer();
+     this.tabContainer.destroy();
+     Services.obs.removeObserver(this, "contextual-identity-updated");
+     Services.obs.removeObserver(this, "intl:app-locales-changed");
+diff --git a/browser/extensions/newtab/prerendered/activity-stream-debug.html b/browser/extensions/newtab/prerendered/activity-stream-debug.html
+index 7e1cbee72d7e..1bda0bab0c0f 100644
+--- a/browser/extensions/newtab/prerendered/activity-stream-debug.html
++++ b/browser/extensions/newtab/prerendered/activity-stream-debug.html
+@@ -33,6 +33,10 @@
+       rel="stylesheet"
+       href="chrome://newtab/content/css/activity-stream.css"
+     />
++    <link
++      rel="stylesheet"
++      href="chrome://browser/skin/loom-newtab.css"
++    />
+   </head>
+   <body class="activity-stream">
+     <div id="root"></div>
+@@ -40,6 +44,7 @@
+     <script src="resource://newtab/data/content/vendor.bundle.js"></script>
+     <script src="resource://newtab/data/content/activity-stream.bundle.js"></script>
+     <script src="resource://newtab/data/content/newtab-render.js"></script>
++    <script defer="defer" src="chrome://browser/content/loom-newtab.js"></script>
+     <script
+       async
+       type="module"
+diff --git a/browser/extensions/newtab/prerendered/activity-stream-noscripts.html b/browser/extensions/newtab/prerendered/activity-stream-noscripts.html
+index bf97c368573b..315b759dd5d9 100644
+--- a/browser/extensions/newtab/prerendered/activity-stream-noscripts.html
++++ b/browser/extensions/newtab/prerendered/activity-stream-noscripts.html
+@@ -33,6 +33,10 @@
+       rel="stylesheet"
+       href="chrome://newtab/content/css/activity-stream.css"
+     />
++    <link
++      rel="stylesheet"
++      href="chrome://browser/skin/loom-newtab.css"
++    />
+   </head>
+   <body class="activity-stream">
+     <div id="root"></div>
+diff --git a/browser/extensions/newtab/prerendered/activity-stream.html b/browser/extensions/newtab/prerendered/activity-stream.html
+index 7e1cbee72d7e..1bda0bab0c0f 100644
+--- a/browser/extensions/newtab/prerendered/activity-stream.html
++++ b/browser/extensions/newtab/prerendered/activity-stream.html
+@@ -33,6 +33,10 @@
+       rel="stylesheet"
+       href="chrome://newtab/content/css/activity-stream.css"
+     />
++    <link
++      rel="stylesheet"
++      href="chrome://browser/skin/loom-newtab.css"
++    />
+   </head>
+   <body class="activity-stream">
+     <div id="root"></div>
+@@ -40,6 +44,7 @@
+     <script src="resource://newtab/data/content/vendor.bundle.js"></script>
+     <script src="resource://newtab/data/content/activity-stream.bundle.js"></script>
+     <script src="resource://newtab/data/content/newtab-render.js"></script>
++    <script defer="defer" src="chrome://browser/content/loom-newtab.js"></script>
+     <script
+       async
+       type="module"
+diff --git a/browser/locales/en-US/browser/preferences/preferences.ftl b/browser/locales/en-US/browser/preferences/preferences.ftl
+index 85fb0f487647..53ff08febdb9 100644
+--- a/browser/locales/en-US/browser/preferences/preferences.ftl
++++ b/browser/locales/en-US/browser/preferences/preferences.ftl
+@@ -29,10 +29,13 @@ preferences-window-lock-windows =
+ # included to facilitate power-user search of the about:preferences page.
+ global-privacy-control-search = Global Privacy Control (GPC)
+ 
+-settings-page-title = Settings
++settings-page-title = Loom Settings
+ 
+ category-nav-heading =
+-    .heading = Settings
++    .heading = Loom
++
++pane-loom-title = Loom Studio
++    .title = Loom Studio
+ 
+ # This is used to determine the width of the search field in about:preferences,
+ # in order to make the entire placeholder string visible
+diff --git a/browser/themes/shared/browser-shared.css b/browser/themes/shared/browser-shared.css
+index c9da6610fc32..38e2506e5dc7 100644
+--- a/browser/themes/shared/browser-shared.css
++++ b/browser/themes/shared/browser-shared.css
+@@ -35,6 +35,7 @@
+ @import url("chrome://browser/skin/UITour.css");
+ @import url("chrome://browser/skin/formautofill-notification.css");
+ @import url("chrome://browser/skin/windowLock.css");
++@import url("chrome://browser/skin/loom-ui.css");
+ 
+ :root,
+ body {
+diff --git a/browser/themes/shared/icons/window-firefox.svg b/browser/themes/shared/icons/window-firefox.svg
+index de648f47bf8a..7f308ce6ce12 100644
+--- a/browser/themes/shared/icons/window-firefox.svg
++++ b/browser/themes/shared/icons/window-firefox.svg
+@@ -1,18 +1,9 @@
+ <!-- This Source Code Form is subject to the terms of the Mozilla Public
+    - License, v. 2.0. If a copy of the MPL was not distributed with this
+    - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
+-<svg xmlns="http://www.w3.org/2000/svg" width="16" height="14" fill="context-fill" fill-opacity="context-fill-opacity" viewBox="0 0 16 14">
+-<style>
+-.nova { display: none; }
+-
+-@media -moz-pref("browser.nova.enabled") {
+-  .proton { display: none; }
+-  .nova { display: revert; }
+-}
+-</style>
+-<g class="proton"><path d="M13.27 6.004a.12.12 0 0 1 .076.06c.072.134.193.421.427.726.118.152.7.783.946 1.07.21.245.586.873.61 1.007-.095-.536-.236-.82-.28-.912-.011-.025-.026-.058.01-.089.028-.023.07-.008.09.009.722.657.893 1.574.845 2.576-.05 1.006-1.061 3.549-3.908 3.549-2.705 0-3.911-2.21-4-3.379-.103-1.38.4-2.7 1.36-3.293a.12.12 0 0 1 .121 0 .12.12 0 0 1 .06.105c-.004.382.037.66.116.773a2 2 0 0 0 .13-.126c.164-.164.411-.412.651-.525a.12.12 0 0 1 .12.01.12.12 0 0 1 .051.103c-.024.415-.01.717.038.789.157.236.7.598 1.028.773.155.083.257.092.278.113q.029.03.002.089c-.051.11-.26.373-.408.373h-.108c-.315.012-1.16.125-1.238.658-.033.225.091.554.32.809.38.421.936.654 1.508.634.797-.032 1.398-.569 1.536-1.283.14-.72-.295-1.324-.495-1.496a.12.12 0 0 1-.039-.134c.03-.1.173-.077.259-.053.097.027.364.12.41.188-.658-.99-1.577-.978-1.81-.963a.13.13 0 0 1-.088-.03.1.1 0 0 1-.037-.075c-.021-.314.2-.866.502-1.258.3-.388.675-.673.82-.778a.12.12 0 0 1 .097-.02"/><path d="M12 0c1.103 0 2 .897 2.001 2v2.985a1.4 1.4 0 0 0-.444-.2l-.141-.033-.165-.003h-.006a1.4 1.4 0 0 0-.744.228c-.014.009-.029.012-.042.021L12.456 5H1.5v4c0 .275.225.5.5.5h4.883c-.053.394-.073.8-.042 1.215q.012.139.036.285H2c-1.103 0-2-.897-2-2V2C0 .897.897 0 2 0zM2 1.5c-.275 0-.5.225-.5.5v1.5h11V2c0-.275-.225-.5-.5-.5z"/></g>
+-<g class="nova">
+-  <path d="M13.27 7.005a.12.12 0 0 1 .077.06c.072.134.193.421.427.726.118.152.7.783.946 1.07.21.245.586.873.61 1.007-.095-.536-.236-.82-.28-.912-.011-.025-.026-.058.01-.089.027-.023.07-.008.09.01.722.656.893 1.573.845 2.575-.049 1.008-1.06 3.551-3.906 3.551L12.086 15c-2.704 0-3.91-2.21-3.998-3.379-.104-1.38.4-2.7 1.36-3.293a.12.12 0 0 1 .12 0 .12.12 0 0 1 .06.107c-.004.381.037.66.116.772.03-.024.082-.077.13-.126.164-.164.411-.411.651-.524a.12.12 0 0 1 .171.112c-.024.415-.01.717.038.79.156.235.7.597 1.028.773.154.082.257.091.278.112q.029.03.002.09c-.051.11-.26.373-.408.373h-.108c-.315.012-1.16.124-1.238.657-.033.225.091.554.32.809.38.421.936.654 1.508.634.797-.032 1.398-.569 1.536-1.283.14-.72-.295-1.324-.495-1.496a.12.12 0 0 1-.039-.134c.03-.1.173-.076.259-.052.097.027.364.12.41.187-.658-.99-1.577-.978-1.81-.963a.13.13 0 0 1-.088-.03.1.1 0 0 1-.037-.074c-.021-.314.2-.867.503-1.26.3-.387.674-.672.82-.776a.12.12 0 0 1 .095-.021" />
+-  <path fill-rule="evenodd" d="M2.208 1.246a46.7 46.7 0 0 1 9.564-.002A2.475 2.475 0 0 1 14 3.71v2.278a1.4 1.4 0 0 0-.444-.2l-.141-.033-.17-.003c-.267 0-.522.083-.745.228V5.5h-11v3.792c0 .503.38.922.883.974a45 45 0 0 0 4.5.233 6 6 0 0 0-.042 1.219c.007.09.021.187.036.282a47 47 0 0 1-4.648-.243A2.474 2.474 0 0 1 0 9.291v-5.58c0-1.274.95-2.333 2.208-2.465m9.41 1.491a45 45 0 0 0-9.254.002.97.97 0 0 0-.864.971V4h11v-.29a.98.98 0 0 0-.883-.973" clip-rule="evenodd" />
+-</g>
++<svg xmlns="http://www.w3.org/2000/svg" width="16" height="14" viewBox="0 0 16 14" fill="none">
++  <rect x="0.75" y="0.75" width="14.5" height="12.5" rx="2.75" stroke="context-fill" stroke-width="1.4"/>
++  <line x1="1" y1="4.2" x2="15" y2="4.2" stroke="context-fill" stroke-width="1.2"/>
++  <path d="M5.2 6.4v4.2c0 .55.45 1 1 1h4.6" stroke="context-fill" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
++  <circle cx="11.4" cy="7.2" r="1" fill="context-fill"/>
+ </svg>
+diff --git a/browser/themes/shared/jar.inc.mn b/browser/themes/shared/jar.inc.mn
+index bef8f508d7af..5c7832e58a94 100644
+--- a/browser/themes/shared/jar.inc.mn
++++ b/browser/themes/shared/jar.inc.mn
+@@ -20,6 +20,9 @@
+   skin/classic/browser/blockedSite.css                         (../shared/blockedSite.css)
+   skin/classic/browser/browser-colors.css                      (../shared/browser-colors.css)
+   skin/classic/browser/browser-shared.css                      (../shared/browser-shared.css)
++  skin/classic/browser/loom-ui.css                             (../shared/loom-ui.css)
++  skin/classic/browser/loom-newtab.css                         (../shared/loom-newtab.css)
++  skin/classic/browser/loom-preferences.css                    (../shared/loom-preferences.css)
+   skin/classic/browser/formautofill-notification.css           (../shared/formautofill-notification.css)
+   skin/classic/browser/identity-credential-notification.css    (../shared/identity-credential-notification.css)
+   skin/classic/browser/menupanel.css                           (../shared/menupanel.css)
+diff --git a/browser/themes/shared/sidebar/firefox.svg b/browser/themes/shared/sidebar/firefox.svg
+index fece69447f6e..cb0427a9c484 100644
+--- a/browser/themes/shared/sidebar/firefox.svg
++++ b/browser/themes/shared/sidebar/firefox.svg
+@@ -1,6 +1,9 @@
+ <!-- This Source Code Form is subject to the terms of the Mozilla Public
+    - License, v. 2.0. If a copy of the MPL was not distributed with this
+    - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
+-<svg width="26" height="26" viewBox="0 0 26 26" fill="context-fill" xmlns="http://www.w3.org/2000/svg">
+-  <path d="M24.3095 8.8538C23.7791 7.57797 22.7049 6.20058 21.8613 5.76523C22.5478 7.11119 22.9452 8.46136 23.097 9.46901C23.097 9.47099 23.0978 9.47592 23.0994 9.48932C21.7194 6.04976 19.3795 4.66282 17.4687 1.64296C17.3723 1.49026 17.2755 1.33716 17.1813 1.17577C17.1333 1.09335 17.0885 1.00913 17.0469 0.923289C16.9675 0.770024 16.9063 0.60802 16.8645 0.440563C16.8647 0.432635 16.8621 0.424884 16.8569 0.418833C16.8518 0.412782 16.8446 0.408868 16.8367 0.40786C16.8292 0.405713 16.8213 0.405713 16.8138 0.40786C16.8121 0.408469 16.8096 0.410449 16.8077 0.41116C16.805 0.412227 16.8016 0.414664 16.7988 0.416238C16.8002 0.41441 16.803 0.410297 16.8039 0.409332C13.7382 2.20475 12.6982 5.5261 12.6026 7.18782C12.7448 7.17797 12.8866 7.16603 13.0313 7.16603C15.3192 7.16603 17.3117 8.42388 18.3786 10.2883C17.727 9.83052 16.5601 9.37842 15.436 9.57393C19.8256 11.7684 18.6471 19.3252 12.5646 19.04C12.0229 19.0179 11.4876 18.9146 10.9766 18.7337C10.8557 18.6882 10.7362 18.6394 10.6181 18.5871C10.5492 18.5558 10.4804 18.524 10.4124 18.4889C10.4149 18.4906 10.4182 18.4924 10.4207 18.494C10.3611 18.4653 10.3018 18.4358 10.243 18.4054C10.3001 18.4327 10.3537 18.4625 10.4123 18.4887C8.92186 17.7184 7.69123 16.2628 7.53751 14.4951C7.53751 14.4951 8.10083 12.396 11.5712 12.396C11.9463 12.396 13.0189 11.3492 13.0387 11.0456C13.0342 10.9465 10.9101 10.1016 10.0821 9.28574C9.63965 8.84984 9.42957 8.63965 9.24351 8.48198C9.14257 8.39672 9.03704 8.31704 8.92739 8.2433C8.64923 7.27013 8.63741 6.24012 8.89317 5.26082C7.63948 5.83165 6.66438 6.73398 5.95547 7.53074H5.94984C5.46604 6.91796 5.50017 4.89657 5.52774 4.47452C5.52195 4.44837 5.16684 4.65886 5.12032 4.6906C4.69341 4.99532 4.29431 5.33723 3.92768 5.71232C3.51059 6.13547 3.12951 6.59266 2.7884 7.07915C2.7884 7.07975 2.78804 7.08047 2.78784 7.08107C2.78784 7.08041 2.7882 7.07975 2.7884 7.07915C2.00364 8.19123 1.44707 9.44781 1.15086 10.7763C1.14502 10.8027 1.14009 10.8302 1.1344 10.8568C1.11145 10.9643 1.00816 11.5095 0.993738 11.6265C0.992621 11.6354 0.994805 11.6175 0.993738 11.6265C0.899547 12.1899 0.839448 12.7585 0.81377 13.3291C0.81377 13.35 0.8125 13.3706 0.8125 13.3915C0.8125 20.1305 6.27656 25.5937 13.0165 25.5937C19.0526 25.5937 24.0644 21.2119 25.0456 15.4562C25.0663 15.3 25.0828 15.143 25.1011 14.9854C25.3437 12.8927 25.0742 10.6931 24.3095 8.8538ZM23.0989 9.48049C23.0995 9.48481 23.1002 9.48932 23.1009 9.49364L23.1005 9.49232L23.0989 9.48049Z"/>
++<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
++  <rect x="2.25" y="2.25" width="19.5" height="19.5" rx="5.5" stroke="context-fill" stroke-width="1.8"/>
++  <path d="M7.5 6.8v8.4c0 1.2.95 2.15 2.15 2.15H16.8" stroke="context-fill" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
++  <path d="M11.4 6.8v4.8c0 1 .8 1.8 1.8 1.8h3.6" stroke="context-fill" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.72"/>
++  <circle cx="16.5" cy="7.8" r="1.4" fill="context-fill"/>
+ </svg>
+diff --git a/toolkit/locales/en-US/toolkit/branding/brandings.ftl b/toolkit/locales/en-US/toolkit/branding/brandings.ftl
+index 5a6374deafea..c2374e58615d 100644
+--- a/toolkit/locales/en-US/toolkit/branding/brandings.ftl
++++ b/toolkit/locales/en-US/toolkit/branding/brandings.ftl
+@@ -15,19 +15,19 @@
+ ## https://mozilla-l10n.github.io/styleguides/mozilla_general/#brands-copyright-and-trademark
+ 
+ -facebook-container-brand-name = Facebook Container
+--monitor-brand-name = Firefox Monitor
++-monitor-brand-name = Loom Monitor
+ -monitor-brand-short-name = Monitor
+ -mozmonitor-brand-name = Mozilla Monitor
+ -pocket-brand-name = Pocket
+--send-brand-name = Firefox Send
+--screenshots-brand-name = Firefox Screenshots
++-send-brand-name = Loom Send
++-screenshots-brand-name = Loom Screenshots
+ -mozilla-vpn-brand-name = Mozilla VPN
+--profiler-brand-name = Firefox Profiler
+--translations-brand-name = Firefox Translations
+--relay-brand-name = Firefox Relay
++-profiler-brand-name = Loom Profiler
++-translations-brand-name = Loom Translations
++-relay-brand-name = Loom Relay
+ -relay-brand-short-name = Relay
+ -fakespot-brand-name = Fakespot
+--firefox-enterprise-brand-name = Firefox Enterprise
++-firefox-enterprise-brand-name = Loom Enterprise
+ -thunderbird-brand-name = Mozilla Thunderbird
+ -thunderbird-brand-short-name = Thunderbird
+ -mdn-brand-name = MDN Web Docs
+@@ -43,21 +43,21 @@
+ 
+ # “Suggest” can be localized, “Firefox” must be treated as a brand
+ # and kept in English.
+--firefox-suggest-brand-name = Firefox Suggest
++-firefox-suggest-brand-name = Loom Suggest
+ 
+ # ”Home" can be localized, “Firefox” must be treated as a brand
+ # and kept in English.
+--firefox-home-brand-name = Firefox Home
++-firefox-home-brand-name = Loom Home
+ 
+ # View" can be localized, “Firefox” must be treated as a brand
+ # and kept in English.
+--firefoxview-brand-name = Firefox View
++-firefoxview-brand-name = Loom View
+ 
+ # Firefox Labs is the name for a page in Settings to allow users to learn about
+ # experimental and in-development features, and turn those features on and off.
+ # The "Labs" portion can be localized, “Firefox” must be treated as a brand
+ # and kept in English.
+--firefoxlabs-brand-name = Firefox Labs
++-firefoxlabs-brand-name = Loom Labs
+ 
+ -smart-window-brand-name =
+     { $plural-form ->
