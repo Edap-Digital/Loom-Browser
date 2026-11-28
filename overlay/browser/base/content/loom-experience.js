@@ -413,6 +413,7 @@
     if (utilityRowEl) {
       const anyQuickBtn = showSettingsBtn || showCommandBtn || showDevKitBtn;
       utilityRowEl.hidden = !anyQuickBtn && (!spacesEnabled || !showSpaceName);
+      utilityRowEl.setAttribute("data-has-collapsed", String(showSettingsBtn));
     }
 
     if (spacesBarEl) {
@@ -2844,6 +2845,7 @@
     };
     Services.prefs.addObserver("loom.", prefObserver);
     Services.prefs.addObserver("sidebar.position_start", prefObserver);
+    Services.prefs.addObserver("sidebar.visibility", prefObserver);
 
     window.addEventListener("keydown", onKeyDown, true);
     tc.addEventListener("TabOpen", onTabOpen);
@@ -2868,6 +2870,7 @@
       () => {
         Services.prefs.removeObserver("loom.", prefObserver);
         Services.prefs.removeObserver("sidebar.position_start", prefObserver);
+        Services.prefs.removeObserver("sidebar.visibility", prefObserver);
         window.removeEventListener("keydown", onKeyDown, true);
         tc.removeEventListener("TabOpen", onTabOpen);
         tc.removeEventListener("TabSelect", onTabSelect);

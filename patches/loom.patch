@@ -447,21 +447,50 @@ index 37bb6e01c214..c0bee976c10e 100644
  ChromeUtils.defineESModuleGetters(lazy, {
    BrowserWindowTracker: "resource:///modules/BrowserWindowTracker.sys.mjs",
 diff --git a/browser/components/sidebar/sidebar-main.css b/browser/components/sidebar/sidebar-main.css
-index 5affb442464e..c5d15ecf453e 100644
+index 5affb442464e..52dbd47ad037 100644
 --- a/browser/components/sidebar/sidebar-main.css
 +++ b/browser/components/sidebar/sidebar-main.css
-@@ -219,3 +219,38 @@
+@@ -219,3 +219,92 @@
  .bottom-actions {
    align-self: end;
  }
 +
-+/* Loom: Clean top-mounted sidebar tools strip (fixed height, zero hover jump) */
-+.buttons-wrapper.loom-tools-top {
++/* Loom: Stable slot wrapper so Top/Bottom switching NEVER tears down tabs */
++.loom-tabstrip-slot {
++  display: flex;
++  flex-direction: column;
++  flex: 1 1 0;
++  min-height: 0;
++  width: 100%;
++  overflow: hidden;
++  order: 0;
++}
++
++#sidebar-tools-and-extensions-splitter {
++  order: 1;
++}
++
++.buttons-wrapper {
++  order: 2;
++}
++
++.wrapper.loom-tools-top {
++  #sidebar-tools-and-extensions-splitter {
++    display: none !important;
++  }
++
++  .buttons-wrapper.loom-tools-top {
++    order: -2;
++  }
++}
++
++/* Loom: Unified clean native tools strip for BOTH Top and Bottom modes */
++.buttons-wrapper.loom-tools-top,
++.buttons-wrapper.loom-tools-bottom {
 +  min-height: 36px;
-+  padding-block: 3px 5px;
-+  border-bottom: 1px solid rgba(255, 255, 255, 0.065);
 +  margin-inline: 6px;
-+  margin-bottom: 4px;
++  padding-inline: 0;
++  box-sizing: border-box;
 +
 +  :host([expanded]) & {
 +    align-items: center;
@@ -469,7 +498,7 @@ index 5affb442464e..c5d15ecf453e 100644
 +
 +  :host(:not([expanded])) & {
 +    align-items: center;
-+    padding-block-end: 5px;
++    justify-content: center;
 +  }
 +
 +  .tools-and-extensions[orientation="horizontal"] {
@@ -478,34 +507,64 @@ index 5affb442464e..c5d15ecf453e 100644
 +      padding-inline: 2px;
 +      padding-block: 0;
 +      margin-block-start: 0;
-+      gap: 2px;
++      gap: 3px;
 +    }
++  }
++
++  .actions-list {
++    align-items: center;
 +  }
 +
 +  .actions-list > moz-button:not(.tools-overflow) {
 +    --button-outer-padding-inline: 2px;
-+    --button-outer-padding-block: 0;
-+    --button-outer-padding-block-start: 0;
-+    --button-outer-padding-block-end: 0;
++    --button-outer-padding-inline-end: 2px;
++    --button-outer-padding-block: 1px;
++    --button-outer-padding-block-start: 1px;
++    --button-outer-padding-block-end: 1px;
++  }
++}
++
++.buttons-wrapper.loom-tools-top {
++  padding-block: 4px 5px;
++  border-bottom: 1px solid rgba(255, 255, 255, 0.065);
++  margin-bottom: 4px;
++
++  :host(:not([expanded])) & {
++    padding-block: 4px 5px;
++  }
++}
++
++.buttons-wrapper.loom-tools-bottom {
++  padding-block: 5px 4px;
++  border-top: 1px solid rgba(255, 255, 255, 0.065);
++  margin-top: 4px;
++
++  :host(:not([expanded])) & {
++    padding-block: 5px 4px;
 +  }
 +}
 diff --git a/browser/components/sidebar/sidebar-main.mjs b/browser/components/sidebar/sidebar-main.mjs
-index 94e3a232cd31..e8b50e9dae6c 100644
+index 94e3a232cd31..1b7922cc5c96 100644
 --- a/browser/components/sidebar/sidebar-main.mjs
 +++ b/browser/components/sidebar/sidebar-main.mjs
-@@ -147,6 +147,11 @@ export default class SidebarMain extends MozLitElement {
+@@ -147,6 +147,16 @@ export default class SidebarMain extends MozLitElement {
      window.addEventListener("SidebarItemChanged", this);
      window.addEventListener("SidebarItemRemoved", this);
  
 +    this._loomPrefObserver = {
-+      observe: () => this.requestUpdate(),
++      observe: () => {
++        this.requestUpdate();
++        this.updateComplete?.then(() => {
++          window.SidebarController?._state?.handleUpdateToolsHeightOnLauncherExpanded?.();
++        });
++      },
 +    };
 +    Services.prefs.addObserver("loom.sidebar.", this._loomPrefObserver);
 +
      this.setCustomize();
      this.createTabsObservers();
      this.createSplitter();
-@@ -155,6 +160,10 @@ export default class SidebarMain extends MozLitElement {
+@@ -155,6 +165,10 @@ export default class SidebarMain extends MozLitElement {
  
    disconnectedCallback() {
      super.disconnectedCallback();
@@ -516,7 +575,7 @@ index 94e3a232cd31..e8b50e9dae6c 100644
      this._sidebarBox.removeEventListener("sidebar-show", this);
      this._sidebarBox.removeEventListener("sidebar-hide", this);
      this._sidebarContainer.removeEventListener("contextmenu", this);
-@@ -546,6 +555,13 @@ export default class SidebarMain extends MozLitElement {
+@@ -546,6 +560,13 @@ export default class SidebarMain extends MozLitElement {
      if (!window.SidebarController.sidebarVerticalTabsEnabled) {
        return actions;
      }
@@ -530,7 +589,7 @@ index 94e3a232cd31..e8b50e9dae6c 100644
      const settingsFirst =
        this.expanded && !window.SidebarController._positionStart;
      actions.splice(
-@@ -912,9 +928,14 @@ export default class SidebarMain extends MozLitElement {
+@@ -912,9 +933,14 @@ export default class SidebarMain extends MozLitElement {
    }
  
    render() {
@@ -547,7 +606,7 @@ index 94e3a232cd31..e8b50e9dae6c 100644
      let messages = this.fluentStrings.formatMessagesSync([
        "sidebar-menu-more-tools-label",
      ]);
-@@ -922,6 +943,71 @@ export default class SidebarMain extends MozLitElement {
+@@ -922,6 +948,74 @@ export default class SidebarMain extends MozLitElement {
      let moreToolsTooltip = attributes?.find(
        attr => attr.name === "label"
      )?.value;
@@ -557,6 +616,7 @@ index 94e3a232cd31..e8b50e9dae6c 100644
 +        "top";
 +    const splitterEl = when(
 +      hasAnyTools &&
++        !toolsAtTop &&
 +        ((enabledToolsAndExtensionsCount > 2 && !this.expanded) ||
 +          this.expanded) &&
 +        window.SidebarController.sidebarRevampVisibility !==
@@ -569,6 +629,8 @@ index 94e3a232cd31..e8b50e9dae6c 100644
 +        class=${classMap({
 +          "buttons-wrapper": true,
 +          "loom-tools-top": toolsAtTop,
++          "loom-tools-bottom":
++            !toolsAtTop && window.SidebarController.sidebarVerticalTabsEnabled,
 +        })}
 +        ?hidden=${!hasAnyTools}
 +        ?overflowing=${this.shouldShowOverflowButton}
@@ -619,10 +681,11 @@ index 94e3a232cd31..e8b50e9dae6c 100644
      return html`
        <link
          rel="stylesheet"
-@@ -932,61 +1018,9 @@ export default class SidebarMain extends MozLitElement {
+@@ -931,62 +1025,16 @@ export default class SidebarMain extends MozLitElement {
+         rel="stylesheet"
          href="chrome://browser/content/sidebar/sidebar-main.css"
        />
-       <div class="wrapper">
+-      <div class="wrapper">
 -        <slot name="tabstrip"></slot>
 -        ${when(
 -          ((enabledToolsAndExtensionsCount > 2 && !this.expanded) ||
@@ -677,10 +740,16 @@ index 94e3a232cd31..e8b50e9dae6c 100644
 -            >
 -            </moz-button>
 -          </button-group>
--        </div>
-+        ${toolsAtTop
-+          ? html`${buttonsEl}${splitterEl}<slot name="tabstrip"></slot>`
-+          : html`<slot name="tabstrip"></slot>${splitterEl}${buttonsEl}`}
++      <div
++        class=${classMap({
++          wrapper: true,
++          "loom-tools-top": toolsAtTop,
++        })}
++      >
++        <div class="loom-tabstrip-slot">
++          <slot name="tabstrip"></slot>
+         </div>
++        ${splitterEl} ${buttonsEl}
        </div>
      `;
    }
