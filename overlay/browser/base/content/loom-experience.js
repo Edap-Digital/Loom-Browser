@@ -320,6 +320,10 @@
     } catch {}
   }
 
+  /* ------------------------------------------------------------------------
+   * 1. Live Pref Sync
+   * ------------------------------------------------------------------------ */
+
   function applyAllPrefs() {
     const root = document.documentElement;
     const mood = getPref("loom.ui.mood", "string", "obsidian");
@@ -382,6 +386,7 @@
       `${sidebarWidth}px`
     );
 
+    // Reload dynamic spaces & migrate any orphaned tabs cleanly
     spacesList = readSpacesList();
     const prefActive = getPref("loom.spaces.active", "string", spacesList[0].id);
     if (spacesList.some(s => s.id === prefActive)) {
@@ -408,6 +413,7 @@
     if (utilityRowEl) {
       const anyQuickBtn = showSettingsBtn || showCommandBtn || showDevKitBtn;
       utilityRowEl.hidden = !anyQuickBtn && (!spacesEnabled || !showSpaceName);
+      utilityRowEl.setAttribute("data-has-collapsed", String(showSettingsBtn));
     }
 
     if (spacesBarEl) {
@@ -452,6 +458,10 @@
     updateAmbientForActiveTab();
     updateMediaDock();
   }
+
+  /* ------------------------------------------------------------------------
+   * 2. Ambient Site Tint (Understated & Refined)
+   * ------------------------------------------------------------------------ */
 
   function hashHostnameToRgb(urlStr) {
     if (!urlStr || urlStr.startsWith("about:")) {
@@ -629,6 +639,10 @@
     });
   }
 
+  /* ------------------------------------------------------------------------
+   * 3. Quiet Floating Toast
+   * ------------------------------------------------------------------------ */
+
   function showToast(message) {
     if (!toastEl) {
       toastEl = el("div", { id: "loom-toast", role: "status" });
@@ -643,6 +657,10 @@
       toastEl?.classList.remove("is-visible");
     }, 2200);
   }
+
+  /* ------------------------------------------------------------------------
+   * 4. Customizable Loom Spaces + Top Sidebar Dock (Zero Hover Jump)
+   * ------------------------------------------------------------------------ */
 
   function getTabSpace(tab) {
     const fallback = spacesList[0]?.id || "general";
@@ -936,6 +954,7 @@
       ? prefActive
       : spacesList[0].id;
 
+    // Row 1 (Fixed 34px): Active Space Title / Loom label + Top Utility Icons (Settings, Command Bar, DevKit)
     const headerDot = el("span", { className: "loom-header-space-dot" });
     const headerLabel = el("span", { className: "loom-header-space-name" }, "Genel");
     const headerIdentity = el(
@@ -1001,6 +1020,7 @@
       utilActions
     );
 
+    // Row 2 (Fixed 32px): Space Switcher (Collapsed single cycle button <-> Expanded icon strip)
     const collapsedBtn = el("button", {
       type: "button",
       className: "loom-space-collapsed-btn",
@@ -1101,6 +1121,10 @@
     });
   }
 
+  /* ------------------------------------------------------------------------
+   * 5. Loom Split Studio (Native Split View — Ctrl+Shift+S)
+   * ------------------------------------------------------------------------ */
+
   function toggleSplitView() {
     const gBrowser = window.gBrowser;
     if (!gBrowser) {
@@ -1140,6 +1164,10 @@
       showToast("Bu sekme bölünmüş görünüm için uygun değil");
     }
   }
+
+  /* ------------------------------------------------------------------------
+   * 6. Clean Copy Link (Ctrl+Shift+C)
+   * ------------------------------------------------------------------------ */
 
   function stripTrackingFromUrl(rawUrl) {
     try {
@@ -1182,6 +1210,10 @@
       console.error(e);
     }
   }
+
+  /* ------------------------------------------------------------------------
+   * 7. Loom Glance (Alt+Click Floating Link Preview Modal)
+   * ------------------------------------------------------------------------ */
 
   function closeGlance() {
     if (!glanceOverlayEl || glanceOverlayEl.hidden) {
@@ -1334,6 +1366,10 @@
       }
     });
   }
+
+  /* ------------------------------------------------------------------------
+   * 8. Edap Digital Dev Kit (Ctrl+Shift+D), Site Boosts & Minimal Perf Pill
+   * ------------------------------------------------------------------------ */
 
   function readBoostRules() {
     try {
@@ -1668,6 +1704,10 @@
     }
   }
 
+  /* ------------------------------------------------------------------------
+   * 9. Tactile RAM Pulse Pill + Sleep Action
+   * ------------------------------------------------------------------------ */
+
   function updateTabStatsNow() {
     pendingStatsFrame = 0;
     const gBrowser = window.gBrowser;
@@ -1798,6 +1838,10 @@
     ramLabelEl = pill.querySelector(".loom-ram-label");
   }
 
+  /* ------------------------------------------------------------------------
+   * 10. Sidebar Live Media Dock (Monochrome SVG, Zero Emojis)
+   * ------------------------------------------------------------------------ */
+
   function mountMediaDock() {
     const sidebarContainer = document.getElementById("sidebar-container");
     if (!sidebarContainer || document.getElementById("loom-media-dock")) {
@@ -1920,6 +1964,10 @@
     mediaMuteBtn.setAttribute("title", isMuted ? "Sesi Aç" : "Sesi Kapat");
   }
 
+  /* ------------------------------------------------------------------------
+   * 11. Loom Weaver Focus Mode (Alt+Z)
+   * ------------------------------------------------------------------------ */
+
   function setFocusMode(enabled, notify = true) {
     const root = document.documentElement;
     if (enabled) {
@@ -2011,6 +2059,10 @@
 
     document.body.append(topEdge, sideEdge);
   }
+
+  /* ------------------------------------------------------------------------
+   * 12. Loom Command Bar (Ctrl+K)
+   * ------------------------------------------------------------------------ */
 
   function isLikelyUrl(input) {
     if (/\s/.test(input)) {
@@ -2556,6 +2608,10 @@
     commandListEl = list;
   }
 
+  /* ------------------------------------------------------------------------
+   * 13. Public Window API & Lifecycle
+   * ------------------------------------------------------------------------ */
+
   window.LoomBrowser = {
     openGlance,
     closeGlance,
@@ -2595,6 +2651,8 @@
     };
 
     const onTabSelect = () => {
+      // If selection moved onto a tab from another space (e.g. external link / Ctrl+Tab),
+      // sync activeSpaceId cleanly so no hidden tab is ever stuck selected.
       const selected = gBrowser.selectedTab;
       if (
         !isSyncingSpaces &&
@@ -2635,6 +2693,7 @@
         const totalRemaining = [...gBrowser.tabs].filter(
           t => t !== closedTab && !t.closing
         ).length;
+        // Keep user anchored in current space if other spaces still have tabs
         if (!remainingInSpace && totalRemaining > 0) {
           window.queueMicrotask(() => {
             if (!window.closed && window.gBrowser) {
@@ -2786,6 +2845,7 @@
     };
     Services.prefs.addObserver("loom.", prefObserver);
     Services.prefs.addObserver("sidebar.position_start", prefObserver);
+    Services.prefs.addObserver("sidebar.visibility", prefObserver);
 
     window.addEventListener("keydown", onKeyDown, true);
     tc.addEventListener("TabOpen", onTabOpen);
@@ -2810,6 +2870,7 @@
       () => {
         Services.prefs.removeObserver("loom.", prefObserver);
         Services.prefs.removeObserver("sidebar.position_start", prefObserver);
+        Services.prefs.removeObserver("sidebar.visibility", prefObserver);
         window.removeEventListener("keydown", onKeyDown, true);
         tc.removeEventListener("TabOpen", onTabOpen);
         tc.removeEventListener("TabSelect", onTabSelect);
