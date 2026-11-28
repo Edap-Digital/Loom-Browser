@@ -132,6 +132,8 @@
     trash:
       '<path d="M3 4.5h10M6 4.5V3h4v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/>',
     swatch: '<circle cx="8" cy="8" r="5.2"/><path d="M8 2.8v10.4"/>',
+    flipDock:
+      '<path d="M8 2.6v10.8"/><path d="m5.2 5.4 2.8-2.8 2.8 2.8"/><path d="m5.2 10.6 2.8 2.8 2.8-2.8"/>',
   };
 
   const colorCache = new Map();
@@ -150,6 +152,7 @@
   let settingsQuickBtn = null;
   let commandQuickBtn = null;
   let devkitQuickBtn = null;
+  let flipDockBtn = null;
   let spacesBarEl = null;
   let spaceCollapsedBtn = null;
   let spaceExpandedStrip = null;
@@ -324,8 +327,43 @@
    * 1. Live Pref Sync
    * ------------------------------------------------------------------------ */
 
+  let isRepairingSidebarState = false;
+
+  function ensureVerticalSidebarIntegrity() {
+    if (isRepairingSidebarState) {
+      return;
+    }
+    isRepairingSidebarState = true;
+    try {
+      const revamp = getPref("sidebar.revamp", "bool", true);
+      const vertical = getPref("sidebar.verticalTabs", "bool", true);
+      const visibility = getPref(
+        "sidebar.visibility",
+        "string",
+        "expand-on-hover"
+      );
+
+      if (!revamp) {
+        Services.prefs.setBoolPref("sidebar.revamp", true);
+      }
+      if (!vertical) {
+        Services.prefs.setBoolPref("sidebar.verticalTabs", true);
+      }
+      if (visibility === "hide-on-close" || visibility === "hide-launcher") {
+        Services.prefs.setStringPref("sidebar.visibility", "expand-on-hover");
+      }
+    } catch (e) {
+      console.error("Loom sidebar integrity sync failed:", e);
+    } finally {
+      isRepairingSidebarState = false;
+    }
+  }
+
   function applyAllPrefs() {
+    ensureVerticalSidebarIntegrity();
     const root = document.documentElement;
+    const verticalTabsEnabled = getPref("sidebar.verticalTabs", "bool", true);
+    root.toggleAttribute("loom-horizontal-tabs", !verticalTabsEnabled);
     const mood = getPref("loom.ui.mood", "string", "obsidian");
     const accent = getPref("loom.ui.accent", "string", "mono");
     const density = getPref("loom.ui.density", "string", "normal");
@@ -351,6 +389,11 @@
     const dimDiscarded = getPref("loom.ui.dimDiscardedTabs", "bool", true);
     const showRamPill = getPref("loom.ui.showRamPill", "bool", true);
     const toolsPosition = getPref("loom.sidebar.toolsPosition", "string", "top");
+    const statusPosition = getPref(
+      "loom.sidebar.statusPosition",
+      "string",
+      "bottom"
+    );
     const showSettingsBtn = getPref("loom.sidebar.showSettingsBtn", "bool", true);
     const showCommandBtn = getPref("loom.sidebar.showCommandBtn", "bool", true);
     const showDevKitBtn = getPref("loom.sidebar.showDevKitBtn", "bool", false);
@@ -377,7 +420,24 @@
       "data-loom-tools-pos",
       toolsPosition === "bottom" ? "bottom" : "top"
     );
+    root.setAttribute(
+      "data-loom-status-pos",
+      statusPosition === "top" ? "top" : "bottom"
+    );
     root.setAttribute("data-loom-sidebar-pos", positionStart ? "start" : "end");
+    if (flipDockBtn) {
+      const isBottom = toolsPosition === "bottom";
+      flipDockBtn.setAttribute(
+        "title",
+        isBottom
+          ? "Ayarları ve araçları üste taşı"
+          : "Ayarları ve araçları alta taşı"
+      );
+      flipDockBtn.setAttribute(
+        "aria-label",
+        isBottom ? "Üste taşı" : "Alta taşı"
+      );
+    }
     root.style.setProperty("--loom-canvas-gap", `${canvasGap}px`);
     root.style.setProperty("--loom-canvas-radius", `${canvasRadius}px`);
     root.style.setProperty("--loom-sidebar-expanded-width", `${sidebarWidth}px`);
@@ -993,6 +1053,29 @@
     );
     dkBtn.addEventListener("click", () => toggleDevKit());
 
+    const flipBtn = el(
+      "button",
+      {
+        type: "button",
+        className: "loom-util-btn loom-util-expanded-only",
+        title: "Ayarları ve araçları alta/üste taşı",
+        "aria-label": "Konumu değiştir",
+      },
+      svgIcon("flipDock", 13)
+    );
+    flipBtn.addEventListener("click", () => {
+      const cur = getPref("loom.sidebar.toolsPosition", "string", "top");
+      const next = cur === "bottom" ? "top" : "bottom";
+      try {
+        Services.prefs.setStringPref("loom.sidebar.toolsPosition", next);
+        showToast(
+          next === "top"
+            ? "Kenar çubuğu araçları üste taşındı"
+            : "Kenar çubuğu araçları alta taşındı"
+        );
+      } catch {}
+    });
+
     const gearBtn = el(
       "button",
       {
@@ -1010,6 +1093,7 @@
       { className: "loom-util-actions" },
       cmdBtn,
       dkBtn,
+      flipBtn,
       gearBtn
     );
 
@@ -1056,6 +1140,7 @@
     settingsQuickBtn = gearBtn;
     commandQuickBtn = cmdBtn;
     devkitQuickBtn = dkBtn;
+    flipDockBtn = flipBtn;
     spacesBarEl = spacesBar;
     spaceCollapsedBtn = collapsedBtn;
     spaceExpandedStrip = expandedStrip;
@@ -2846,6 +2931,7 @@
     Services.prefs.addObserver("loom.", prefObserver);
     Services.prefs.addObserver("sidebar.position_start", prefObserver);
     Services.prefs.addObserver("sidebar.visibility", prefObserver);
+    Services.prefs.addObserver("sidebar.verticalTabs", prefObserver);
 
     window.addEventListener("keydown", onKeyDown, true);
     tc.addEventListener("TabOpen", onTabOpen);
@@ -2871,6 +2957,7 @@
         Services.prefs.removeObserver("loom.", prefObserver);
         Services.prefs.removeObserver("sidebar.position_start", prefObserver);
         Services.prefs.removeObserver("sidebar.visibility", prefObserver);
+        Services.prefs.removeObserver("sidebar.verticalTabs", prefObserver);
         window.removeEventListener("keydown", onKeyDown, true);
         tc.removeEventListener("TabOpen", onTabOpen);
         tc.removeEventListener("TabSelect", onTabSelect);
