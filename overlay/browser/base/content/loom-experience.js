@@ -132,6 +132,8 @@
     trash:
       '<path d="M3 4.5h10M6 4.5V3h4v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/>',
     swatch: '<circle cx="8" cy="8" r="5.2"/><path d="M8 2.8v10.4"/>',
+    flipDock:
+      '<path d="M8 2.6v10.8"/><path d="m5.2 5.4 2.8-2.8 2.8 2.8"/><path d="m5.2 10.6 2.8 2.8 2.8-2.8"/>',
   };
 
   const colorCache = new Map();
@@ -150,6 +152,7 @@
   let settingsQuickBtn = null;
   let commandQuickBtn = null;
   let devkitQuickBtn = null;
+  let flipDockBtn = null;
   let spacesBarEl = null;
   let spaceCollapsedBtn = null;
   let spaceExpandedStrip = null;
@@ -351,6 +354,11 @@
     const dimDiscarded = getPref("loom.ui.dimDiscardedTabs", "bool", true);
     const showRamPill = getPref("loom.ui.showRamPill", "bool", true);
     const toolsPosition = getPref("loom.sidebar.toolsPosition", "string", "top");
+    const statusPosition = getPref(
+      "loom.sidebar.statusPosition",
+      "string",
+      "bottom"
+    );
     const showSettingsBtn = getPref("loom.sidebar.showSettingsBtn", "bool", true);
     const showCommandBtn = getPref("loom.sidebar.showCommandBtn", "bool", true);
     const showDevKitBtn = getPref("loom.sidebar.showDevKitBtn", "bool", false);
@@ -377,7 +385,24 @@
       "data-loom-tools-pos",
       toolsPosition === "bottom" ? "bottom" : "top"
     );
+    root.setAttribute(
+      "data-loom-status-pos",
+      statusPosition === "top" ? "top" : "bottom"
+    );
     root.setAttribute("data-loom-sidebar-pos", positionStart ? "start" : "end");
+    if (flipDockBtn) {
+      const isBottom = toolsPosition === "bottom";
+      flipDockBtn.setAttribute(
+        "title",
+        isBottom
+          ? "Ayarları ve araçları üste taşı"
+          : "Ayarları ve araçları alta taşı"
+      );
+      flipDockBtn.setAttribute(
+        "aria-label",
+        isBottom ? "Üste taşı" : "Alta taşı"
+      );
+    }
     root.style.setProperty("--loom-canvas-gap", `${canvasGap}px`);
     root.style.setProperty("--loom-canvas-radius", `${canvasRadius}px`);
     root.style.setProperty("--loom-sidebar-expanded-width", `${sidebarWidth}px`);
@@ -993,6 +1018,29 @@
     );
     dkBtn.addEventListener("click", () => toggleDevKit());
 
+    const flipBtn = el(
+      "button",
+      {
+        type: "button",
+        className: "loom-util-btn loom-util-expanded-only",
+        title: "Ayarları ve araçları alta/üste taşı",
+        "aria-label": "Konumu değiştir",
+      },
+      svgIcon("flipDock", 13)
+    );
+    flipBtn.addEventListener("click", () => {
+      const cur = getPref("loom.sidebar.toolsPosition", "string", "top");
+      const next = cur === "bottom" ? "top" : "bottom";
+      try {
+        Services.prefs.setStringPref("loom.sidebar.toolsPosition", next);
+        showToast(
+          next === "top"
+            ? "Kenar çubuğu araçları üste taşındı"
+            : "Kenar çubuğu araçları alta taşındı"
+        );
+      } catch {}
+    });
+
     const gearBtn = el(
       "button",
       {
@@ -1010,6 +1058,7 @@
       { className: "loom-util-actions" },
       cmdBtn,
       dkBtn,
+      flipBtn,
       gearBtn
     );
 
@@ -1056,6 +1105,7 @@
     settingsQuickBtn = gearBtn;
     commandQuickBtn = cmdBtn;
     devkitQuickBtn = dkBtn;
+    flipDockBtn = flipBtn;
     spacesBarEl = spacesBar;
     spaceCollapsedBtn = collapsedBtn;
     spaceExpandedStrip = expandedStrip;

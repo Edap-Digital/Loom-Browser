@@ -623,6 +623,7 @@ export const gLoomPane = {
             "loom.ui.dimDiscardedTabs",
             "loom.ui.showRamPill",
             "loom.sidebar.toolsPosition",
+            "loom.sidebar.statusPosition",
             "loom.sidebar.showSettingsBtn",
             "loom.sidebar.showCommandBtn",
             "loom.sidebar.showDevKitBtn",
@@ -1399,6 +1400,17 @@ export const gLoomPane = {
             options: [
               { value: "top", label: "Üst (Önerilen)" },
               { value: "bottom", label: "Alt" },
+            ],
+          }),
+          this._makeSegmentedRow({
+            title: "Bellek ve Medya Çubuğu Konumu",
+            desc: "Aktif sekme bellek göstergesi ve medya kontrolcüsünü üstte veya altta konumlandır.",
+            pref: "loom.sidebar.statusPosition",
+            type: "string",
+            defaultValue: "bottom",
+            options: [
+              { value: "bottom", label: "Alt" },
+              { value: "top", label: "Üst" },
             ],
           }),
           this._makeSegmentedRow({
