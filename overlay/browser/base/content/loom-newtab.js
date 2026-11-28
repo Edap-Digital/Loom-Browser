@@ -59,12 +59,12 @@
     } catch {}
   }
 
-  function openNewTabStudio() {
+  function openStudioTab(tab = "newtab") {
     try {
       if (typeof window.RPMSendAsyncMessage === "function") {
         window.RPMSendAsyncMessage("ActivityStream:ContentToMain", {
           type: "LOOM_OPEN_STUDIO",
-          data: { tab: "newtab" },
+          data: { tab },
         });
       }
     } catch {}
@@ -316,12 +316,16 @@
       return;
     }
 
+    // 1. Hero Block (centered in normal flow — zero fixed-position collisions!)
     const spaceDot = document.createElement("span");
     spaceDot.className = "loom-nt-space-dot";
     const spaceName = document.createElement("span");
-    const spacePill = document.createElement("div");
+    const spacePill = document.createElement("button");
     spacePill.id = "loom-nt-space-pill";
+    spacePill.type = "button";
+    spacePill.title = "Çalışma alanlarını özelleştir";
     spacePill.append(spaceDot, spaceName);
+    spacePill.addEventListener("click", () => openStudioTab("spaces"));
 
     const timeEl = document.createElement("div");
     timeEl.id = "loom-nt-time";
@@ -345,6 +349,7 @@
       document.body.prepend(hero);
     }
 
+    // 2. Bespoke Loom Workspace (Quick Links + Custom Widgets)
     const linksList = document.createElement("div");
     linksList.className = "loom-nt-links-list";
 
@@ -397,15 +402,26 @@
     linksWrap.id = "loom-nt-links";
     linksWrap.append(linksList, addForm);
 
+    // Widget A: Hızlı Not Defteri (Auto-saved Scratchpad)
     const scratchStatus = document.createElement("span");
     scratchStatus.className = "loom-nt-card-meta";
     scratchStatus.textContent = "Otomatik kaydolur";
+
+    const scratchClearBtn = document.createElement("button");
+    scratchClearBtn.type = "button";
+    scratchClearBtn.className = "loom-nt-mini-ghost";
+    scratchClearBtn.textContent = "Temizle";
+    scratchClearBtn.hidden = true;
+
+    const scratchHeadRight = document.createElement("div");
+    scratchHeadRight.className = "loom-nt-card-head-right";
+    scratchHeadRight.append(scratchStatus, scratchClearBtn);
 
     const scratchHead = document.createElement("div");
     scratchHead.className = "loom-nt-card-head";
     const scratchTitle = document.createElement("span");
     scratchTitle.textContent = "Not Defteri";
-    scratchHead.append(scratchTitle, scratchStatus);
+    scratchHead.append(scratchTitle, scratchHeadRight);
 
     const scratchArea = document.createElement("textarea");
     scratchArea.id = "loom-nt-notes-area";
@@ -413,9 +429,21 @@
     try {
       scratchArea.value = window.localStorage.getItem(SCRATCH_KEY) || "";
     } catch {}
+    scratchClearBtn.hidden = !scratchArea.value.trim();
+
+    scratchClearBtn.addEventListener("click", () => {
+      scratchArea.value = "";
+      scratchClearBtn.hidden = true;
+      try {
+        window.localStorage.removeItem(SCRATCH_KEY);
+      } catch {}
+      scratchStatus.textContent = "Temizlendi";
+      scratchArea.focus();
+    });
 
     let saveTimer = null;
     scratchArea.addEventListener("input", () => {
+      scratchClearBtn.hidden = !scratchArea.value.trim();
       scratchStatus.textContent = "Kaydediliyor...";
       if (saveTimer) {
         window.clearTimeout(saveTimer);
@@ -435,6 +463,7 @@
     scratchCard.className = "loom-nt-card";
     scratchCard.append(scratchHead, scratchArea);
 
+    // Widget B: Odak Sayacı (Minimal Matte Focus Timer with Progress Track)
     const timerHead = document.createElement("div");
     timerHead.className = "loom-nt-card-head";
     const timerTitle = document.createElement("span");
@@ -446,6 +475,20 @@
     const timerDisplay = document.createElement("div");
     timerDisplay.className = "loom-nt-timer-display";
     timerDisplay.textContent = formatTimer(focusRemainingSec);
+
+    const timerProgressFill = document.createElement("div");
+    timerProgressFill.className = "loom-nt-timer-progress-fill";
+    const timerProgressTrack = document.createElement("div");
+    timerProgressTrack.className = "loom-nt-timer-progress";
+    timerProgressTrack.appendChild(timerProgressFill);
+
+    const updateTimerProgress = () => {
+      const ratio =
+        focusDurationSec > 0
+          ? Math.max(0, Math.min(1, 1 - focusRemainingSec / focusDurationSec))
+          : 0;
+      timerProgressFill.style.width = `${(ratio * 100).toFixed(1)}%`;
+    };
 
     const timerToggleBtn = document.createElement("button");
     timerToggleBtn.type = "button";
@@ -476,6 +519,7 @@
         focusDurationSec = mins * 60;
         focusRemainingSec = focusDurationSec;
         timerDisplay.textContent = formatTimer(focusRemainingSec);
+        updateTimerProgress();
         for (const other of presetBtns) {
           other.classList.toggle("is-active", other === b);
         }
@@ -494,9 +538,11 @@
       }
       focusRunning = true;
       timerToggleBtn.textContent = "Duraklat";
+      updateTimerProgress();
       focusInterval = window.setInterval(() => {
         focusRemainingSec = Math.max(0, focusRemainingSec - 1);
         timerDisplay.textContent = formatTimer(focusRemainingSec);
+        updateTimerProgress();
         if (focusRemainingSec === 0) {
           stopTimer();
           timerDisplay.textContent = "Tamamlandı";
@@ -508,6 +554,7 @@
       stopTimer();
       focusRemainingSec = focusDurationSec;
       timerDisplay.textContent = formatTimer(focusRemainingSec);
+      updateTimerProgress();
     });
 
     timerHead.append(timerTitle, presetsWrap);
@@ -518,7 +565,7 @@
 
     const timerBody = document.createElement("div");
     timerBody.className = "loom-nt-timer-body";
-    timerBody.append(timerDisplay, timerControls);
+    timerBody.append(timerDisplay, timerProgressTrack, timerControls);
 
     const timerCard = document.createElement("article");
     timerCard.id = "loom-nt-timer";
@@ -533,6 +580,7 @@
     workspace.id = "loom-nt-workspace";
     workspace.append(linksWrap, widgetsGrid);
 
+    // 3. Footer (in normal flow — NEVER overlaps widgets!)
     const brandSpan = document.createElement("span");
     brandSpan.className = "loom-nt-brand";
     brandSpan.textContent = "Loom  ·  by Edap Digital";
@@ -542,7 +590,7 @@
     customizeBtn.type = "button";
     customizeBtn.innerHTML =
       '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 4.5h10M3 8h10M3 11.5h10"/><circle cx="6" cy="4.5" r="1.2" fill="currentColor"/><circle cx="10.5" cy="8" r="1.2" fill="currentColor"/><circle cx="7" cy="11.5" r="1.2" fill="currentColor"/></svg><span>Özelleştir</span>';
-    customizeBtn.addEventListener("click", openNewTabStudio);
+    customizeBtn.addEventListener("click", () => openStudioTab("newtab"));
 
     const footer = document.createElement("footer");
     footer.id = "loom-nt-footer";
@@ -571,6 +619,7 @@
     syncSettings();
     clockTimer = window.setInterval(updateClockAndHeader, 15000);
 
+    // Live-sync when user switches back from Loom Studio Settings tab
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") {
         syncSettings();
@@ -580,6 +629,7 @@
     window.addEventListener("storage", e => {
       if (e.key === SCRATCH_KEY) {
         scratchArea.value = e.newValue || "";
+        scratchClearBtn.hidden = !scratchArea.value.trim();
       }
     });
     window.addEventListener(

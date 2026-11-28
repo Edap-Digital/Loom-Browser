@@ -99,6 +99,7 @@ body.activity-stream {
   font-family: system-ui, -apple-system, "Segoe UI", Inter, sans-serif !important;
 }
 
+/* Completely remove Firefox native Nova/Classic logos, widgets, Pocket, & Personalize UI */
 .sidebar-inline-start,
 .sidebar-inline-end,
 .logo-and-wordmark,
@@ -125,6 +126,7 @@ body.activity-stream {
   display: none !important;
 }
 
+/* Collapse native #root strictly to the centered search pill */
 #root {
   width: 100% !important;
   max-width: 580px !important;
@@ -198,6 +200,10 @@ body.activity-stream {
   color: var(--loom-nt-muted) !important;
 }
 
+/* ==========================================================================
+ * 1. Loom Hero Block (Space Badge + Editorial Clock + Greeting/Date)
+ * ========================================================================== */
+
 #loom-nt-hero {
   display: flex;
   flex-direction: column;
@@ -209,18 +215,39 @@ body.activity-stream {
   max-width: 580px;
 }
 
+:is(#loom-nt-hero, #loom-nt-workspace, #loom-nt-footer) button {
+  margin: 0;
+  min-width: 0;
+  min-height: 0;
+  box-sizing: border-box;
+  line-height: 1.25;
+}
+
 #loom-nt-space-pill {
+  appearance: none;
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 4px 11px;
+  padding: 5px 12px;
   border-radius: 999px;
   background-color: rgba(255, 255, 255, 0.045);
   border: 1px solid var(--loom-nt-border);
   color: var(--loom-nt-muted);
+  font-family: inherit;
   font-size: 11.5px;
   font-weight: 500;
   letter-spacing: 0.01em;
+  cursor: pointer;
+  transition:
+    background-color 150ms var(--loom-nt-ease),
+    border-color 150ms var(--loom-nt-ease),
+    color 150ms var(--loom-nt-ease);
+
+  &:hover {
+    color: var(--loom-nt-text);
+    background-color: rgba(255, 255, 255, 0.08);
+    border-color: var(--loom-nt-border-focus);
+  }
 
   &[hidden] {
     display: none !important;
@@ -269,6 +296,10 @@ body.activity-stream {
   }
 }
 
+/* ==========================================================================
+ * 2. Loom Bespoke Widgets Workspace (Quick Links + Scratchpad + Focus Timer)
+ * ========================================================================== */
+
 #loom-nt-workspace {
   width: 100%;
   max-width: 680px;
@@ -282,6 +313,7 @@ body.activity-stream {
   }
 }
 
+/* Quick Links Bar */
 #loom-nt-links {
   width: 100%;
   display: flex;
@@ -427,6 +459,7 @@ body.activity-stream {
   }
 }
 
+/* Bespoke Widgets Grid (Scratchpad + Focus Timer) */
 #loom-nt-widgets-grid {
   width: 100%;
   display: grid;
@@ -477,10 +510,43 @@ body.activity-stream {
   color: #cfd4de;
 }
 
+.loom-nt-card-head-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .loom-nt-card-meta {
   font-size: 11px;
   font-weight: 450;
   color: rgba(138, 143, 154, 0.72);
+}
+
+.loom-nt-mini-ghost {
+  appearance: none;
+  padding: 2px 7px;
+  border-radius: 5px;
+  border: 1px solid var(--loom-nt-border);
+  background: transparent;
+  color: var(--loom-nt-muted);
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    color 130ms var(--loom-nt-ease),
+    background-color 130ms var(--loom-nt-ease),
+    border-color 130ms var(--loom-nt-ease);
+
+  &:hover {
+    color: var(--loom-nt-text);
+    background-color: rgba(255, 255, 255, 0.06);
+    border-color: var(--loom-nt-border-focus);
+  }
+
+  &[hidden] {
+    display: none !important;
+  }
 }
 
 #loom-nt-notes-area {
@@ -503,6 +569,7 @@ body.activity-stream {
   }
 }
 
+/* Focus Timer Widget */
 .loom-nt-timer-presets {
   display: inline-flex;
   gap: 3px;
@@ -549,6 +616,22 @@ body.activity-stream {
   color: var(--loom-nt-text);
 }
 
+.loom-nt-timer-progress {
+  width: min(190px, 82%);
+  height: 3px;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.loom-nt-timer-progress-fill {
+  width: 0%;
+  height: 100%;
+  border-radius: 999px;
+  background-color: var(--loom-nt-accent);
+  transition: width 300ms var(--loom-nt-ease);
+}
+
 .loom-nt-timer-controls {
   display: flex;
   align-items: center;
@@ -557,7 +640,11 @@ body.activity-stream {
 
 .loom-nt-btn {
   appearance: none;
-  padding: 6px 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 31px;
+  padding: 0 14px;
   border-radius: 8px;
   border: 1px solid var(--loom-nt-border);
   background: rgba(255, 255, 255, 0.04);
@@ -569,11 +656,17 @@ body.activity-stream {
   transition:
     background-color 140ms var(--loom-nt-ease),
     color 140ms var(--loom-nt-ease),
-    border-color 140ms var(--loom-nt-ease);
+    border-color 140ms var(--loom-nt-ease),
+    transform 90ms var(--loom-nt-ease);
 
   &:hover {
     background: rgba(255, 255, 255, 0.09);
+    border-color: var(--loom-nt-border-focus);
     color: #ffffff;
+  }
+
+  &:active {
+    transform: scale(0.97);
   }
 }
 
@@ -587,6 +680,10 @@ body.activity-stream {
     color: #0c0d10;
   }
 }
+
+/* ==========================================================================
+ * 3. Clean Non-Overlapping Footer
+ * ========================================================================== */
 
 #loom-nt-footer {
   margin-top: auto;
