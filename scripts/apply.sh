@@ -11,15 +11,36 @@ if [[ ! -d "$FIREFOX_DIR" ]]; then
   exit 1
 fi
 
-if [[ -f "$ROOT_DIR/mozconfig" ]]; then
-  cp "$ROOT_DIR/mozconfig" "$FIREFOX_DIR/mozconfig"
+# Preserve local artifact-build opt-in if already enabled or requested via --artifact
+KEEP_ARTIFACT=false
+for arg in "$@"; do
+  if [[ "$arg" == "--artifact" ]]; then
+    KEEP_ARTIFACT=true
+  fi
+done
+if [[ -f "$FIREFOX_DIR/mozconfig" ]] && grep -q -- "--enable-artifact-builds" "$FIREFOX_DIR/mozconfig"; then
+  KEEP_ARTIFACT=true
 fi
 
-# 1. Apply clean unified patch onto upstream Gecko files (idempotent check)
+if [[ -f "$ROOT_DIR/mozconfig" ]]; then
+  cp "$ROOT_DIR/mozconfig" "$FIREFOX_DIR/mozconfig"
+  if [[ "$KEEP_ARTIFACT" == true ]]; then
+    echo "ac_add_options --enable-artifact-builds" >> "$FIREFOX_DIR/mozconfig"
+    echo "Not: Artifact build modu (hızlı arayüz derlemesi) korundu."
+  fi
+fi
+
+# 1. Apply clean unified patch onto upstream Gecko files (idempotent & update-safe)
 if [[ -s "$PATCH_FILE" ]]; then
   if git -C "$FIREFOX_DIR" apply --reverse --check "$PATCH_FILE" >/dev/null 2>&1; then
-    echo "Loom yaması (patches/loom.patch) zaten uygulanmış."
+    echo "Loom yaması (patches/loom.patch) zaten güncel."
   else
+    # If an older Loom patch is currently applied to tracked upstream files,
+    # reset tracked files cleanly before applying the new patch (overlay files are untouched).
+    if ! git -C "$FIREFOX_DIR" diff --quiet; then
+      echo "Eski Loom yaması temizlenip güncel yama uygulanıyor..."
+      git -C "$FIREFOX_DIR" checkout -- .
+    fi
     git -C "$FIREFOX_DIR" apply --3way "$PATCH_FILE"
     echo "Loom yaması (patches/loom.patch) uygulandı."
   fi
@@ -43,4 +64,11 @@ else
 fi
 
 echo "Loom dosyaları firefox/ üzerine uygulandı."
-echo "Hızlı derleme için: cd firefox && \$(uv python find 3.12) ./mach build faster"
+case "$(uname -s 2>/dev/null || echo "")" in
+  MINGW*|MSYS*|CYGWIN*)
+    echo "Hızlı derleme için: cd firefox && ./mach build faster && ./mach run"
+    ;;
+  *)
+    echo "Hızlı derleme için: cd firefox && \$(uv python find 3.12) ./mach build faster"
+    ;;
+esac

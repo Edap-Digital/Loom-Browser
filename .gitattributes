@@ -1,0 +1,22 @@
+# Force LF line endings across Linux, macOS, and Windows (MozillaBuild/Git Bash)
+# so shell scripts and unified Gecko patches never break with CRLF.
+* text=auto eol=lf
+
+*.sh text eol=lf
+*.patch text eol=lf
+*.env text eol=lf
+mozconfig text eol=lf
+*.js text eol=lf
+*.mjs text eol=lf
+*.css text eol=lf
+*.html text eol=lf
+*.xhtml text eol=lf
+*.ftl text eol=lf
+*.svg text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+
+*.png binary
+*.ico binary
+*.icns binary
+*.woff2 binary
