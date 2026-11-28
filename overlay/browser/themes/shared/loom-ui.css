@@ -306,6 +306,26 @@
   order: 3;
 }
 
+/* Native Windows window-control placement (top-right, standard Min / Max / Close order) */
+@media (-moz-platform: windows) {
+  :root[loom-ui="true"] #navigator-toolbox > :is(#nav-bar, #toolbar-menubar) > .titlebar-buttonbox-container {
+    order: 100;
+    padding-inline: 6px 4px;
+  }
+
+  :root[loom-ui="true"] .titlebar-min {
+    order: 1;
+  }
+
+  :root[loom-ui="true"] :is(.titlebar-max, .titlebar-restore) {
+    order: 2;
+  }
+
+  :root[loom-ui="true"] .titlebar-close {
+    order: 3;
+  }
+}
+
 /* --------------------------------------------------------------------------
  * 3. Vertical Tab Sidebar — Synced Strictly With Gecko [sidebar-launcher-expanded]
  *    (Zero Page Reflow / Zero Double-Transition Glitch)
