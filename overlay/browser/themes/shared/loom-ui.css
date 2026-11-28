@@ -306,6 +306,26 @@
   order: 3;
 }
 
+/* Native Windows window-control placement (top-right, standard Min / Max / Close order) */
+@media (-moz-platform: windows) {
+  :root[loom-ui="true"] #navigator-toolbox > :is(#nav-bar, #toolbar-menubar) > .titlebar-buttonbox-container {
+    order: 100;
+    padding-inline: 6px 4px;
+  }
+
+  :root[loom-ui="true"] .titlebar-min {
+    order: 1;
+  }
+
+  :root[loom-ui="true"] :is(.titlebar-max, .titlebar-restore) {
+    order: 2;
+  }
+
+  :root[loom-ui="true"] .titlebar-close {
+    order: 3;
+  }
+}
+
 /* --------------------------------------------------------------------------
  * 3. Vertical Tab Sidebar — Synced Strictly With Gecko [sidebar-launcher-expanded]
  *    (Zero Page Reflow / Zero Double-Transition Glitch)
@@ -320,6 +340,8 @@
   border-radius: var(--loom-canvas-radius);
   overflow: hidden;
   color: var(--loom-tab-text);
+  --toolbarbutton-icon-fill: #c6cbd6;
+  --button-icon-fill: #c6cbd6;
   background-color: var(--loom-surface);
   background-image: linear-gradient(
     180deg,
@@ -456,6 +478,19 @@
   #loom-ram-pill {
     order: 5;
     margin: 4px 8px 6px 8px;
+  }
+}
+
+/* Optional top placement for RAM & Media status dock */
+:root[loom-ui="true"][data-loom-status-pos="top"] {
+  #loom-ram-pill {
+    order: -6;
+    margin: 6px 8px 0 8px;
+  }
+
+  #loom-media-dock {
+    order: -5;
+    margin: 4px 8px 2px 8px;
   }
 }
 
@@ -821,6 +856,50 @@
 
   .tab-icon-image {
     transition: opacity var(--loom-duration-normal) var(--loom-ease-out);
+  }
+
+  /* Crisp, always-visible vertical New Tab button (both inline and overflow pinned) */
+  #tabs-newtab-button,
+  #vertical-tabs-newtab-button {
+    appearance: none;
+    color: #c8cdd8 !important;
+    fill: currentColor !important;
+    -moz-context-properties: fill, fill-opacity;
+    background-color: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.065);
+    border-radius: 8px;
+    min-height: 32px;
+    transition:
+      background-color 140ms var(--loom-ease-out),
+      border-color 140ms var(--loom-ease-out),
+      color 140ms var(--loom-ease-out),
+      transform 100ms var(--loom-ease-out);
+
+    > .toolbarbutton-icon {
+      fill: currentColor !important;
+      color: inherit !important;
+      opacity: 0.9;
+    }
+
+    > .toolbarbutton-text {
+      color: #c8cdd8 !important;
+      font-weight: 500;
+    }
+
+    &:hover {
+      background-color: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.13);
+      color: #ffffff !important;
+
+      > .toolbarbutton-text {
+        color: #ffffff !important;
+      }
+    }
+
+    &:active {
+      transform: scale(0.975);
+      background-color: rgba(255, 255, 255, 0.11);
+    }
   }
 }
 
@@ -1673,26 +1752,467 @@
 }
 
 /* --------------------------------------------------------------------------
- * 11. De-Firefox Chrome Cleanup & Quiet Dark Menus
+ * 11. Bespoke Loom Studio Panels: Right Hamburger Menu, Bookmarks & Downloads
+ *     Quiet Matte Surfaces, Hairline Rims, Tactile Micro-Animations
  * -------------------------------------------------------------------------- */
+
+@keyframes loom-panel-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -4px, 0) scale(0.985);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
 
 :root[loom-ui="true"] {
   #firefox-view-button,
-  #fxa-toolbar-menu-button {
+  #fxa-toolbar-menu-button,
+  #appMenu-fxa-sign-in-promo,
+  #appMenu-new-ai-window-button,
+  #appMenu-new-classic-window-button,
+  #appMenu-chats-history-button,
+  #PanelUI-bookmarks-sync-promo,
+  #PanelUI-history-sync-promo,
+  #PanelUI-fxa-menu-get-firefox-mobile {
     display: none !important;
   }
 
-  --arrowpanel-background: #141519;
+  --arrowpanel-background: #131418;
   --arrowpanel-color: #eceef2;
   --arrowpanel-border-color: rgba(255, 255, 255, 0.1);
-  --arrowpanel-border-radius: 11px;
+  --arrowpanel-border-radius: 13px;
   --panel-separator-color: rgba(255, 255, 255, 0.07);
-  --menu-background-color: #141519;
+  --panel-separator-zap-gradient: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.16) 50%,
+    transparent 100%
+  );
+  --menu-background-color: #131418;
   --menu-color: #eceef2;
   --menu-border-color: rgba(255, 255, 255, 0.1);
   --menuitem-hover-background-color: rgba(255, 255, 255, 0.08);
   --toolbarbutton-hover-background: rgba(255, 255, 255, 0.07);
   --toolbarbutton-active-background: rgba(255, 255, 255, 0.12);
+}
+
+/* Unified Floating Matte Panel Chrome + Spring-Ease Entrance */
+:root[loom-ui="true"] :is(#appMenu-popup, #downloadsPanel, #editBookmarkPanel, #BMB_bookmarksPopup, #unified-extensions-panel) {
+  --panel-background: #131418;
+  --panel-color: #eceef2;
+  --panel-border-color: rgba(255, 255, 255, 0.1);
+  --panel-border-radius: 13px;
+  --panel-shadow:
+    0 22px 60px rgba(0, 0, 0, 0.62),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+
+  &[panelopen="true"]::part(content) {
+    animation: loom-panel-in 160ms var(--loom-ease-out);
+  }
+}
+
+/* Bespoke Loom Studio Quick Header inside Right Hamburger Menu */
+:root[loom-ui="true"] #loom-appmenu-header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 4px 8px 6px;
+  padding: 10px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.045) 0%, rgba(255, 255, 255, 0.02) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+:root[loom-ui="true"] .loom-am-brand-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 2px;
+}
+
+:root[loom-ui="true"] .loom-am-mark {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #f0f2f6;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+:root[loom-ui="true"] .loom-am-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: #f2f4f8;
+}
+
+:root[loom-ui="true"] .loom-am-by {
+  margin-inline-start: auto;
+  font-size: 10.5px;
+  color: #777d8c;
+}
+
+:root[loom-ui="true"] .loom-am-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+
+:root[loom-ui="true"] .loom-am-pill {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  min-width: 0;
+  padding: 0 6px;
+  margin: 0;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.035);
+  color: #d6dae4;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color 140ms var(--loom-ease-out),
+    border-color 140ms var(--loom-ease-out),
+    color 140ms var(--loom-ease-out),
+    transform 100ms var(--loom-ease-out);
+
+  > .toolbarbutton-icon {
+    display: none;
+  }
+
+  > .toolbarbutton-text {
+    text-align: center;
+    padding: 0;
+  }
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.095);
+    border-color: rgba(255, 255, 255, 0.16);
+    color: #ffffff;
+  }
+
+  &:active {
+    transform: scale(0.95);
+  }
+}
+
+:root[loom-ui="true"] .loom-am-pill-accent {
+  background: var(--loom-accent);
+  color: var(--loom-accent-ink);
+  border-color: transparent;
+  font-weight: 600;
+
+  &:hover {
+    background: #ffffff;
+    color: #0c0d10;
+    border-color: transparent;
+  }
+}
+
+/* AppMenu & Subview Rows (Main, Bookmarks, History, More Tools) */
+:root[loom-ui="true"] #appMenu-popup {
+  .panel-header {
+    padding: 8px 10px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.065);
+
+    > h1 {
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: #f2f4f8;
+    }
+  }
+
+  .subviewbutton {
+    border-radius: 8px;
+    margin-inline: 6px;
+    padding-block: 6px;
+    color: #dfe2ea;
+    transition:
+      background-color 130ms var(--loom-ease-out),
+      color 130ms var(--loom-ease-out),
+      transform 100ms var(--loom-ease-out);
+
+    &:not([disabled]):hover {
+      background-color: rgba(255, 255, 255, 0.075);
+      color: #ffffff;
+    }
+
+    &:not([disabled]):active {
+      background-color: rgba(255, 255, 255, 0.11);
+      transform: scale(0.99);
+    }
+  }
+
+  .subviewbutton-nav::after {
+    opacity: 0.55;
+    transition:
+      transform 150ms var(--loom-ease-out),
+      opacity 150ms var(--loom-ease-out);
+  }
+
+  .subviewbutton-nav:hover::after {
+    opacity: 0.95;
+    transform: translateX(2px);
+  }
+
+  .subview-subheader {
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #797f8e;
+    margin: 6px 14px 4px;
+  }
+
+  .panel-subview-footer-button {
+    margin: 4px 6px 6px;
+    border-radius: 8px;
+    font-weight: 500;
+    color: #e4e7ee;
+    background-color: rgba(255, 255, 255, 0.035);
+    border: 1px solid rgba(255, 255, 255, 0.065);
+
+    &:hover {
+      background-color: rgba(255, 255, 255, 0.085);
+      border-color: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+    }
+  }
+
+  #appMenu-zoom-controls {
+    padding-block: 4px;
+
+    .subviewbutton {
+      margin-inline: 2px;
+      border-radius: 7px;
+      background-color: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+
+      &:hover {
+        background-color: rgba(255, 255, 255, 0.1);
+        border-color: rgba(255, 255, 255, 0.15);
+      }
+    }
+  }
+}
+
+/* Bookmarks Toolbar & Edit Bookmark Panel */
+:root[loom-ui="true"] #PersonalToolbar {
+  background-color: transparent;
+  padding-inline: 10px;
+  padding-block: 2px 4px;
+  color: #8b919f;
+
+  #personal-toolbar-empty-description {
+    color: #7c8291;
+    font-size: 11.5px;
+  }
+
+  toolbarbutton.bookmark-item {
+    border-radius: 7px;
+    padding: 4px 8px;
+    margin-inline: 1px;
+    color: #b4bac8;
+    font-size: 12px;
+    font-weight: 450;
+    transition:
+      background-color 140ms var(--loom-ease-out),
+      color 140ms var(--loom-ease-out),
+      transform 100ms var(--loom-ease-out);
+
+    &:hover {
+      background-color: rgba(255, 255, 255, 0.075);
+      color: #ffffff;
+    }
+
+    &:active {
+      transform: scale(0.97);
+    }
+  }
+}
+
+:root[loom-ui="true"] #editBookmarkPanel {
+  .panel-header {
+    padding: 10px 14px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  }
+
+  #editBookmarkPanelContent {
+    padding: 12px 14px;
+
+    label {
+      color: #8c92a0;
+      font-size: 11.5px;
+      font-weight: 500;
+    }
+
+    input[type="text"],
+    menulist {
+      background-color: #0d0e12;
+      color: #f0f2f6;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+      padding: 6px 10px;
+      outline: none;
+      transition:
+        border-color 140ms var(--loom-ease-out),
+        box-shadow 140ms var(--loom-ease-out);
+
+      &:focus {
+        border-color: rgba(229, 231, 236, 0.38);
+        box-shadow: 0 0 0 3px rgba(229, 231, 236, 0.08);
+      }
+    }
+  }
+
+  #editBookmarkPanelBottomButtons {
+    padding: 10px 14px 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+    gap: 8px;
+
+    button {
+      border-radius: 8px;
+      min-height: 30px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+
+    #editBookmarkPanelDoneButton {
+      background-color: var(--loom-accent);
+      color: var(--loom-accent-ink);
+      border-color: transparent;
+      font-weight: 600;
+    }
+  }
+}
+
+/* Downloads Panel Studio Styling */
+:root[loom-ui="true"] #downloadsPanel {
+  #downloadsPanel-mainView {
+    padding: 10px;
+    min-width: 340px;
+  }
+
+  .loom-dl-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 6px 10px;
+    margin-bottom: 6px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  }
+
+  .loom-dl-title {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: #f2f4f8;
+  }
+
+  .loom-dl-brand {
+    font-size: 10.5px;
+    color: #777d8c;
+  }
+
+  #downloadsListBox > richlistitem {
+    margin: 0 0 6px;
+    padding: 2px 6px 2px 2px;
+    border-radius: 10px;
+    background-color: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    transition:
+      background-color 140ms var(--loom-ease-out),
+      border-color 140ms var(--loom-ease-out),
+      transform 110ms var(--loom-ease-out);
+
+    &:hover {
+      background-color: rgba(255, 255, 255, 0.065);
+      border-color: rgba(255, 255, 255, 0.12);
+    }
+
+    &:active {
+      transform: scale(0.992);
+    }
+  }
+
+  .downloadTarget {
+    font-size: 12.5px;
+    font-weight: 550;
+    color: #f0f2f6;
+  }
+
+  .downloadDetails {
+    font-size: 11px;
+    color: #8b919f;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .downloadButton {
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: #aeb4c2;
+    transition:
+      background-color 130ms var(--loom-ease-out),
+      border-color 130ms var(--loom-ease-out),
+      color 130ms var(--loom-ease-out),
+      transform 100ms var(--loom-ease-out);
+
+    &:hover {
+      background-color: rgba(255, 255, 255, 0.09);
+      border-color: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+    }
+
+    &:active {
+      transform: scale(0.92);
+    }
+  }
+
+  #emptyDownloads {
+    padding: 28px 16px;
+    text-align: center;
+    color: #848a98;
+    font-size: 12.5px;
+  }
+
+  #downloadsHistory {
+    margin-top: 6px;
+    border-radius: 8px;
+    padding: 8px 12px;
+    background-color: rgba(255, 255, 255, 0.035);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    color: #e4e7ee;
+    font-size: 12px;
+    font-weight: 500;
+    transition:
+      background-color 140ms var(--loom-ease-out),
+      border-color 140ms var(--loom-ease-out),
+      color 140ms var(--loom-ease-out);
+
+    &:hover {
+      background-color: rgba(255, 255, 255, 0.085);
+      border-color: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+    }
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
