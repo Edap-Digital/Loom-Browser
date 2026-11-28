@@ -9,13 +9,16 @@
  * ========================================================================== */
 
 :root[loom-ui="true"] {
+  /* Muted contextual tint (updated per active tab by loom-experience.js) */
   --loom-ambient-rgb: 184, 192, 210;
   --loom-ambient-bg-alpha: 0.055;
   --loom-ambient-sidebar-alpha: 0.05;
 
+  /* Custom studio accent (changeable from Loom Studio) */
   --loom-accent: #e5e7ec;
   --loom-accent-ink: #0c0d10;
 
+  /* Live-configurable geometry */
   --loom-sidebar-collapsed-width: 52px;
   --loom-sidebar-expanded-width: 220px;
   --loom-canvas-gap: 8px;
@@ -23,6 +26,7 @@
   --sidebar-launcher-collapsed-width: var(--loom-sidebar-collapsed-width);
   --sidebar-expanded-launcher-width: var(--loom-sidebar-expanded-width);
 
+  /* Obsidian matte studio palette */
   --loom-shell-bg: #0c0d10;
   --loom-surface: rgba(19, 20, 24, 0.88);
   --loom-surface-expanded: rgba(18, 19, 23, 0.97);
@@ -33,12 +37,14 @@
   --loom-blur: blur(22px) saturate(135%);
   --loom-shadow: 0 14px 38px rgba(0, 0, 0, 0.48);
 
+  /* Tab text & states */
   --loom-tab-text: #a2a7b2;
   --loom-tab-text-selected: #f1f3f7;
   --loom-tab-hover-bg: rgba(255, 255, 255, 0.055);
   --loom-tab-selected-bg: rgba(255, 255, 255, 0.095);
   --loom-tab-selected-border: rgba(255, 255, 255, 0.1);
 
+  /* Crisp cubic-bezier motion */
   --loom-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --loom-duration-fast: 150ms;
   --loom-duration-normal: 220ms;
@@ -50,6 +56,7 @@
   --sidebar-expand-on-hover-duration: var(--loom-duration-normal);
 }
 
+/* Understated Surface Mood Presets */
 :root[loom-ui="true"][data-loom-mood="slate"] {
   --loom-shell-bg: #0c1015;
   --loom-surface: rgba(17, 22, 29, 0.9);
@@ -76,6 +83,7 @@
   --loom-ambient-sidebar-alpha: 0;
 }
 
+/* Refined Studio Accents */
 :root[loom-ui="true"][data-loom-accent="slate"] {
   --loom-accent: #a6bdd8;
 }
@@ -96,6 +104,7 @@
   --loom-accent: #d9b485;
 }
 
+/* Density Presets */
 :root[loom-ui="true"][data-loom-density="compact"] {
   --tab-min-height: 30px;
 }
@@ -104,6 +113,7 @@
   --tab-min-height: 40px;
 }
 
+/* Ambient Tint Intensity */
 :root[loom-ui="true"][data-loom-ambient="off"] {
   --loom-ambient-bg-alpha: 0;
   --loom-ambient-sidebar-alpha: 0;
@@ -124,6 +134,10 @@
   --loom-ambient-sidebar-alpha: 0.12;
 }
 
+/* --------------------------------------------------------------------------
+ * 1. Shell & Floating Web Canvas
+ * -------------------------------------------------------------------------- */
+
 :root[loom-ui="true"] body {
   background-color: var(--loom-shell-bg);
   background-image: linear-gradient(
@@ -143,8 +157,58 @@
 
 :root[loom-ui="true"]:not([inFullscreen], [inDOMFullscreen], [data-loom-floating="false"], [loom-focus-mode="true"]) #browser {
   padding: 0 var(--loom-canvas-gap) var(--loom-canvas-gap) var(--loom-canvas-gap);
-  gap: var(--loom-canvas-gap);
+  gap: 0;
   background: transparent;
+}
+
+:root[loom-ui="true"]:not([inFullscreen], [inDOMFullscreen], [data-loom-floating="false"], [loom-focus-mode="true"]) #sidebar-container:not([hidden]) {
+  margin-inline-end: var(--loom-canvas-gap);
+}
+
+:root[loom-ui="true"]:not([inFullscreen], [inDOMFullscreen], [data-loom-floating="false"], [loom-focus-mode="true"]) #sidebar-container[sidebar-positionend]:not([hidden]) {
+  margin-inline-end: 0;
+  margin-inline-start: var(--loom-canvas-gap);
+}
+
+:root[loom-ui="true"]:not([inFullscreen], [inDOMFullscreen], [data-loom-floating="false"], [loom-focus-mode="true"]) #sidebar-box:not([hidden]) {
+  margin-inline-end: var(--loom-canvas-gap);
+  border-radius: var(--loom-canvas-radius);
+  overflow: clip;
+  border: 1px solid var(--loom-border);
+  background-color: var(--loom-surface-expanded);
+  padding-block-end: 0;
+}
+
+:root[loom-ui="true"]:not([inFullscreen], [inDOMFullscreen], [data-loom-floating="false"], [loom-focus-mode="true"]) #sidebar-box[sidebar-positionend]:not([hidden]) {
+  margin-inline-end: 0;
+  margin-inline-start: var(--loom-canvas-gap);
+}
+
+/* Exact expand-on-hover margin compensation so page canvas shifts by 0.0px on hover */
+:root[loom-ui="true"][sidebar-expand-on-hover]:not([inFullscreen], [inDOMFullscreen], [data-loom-floating="false"], [loom-focus-mode="true"]) {
+  #sidebar-container[sidebar-launcher-expanded] {
+    margin-inline: 0 !important;
+  }
+
+  #tabbrowser-tabbox[sidebar-launcher-expanded]:not([sidebar-panel-open]) {
+    &:not([sidebar-positionend]) {
+      margin-inline-start: calc(var(--loom-sidebar-collapsed-width) + var(--loom-canvas-gap)) !important;
+    }
+
+    &[sidebar-positionend] {
+      margin-inline-end: calc(var(--loom-sidebar-collapsed-width) + var(--loom-canvas-gap)) !important;
+    }
+  }
+
+  #sidebar-box[sidebar-launcher-expanded][sidebar-panel-open] {
+    &:not([sidebar-positionend]) {
+      margin-inline-start: calc(var(--loom-sidebar-collapsed-width) + var(--loom-canvas-gap)) !important;
+    }
+
+    &[sidebar-positionend] {
+      margin-inline-end: calc(var(--loom-sidebar-collapsed-width) + var(--loom-canvas-gap)) !important;
+    }
+  }
 }
 
 :root[loom-ui="true"]:not([inFullscreen], [inDOMFullscreen], [data-loom-floating="false"], [loom-focus-mode="true"]) #tabbrowser-tabbox {
@@ -161,6 +225,7 @@
   box-shadow: none;
 }
 
+/* Clean Top Bar & Minimal URL Pill */
 :root[loom-ui="true"] #navigator-toolbox {
   background: transparent;
   border-bottom: none;
@@ -186,6 +251,10 @@
   border-color: var(--loom-border-strong);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
 }
+
+/* --------------------------------------------------------------------------
+ * 2. Hidden Horizontal Tabs & Top-Left Window Controls
+ * -------------------------------------------------------------------------- */
 
 :root[loom-ui="true"] #navigator-toolbox[tabs-hidden] > #TabsToolbar,
 :root[loom-ui="true"]:not([loom-horizontal-tabs]) #TabsToolbar {
@@ -237,6 +306,11 @@
   order: 3;
 }
 
+/* --------------------------------------------------------------------------
+ * 3. Vertical Tab Sidebar — Synced Strictly With Gecko [sidebar-launcher-expanded]
+ *    (Zero Page Reflow / Zero Double-Transition Glitch)
+ * -------------------------------------------------------------------------- */
+
 :root[loom-ui="true"] #sidebar-container {
   display: flex;
   flex-direction: column;
@@ -268,6 +342,7 @@
   border-inline-start: none;
 }
 
+/* Expanded state (driven cleanly by Gecko's SidebarController, no bare :hover fighting!) */
 :root[loom-ui="true"] #sidebar-container[sidebar-launcher-expanded] {
   width: var(--loom-sidebar-expanded-width);
   min-width: var(--loom-sidebar-expanded-width);
@@ -278,6 +353,7 @@
     inset 0 1px 0 var(--loom-rim);
 }
 
+/* Expand-on-hover floating overlay alignment (keeps page 100% stationary!) */
 :root[loom-ui="true"][sidebar-expand-on-hover] #sidebar-container[sidebar-launcher-expanded] {
   top: 0;
   bottom: var(--loom-canvas-gap);
@@ -327,6 +403,27 @@
   width: 100%;
 }
 
+/* --------------------------------------------------------------------------
+ * 4. Top-Mounted Sidebar Utility Bar & Fixed-Height Spaces Bar
+ *    (Identical vertical height collapsed vs expanded -> ZERO vertical jump!)
+ * -------------------------------------------------------------------------- */
+
+/* Bulletproof reset for all Loom-created HTML buttons in browser chrome */
+:root[loom-ui="true"] :is(
+  #loom-sidebar-top,
+  #loom-media-dock,
+  #loom-command-overlay,
+  #loom-glance-overlay,
+  #loom-devkit-drawer
+) button,
+:root[loom-ui="true"] #loom-ram-pill {
+  margin: 0;
+  min-width: 0;
+  min-height: 0;
+  box-sizing: border-box;
+  line-height: 1.2;
+}
+
 :root[loom-ui="true"] #loom-sidebar-top {
   display: flex;
   flex-direction: column;
@@ -341,11 +438,25 @@
   }
 }
 
-:root[loom-ui="true"][data-loom-tools-pos="bottom"] #loom-sidebar-top {
-  order: 10;
-  border-bottom: none;
-  border-top: 1px solid rgba(255, 255, 255, 0.065);
-  padding: 5px 6px 6px 6px;
+/* Optional bottom placement when user explicitly chooses "Alt" in Settings */
+:root[loom-ui="true"][data-loom-tools-pos="bottom"] {
+  #loom-sidebar-top {
+    order: 10;
+    flex-direction: column-reverse;
+    border-bottom: none;
+    border-top: 1px solid rgba(255, 255, 255, 0.065);
+    padding: 6px 6px 7px 6px;
+  }
+
+  #loom-media-dock {
+    order: 4;
+    margin: 4px 8px 0 8px;
+  }
+
+  #loom-ram-pill {
+    order: 5;
+    margin: 4px 8px 6px 8px;
+  }
 }
 
 :root[loom-ui="true"] #loom-sidebar-utility {
@@ -359,6 +470,10 @@
   &[hidden] {
     display: none !important;
   }
+}
+
+:root[loom-ui="true"] #sidebar-container:not([sidebar-launcher-expanded]) #loom-sidebar-utility[data-has-collapsed="false"] {
+  display: none;
 }
 
 :root[loom-ui="true"] .loom-sidebar-identity {
@@ -425,7 +540,9 @@
   flex-shrink: 0;
   transition:
     background-color 140ms var(--loom-ease-out),
-    color 140ms var(--loom-ease-out);
+    border-color 140ms var(--loom-ease-out),
+    color 140ms var(--loom-ease-out),
+    transform 100ms var(--loom-ease-out);
 
   &[hidden] {
     display: none !important;
@@ -433,7 +550,12 @@
 
   &:hover {
     color: #ffffff;
-    background-color: rgba(255, 255, 255, 0.08);
+    background-color: rgba(255, 255, 255, 0.085);
+    border-color: rgba(255, 255, 255, 0.08);
+  }
+
+  &:active {
+    transform: scale(0.94);
   }
 }
 
@@ -456,6 +578,7 @@
   }
 }
 
+/* Spaces Bar — Fixed 30px height in BOTH collapsed and expanded states! */
 :root[loom-ui="true"] #loom-spaces-bar {
   display: flex;
   align-items: center;
@@ -599,6 +722,10 @@
   }
 }
 
+/* --------------------------------------------------------------------------
+ * 5. Tactile Vertical Tabs (Hairline Accent Thread, Dimmed Sleeping Tabs)
+ * -------------------------------------------------------------------------- */
+
 @keyframes loom-tab-enter {
   from {
     opacity: 0;
@@ -649,6 +776,7 @@
       transform: scale(0.985);
     }
 
+    /* Hairline Loom Thread active indicator */
     > .tab-stack::before {
       content: "";
       position: absolute;
@@ -720,6 +848,10 @@
     opacity: 1;
   }
 }
+
+/* --------------------------------------------------------------------------
+ * 6. Media Dock & Quiet RAM Status Pill
+ * -------------------------------------------------------------------------- */
 
 :root[loom-ui="true"] #loom-media-dock {
   display: flex;
@@ -911,6 +1043,10 @@
   }
 }
 
+/* --------------------------------------------------------------------------
+ * 7. Loom Weaver Focus Mode (Alt+Z) — Left & Right Edge Aware
+ * -------------------------------------------------------------------------- */
+
 #loom-focus-edge-top,
 #loom-focus-edge-left {
   display: none;
@@ -996,6 +1132,10 @@
     display: none !important;
   }
 }
+
+/* --------------------------------------------------------------------------
+ * 8. Loom Command Bar (Ctrl+K) — Crisp Matte Spotlight
+ * -------------------------------------------------------------------------- */
 
 #loom-command-overlay {
   position: fixed;
@@ -1187,6 +1327,10 @@
   color: #9ea4b0;
 }
 
+/* --------------------------------------------------------------------------
+ * 9. Loom Glance (Alt+Click Floating Link Preview Modal)
+ * -------------------------------------------------------------------------- */
+
 #loom-glance-overlay {
   position: fixed;
   inset: 0;
@@ -1309,6 +1453,10 @@
   height: 100%;
   flex: 1;
 }
+
+/* --------------------------------------------------------------------------
+ * 10. Edap Digital Dev Kit Drawer & Non-Overlapping Perf Pill
+ * -------------------------------------------------------------------------- */
 
 #loom-devkit-drawer {
   position: fixed;
@@ -1476,6 +1624,7 @@
   }
 }
 
+/* Positioned at top-right so it NEVER collides with Dev Kit drawer at bottom-right */
 #loom-perf-hud {
   position: fixed;
   top: 56px;
@@ -1496,6 +1645,7 @@
   }
 }
 
+/* Quiet Matte Toast */
 #loom-toast {
   position: fixed;
   left: 50%;
@@ -1521,6 +1671,10 @@
     transform: translate3d(-50%, 0, 0);
   }
 }
+
+/* --------------------------------------------------------------------------
+ * 11. De-Firefox Chrome Cleanup & Quiet Dark Menus
+ * -------------------------------------------------------------------------- */
 
 :root[loom-ui="true"] {
   #firefox-view-button,

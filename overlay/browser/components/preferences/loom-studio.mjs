@@ -6,11 +6,11 @@ const XHTML_NS = "http://www.w3.org/1999/xhtml";
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 const STUDIO_TABS = [
-  { id: "appearance", label: "Görünüm" },
-  { id: "spaces", label: "Çalışma Alanları" },
-  { id: "sidebar", label: "Kenar Çubuğu" },
-  { id: "newtab", label: "Yeni Sekme" },
-  { id: "system", label: "Bellek & Araçlar" },
+  { id: "appearance", label: "Görünüm", icon: "swatch" },
+  { id: "spaces", label: "Çalışma Alanları", icon: "grid" },
+  { id: "sidebar", label: "Kenar Çubuğu", icon: "sidebar" },
+  { id: "newtab", label: "Yeni Sekme", icon: "clock" },
+  { id: "system", label: "Bellek & Araçlar", icon: "sliders" },
 ];
 
 const MOODS = [
@@ -100,6 +100,16 @@ const SPACE_ICONS = {
     '<path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h2.8l1.4 1.6h4.8A1.5 1.5 0 0 1 14 6.1v5.9a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12z"/>',
   mail: '<rect x="2" y="3.5" width="12" height="9" rx="1.5"/><path d="m2.5 4.5 5.5 4 5.5-4"/>',
   home: '<path d="M2.5 7.5 8 2.8l5.5 4.7"/><path d="M4 6.5v6.5h8V6.5"/>',
+};
+
+const UI_ICONS = {
+  ...SPACE_ICONS,
+  swatch: '<circle cx="8" cy="8" r="5.3"/><path d="M8 2.7v10.6"/>',
+  sidebar:
+    '<rect x="2" y="2.5" width="12" height="11" rx="1.8"/><path d="M6 2.5v11"/>',
+  clock: '<circle cx="8" cy="8" r="5.5"/><path d="M8 4.8V8l2.2 1.4"/>',
+  sliders:
+    '<path d="M3 4.5h10M3 8h10M3 11.5h10"/><circle cx="6" cy="4.5" r="1.2" fill="currentColor"/><circle cx="10.2" cy="8" r="1.2" fill="currentColor"/><circle cx="7" cy="11.5" r="1.2" fill="currentColor"/>',
 };
 
 const DEFAULT_SPACES = [
@@ -203,8 +213,25 @@ function svgIcon(name, size = 14) {
   svg.setAttribute("stroke-linecap", "round");
   svg.setAttribute("stroke-linejoin", "round");
   svg.setAttribute("aria-hidden", "true");
-  svg.innerHTML = SPACE_ICONS[name] || SPACE_ICONS.grid;
+  svg.innerHTML = UI_ICONS[name] || UI_ICONS.grid;
   return svg;
+}
+
+function countTabsBySpace(fallbackId) {
+  const counts = new Map();
+  for (const win of Services.wm.getEnumerator("navigator:browser")) {
+    if (win.closed || !win.gBrowser) {
+      continue;
+    }
+    for (const tab of win.gBrowser.tabs) {
+      if (tab.closing) {
+        continue;
+      }
+      const sid = tab.getAttribute("loom-space") || fallbackId;
+      counts.set(sid, (counts.get(sid) || 0) + 1);
+    }
+  }
+  return counts;
 }
 
 function getPref(name, type, fallback) {
@@ -566,7 +593,8 @@ export const gLoomPane = {
           className: "loom-studio-tab",
           onClick: () => this._selectTab(tab.id),
         },
-        tab.label
+        svgIcon(tab.icon, 13),
+        el("span", {}, tab.label)
       );
       this._tabButtons.set(tab.id, btn);
       bar.appendChild(btn);
@@ -634,6 +662,12 @@ export const gLoomPane = {
           );
           this._editingSpaceId = null;
           this._refreshAll();
+          resetBtn.textContent = "Sıfırlandı";
+          resetBtn.disabled = true;
+          window.setTimeout(() => {
+            resetBtn.textContent = "Varsayılana Sıfırla";
+            resetBtn.disabled = false;
+          }, 1600);
         },
       },
       "Varsayılana Sıfırla"
@@ -713,6 +747,10 @@ export const gLoomPane = {
       sleepBtn
     );
   },
+
+  /* ------------------------------------------------------------------------
+   * TAB 1: Appearance & Canvas
+   * ------------------------------------------------------------------------ */
 
   _buildAppearanceTab() {
     const swatchGrid = el("div", { className: "loom-mood-grid" });
@@ -881,6 +919,10 @@ export const gLoomPane = {
     );
   },
 
+  /* ------------------------------------------------------------------------
+   * TAB 2: Full Custom Spaces Manager
+   * ------------------------------------------------------------------------ */
+
   _buildSpacesTab() {
     const editorWrap = el("div", { className: "loom-spaces-editor" });
     this._spacesEditorWrap = editorWrap;
@@ -905,6 +947,7 @@ export const gLoomPane = {
             homeUrl: "",
           });
           this._editingSpaceId = id;
+          this._focusSpaceNameId = id;
           writeSpaces(list);
           this._renderSpacesEditor();
         },
@@ -985,7 +1028,11 @@ export const gLoomPane = {
             addSpaceBtn
           )
         ),
-        el("div", { className: "loom-surface-panel" }, editorWrap)
+        el(
+          "div",
+          { className: "loom-surface-panel" },
+          editorWrap
+        )
       )
     );
   },
@@ -995,14 +1042,23 @@ export const gLoomPane = {
       return;
     }
     const list = readSpaces();
-    const activeId = getPref("loom.spaces.active", "string", list[0]?.id || "");
+    const fallbackId = list[0]?.id || "general";
+    const activeId = getPref("loom.spaces.active", "string", fallbackId);
+    const tabCounts = countTabsBySpace(fallbackId);
     this._spacesEditorWrap.textContent = "";
 
     list.forEach((space, idx) => {
       const isExpanded = this._editingSpaceId === space.id;
       const isActive = space.id === activeId;
+      const count = tabCounts.get(space.id) || 0;
 
       const badgeShortcut = idx < 9 ? `Ctrl+Alt+${idx + 1}` : `#${idx + 1}`;
+      const subParts = [`${count} sekme`];
+      if (space.homeUrl) {
+        subParts.push(`Başlangıç: ${space.homeUrl}`);
+      } else if (!isActive) {
+        subParts.push("Düzenlemek için tıkla");
+      }
 
       const activateBtn = el(
         "button",
@@ -1026,19 +1082,31 @@ export const gLoomPane = {
         el(
           "span",
           { className: "loom-space-row-info" },
-          el("span", { className: "loom-space-row-name" }, space.name),
           el(
             "span",
-            { className: "loom-space-row-sub" },
-            space.homeUrl
-              ? `Başlangıç: ${space.homeUrl}`
-              : isActive
-                ? "Şu an aktif çalışma alanı"
-                : "Düzenlemek için tıkla"
-          )
+            { className: "loom-space-name-line" },
+            el("span", { className: "loom-space-row-name" }, space.name),
+            isActive
+              ? el("span", { className: "loom-space-active-badge" }, "Aktif")
+              : null
+          ),
+          el("span", { className: "loom-space-row-sub" }, subParts.join(" · "))
         ),
         el("kbd", { className: "loom-kbd" }, badgeShortcut)
       );
+
+      const quickSwitchBtn = !isActive
+        ? el(
+            "button",
+            {
+              type: "button",
+              className: "loom-btn-secondary loom-btn-xs",
+              title: `${space.name} alanına geç`,
+              onClick: () => setPref("loom.spaces.active", "string", space.id),
+            },
+            "Geç"
+          )
+        : null;
 
       const moveUpBtn = el(
         "button",
@@ -1128,6 +1196,7 @@ export const gLoomPane = {
         el(
           "div",
           { className: "loom-space-row-actions" },
+          quickSwitchBtn,
           moveUpBtn,
           moveDownBtn,
           editBtn,
@@ -1166,8 +1235,27 @@ export const gLoomPane = {
           }
         };
 
+        const onKeyEnter = e => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            saveFieldChanges();
+            this._editingSpaceId = null;
+            this._renderSpacesEditor();
+          }
+        };
+
         nameInput.addEventListener("change", saveFieldChanges);
         urlInput.addEventListener("change", saveFieldChanges);
+        nameInput.addEventListener("keydown", onKeyEnter);
+        urlInput.addEventListener("keydown", onKeyEnter);
+
+        if (this._focusSpaceNameId === space.id) {
+          this._focusSpaceNameId = null;
+          window.requestAnimationFrame(() => {
+            nameInput.focus();
+            nameInput.select();
+          });
+        }
 
         const iconPicker = el("div", { className: "loom-icon-picker" });
         for (const iconKey of Object.keys(SPACE_ICONS)) {
@@ -1287,6 +1375,10 @@ export const gLoomPane = {
     });
   },
 
+  /* ------------------------------------------------------------------------
+   * TAB 3: Sidebar & Top Icons Customization
+   * ------------------------------------------------------------------------ */
+
   _buildSidebarTab() {
     return el(
       "div",
@@ -1389,6 +1481,12 @@ export const gLoomPane = {
             desc: "Aktif/uyuyan sekme sayacını kenar çubuğunun altında gösterir.",
             pref: "loom.ui.showRamPill",
             defaultValue: true,
+          }),
+          this._makeToggleRow({
+            title: "Klasik Kenar Çubuğu Panel İkonu",
+            desc: "İsteğe bağlı olarak yerleşik kenar çubuğu özelleştirme dişlisini araç şeridine ekler.",
+            pref: "loom.sidebar.showNativeCustomize",
+            defaultValue: false,
           })
         )
       )
@@ -1426,6 +1524,10 @@ export const gLoomPane = {
       toggleBtn
     );
   },
+
+  /* ------------------------------------------------------------------------
+   * TAB 4: New Tab & Bespoke Loom Widgets
+   * ------------------------------------------------------------------------ */
 
   _buildNewTabTab() {
     const nameInput = el("input", {
@@ -1548,7 +1650,23 @@ export const gLoomPane = {
       el(
         "section",
         { className: "loom-group" },
-        el("h2", { className: "loom-group-title" }, "Hızlı Bağlantıları Yönet"),
+        el(
+          "div",
+          { className: "loom-group-head-row" },
+          el("h2", { className: "loom-group-title" }, "Hızlı Bağlantıları Yönet"),
+          el(
+            "button",
+            {
+              type: "button",
+              className: "loom-btn-secondary loom-btn-xs",
+              onClick: () => {
+                writeQuickLinks(DEFAULT_QUICK_LINKS.map(l => ({ ...l })));
+                this._renderQuickLinksEditor();
+              },
+            },
+            "Varsayılanlar"
+          )
+        ),
         el("div", { className: "loom-surface-panel" }, linksWrap)
       )
     );
@@ -1572,6 +1690,46 @@ export const gLoomPane = {
       );
     } else {
       links.forEach((item, idx) => {
+        const upBtn = el(
+          "button",
+          {
+            type: "button",
+            className: "loom-icon-mini",
+            title: "Yukarı Taşı",
+            disabled: idx === 0 ? "" : null,
+            onClick: () => {
+              if (idx === 0) {
+                return;
+              }
+              const next = readQuickLinks();
+              [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
+              writeQuickLinks(next);
+              this._renderQuickLinksEditor();
+            },
+          },
+          "↑"
+        );
+
+        const downBtn = el(
+          "button",
+          {
+            type: "button",
+            className: "loom-icon-mini",
+            title: "Aşağı Taşı",
+            disabled: idx === links.length - 1 ? "" : null,
+            onClick: () => {
+              if (idx >= links.length - 1) {
+                return;
+              }
+              const next = readQuickLinks();
+              [next[idx + 1], next[idx]] = [next[idx], next[idx + 1]];
+              writeQuickLinks(next);
+              this._renderQuickLinksEditor();
+            },
+          },
+          "↓"
+        );
+
         const delBtn = el(
           "button",
           {
@@ -1596,7 +1754,7 @@ export const gLoomPane = {
               el("span", { className: "loom-row-title" }, item.title),
               el("span", { className: "loom-row-desc" }, item.url)
             ),
-            delBtn
+            el("div", { className: "loom-space-row-actions" }, upBtn, downBtn, delBtn)
           )
         );
       });
@@ -1612,24 +1770,36 @@ export const gLoomPane = {
       className: "loom-text-input",
       placeholder: "URL (ör. linear.app)",
     });
+
+    const submitQuickLink = () => {
+      const title = titleIn.value.trim();
+      let url = urlIn.value.trim();
+      if (!title || !url) {
+        return;
+      }
+      if (!/^https?:\/\//i.test(url)) {
+        url = `https://${url}`;
+      }
+      const next = [...readQuickLinks(), { title, url }];
+      writeQuickLinks(next);
+      this._renderQuickLinksEditor();
+    };
+
+    const onEnterAdd = e => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        submitQuickLink();
+      }
+    };
+    titleIn.addEventListener("keydown", onEnterAdd);
+    urlIn.addEventListener("keydown", onEnterAdd);
+
     const addBtn = el(
       "button",
       {
         type: "button",
-        className: "loom-btn-primary loom-btn-xs",
-        onClick: () => {
-          const title = titleIn.value.trim();
-          let url = urlIn.value.trim();
-          if (!title || !url) {
-            return;
-          }
-          if (!/^https?:\/\//i.test(url)) {
-            url = `https://${url}`;
-          }
-          const next = [...readQuickLinks(), { title, url }];
-          writeQuickLinks(next);
-          this._renderQuickLinksEditor();
-        },
+        className: "loom-btn-primary",
+        onClick: submitQuickLink,
       },
       "Ekle"
     );
@@ -1644,6 +1814,10 @@ export const gLoomPane = {
 
     this._linksEditorWrap.append(listEl, addBar);
   },
+
+  /* ------------------------------------------------------------------------
+   * TAB 5: Memory, Privacy Shield & Power Tools
+   * ------------------------------------------------------------------------ */
 
   _buildSystemTab() {
     const shieldGroup = el("div", { className: "loom-segmented" });
