@@ -23,10 +23,10 @@ index c06993a8f543..97c0f2fc9a6d 100644
      var where = lazy.BrowserUtils.whereToOpenLink(data);
      if (where == "current") {
 diff --git a/browser/app/profile/firefox.js b/browser/app/profile/firefox.js
-index 58b364b49e21..f045a366e698 100644
+index 58b364b49e21..11891bc588b5 100644
 --- a/browser/app/profile/firefox.js
 +++ b/browser/app/profile/firefox.js
-@@ -2354,22 +2354,119 @@ pref("pdfjs.handleOctetStream", true);
+@@ -2354,22 +2354,120 @@ pref("pdfjs.handleOctetStream", true);
  pref("sidebar.position_start", true);
  pref("sidebar.revamp", true);
  pref("sidebar.animation.enabled", true);
@@ -118,6 +118,7 @@ index 58b364b49e21..f045a366e698 100644
 +pref("loom.ui.dimDiscardedTabs", true);
 +pref("loom.ui.showRamPill", true);
 +pref("loom.sidebar.toolsPosition", "top");
++pref("loom.sidebar.statusPosition", "bottom");
 +pref("loom.sidebar.showSettingsBtn", true);
 +pref("loom.sidebar.showCommandBtn", true);
 +pref("loom.sidebar.showDevKitBtn", false);
@@ -150,7 +151,7 @@ index 58b364b49e21..f045a366e698 100644
  // Sidebar UI state is stored per-window via session restore. Use this pref
  // as a backup to restore the sidebar UI state when a user has PPB mode on
  // or has history cleared on browser close.
-@@ -2407,7 +2504,7 @@ pref(
+@@ -2407,7 +2505,7 @@ pref(
    '{"visibilityPref":"browser.resourceMonitor.enabled"}'
  );
  
@@ -159,6 +160,49 @@ index 58b364b49e21..f045a366e698 100644
  pref("browser.ml.chat.hideLocalhost", true);
  pref("browser.ml.chat.maxLength", 7000);
  pref("browser.ml.chat.menu", true);
+diff --git a/browser/base/content/appmenu-viewcache.inc.xhtml b/browser/base/content/appmenu-viewcache.inc.xhtml
+index 4766fb5ca536..a5e2e6708927 100644
+--- a/browser/base/content/appmenu-viewcache.inc.xhtml
++++ b/browser/base/content/appmenu-viewcache.inc.xhtml
+@@ -6,6 +6,38 @@
+   <panelview id="appMenu-mainView" class="PanelUI-subView"
+              lockpanelvertical="true">
+     <vbox class="panel-subview-body">
++      <html:div id="loom-appmenu-header">
++        <html:div class="loom-am-brand-row">
++          <html:span class="loom-am-mark" aria-hidden="true">
++            <html:svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
++              <html:rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/>
++              <html:rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/>
++              <html:rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/>
++              <html:rect x="9" y="9" width="4.5" height="4.5" rx="1"/>
++            </html:svg>
++          </html:span>
++          <html:span class="loom-am-title">Loom</html:span>
++          <html:span class="loom-am-by">by Edap Digital</html:span>
++        </html:div>
++        <html:div class="loom-am-quick-grid">
++          <toolbarbutton id="loom-appmenu-cmd"
++                         class="loom-am-pill"
++                         label="Komut"
++                         tooltiptext="Komut Paleti (Ctrl+K)"/>
++          <toolbarbutton id="loom-appmenu-split"
++                         class="loom-am-pill"
++                         label="Böl"
++                         tooltiptext="Yan Yana Böl (Ctrl+Shift+S)"/>
++          <toolbarbutton id="loom-appmenu-focus"
++                         class="loom-am-pill"
++                         label="Odak"
++                         tooltiptext="Odak Modu (Alt+Z)"/>
++          <toolbarbutton id="loom-appmenu-studio"
++                         class="loom-am-pill loom-am-pill-accent"
++                         label="Studio"
++                         tooltiptext="Loom Studio Ayarları"/>
++        </html:div>
++      </html:div>
+       <vbox id="appMenu-addon-banners"/>
+       <toolbarbutton id="appMenu-update-banner" class="panel-banner-item subviewbutton"
+                      wrap="true"
 diff --git a/browser/base/content/browser.xhtml b/browser/base/content/browser.xhtml
 index 3c0ca972d183..75d10631cca7 100644
 --- a/browser/base/content/browser.xhtml
@@ -179,6 +223,25 @@ index 3c0ca972d183..75d10631cca7 100644
  </head>
  <html:body xmlns="http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul">
  # All sets except for popupsets (commands, keys, and stringbundles)
+diff --git a/browser/base/content/kit-signed-out.svg b/browser/base/content/kit-signed-out.svg
+index 34f775201bf6..dcb0113bba87 100644
+--- a/browser/base/content/kit-signed-out.svg
++++ b/browser/base/content/kit-signed-out.svg
+@@ -1,5 +1,11 @@
+ <!-- This Source Code Form is subject to the terms of the Mozilla Public
+    - License, v. 2.0. If a copy of the MPL was not distributed with this
+-   - file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+-
+-<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" fill="none" viewBox="0 0 30 30"><g clip-path="url(#a)"><rect width="30" height="30" fill="#fff" rx="15"/><path fill="url(#b)" d="M25.76 14.058c-.314-.591-1.74-.15-2.722-.791-.327-.213-.622-.773-.865-1.318-.186-.416-.342-.824-.459-1.063-.52-1.068-.732-1.894-1.5-3.461-.778-1.59-1.388-2.508-2.14-2.545-.647-.033-1.355.97-1.973 2.757-.482 1.39-.595 1.71-.937 2.34q0 .003-.003.004c-.02.036-.968.21-1.396.28-.084.014-.166-.052-.263-.188-.26-.359-.642-1.21-1.527-2.382-1.047-1.39-1.794-2.007-2.548-1.752-.636.215-1.113 2.303-1.369 3.952-.212 1.366-.213 1.497-.31 2-.088.455-.186 1.013-.316 1.56-.19.793-.446 1.563-.845 1.964-.852.86-1.89.656-2.067 1.3-.204.748.479.459.409.623a.2.2 0 0 1-.06.074c1.446-.495 2.938-.357 4.156.134 1.35.544 2.238 1.433 2.67 1.287l.03-.032c.328-.31.576-.618.8-.909.437-.622.738-1.156 1.533-1.382.367-.104.722-.1 1.074-.024.465.086.911.313 1.366.593.512.306 1.027.668 1.565.979q.082.048.15.105c.43-.027 1.728-1.342 3.011-2.111 1.332-.798 2.726-1.165 4.303-1.267-.226-.152.436-.35.235-.728z"/><path fill="url(#c)" d="M18.761 10.494c1.357.591 2.746 1.184 3.413 1.453-.186-.416-.342-.824-.458-1.063-.52-1.067-.732-1.894-1.5-3.46-.779-1.591-1.389-2.51-2.14-2.546-.648-.033-1.355.97-1.974 2.757-.481 1.39-.595 1.71-.937 2.34.694-.068 2.157-.11 3.596.519"/><path fill="url(#d)" d="M13.502 10.071c-.26-.358-.642-1.21-1.527-2.382-1.047-1.39-1.794-2.007-2.548-1.752-.636.215-1.113 2.303-1.369 3.952-.212 1.366-.213 1.497-.31 2-.088.455-.186 1.013-.316 1.56.637-.463 1.71-1.258 2.757-2.048 1.217-.917 2.6-1.227 3.313-1.331z"/><path fill="url(#e)" d="M18.213 18.164c.97.784.234 2.831-2.169 3.374a5.5 5.5 0 0 1-1.226.142c-2.593.013-3.929-2.01-3.121-2.848-.433.146-1.321-.742-2.672-1.287-1.218-.49-2.71-.63-4.156-.134-.245.207-1.05.267-1.025.836.024.519.961.208.984.444.032.321-.644.532-.607.854.095.808 2.095.498 3.552 1.827 1.079.982 1.188 2.74.939 5.177-.18 1.76-.64 4.874-.64 4.874h5.884c-.382-3.854 1.624-5.399 1.624-5.399s2.722 1.373 2.43 5.399h4.919s-.598-4.359-.818-5.618c-.436-2.498.403-5.646 1.627-6.832 1.416-1.374 2.256-1.2 2.254-1.845 0-.305-.496-.305-.52-.609-.036-.478 1.278-.64 1.174-1.107-.122-.556-.802-.502-1.036-.586a.4.4 0 0 1-.084-.04c-1.576.102-2.97.469-4.302 1.266-1.284.77-2.581 2.085-3.01 2.112"/><path fill="url(#f)" d="M18.213 18.164c.97.784.234 2.831-2.169 3.374a5.5 5.5 0 0 1-1.226.142c-2.593.013-3.929-2.01-3.121-2.848-.433.146-1.321-.742-2.672-1.287-1.218-.49-2.71-.63-4.156-.134-.245.207-1.05.267-1.025.836.024.519.961.208.984.444.032.321-.644.532-.607.854.095.808 2.095.498 3.552 1.827 1.079.982 1.188 2.74.939 5.177-.18 1.76-.64 4.874-.64 4.874h5.884c-.382-3.854 1.624-5.399 1.624-5.399s2.722 1.373 2.43 5.399h4.919s-.598-4.359-.818-5.618c-.436-2.498.403-5.646 1.627-6.832 1.416-1.374 2.256-1.2 2.254-1.845 0-.305-.496-.305-.52-.609-.036-.478 1.278-.64 1.174-1.107-.122-.556-.802-.502-1.036-.586a.4.4 0 0 1-.084-.04c-1.576.102-2.97.469-4.302 1.266-1.284.77-2.581 2.085-3.01 2.112" opacity=".6"/><path fill="url(#g)" d="M15.579 26.025s-2.006 1.545-1.624 5.399h4.053c.294-4.026-2.43-5.399-2.43-5.399"/><path fill="url(#h)" d="M15.579 26.025s-2.006 1.545-1.624 5.399h4.053c.294-4.026-2.43-5.399-2.43-5.399" opacity=".6"/><path fill="url(#i)" d="M15.579 26.025s-2.006 1.545-1.624 5.399h4.053c.294-4.026-2.43-5.399-2.43-5.399" opacity=".6"/><path fill="#ffc635" d="M18.212 18.164a1 1 0 0 0-.15-.106c-.537-.31-1.053-.673-1.566-.978-.453-.28-.899-.508-1.365-.594a2.15 2.15 0 0 0-1.075.024c-.795.228-1.094.76-1.532 1.383-.223.288-.471.598-.8.908q-.017.015-.03.032c-.807.837.529 2.861 3.122 2.848.382 0 .79-.043 1.226-.141 2.403-.545 3.14-2.59 2.169-3.375zm-3.812.27c-.667.07-.96-.458-.883-.736.062-.224.331-.487.873-.546.48-.052.753.169.835.371.115.285-.192.843-.824.91z"/><path fill="#00073a" d="M15.224 17.523c-.082-.202-.356-.423-.835-.37-.541.058-.811.32-.873.545-.075.277.218.806.883.735.632-.067.939-.625.824-.91z"/><path fill="url(#j)" d="M17.582 16.025c.611-.084.98-.205.892-1.156-.114-1.211-.58-1.58-1.226-1.483-.676.1-.73.708-.632 1.7.07.726.647.983.967.94z"/><path fill="#fff" d="M17.827 14.59a.3.3 0 0 0 .264-.335.302.302 0 1 0-.264.335"/><path fill="url(#k)" d="M11.517 16.75c.633-.087.992-.23.949-.969-.07-1.18-.384-1.86-1.244-1.691-.542.105-.713.744-.659 1.564.067 1.01.623 1.141.954 1.096"/><path fill="#fff" d="M11.791 15.284a.294.294 0 1 0-.07-.584.294.294 0 0 0 .07.584"/></g><defs><linearGradient id="b" x1="14.764" x2="15.551" y1="4.273" y2="27.905" gradientUnits="userSpaceOnUse"><stop stop-color="#f60"/><stop offset=".11" stop-color="#ff6a02"/><stop offset=".23" stop-color="#ff7709"/><stop offset=".35" stop-color="#ff8c15"/><stop offset=".47" stop-color="#ffaa25"/><stop offset=".49" stop-color="#ffb029"/><stop offset=".55" stop-color="#ffac27"/><stop offset=".62" stop-color="#ffa120"/><stop offset=".68" stop-color="#ff8f16"/><stop offset=".73" stop-color="#ff7508"/><stop offset=".76" stop-color="#f60"/><stop offset=".91" stop-color="#fb2872"/></linearGradient><linearGradient id="c" x1="18.687" x2="19.438" y1="10.599" y2="3.47" gradientUnits="userSpaceOnUse"><stop stop-color="#f60" stop-opacity="0"/><stop offset=".06" stop-color="#f60" stop-opacity=".12"/><stop offset=".2" stop-color="#f60" stop-opacity=".42"/><stop offset=".39" stop-color="#f60" stop-opacity=".9"/><stop offset=".43" stop-color="#f60"/><stop offset=".72" stop-color="#fd4737"/><stop offset="1" stop-color="#fb2872"/></linearGradient><linearGradient id="d" x1="10.392" x2="8.003" y1="11.572" y2="4.815" gradientUnits="userSpaceOnUse"><stop stop-color="#f60" stop-opacity="0"/><stop offset=".04" stop-color="#f60" stop-opacity=".04"/><stop offset=".1" stop-color="#f60" stop-opacity=".15"/><stop offset=".19" stop-color="#f60" stop-opacity=".33"/><stop offset=".29" stop-color="#f60" stop-opacity=".58"/><stop offset=".4" stop-color="#f60" stop-opacity=".89"/><stop offset=".43" stop-color="#f60"/><stop offset=".72" stop-color="#fd4737"/><stop offset="1" stop-color="#fb2872"/></linearGradient><linearGradient id="e" x1="14.964" x2="16.048" y1="8.385" y2="40.901" gradientUnits="userSpaceOnUse"><stop stop-color="#f60"/><stop offset=".33" stop-color="#ffb029"/><stop offset=".46" stop-color="#ff9218"/><stop offset=".63" stop-color="#f60"/><stop offset="1" stop-color="#fb2872"/></linearGradient><linearGradient id="f" x1="15.264" x2="14.475" y1="16.243" y2="43.01" gradientUnits="userSpaceOnUse"><stop stop-color="#ffeb49"/><stop offset=".36" stop-color="#ffb52b" stop-opacity=".6"/><stop offset=".67" stop-color="#ff8a14" stop-opacity=".28"/><stop offset=".89" stop-color="#ff7005" stop-opacity=".08"/><stop offset="1" stop-color="#f60" stop-opacity="0"/></linearGradient><linearGradient id="g" x1="15.225" x2="16.308" y1="8.375" y2="40.891" gradientUnits="userSpaceOnUse"><stop stop-color="#f60"/><stop offset=".33" stop-color="#ffb029"/><stop offset=".46" stop-color="#ff9218"/><stop offset=".63" stop-color="#f60"/><stop offset="1" stop-color="#fb2872"/></linearGradient><linearGradient id="h" x1="16.392" x2="15.602" y1="16.276" y2="43.044" gradientUnits="userSpaceOnUse"><stop stop-color="#ffeb49"/><stop offset=".36" stop-color="#ffb52b" stop-opacity=".6"/><stop offset=".67" stop-color="#ff8a14" stop-opacity=".28"/><stop offset=".89" stop-color="#ff7005" stop-opacity=".08"/><stop offset="1" stop-color="#f60" stop-opacity="0"/></linearGradient><linearGradient id="i" x1="15.922" x2="16.66" y1="29.663" y2="45.882" gradientUnits="userSpaceOnUse"><stop stop-color="#ffc635"/><stop offset=".09" stop-color="#ffc132" stop-opacity=".96"/><stop offset=".24" stop-color="#ffb62c" stop-opacity=".84"/><stop offset=".44" stop-color="#ffa422" stop-opacity=".66"/><stop offset=".67" stop-color="#ff8c15" stop-opacity=".4"/><stop offset=".94" stop-color="#ff6c03" stop-opacity=".07"/><stop offset="1" stop-color="#f60" stop-opacity="0"/></linearGradient><linearGradient id="j" x1="16.827" x2="17.88" y1="12.611" y2="15.948" gradientUnits="userSpaceOnUse"><stop offset=".16" stop-color="#a030b9"/><stop offset=".88" stop-color="#00073a"/></linearGradient><linearGradient id="k" x1="10.931" x2="11.73" y1="13.461" y2="16.387" gradientUnits="userSpaceOnUse"><stop offset=".16" stop-color="#a030b9"/><stop offset=".88" stop-color="#00073a"/></linearGradient><clipPath id="a"><rect width="30" height="30" fill="#fff" rx="15"/></clipPath></defs></svg>
++   - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
++<!-- Loom Sync Emblem — by Edap Digital -->
++<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 30 30" fill="none">
++  <rect x="0.75" y="0.75" width="28.5" height="28.5" rx="9" fill="#181A21" stroke="#E5E7EC" stroke-opacity="0.16" stroke-width="1.2"/>
++  <path d="M10.2 13.4A5.4 5.4 0 0 1 19.6 11.4" stroke="#E5E7EC" stroke-width="1.6" stroke-linecap="round"/>
++  <path d="M19.8 16.6A5.4 5.4 0 0 1 10.4 18.6" stroke="#E5E7EC" stroke-opacity="0.65" stroke-width="1.6" stroke-linecap="round"/>
++  <path d="M17.5 11.5h2.4V9.1" stroke="#E5E7EC" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
++  <path d="M12.5 18.5h-2.4v2.4" stroke="#E5E7EC" stroke-opacity="0.65" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
++</svg>
 diff --git a/browser/base/content/navigator-toolbox.inc.xhtml b/browser/base/content/navigator-toolbox.inc.xhtml
 index 61a4c0694b71..02e3ac0cb533 100644
 --- a/browser/base/content/navigator-toolbox.inc.xhtml
@@ -325,6 +388,2110 @@ index 346c3bdb509b..db9a961793e5 100644
 +brandShorterName=Loom
 +brandShortName=Loom
 +brandFullName=Loom
+diff --git a/browser/components/aboutlogins/content/aboutLogins.css b/browser/components/aboutlogins/content/aboutLogins.css
+index 24881b6215d0..fe30c3c347de 100644
+--- a/browser/components/aboutlogins/content/aboutLogins.css
++++ b/browser/components/aboutlogins/content/aboutLogins.css
+@@ -2,60 +2,150 @@
+  * License, v. 2.0. If a copy of the MPL was not distributed with this
+  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+ 
++/* ==========================================================================
++ * Loom Vault (about:logins) — by Edap Digital
++ * Matte Obsidian Password Vault with Architectural Precision
++ * ========================================================================== */
++
+ :root {
+-  --logins-dialog-shadow: var(--dialog-box-shadow);
+-  --logins-dialog-border: var(--border-width) solid var(--dialog-border-color);
+-  --logins-dialog-border-radius: var(--dialog-border-radius);
+-  --logins-dialog-background-color: var(--dialog-background-color);
++  color-scheme: dark;
++  --logins-dialog-shadow: 0 24px 64px rgba(0, 0, 0, 0.68);
++  --logins-dialog-border: 1px solid rgba(255, 255, 255, 0.12);
++  --logins-dialog-border-radius: 14px;
++  --logins-dialog-background-color: #15171d;
+ }
+ 
+ html {
+   position: fixed;
++  background-color: #0c0d10;
++  color: #f0f2f6;
+ }
++
+ html,
+ body {
+   height: 100%;
+   width: 100%;
++  margin: 0;
++  padding: 0;
++  background-color: #0c0d10;
++  color: #f0f2f6;
++  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+ }
+ 
+ body {
+-  --sidebar-width: 320px;
++  --sidebar-width: 332px;
+   display: grid;
+   grid-template-columns: var(--sidebar-width) 1fr;
+-  grid-template-rows: auto 1fr;
++  grid-template-rows: 58px 1fr;
++  background-image: radial-gradient(
++    ellipse 60% 45% at 72% 0%,
++    rgba(229, 231, 236, 0.032) 0%,
++    transparent 70%
++  );
+ }
+ 
+-@media (max-width: 830px) {
++@media (max-width: 860px) {
+   body {
+-    --sidebar-width: 270px;
++    --sidebar-width: 276px;
+   }
+ }
+ 
+ header {
+   display: flex;
+   align-items: center;
+-  justify-content: flex-end;
+-  background-color: var(--background-color-canvas);
+-  padding-block: 9px;
+-  padding-inline-start: 16px;
+-  padding-inline-end: 23px;
++  justify-content: space-between;
++  gap: 16px;
++  background-color: rgba(14, 15, 19, 0.9);
++  border-bottom: 1px solid rgba(255, 255, 255, 0.065);
++  padding: 0 24px;
++  box-sizing: border-box;
++}
++
++.loom-vault-brand {
++  display: flex;
++  align-items: center;
++  gap: 10px;
++  min-width: 0;
+ }
+ 
+-login-filter {
+-  min-width: 200px;
+-  max-width: 400px;
+-  margin-inline: 40px auto;
+-  flex-grow: 0.5;
+-  align-self: center;
++.loom-vault-mark {
++  width: 28px;
++  height: 28px;
++  border-radius: 8px;
++  background: linear-gradient(180deg, #1e2028 0%, #14161c 100%);
++  border: 1px solid rgba(255, 255, 255, 0.11);
++  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
++  color: #e6e9f0;
++  display: inline-flex;
++  align-items: center;
++  justify-content: center;
++  flex-shrink: 0;
++}
++
++.loom-vault-title-group {
++  display: inline-flex;
++  align-items: baseline;
++  gap: 8px;
++  min-width: 0;
++}
++
++.loom-vault-name {
++  font-size: 14px;
++  font-weight: 600;
++  letter-spacing: -0.015em;
++  color: #f2f4f8;
++  white-space: nowrap;
++}
++
++.loom-vault-by {
++  font-size: 11px;
++  font-weight: 450;
++  color: #6f7584;
++  white-space: nowrap;
++}
++
++.loom-vault-pill {
++  display: inline-flex;
++  align-items: center;
++  gap: 6px;
++  padding: 3px 9px;
++  border-radius: 99px;
++  background: rgba(255, 255, 255, 0.04);
++  border: 1px solid rgba(255, 255, 255, 0.075);
++  font-size: 11px;
++  font-weight: 500;
++  color: #9ba1b0;
++  white-space: nowrap;
++}
++
++.loom-vault-pill-dot {
++  width: 6px;
++  height: 6px;
++  border-radius: 50%;
++  background-color: #78c69b;
++  box-shadow: 0 0 0 2px rgba(120, 198, 155, 0.18);
++}
++
++@media (max-width: 980px) {
++  .loom-vault-pill {
++    display: none;
++  }
++}
++
++.loom-vault-header-actions {
++  display: flex;
++  align-items: center;
++  gap: 10px;
++  flex-shrink: 0;
+ }
+ 
+ fxaccounts-button,
+ menu-button {
+-  margin-inline-start: 18px;
++  margin-inline-start: 0;
+ }
+ 
+ login-list {
+-  grid-row: 1/4;
++  grid-row: 1 / 4;
+ }
+ 
+ :root:not(.initialized) login-intro,
+@@ -73,7 +163,7 @@ login-item[data-editing="true"] + login-intro,
+   display: flex;
+   justify-content: center;
+   width: var(--sidebar-width);
+-  font-weight: var(--font-weight-heading);
++  font-weight: 600;
+ }
+ 
+ :root:not(.primary-password-auth-required) #primary-password-required-overlay {
+@@ -83,7 +173,7 @@ login-item[data-editing="true"] + login-intro,
+ .primary-password-auth-required > body > header,
+ .primary-password-auth-required > body > login-list,
+ .primary-password-auth-required > body > section {
+-  filter: blur(2px);
++  filter: blur(4px);
+ }
+ 
+ #primary-password-required-overlay {
+@@ -91,7 +181,8 @@ login-item[data-editing="true"] + login-intro,
+   position: fixed;
+   width: 100vw;
+   height: 100vh;
+-  background-color: var(--background-color-overlay);
++  background-color: rgba(6, 7, 10, 0.72);
++  backdrop-filter: blur(6px);
+ }
+ 
+ body > section {
+@@ -102,5 +193,7 @@ body > section {
+ }
+ 
+ login-intro {
+-  overflow-y: scroll;
++  overflow-y: auto;
++  scrollbar-width: thin;
++  scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
+ }
+diff --git a/browser/components/aboutlogins/content/aboutLogins.html b/browser/components/aboutlogins/content/aboutLogins.html
+index 9bbf5e69b171..b3c26238e7a8 100644
+--- a/browser/components/aboutlogins/content/aboutLogins.html
++++ b/browser/components/aboutlogins/content/aboutLogins.html
+@@ -34,8 +34,27 @@
+   </head>
+   <body>
+     <header>
+-      <fxaccounts-button hidden></fxaccounts-button>
+-      <menu-button></menu-button>
++      <div class="loom-vault-brand">
++        <span class="loom-vault-mark" aria-hidden="true">
++          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round">
++            <path d="M8 1.8 13.2 3.8v4c0 3.2-2.2 5.2-5.2 6.4-3-1.2-5.2-3.2-5.2-6.4v-4z"/>
++            <circle cx="8" cy="7.6" r="1.25" fill="currentColor" stroke="none"/>
++            <path d="M8 8.8v1.7"/>
++          </svg>
++        </span>
++        <span class="loom-vault-title-group">
++          <span class="loom-vault-name">Loom Kasa</span>
++          <span class="loom-vault-by">by Edap Digital</span>
++        </span>
++        <span class="loom-vault-pill">
++          <span class="loom-vault-pill-dot" aria-hidden="true"></span>
++          Şifreli Yerel Kasa
++        </span>
++      </div>
++      <div class="loom-vault-header-actions">
++        <fxaccounts-button hidden></fxaccounts-button>
++        <menu-button></menu-button>
++      </div>
+     </header>
+     <login-list></login-list>
+     <login-item></login-item>
+@@ -238,24 +257,33 @@
+       <link rel="stylesheet" href="chrome://browser/content/aboutlogins/common.css">
+       <link rel="stylesheet" href="chrome://browser/content/aboutlogins/components/login-intro.css">
+ 
+-      <img class="illustration" src="chrome://global/content/megalist/icons/cpm-fox-illustration.svg" alt=""/>
+-      <h1 class="heading" data-l10n-id="about-logins-login-intro-heading-message"></h1>
+-      <section>
+-        <p class="description" data-l10n-id="login-intro-description2">
+-          <a data-l10n-name="breach-alert-link" href="https://support.mozilla.org/kb/firefox-password-manager-alerts-breached-websites" target="_blank" rel="noreferrer"></a>
+-        </p>
+-        <ul>
+-          <li data-l10n-id="login-intro-instructions-fxa2"></li>
+-          <li data-l10n-id="login-intro-instructions-fxa-settings"></li>
+-          <li data-l10n-id="login-intro-instructions-fxa-passwords-help">
+-            <a data-l10n-name="passwords-help-link" class="intro-help-link" target="_blank" rel="noreferrer"></a>
+-          </li>
+-        </ul>
+-        <p class="description intro-import-text file-import" hidden data-l10n-id="about-logins-intro-import3">
+-          <a data-l10n-name="import-browser-link" href="#"></a>
+-          <a data-l10n-name="import-file-link" href="#"></a>
+-        </p>
+-      </section>
++      <div class="loom-intro-card">
++        <div class="loom-intro-emblem-wrap">
++          <img class="illustration" src="chrome://global/content/megalist/icons/cpm-fox-illustration.svg" alt=""/>
++        </div>
++        <span class="loom-intro-kicker">LOOM VAULT · EDAP DIGITAL</span>
++        <h1 class="heading" data-l10n-id="about-logins-login-intro-heading-message"></h1>
++        <section>
++          <p class="description" data-l10n-id="login-intro-description2">
++            <a data-l10n-name="breach-alert-link" href="https://support.mozilla.org/kb/firefox-password-manager-alerts-breached-websites" target="_blank" rel="noreferrer"></a>
++          </p>
++          <ul class="loom-intro-steps">
++            <li data-l10n-id="login-intro-instructions-fxa2"></li>
++            <li data-l10n-id="login-intro-instructions-fxa-settings"></li>
++            <li class="loom-intro-help-item" data-l10n-id="login-intro-instructions-fxa-passwords-help">
++              <a data-l10n-name="passwords-help-link" class="intro-help-link" target="_blank" rel="noreferrer"></a>
++            </li>
++          </ul>
++          <p class="description intro-import-text file-import" hidden data-l10n-id="about-logins-intro-import3">
++            <a data-l10n-name="import-browser-link" href="#"></a>
++            <a data-l10n-name="import-file-link" href="#"></a>
++          </p>
++        </section>
++        <div class="loom-intro-signature">
++          <span>Loom Kasa · Yerel Şifreleme</span>
++          <span>by Edap Digital</span>
++        </div>
++      </div>
+     </template>
+ 
+     <template id="login-item-template">
+diff --git a/browser/components/aboutlogins/content/common.css b/browser/components/aboutlogins/content/common.css
+index 2771a6b03e0c..b94ad1f84eb3 100644
+--- a/browser/components/aboutlogins/content/common.css
++++ b/browser/components/aboutlogins/content/common.css
+@@ -2,8 +2,99 @@
+  * License, v. 2.0. If a copy of the MPL was not distributed with this
+  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+ 
++/* Loom Vault Shared Tokens — by Edap Digital */
++:host,
++:root {
++  color-scheme: dark;
++  --loom-v-bg: #0c0d10;
++  --loom-v-rail: #101216;
++  --loom-v-surface: #14161b;
++  --loom-v-surface-2: #191c23;
++  --loom-v-border: rgba(255, 255, 255, 0.075);
++  --loom-v-border-strong: rgba(255, 255, 255, 0.16);
++  --loom-v-text: #f0f2f6;
++  --loom-v-text-muted: #8b919f;
++  --loom-v-accent: #e5e7ec;
++  --loom-v-accent-ink: #0c0d10;
++  --loom-v-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
++
++  --background-color-canvas: var(--loom-v-bg);
++  --background-color-box: var(--loom-v-surface);
++  --background-color-box-info: #161820;
++  --border-color: var(--loom-v-border);
++  --border-color-selected: var(--loom-v-accent);
++  --text-color: var(--loom-v-text);
++  --text-color-deemphasized: var(--loom-v-text-muted);
++  --link-color: #d6dce8;
++  --link-color-hover: #ffffff;
++  --button-background-color: rgba(255, 255, 255, 0.055);
++  --button-background-color-hover: rgba(255, 255, 255, 0.1);
++  --button-background-color-active: rgba(255, 255, 255, 0.14);
++  --button-text-color: #e4e7ee;
++  --button-text-color-hover: #ffffff;
++  --button-text-color-active: #ffffff;
++  --button-background-color-ghost: transparent;
++  --button-background-color-ghost-hover: rgba(255, 255, 255, 0.075);
++  --button-background-color-ghost-active: rgba(255, 255, 255, 0.12);
++  --button-text-color-ghost: #aeb4c2;
++  --button-text-color-ghost-hover: #ffffff;
++  --button-text-color-ghost-active: #ffffff;
++  --button-background-color-primary: var(--loom-v-accent);
++  --button-background-color-primary-hover: #ffffff;
++  --button-background-color-primary-active: #d4d8e0;
++  --button-text-color-primary: var(--loom-v-accent-ink);
++  --button-text-color-primary-hover: var(--loom-v-accent-ink);
++  --button-background-color-destructive: #c44a55;
++  --button-background-color-destructive-hover: #d75561;
++  --dialog-background-color: #15171d;
++  --dialog-border-color: rgba(255, 255, 255, 0.12);
++  --dialog-border-radius: 14px;
++  --dialog-box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
++  --popup-box-shadow: 0 18px 46px rgba(0, 0, 0, 0.58);
++  --background-color-overlay: rgba(6, 7, 10, 0.64);
++  --focus-outline-color: rgba(229, 231, 236, 0.45);
++  --icon-color-success: #79c79d;
++  --icon-color-critical: #e06c75;
++}
++
+ /* [hidden] isn't applying to elements in Shadow DOM. */
+ :host([hidden]),
+ [hidden] {
+   display: none !important;
+ }
++
++/* Reset bloated Linux common.css button defaults inside Vault components */
++button {
++  min-width: 0;
++  min-height: 0;
++  border-radius: 8px;
++  font-family: inherit;
++  transition:
++    background-color 140ms var(--loom-v-ease),
++    border-color 140ms var(--loom-v-ease),
++    color 140ms var(--loom-v-ease),
++    transform 100ms var(--loom-v-ease);
++}
++
++button:active:not(:disabled) {
++  transform: scale(0.975);
++}
++
++@keyframes loomVaultEnter {
++  from {
++    opacity: 0;
++    transform: translate3d(0, 6px, 0);
++  }
++  to {
++    opacity: 1;
++    transform: translate3d(0, 0, 0);
++  }
++}
++
++@media (prefers-reduced-motion: reduce) {
++  button,
++  * {
++    animation-duration: 0.01ms !important;
++    transition-duration: 0.01ms !important;
++  }
++}
+diff --git a/browser/components/aboutlogins/content/components/fxaccounts-button.css b/browser/components/aboutlogins/content/components/fxaccounts-button.css
+index a2f5e8461609..76f00189eb1c 100644
+--- a/browser/components/aboutlogins/content/components/fxaccounts-button.css
++++ b/browser/components/aboutlogins/content/components/fxaccounts-button.css
+@@ -6,19 +6,21 @@
+ .logged-in-view {
+   display: flex;
+   align-items: center;
++  gap: 10px;
+ }
+ 
+ .fxaccounts-extra-text {
+-  /* Only show at most 3 lines of text to limit the
+-     text from overflowing the header. */
+   display: -webkit-box;
+   -webkit-box-orient: vertical;
+-  -webkit-line-clamp: 3;
++  -webkit-line-clamp: 2;
+   overflow: hidden;
+   text-align: end;
++  margin: 0;
++  font-size: 11.5px;
++  color: #7f8594;
+ }
+ 
+-@media (max-width: 830px) {
++@media (max-width: 920px) {
+   .fxaccounts-extra-text,
+   .fxaccount-email {
+     display: none;
+@@ -27,18 +29,38 @@
+ 
+ .fxaccount-avatar,
+ .fxaccounts-enable-button {
+-  font-size: var(--font-size-small);
+-  margin-inline-start: 9px;
++  font-size: 12px;
++  margin-inline-start: 0;
+ }
+ 
+ .fxaccounts-enable-button {
+-  min-width: 120px;
+-  padding-inline: 16px;
+-  /* See bug 1626764: The width of button could go lesser than 120px in small window size which could wrap the texts into two lines in systems with different default fonts */
++  min-width: 0;
++  height: 30px;
++  padding: 0 12px;
++  border-radius: 8px;
++  border: 1px solid rgba(255, 255, 255, 0.1);
++  background: rgba(255, 255, 255, 0.05);
++  color: #e4e7ee;
++  font-weight: 500;
++  cursor: pointer;
+   flex-shrink: 0;
+ }
+ 
++.fxaccounts-enable-button:hover {
++  background: rgba(255, 255, 255, 0.1);
++  border-color: rgba(255, 255, 255, 0.18);
++  color: #ffffff;
++}
++
+ .fxaccounts-avatar-button {
++  display: inline-flex;
++  align-items: center;
++  gap: 8px;
++  padding: 3px 6px 3px 10px;
++  border-radius: 99px;
++  border: 1px solid rgba(255, 255, 255, 0.08);
++  background: rgba(255, 255, 255, 0.035);
++  color: #dfe2ea;
+   cursor: pointer;
+   white-space: nowrap;
+   text-overflow: ellipsis;
+@@ -46,28 +68,24 @@
+ }
+ 
+ .fxaccount-email {
+-  font-size: var(--font-size-small);
++  font-size: 12px;
+   vertical-align: middle;
+ }
+ 
+ .fxaccount-avatar {
+   display: inline-block;
+   vertical-align: middle;
+-  background-image: var(--avatar-url), url(chrome://browser/skin/fxa/avatar-color.svg);
++  background-image: var(--avatar-url), url(chrome://browser/skin/fxa/avatar-empty.svg);
+   background-position: center;
+   background-repeat: no-repeat;
+   background-size: cover;
+-  border-radius: var(--border-radius-circle);
+-  width: 32px;
+-  height: 32px;
++  border-radius: 50%;
++  width: 24px;
++  height: 24px;
+ }
+ 
+ @media not (prefers-contrast) {
+   .fxaccounts-avatar-button:hover {
+-    background-color: transparent !important;
+-  }
+-
+-  .fxaccounts-avatar-button:hover > .fxaccount-email {
+-    text-decoration: underline;
++    background-color: rgba(255, 255, 255, 0.08) !important;
+   }
+ }
+diff --git a/browser/components/aboutlogins/content/components/login-alert.css b/browser/components/aboutlogins/content/components/login-alert.css
+index 1edaf9e9d0ff..1d012e86a4f1 100644
+--- a/browser/components/aboutlogins/content/components/login-alert.css
++++ b/browser/components/aboutlogins/content/components/login-alert.css
+@@ -4,44 +4,43 @@
+ 
+ :host(login-alert) {
+   display: grid;
+-  column-gap: var(--space-large);
++  column-gap: 14px;
+   grid-template-areas: "icon title action" "icon content content";
+   grid-template-columns: min-content 1fr auto;
+-  padding: var(--space-large) var(--space-xxlarge);
+-  color: var(--text-color);
+-  background-color: var(--background-color-box);
+-  border-radius: var(--border-radius-small);
+-  border: var(--border-width) solid var(--border-color);
+-  box-shadow: var(--box-shadow-level-2);
+-  font-size: var(--font-size-small);
+-  margin-block-end: var(--space-large);
+-}
+-
+-:host([variant="info"]) {
+-  background-color: var(--background-color-box);
++  padding: 14px 16px;
++  color: #eceef4;
++  background-color: #161820;
++  border-radius: 11px;
++  border: 1px solid rgba(255, 255, 255, 0.09);
++  box-shadow: none;
++  font-size: 12.5px;
++  margin-block-end: 18px;
+ }
+ 
+ :host([variant="error"]) {
+-  background-color: var(--background-color-critical);
+-  color: var(--text-color);
++  background-color: rgba(196, 74, 85, 0.14);
++  border-color: rgba(224, 108, 117, 0.3);
++  color: #f6d5d8;
+ }
+ 
+ :host([variant="warning"]) {
+-  background: var(--background-color-warning);
+-  color: var(--text-color);
++  background-color: rgba(217, 180, 133, 0.12);
++  border-color: rgba(217, 180, 133, 0.3);
++  color: #f2dfc5;
+ }
+ 
+ :host(login-alert) img {
+   grid-area: icon;
+-  width: 24px;
++  width: 20px;
++  height: 20px;
+   -moz-context-properties: fill;
+   fill: currentColor;
+ }
+ 
+ :host(login-alert) h3 {
+   grid-area: title;
+-  font-size: 1.5em;
+-  font-weight: normal;
++  font-size: 14px;
++  font-weight: 600;
+   margin: 0;
+   padding: 0;
+ }
+@@ -56,27 +55,19 @@
+ 
+ :host(login-breach-alert) div[slot="content"],
+ :host(login-vulnerable-password-alert) div[slot="content"] {
+-  margin-block-start: 8px;
+-}
+-
+-:host(login-vulnerable-password-alert) a {
+-  font-weight: var(--font-weight-semibold);
+-}
+-
+-:host(login-vulnerable-password-alert) div[slot="content"] > a {
+-  color: var(--link-color);
++  margin-block-start: 6px;
++  line-height: 1.5;
+ }
+ 
+-:host(login-vulnerable-password-alert) a[slot="action"] {
+-  color: var(--text-color-deemphasized);
++:host(login-vulnerable-password-alert) a,
++:host(login-breach-alert) a {
++  font-weight: 600;
++  color: #ffffff;
++  text-decoration: underline;
++  text-underline-offset: 2px;
+ }
+ 
+ :host(login-breach-alert) h4 {
+   margin: 0;
+   padding: 0;
+ }
+-
+-:host(login-breach-alert) a {
+-  font-weight: var(--font-weight-semibold);
+-  color: inherit;
+-}
+diff --git a/browser/components/aboutlogins/content/components/login-command-button.css b/browser/components/aboutlogins/content/components/login-command-button.css
+index b7f98ccd32ed..afbad0d5a02b 100644
+--- a/browser/components/aboutlogins/content/components/login-command-button.css
++++ b/browser/components/aboutlogins/content/components/login-command-button.css
+@@ -4,14 +4,54 @@
+ 
+ :host button {
+   margin: 0;
++  min-width: 0;
++  min-height: 32px;
++  padding: 0 11px;
+   display: inline-flex;
+   flex-direction: row;
+   align-items: center;
+-  min-width: auto;
++  justify-content: center;
++  border-radius: 8px;
++  border: 1px solid rgba(255, 255, 255, 0.09);
++  background-color: rgba(255, 255, 255, 0.045);
++  color: #dfe2ea;
++  font-size: 12px;
++  font-weight: 500;
++  cursor: pointer;
++}
++
++:host button:hover:not(:disabled) {
++  background-color: rgba(255, 255, 255, 0.095);
++  border-color: rgba(255, 255, 255, 0.16);
++  color: #ffffff;
++}
++
++:host(create-login-button) button {
++  width: 34px;
++  height: 34px;
++  min-height: 34px;
++  padding: 0;
++  border-radius: 9px;
++  background-color: #e5e7ec;
++  border-color: transparent;
++  color: #0c0d10;
++}
++
++:host(create-login-button) button:hover:not(:disabled) {
++  background-color: #ffffff;
++  color: #0c0d10;
++}
++
++:host(delete-button) button:hover:not(:disabled) {
++  background-color: rgba(224, 108, 117, 0.16);
++  border-color: rgba(224, 108, 117, 0.35);
++  color: #f6b0b6;
+ }
+ 
+ :host img {
+-  padding-inline-end: 8px;
++  padding-inline-end: 6px;
++  width: 14px;
++  height: 14px;
+   -moz-context-properties: fill;
+   fill: currentColor;
+ }
+@@ -22,10 +62,10 @@
+ }
+ 
+ :host([data-copied]) button {
+-  color: var(--icon-color-success) !important;
+-  background-color: transparent;
++  color: #79c79d !important;
++  background-color: rgba(121, 199, 157, 0.12) !important;
++  border-color: rgba(121, 199, 157, 0.28) !important;
+   opacity: 1;
+-  /* override common.css fading out disabled buttons */
+ }
+ 
+ :host([data-copied]) {
+diff --git a/browser/components/aboutlogins/content/components/login-filter.css b/browser/components/aboutlogins/content/components/login-filter.css
+index f7db0e67705f..d9b039bbddca 100644
+--- a/browser/components/aboutlogins/content/components/login-filter.css
++++ b/browser/components/aboutlogins/content/components/login-filter.css
+@@ -4,26 +4,48 @@
+ 
+ .filter[type="text"] {
+   -moz-context-properties: fill, fill-opacity;
+-  fill: currentColor;
+-  fill-opacity: 0.4;
++  fill: #8d93a1;
++  fill-opacity: 0.85;
++  background-color: #16181f;
+   background-image: url("chrome://global/skin/icons/search-glass.svg");
+-  background-position: 8px center;
++  background-position: 11px center;
+   background-repeat: no-repeat;
+-  background-size: 16px;
++  background-size: 14px;
++  border: 1px solid rgba(255, 255, 255, 0.085);
++  border-radius: 9px;
++  color: #f0f2f6;
++  font-family: inherit;
++  font-size: 12.5px;
+   text-align: match-parent;
+   width: 100%;
++  height: 34px;
+   margin: 0;
+   box-sizing: border-box;
+   padding-block: 6px;
++  outline: none;
++  transition:
++    background-color 140ms cubic-bezier(0.2, 0.8, 0.2, 1),
++    border-color 140ms cubic-bezier(0.2, 0.8, 0.2, 1),
++    box-shadow 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
++}
++
++.filter[type="text"]::placeholder {
++  color: #6b7180;
++}
++
++.filter[type="text"]:focus {
++  background-color: #191c24;
++  border-color: rgba(229, 231, 236, 0.32);
++  box-shadow: 0 0 0 3px rgba(229, 231, 236, 0.07);
+ }
+ 
+ :host(:dir(ltr)) .filter {
+-  /* We use separate RTL rules over logical properties since we want the visual direction
+-     to be independent from the user input direction */
+-  padding-left: 32px;
++  padding-left: 33px;
++  padding-right: 10px;
+ }
+ 
+ :host(:dir(rtl)) .filter {
+-  background-position-x: right 8px;
+-  padding-right: 32px;
++  background-position-x: right 11px;
++  padding-right: 33px;
++  padding-left: 10px;
+ }
+diff --git a/browser/components/aboutlogins/content/components/login-intro.css b/browser/components/aboutlogins/content/components/login-intro.css
+index a9d8f77d4d26..c78971e0c19e 100644
+--- a/browser/components/aboutlogins/content/components/login-intro.css
++++ b/browser/components/aboutlogins/content/components/login-intro.css
+@@ -2,27 +2,141 @@
+  * License, v. 2.0. If a copy of the MPL was not distributed with this
+  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+ 
++/* Loom Vault Intro — by Edap Digital */
+ :host {
+-  padding: var(--space-xxlarge);
++  padding: 40px 28px;
+   display: flex;
+   flex-direction: column;
+   align-items: center;
++  justify-content: center;
++  box-sizing: border-box;
++  min-height: 100%;
+ }
+ 
+-section {
+-  line-height: 2;
++.loom-intro-card {
++  width: min(520px, 100%);
++  padding: 36px 34px 28px;
++  border-radius: 16px;
++  background: linear-gradient(180deg, #14161c 0%, #101217 100%);
++  border: 1px solid rgba(255, 255, 255, 0.08);
++  box-shadow:
++    0 24px 60px rgba(0, 0, 0, 0.48),
++    inset 0 1px 0 rgba(255, 255, 255, 0.045);
++  display: flex;
++  flex-direction: column;
++  align-items: center;
++  text-align: center;
++  box-sizing: border-box;
++  animation: loomVaultEnter 240ms var(--loom-v-ease);
+ }
+ 
+-.description {
+-  font-weight: var(--font-weight-semibold);
+-  margin-block-end: 0;
++.loom-intro-emblem-wrap {
++  margin-bottom: 10px;
++}
++
++@keyframes loomEmblemFloat {
++  0%,
++  100% {
++    transform: translate3d(0, 0, 0);
++  }
++  50% {
++    transform: translate3d(0, -3px, 0);
++  }
+ }
+ 
+ .illustration {
+-  max-width: 300px;
+-  height: 209px;
++  width: 210px;
++  height: auto;
++  display: block;
++  animation: loomEmblemFloat 5.6s ease-in-out infinite;
+ }
+ 
+ .illustration.logged-in {
+-  opacity: 0.5;
++  opacity: 0.82;
++}
++
++.loom-intro-kicker {
++  font-size: 10.5px;
++  font-weight: 600;
++  letter-spacing: 0.12em;
++  color: #7d8392;
++  margin-bottom: 8px;
++}
++
++.heading {
++  margin: 0 0 12px;
++  font-size: 21px;
++  font-weight: 600;
++  letter-spacing: -0.02em;
++  color: #f2f4f8;
++  line-height: 1.25;
++}
++
++section {
++  width: 100%;
++  line-height: 1.6;
++  text-align: left;
++}
++
++.description {
++  font-size: 13px;
++  font-weight: 450;
++  color: #9ba1b0;
++  margin: 0 0 18px;
++  text-align: center;
++}
++
++.description a {
++  color: #e4e7ef;
++  text-decoration: underline;
++  text-underline-offset: 3px;
++  text-decoration-color: rgba(255, 255, 255, 0.28);
++}
++
++.description a:hover {
++  color: #ffffff;
++  text-decoration-color: rgba(255, 255, 255, 0.7);
++}
++
++.loom-intro-steps {
++  list-style: none;
++  margin: 0 0 18px;
++  padding: 0;
++  display: flex;
++  flex-direction: column;
++  gap: 8px;
++}
++
++.loom-intro-steps li {
++  padding: 10px 14px;
++  border-radius: 10px;
++  background: rgba(255, 255, 255, 0.028);
++  border: 1px solid rgba(255, 255, 255, 0.06);
++  font-size: 12.5px;
++  color: #c7ccd8;
++  line-height: 1.45;
++}
++
++.loom-intro-help-item {
++  display: none;
++}
++
++.intro-import-text {
++  padding-top: 12px;
++  margin-bottom: 0;
++  border-top: 1px solid rgba(255, 255, 255, 0.065);
++  font-size: 12px;
++  color: #8b919f;
++}
++
++.loom-intro-signature {
++  width: 100%;
++  margin-top: 20px;
++  padding-top: 14px;
++  border-top: 1px solid rgba(255, 255, 255, 0.06);
++  display: flex;
++  align-items: center;
++  justify-content: space-between;
++  font-size: 11px;
++  color: #6b7180;
+ }
+diff --git a/browser/components/aboutlogins/content/components/login-item.css b/browser/components/aboutlogins/content/components/login-item.css
+index c40d517fa7c5..981926f6ba8d 100644
+--- a/browser/components/aboutlogins/content/components/login-item.css
++++ b/browser/components/aboutlogins/content/components/login-item.css
+@@ -2,51 +2,75 @@
+  * License, v. 2.0. If a copy of the MPL was not distributed with this
+  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+ 
++/* Loom Vault Detail Card — by Edap Digital */
+ :host {
+   overflow: hidden;
+-
+-  --reveal-checkbox-opacity: 0.8;
+-  --reveal-checkbox-opacity-hover: 0.6;
+-  --reveal-checkbox-opacity-active: 1;
+-}
+-
+-/* Only overwrite the deemphasized text color in non-dark mode. */
+-@media not (prefers-color-scheme: dark) {
+-  :host {
+-    --text-color-deemphasized: #737373;
+-  }
+-}
+-
+-@media (prefers-color-scheme: dark) {
+-  :host {
+-    --reveal-checkbox-opacity: 0.8;
+-    --reveal-checkbox-opacity-hover: 1;
+-    --reveal-checkbox-opacity-active: 0.6;
+-  }
++  --reveal-checkbox-opacity: 0.72;
++  --reveal-checkbox-opacity-hover: 1;
++  --reveal-checkbox-opacity-active: 0.65;
+ }
+ 
+ .container {
+   overflow: auto;
+-  padding: 0 40px;
++  padding: 32px 40px 44px;
+   box-sizing: border-box;
+   height: 100%;
++  scrollbar-width: thin;
++  scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
+ }
+ 
+-@media (max-width: 830px) {
++@media (max-width: 860px) {
+   .container {
+-    padding-inline: 20px;
++    padding: 22px 20px 32px;
+   }
+ }
+ 
+ .column {
+-  min-height: 100%;
+-  max-width: 700px;
++  min-height: auto;
++  max-width: 680px;
++  margin: 0 auto;
+   display: flex;
+   flex-direction: column;
++  padding: 28px 30px;
++  border-radius: 16px;
++  background: linear-gradient(180deg, #14161c 0%, #111318 100%);
++  border: 1px solid rgba(255, 255, 255, 0.08);
++  box-shadow:
++    0 20px 56px rgba(0, 0, 0, 0.44),
++    inset 0 1px 0 rgba(255, 255, 255, 0.045);
++  box-sizing: border-box;
++  animation: loomVaultEnter 200ms var(--loom-v-ease);
+ }
+ 
+ button {
+-  min-width: 100px;
++  min-width: 0;
++  min-height: 32px;
++  padding: 0 14px;
++  border-radius: 8px;
++  font-size: 12.5px;
++  font-weight: 500;
++  border: 1px solid rgba(255, 255, 255, 0.1);
++  background: rgba(255, 255, 255, 0.05);
++  color: #e4e7ee;
++  cursor: pointer;
++}
++
++button:hover:not(:disabled) {
++  background: rgba(255, 255, 255, 0.1);
++  border-color: rgba(255, 255, 255, 0.18);
++  color: #ffffff;
++}
++
++.save-changes-button {
++  margin-inline-start: 0;
++  background: #e5e7ec !important;
++  color: #0c0d10 !important;
++  border-color: transparent !important;
++  font-weight: 600;
++}
++
++.save-changes-button:hover:not(:disabled) {
++  background: #ffffff !important;
+ }
+ 
+ form {
+@@ -68,28 +92,27 @@ form {
+ input[type="text"]:read-only,
+ input[type="url"]:read-only {
+   all: unset;
+-  font-size: 1.1em;
++  font-size: 14px;
++  font-weight: 450;
++  color: #f0f2f6;
+   display: inline-block;
+-  background-color: transparent !important; /* override common.inc.css */
++  background-color: transparent !important;
+   text-overflow: ellipsis;
+   overflow: hidden;
+   width: 100%;
+ }
+ 
+ input:is([type="password"], [type="text"], [type="url"]) {
+-  /* Override all: unset above */
+   appearance: textfield !important;
+   text-align: match-parent !important;
+ }
+ 
+ input.password-display,
+ input[name="password"] {
+-  font-family: monospace !important; /* Override all: unset above */
++  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
++  letter-spacing: 0.03em;
+ }
+ 
+-/* We can't use `margin-inline-start` here because we force
+- * the input to have dir="ltr", so we set the margin manually
+- * using the parent element's directionality. */
+ .detail-cell:dir(ltr) input:not([type="checkbox"]) {
+   margin-left: 0;
+ }
+@@ -98,19 +121,26 @@ input[name="password"] {
+   margin-right: 0;
+ }
+ 
+-.save-changes-button {
+-  margin-inline-start: 0; /* Align the button on the start side */
+-}
+-
+ .header {
+   display: flex;
+   align-items: center;
+-  margin-block: 5px 40px;
++  gap: 12px;
++  padding-bottom: 20px;
++  margin-block: 0 22px;
++  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+ }
+ 
+ .title {
+-  margin-block: 0;
++  margin: 0;
+   flex-grow: 1;
++  min-width: 0;
++  font-size: 19px;
++  font-weight: 600;
++  letter-spacing: -0.02em;
++  color: #f4f6fa;
++  overflow: hidden;
++  text-overflow: ellipsis;
++  white-space: nowrap;
+ }
+ 
+ origin-warning,
+@@ -131,70 +161,104 @@ input[name="password"]:focus ~ password-warning {
+   display: flex;
+   align-items: center;
+   justify-content: space-between;
++  gap: 8px;
+ }
+ 
+ .detail-grid {
+-  display: grid;
+-  grid-template-columns: minmax(240px, max-content) auto;
+-  grid-template-rows: auto;
+-  column-gap: 20px;
+-  row-gap: 40px;
+-  justify-content: start;
+-}
+-
+-:host([data-editing]) .detail-grid {
+-  grid-template-columns: auto;
+-}
+-
+-:host([data-editing]) .detail-grid > .detail-row {
+   display: flex;
++  flex-direction: column;
++  gap: 14px;
+ }
+ 
+-.detail-grid > .detail-row:not([hidden]) {
+-  display: contents;
++.detail-row {
++  display: flex;
++  align-items: center;
++  justify-content: space-between;
++  gap: 16px;
++  position: relative;
++  padding: 13px 16px;
++  border-radius: 11px;
++  background-color: #0e1015;
++  border: 1px solid rgba(255, 255, 255, 0.065);
++  transition: border-color 140ms var(--loom-v-ease);
+ }
+ 
+-.detail-grid > .detail-row > .detail-cell {
+-  grid-column: 1;
++.detail-row:focus-within {
++  border-color: rgba(255, 255, 255, 0.18);
+ }
+ 
+-.detail-grid > .detail-row > :is(.copy-button, .copied-button) {
+-  grid-column: 2;
+-  margin-inline-start: 0; /* Reset button's margin so it doesn't affect the overall grid's width */
+-  justify-self: start;
+-  align-self: end;
++.detail-grid > .detail-row:not([hidden]) {
++  display: flex;
+ }
+ 
+-.detail-row {
+-  display: flex;
+-  position: relative; /* Allows for the hint message to be positioned correctly */
++.detail-grid {
++  margin-block-end: 26px;
+ }
+ 
+-.detail-grid,
+-.detail-row {
+-  margin-block-end: 40px;
++form > .detail-row {
++  margin-block-end: 14px;
+ }
+ 
+ .detail-cell {
+   flex-grow: 1;
+-  min-width: 0; /* Allow long passwords to collapse down to flex item width */
++  min-width: 0;
+ }
+ 
+ .field-label {
+   display: block;
+-  margin-block-end: 8px;
++  margin-block-end: 6px;
++  font-size: 11px;
++  font-weight: 600;
++  letter-spacing: 0.04em;
++  text-transform: uppercase;
++  color: #7d8392;
++}
++
++.origin-input {
++  color: #dce2ee;
++  font-size: 13.5px;
++  text-decoration: none;
++  display: inline-block;
++  max-width: 100%;
++  overflow: hidden;
++  text-overflow: ellipsis;
++  white-space: nowrap;
++}
++
++.origin-input:hover {
++  color: #ffffff;
++  text-decoration: underline;
++  text-underline-offset: 3px;
+ }
+ 
+-moz-button-group,
+ :host([data-editing]) .detail-cell input:read-write:not([type="checkbox"]),
+ :host([data-editing]) input[type="password"]:read-only {
+-  width: 298px;
++  width: 100%;
++  max-width: 380px;
++  box-sizing: border-box;
++  padding: 8px 11px;
++  border-radius: 8px;
++  border: 1px solid rgba(255, 255, 255, 0.12);
++  background-color: #14161c !important;
++  color: #f2f4f8;
++  font-size: 13.5px;
++  outline: none;
++}
++
++:host([data-editing]) .detail-cell input:read-write:not([type="checkbox"]):focus {
++  border-color: rgba(229, 231, 236, 0.42);
++  box-shadow: 0 0 0 3px rgba(229, 231, 236, 0.08);
++}
++
++moz-button-group {
++  width: auto;
+   box-sizing: border-box;
+ }
+ 
+ .copy-button,
+ .copied-button {
+-  margin-block-end: 0; /* Align button at the bottom of the row */
++  margin: 0;
++  flex-shrink: 0;
+ }
+ 
+ .copied-button[data-copied]:focus-visible {
+@@ -204,122 +268,90 @@ moz-button-group,
+ 
+ .reveal-password-checkbox {
+   appearance: none;
++  width: 28px;
++  height: 28px;
++  border-radius: 7px;
++  border: 1px solid transparent;
++  background-color: transparent;
+   background-image: url("chrome://global/skin/icons/eye.svg");
+-  margin-inline: 10px 0;
++  background-position: center;
++  background-repeat: no-repeat;
++  background-size: 16px;
++  margin-inline: 8px 0;
+   cursor: pointer;
++  flex-shrink: 0;
+   -moz-context-properties: fill;
+   fill: currentColor;
+-  color: inherit;
++  color: #b4bac8;
+   opacity: var(--reveal-checkbox-opacity);
++  transition:
++    background-color 140ms var(--loom-v-ease),
++    opacity 140ms var(--loom-v-ease);
++}
+ 
+-  &:hover {
+-    opacity: var(--reveal-checkbox-opacity-hover);
+-
+-    &:active {
+-      opacity: var(--reveal-checkbox-opacity-active);
+-    }
+-  }
++.reveal-password-checkbox:hover {
++  background-color: rgba(255, 255, 255, 0.07);
++  opacity: var(--reveal-checkbox-opacity-hover);
++}
+ 
+-  &:checked {
+-    background-image: url("chrome://global/skin/icons/eye-slash.svg");
+-  }
++.reveal-password-checkbox:checked {
++  background-image: url("chrome://global/skin/icons/eye-slash.svg");
+ }
+ 
+ .login-item-favicon {
+-  margin-inline-end: 12px;
+-  height: var(--icon-size-large);
+-  width: var(--icon-size-large);
++  margin-inline-end: 0;
++  height: 24px;
++  width: 24px;
++  padding: 7px;
++  border-radius: 10px;
++  background: rgba(255, 255, 255, 0.05);
++  border: 1px solid rgba(255, 255, 255, 0.08);
+   flex-shrink: 0;
+   -moz-context-properties: fill, fill-opacity;
+   fill: currentColor;
+-  fill-opacity: 0.75;
++  fill-opacity: 0.85;
+ }
+ 
+ login-breach-alert,
+ login-vulnerable-password-alert {
+-  margin-block-end: 40px;
++  margin-block-end: 20px;
+ }
+ 
+ login-command-button {
+-  margin-block-start: 4px; /* Focus did not display entirely on edit and remove with margin:0 */
+-}
+-
+-.alert-title {
+-  font-size: var(--font-size-xlarge);
+-  font-weight: var(--font-weight);
+-  line-height: 1em;
+-  margin-block: 0 12px;
+-}
+-
+-.alert-date {
+-  display: block;
+-  font-weight: var(--font-weight-semibold);
+-}
+-
+-.alert-link:visited,
+-.alert-link {
+-  font-weight: var(--font-weight-semibold);
+-  overflow-wrap: anywhere;
+-}
+-
+-.breach-alert > .alert-link:visited,
+-.breach-alert > .alert-link {
+-  color: inherit;
+-  text-decoration: underline;
+-}
+-
+-.alert-icon {
+-  position: absolute;
+-  inset-block-start: 16px;
+-  inset-inline-start: 32px;
+-  -moz-context-properties: fill;
+-  fill: currentColor;
+-  width: var(--icon-size-large);
+-}
+-
+-.alert-learn-more-link:hover,
+-.alert-learn-more-link:visited,
+-.alert-learn-more-link {
+-  position: absolute;
+-  inset-block-start: 16px;
+-  inset-inline-end: 32px;
+-  color: inherit;
+-  font-size: var(--font-size-small);
+-}
+-
+-.vulnerable-alert > .alert-learn-more-link {
+-  color: var(--text-color-deemphasized);
++  margin-block-start: 0;
+ }
+ 
+ .error-message {
+-  color: var(--text-color);
+-  background-color: var(--background-color-critical);
+-  border: 1px solid transparent;
+-  padding-block: 6px;
++  color: #f6d4d8;
++  background-color: rgba(196, 74, 85, 0.16);
++  border: 1px solid rgba(224, 108, 117, 0.32);
++  border-radius: 10px;
++  padding: 9px 14px 9px 36px;
+   display: inline-block;
+-  padding-inline: 32px 16px;
+   background-image: url("chrome://global/skin/icons/warning.svg");
+   background-repeat: no-repeat;
+-  background-position: left 10px center;
++  background-position: left 12px center;
++  background-size: 16px;
+   -moz-context-properties: fill;
+-  fill: currentColor;
+-  margin-block-end: 38px;
++  fill: #e06c75;
++  margin-block-end: 20px;
++  font-size: 12.5px;
+ }
+ 
+ .error-message:dir(rtl) {
+-  background-position-x: right 10px;
++  background-position-x: right 12px;
+ }
+ 
+-.error-message-link > a,
+-.error-message-link > a:hover,
+-.error-message-link > a:hover:active {
+-  color: currentColor;
++.error-message-link > a {
++  color: #ffffff;
+   text-decoration: underline;
+-  font-weight: var(--font-weight-semibold);
++  font-weight: 600;
+ }
+ 
+ .action-buttons {
+   display: flex;
+   flex-direction: row;
+-  column-gap: var(--space-small);
++  align-items: center;
++  column-gap: 8px;
++  flex-shrink: 0;
+ }
+diff --git a/browser/components/aboutlogins/content/components/login-list-lit-item.css b/browser/components/aboutlogins/content/components/login-list-lit-item.css
+index 65da3c79b84c..87959b6fc460 100644
+--- a/browser/components/aboutlogins/content/components/login-list-lit-item.css
++++ b/browser/components/aboutlogins/content/components/login-list-lit-item.css
+@@ -3,46 +3,75 @@
+  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+ 
+ .list-item {
++  position: relative;
+   display: flex;
+   align-items: center;
+-  padding-block: 10px;
+-  padding-inline: 12px 18px;
+-  border-inline-start: 4px solid transparent;
++  padding: 9px 12px;
++  margin-bottom: 2px;
++  border-radius: 9px;
++  border: 1px solid transparent;
+   user-select: none;
++  cursor: pointer;
++  transition:
++    background-color 140ms cubic-bezier(0.2, 0.8, 0.2, 1),
++    border-color 140ms cubic-bezier(0.2, 0.8, 0.2, 1),
++    transform 120ms cubic-bezier(0.2, 0.8, 0.2, 1);
++}
++
++.list-item::before {
++  content: "";
++  position: absolute;
++  inset-inline-start: 4px;
++  top: 50%;
++  width: 2px;
++  height: 44%;
++  border-radius: 99px;
++  background-color: #e5e7ec;
++  opacity: 0;
++  transform: translateY(-50%) scaleY(0.4);
++  transition:
++    opacity 150ms cubic-bezier(0.2, 0.8, 0.2, 1),
++    transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+ }
+ 
+ .list-item:not(.selected):hover {
+-  background-color: var(--button-background-color-hover);
+-  color: var(--button-text-color-hover);
++  background-color: rgba(255, 255, 255, 0.05);
++  color: #ffffff;
+ }
+ 
+ .list-item:not(.selected):hover:active {
+-  background-color: var(--button-background-color-active);
+-  color: var(--button-text-color-active);
++  background-color: rgba(255, 255, 255, 0.085);
++  transform: scale(0.99);
+ }
+ 
+ .list-item.keyboard-selected {
+-  border-inline-start-color: var(--border-color);
+-  background-color: var(--button-background-color-hover);
+-  color: var(--button-text-color-hover);
++  background-color: rgba(255, 255, 255, 0.07);
++  border-color: rgba(255, 255, 255, 0.12);
+ }
+ 
+ .list-item.selected {
+-  border-inline-start-color: var(--border-color-selected);
+-  background-color: var(--background-color-canvas);
++  background-color: rgba(255, 255, 255, 0.085);
++  border-color: rgba(255, 255, 255, 0.1);
++}
++
++.list-item.selected::before {
++  opacity: 0.95;
++  transform: translateY(-50%) scaleY(1);
+ }
+ 
+ .list-item.selected .title {
+-  font-weight: var(--font-weight-heading);
++  font-weight: 600;
++  color: #ffffff;
+ }
+ 
+ .labels {
+   flex-grow: 1;
+   overflow: hidden;
+-  min-height: 40px;
++  min-height: 36px;
+   display: flex;
+   flex-direction: column;
+   justify-content: center;
++  gap: 2px;
+ }
+ 
+ .title,
+@@ -53,30 +82,41 @@
+   white-space: nowrap;
+ }
+ 
++.title {
++  font-size: 13px;
++  font-weight: 500;
++  color: #e4e7ee;
++}
++
+ .icon {
+-  height: 16px;
+-  width: 16px;
+-  margin-inline-end: 12px;
++  height: 18px;
++  width: 18px;
++  padding: 5px;
++  border-radius: 7px;
++  background: rgba(255, 255, 255, 0.05);
++  border: 1px solid rgba(255, 255, 255, 0.06);
++  margin-inline-end: 11px;
++  flex-shrink: 0;
+   -moz-context-properties: fill, fill-opacity;
+   fill: currentColor;
+-  fill-opacity: 0.8;
++  fill-opacity: 0.85;
+ }
+ 
+ .subtitle {
+-  font-size: 0.85em;
+-  color: var(--text-color-deemphasized);
++  font-size: 11.5px;
++  color: #7f8594;
+ }
+ 
+ .alert-icon {
+   min-width: 16px;
+   width: 16px;
+-  margin-inline-start: 12px;
++  margin-inline-start: 10px;
+   -moz-context-properties: fill, fill-opacity;
+   fill: currentColor;
+-  fill-opacity: 0.75;
++  fill-opacity: 0.78;
++}
+ 
+-  :host([notificationIcon="breached"]) & {
+-    fill: var(--icon-color-critical);
+-    fill-opacity: 1;
+-  }
++:host([notificationIcon="breached"]) .alert-icon {
++  fill: #e06c75;
++  fill-opacity: 1;
+ }
+diff --git a/browser/components/aboutlogins/content/components/login-list.css b/browser/components/aboutlogins/content/components/login-list.css
+index 50f0af38b795..a1d05d783fb9 100644
+--- a/browser/components/aboutlogins/content/components/login-list.css
++++ b/browser/components/aboutlogins/content/components/login-list.css
+@@ -2,20 +2,47 @@
+  * License, v. 2.0. If a copy of the MPL was not distributed with this
+  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+ 
++/* Loom Vault Left Rail — by Edap Digital */
+ :host {
+-  border-inline-end: 1px solid var(--border-color);
+-  background-color: var(--background-color-box);
++  border-inline-end: 1px solid rgba(255, 255, 255, 0.07);
++  background-color: #101216;
+   display: flex;
+   flex-direction: column;
+-  overflow: auto;
++  overflow: hidden;
++}
++
++.listHeader {
++  display: flex;
++  align-items: center;
++  gap: 10px;
++  padding: 14px 14px 12px;
++}
++
++.listHeader > login-filter {
++  flex: 1;
++  min-width: 0;
++}
++
++.create-login-button-container {
++  flex-shrink: 0;
+ }
+ 
+ .meta {
+   display: flex;
+   align-items: center;
+-  padding: 0 16px 16px;
+-  border-block-end: 1px solid var(--border-color);
+-  background-color: var(--background-color-box);
++  justify-content: space-between;
++  gap: 8px;
++  padding: 0 14px 12px;
++  border-block-end: 1px solid rgba(255, 255, 255, 0.065);
++  background-color: transparent;
++  font-size: 11.5px;
++  color: #7d8392;
++}
++
++.meta > label {
++  display: inline-flex;
++  align-items: center;
++  gap: 4px;
+ }
+ 
+ .meta > label > span {
+@@ -25,37 +52,40 @@
+ #login-sort {
+   --logical-padding: 0px;
+   margin: 0;
+-  background-color: transparent;
+-  color: var(--button-text-color-ghost);
++  padding: 3px 8px;
++  border-radius: 6px;
++  border: 1px solid rgba(255, 255, 255, 0.07);
++  background-color: rgba(255, 255, 255, 0.035);
++  color: #cfd4df;
++  font-size: 11.5px;
++  font-weight: 500;
++  cursor: pointer;
+ }
+ 
+ #login-sort:hover:not([disabled]) {
+-  color: var(--button-text-color-ghost-hover);
+-  background-color: var(--button-background-color-ghost-hover);
++  color: #ffffff;
++  background-color: rgba(255, 255, 255, 0.08);
++  border-color: rgba(255, 255, 255, 0.14);
+ }
+ 
+ #login-sort > option {
+-  font-weight: var(--font-weight);
++  background-color: #15171d;
++  color: #f0f2f6;
++  font-weight: 450;
+ }
+ 
+ .count {
+   flex-grow: 1;
+   text-align: end;
+-  margin-inline-start: 18px;
++  margin-inline-start: 8px;
++  font-variant-numeric: tabular-nums;
++  color: #8b919f;
+ }
+ 
+ .container {
+   display: contents;
+ }
+ 
+-.listHeader {
+-  display: flex;
+-  justify-content: center;
+-  align-content: center;
+-  gap: 16px;
+-  padding: 16px;
+-}
+-
+ :host(.no-logins) .empty-search-message,
+ :host(:not(.empty-search)) .empty-search-message,
+ :host(.empty-search:not(.create-login-selected)) ol,
+@@ -74,92 +104,147 @@
+ .empty-search-message,
+ .intro {
+   text-align: center;
+-  padding: 1em;
+-  max-width: 50ch; /* This should be kept in sync with login-list-item username and title max-width */
++  padding: 36px 20px;
++  max-width: 50ch;
+   flex-grow: 1;
+-  border-block-end: 1px solid var(--border-color);
++  color: #8b919f;
++}
++
++.empty-search-message p,
++.intro p {
++  margin: 0 0 6px;
++  font-size: 13.5px;
++  font-weight: 600;
++  color: #dfe2ea;
+ }
+ 
+ .empty-search-message span,
+ .intro span {
+-  font-size: 0.85em;
++  font-size: 12px;
++  line-height: 1.5;
++  color: #7d8392;
+ }
+ 
+ ol {
+   outline-offset: var(--focus-outline-inset);
+-  margin-block: 0;
+-  padding-inline-start: 0;
++  margin: 0;
++  padding: 8px;
+   overflow: hidden auto;
+   flex-grow: 1;
+-  scroll-padding-top: 24px; /* there is the section header that is sticky to the top */
++  scroll-padding-top: 28px;
++  scrollbar-width: thin;
++  scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
+ }
+ 
+ .login-list-item {
++  position: relative;
+   display: flex;
+   align-items: center;
+-  padding-block: 10px;
+-  padding-inline: 12px 18px;
+-  border-inline-start: 4px solid transparent;
++  padding: 9px 12px;
++  margin-bottom: 2px;
++  border-radius: 9px;
++  border: 1px solid transparent;
+   user-select: none;
++  cursor: pointer;
++  transition:
++    background-color 140ms var(--loom-v-ease),
++    border-color 140ms var(--loom-v-ease),
++    transform 120ms var(--loom-v-ease);
++}
++
++.login-list-item::before {
++  content: "";
++  position: absolute;
++  inset-inline-start: 4px;
++  top: 50%;
++  width: 2px;
++  height: 44%;
++  border-radius: 99px;
++  background-color: var(--loom-v-accent);
++  opacity: 0;
++  transform: translateY(-50%) scaleY(0.4);
++  transition:
++    opacity 150ms var(--loom-v-ease),
++    transform 180ms var(--loom-v-ease);
+ }
+ 
+ .login-list-header {
+   display: block;
+   position: sticky;
+   inset-block-start: 0;
+-  font-size: 0.85em;
+-  font-weight: var(--font-weight-heading);
+-  padding: 4px 16px;
+-  border-block-end: 1px solid var(--border-color);
+-  background-color: var(--background-color-box);
+-  margin-block-start: 2px;
+-  margin-inline: 2px;
++  z-index: 2;
++  font-size: 10.5px;
++  font-weight: 600;
++  letter-spacing: 0.06em;
++  text-transform: uppercase;
++  color: #767c8a;
++  padding: 6px 10px;
++  background-color: rgba(16, 18, 22, 0.94);
++  border-block-end: 1px solid rgba(255, 255, 255, 0.05);
++  margin: 4px 0;
+ }
+ 
+ .login-list-item:not(.selected):hover {
+-  background-color: var(--button-background-color-hover);
+-  color: var(--button-text-color-hover);
++  background-color: rgba(255, 255, 255, 0.05);
++  color: #ffffff;
+ }
+ 
+ .login-list-item:not(.selected):hover:active {
+-  background-color: var(--button-background-color-active);
+-  color: var(--button-text-color-active);
++  background-color: rgba(255, 255, 255, 0.08);
++  transform: scale(0.99);
+ }
+ 
+ .login-list-item.keyboard-selected {
+-  border-inline-start-color: var(--border-color);
+-  background-color: var(--button-background-color-hover);
+-  color: var(--button-text-color-hover);
++  background-color: rgba(255, 255, 255, 0.07);
++  border-color: rgba(255, 255, 255, 0.12);
+ }
+ 
+ .login-list-item.selected {
+-  border-inline-start-color: var(--border-color-selected);
+-  background-color: var(--background-color-canvas);
++  background-color: rgba(255, 255, 255, 0.085);
++  border-color: rgba(255, 255, 255, 0.1);
++}
++
++.login-list-item.selected::before {
++  opacity: 0.95;
++  transform: translateY(-50%) scaleY(1);
+ }
+ 
+ .login-list-item.selected .title {
+-  font-weight: var(--font-weight-heading);
++  font-weight: 600;
++  color: #ffffff;
+ }
+ 
+ .labels {
+   flex-grow: 1;
+   overflow: hidden;
+-  min-height: 40px;
++  min-height: 36px;
+   display: flex;
+   flex-direction: column;
+   justify-content: center;
++  gap: 2px;
++}
++
++.title {
++  font-size: 13px;
++  font-weight: 500;
++  color: #e4e7ee;
+ }
+ 
+ .favicon {
+-  height: 16px;
+-  width: 16px;
+-  margin-inline-end: 12px;
++  height: 18px;
++  width: 18px;
++  padding: 5px;
++  border-radius: 7px;
++  background: rgba(255, 255, 255, 0.05);
++  border: 1px solid rgba(255, 255, 255, 0.06);
++  margin-inline-end: 11px;
++  flex-shrink: 0;
+   -moz-context-properties: fill, fill-opacity;
+   fill: currentColor;
+-  fill-opacity: 0.8;
++  fill-opacity: 0.85;
+ }
+ 
+ .username {
+-  font-size: 0.85em;
+-  color: var(--text-color-deemphasized);
++  font-size: 11.5px;
++  color: #7f8594;
+ }
+diff --git a/browser/components/aboutlogins/content/components/login-timeline.css b/browser/components/aboutlogins/content/components/login-timeline.css
+index ce50199c671c..776ade14b325 100644
+--- a/browser/components/aboutlogins/content/components/login-timeline.css
++++ b/browser/components/aboutlogins/content/components/login-timeline.css
+@@ -5,10 +5,13 @@
+ .timeline {
+   display: grid;
+   grid-template-rows: 24px auto auto;
+-  font-size: smaller;
+-  color: var(--text-color-deemphasized);
+-  padding-inline-start: 0;
++  font-size: 11.5px;
++  color: #7d8392;
++  padding: 16px 0 2px;
++  margin-top: 4px;
++  border-top: 1px solid rgba(255, 255, 255, 0.065);
+   text-align: center;
++  font-variant-numeric: tabular-nums;
+ }
+ 
+ .timeline.empty {
+@@ -17,14 +20,14 @@
+ 
+ .timeline > svg {
+   grid-row: 1 / 1;
+-  fill: var(--background-color-box);
++  fill: #14161c;
+ }
+ 
+ .timeline > .line {
+-  height: 2px;
++  height: 1px;
+   justify-self: stretch;
+   align-self: center;
+-  background-color: var(--border-color);
++  background-color: rgba(255, 255, 255, 0.12);
+   grid-row: 1;
+ }
+ 
+@@ -45,18 +48,22 @@
+ }
+ 
+ .timeline > .point {
+-  width: 24px;
+-  height: 24px;
+-  stroke: var(--border-color);
+-  stroke-width: 30px;
++  width: 18px;
++  height: 18px;
++  stroke: rgba(229, 231, 236, 0.55);
++  stroke-width: 24px;
+   justify-self: center;
++  align-self: center;
+ }
+ 
+ .timeline > .date {
+   grid-row: 2;
+-  padding: 4px 8px;
++  padding: 4px 8px 2px;
++  color: #cfd4df;
++  font-weight: 500;
+ }
+ 
+ .timeline > .action {
+   grid-row: 3;
++  color: #767c8a;
+ }
+diff --git a/browser/components/aboutlogins/content/components/menu-button.css b/browser/components/aboutlogins/content/components/menu-button.css
+index 7d6462dfd2eb..8ccac8e89b71 100644
+--- a/browser/components/aboutlogins/content/components/menu-button.css
++++ b/browser/components/aboutlogins/content/components/menu-button.css
+@@ -10,52 +10,81 @@
+   background-image: url("chrome://global/skin/icons/more.svg");
+   background-repeat: no-repeat;
+   background-position: center;
++  background-size: 16px;
+   -moz-context-properties: fill;
+   fill: currentColor;
+-  width: 30px;
+-  min-width: 30px;
++  width: 32px;
++  height: 32px;
++  min-width: 32px;
++  min-height: 32px;
++  padding: 0;
+   margin: 0;
++  border-radius: 8px;
++  border: 1px solid rgba(255, 255, 255, 0.08);
++  background-color: rgba(255, 255, 255, 0.035);
++  color: #cfd4df;
++  cursor: pointer;
++}
++
++.menu-button:hover {
++  background-color: rgba(255, 255, 255, 0.09);
++  border-color: rgba(255, 255, 255, 0.16);
++  color: #ffffff;
+ }
+ 
+ .menu {
+   position: absolute;
+   inset-inline-end: 0;
++  top: calc(100% + 6px);
+   margin: 0;
+-  padding: 5px 0;
+-  background-color: var(--background-color-box);
+-  border: 1px solid var(--border-color);
+-  border-radius: var(--border-radius-small);
+-  box-shadow: var(--popup-box-shadow);
+-  min-width: max-content;
++  padding: 5px;
++  background-color: #15171d;
++  border: 1px solid rgba(255, 255, 255, 0.11);
++  border-radius: 11px;
++  box-shadow:
++    0 20px 54px rgba(0, 0, 0, 0.62),
++    inset 0 1px 0 rgba(255, 255, 255, 0.045);
++  min-width: 210px;
+   list-style-type: none;
+   display: flex;
+   flex-direction: column;
+-  /* Show on top of .breach-alert which is also positioned */
+-  z-index: 1;
+-  font: menu;
++  gap: 2px;
++  z-index: 10;
++  font: inherit;
++  animation: loomVaultEnter 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
+ }
+ 
+ .menuitem-button {
+-  padding: 4px 8px;
+-  /* 32px = 8px (padding) + 16px (icon) + 8px (padding) */
+-  padding-inline-start: 32px;
++  padding: 7px 10px 7px 34px;
+   background-repeat: no-repeat;
+-  background-position: left 8px center;
+-  background-size: 16px;
++  background-position: left 10px center;
++  background-size: 15px;
+   -moz-context-properties: fill;
+   fill: currentColor;
+-
+-  /* Override common.inc.css properties */
++  color: #dfe2ea;
++  background-color: transparent;
+   margin: 0;
+   border: 0;
+-  border-radius: 0;
++  border-radius: 7px;
+   text-align: start;
+-  min-height: initial;
+-  font: inherit;
++  min-height: 30px;
++  font-size: 12.5px;
++  font-weight: 450;
++  cursor: pointer;
++}
++
++.menuitem-button:hover:not(:disabled) {
++  background-color: rgba(255, 255, 255, 0.08);
++  color: #ffffff;
++}
++
++.menuitem-button:disabled {
++  opacity: 0.4;
++  cursor: default;
+ }
+ 
+ .menuitem-button:dir(rtl) {
+-  background-position-x: right 8px;
++  background-position-x: right 10px;
+ }
+ 
+ .menuitem-button:focus-visible {
+@@ -63,13 +92,14 @@
+ }
+ 
+ .menuitem-separator {
+-  border-block-start-width: 1px;
+-  margin-block: 5px;
+-  width: 100%;
++  border: none;
++  border-block-start: 1px solid rgba(255, 255, 255, 0.07);
++  margin: 4px 6px;
++  width: auto;
+ }
+ 
+ .menuitem-help {
+-  background-image: url("chrome://global/skin/icons/help.svg");
++  display: none;
+ }
+ 
+ .menuitem-import-browser {
+@@ -86,6 +116,7 @@
+ 
+ .menuitem-remove-all-logins {
+   background-image: url("chrome://global/skin/icons/delete.svg");
++  color: #e99aa2;
+ }
+ 
+ .menuitem-preferences {
+diff --git a/browser/components/customizableui/content/panelUI.js b/browser/components/customizableui/content/panelUI.js
+index 761783934e78..04c5948b9468 100644
+--- a/browser/components/customizableui/content/panelUI.js
++++ b/browser/components/customizableui/content/panelUI.js
+@@ -498,6 +498,22 @@ const PanelUI = {
+   onCommand(aEvent) {
+     let { target } = aEvent;
+     switch (target.id) {
++      case "loom-appmenu-cmd":
++        this.hide();
++        setTimeout(() => window.LoomBrowser?.toggleCommandBar?.(), 0);
++        break;
++      case "loom-appmenu-split":
++        this.hide();
++        setTimeout(() => window.LoomBrowser?.toggleSplitView?.(), 0);
++        break;
++      case "loom-appmenu-focus":
++        this.hide();
++        setTimeout(() => window.LoomBrowser?.toggleFocusMode?.(), 0);
++        break;
++      case "loom-appmenu-studio":
++        this.hide();
++        setTimeout(() => window.LoomBrowser?.openStudioTab?.("appearance"), 0);
++        break;
+       case "appMenu-update-banner":
+         this._onBannerItemSelected(aEvent);
+         break;
+diff --git a/browser/components/downloads/content/contentAreaDownloadsView.xhtml b/browser/components/downloads/content/contentAreaDownloadsView.xhtml
+index f930f32ca98b..6daee8e0182e 100644
+--- a/browser/components/downloads/content/contentAreaDownloadsView.xhtml
++++ b/browser/components/downloads/content/contentAreaDownloadsView.xhtml
+@@ -49,6 +49,22 @@
+   </keyset>
+ #endif
+ 
++  <html:div id="loom-downloads-page-header">
++    <html:div class="loom-dlp-left">
++      <html:span class="loom-dlp-mark" aria-hidden="true">
++        <html:svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
++          <html:path d="M8 2.5v7.5"/>
++          <html:path d="m4.8 7.2 3.2 3.2 3.2-3.2"/>
++          <html:path d="M2.8 12.8h10.4"/>
++        </html:svg>
++      </html:span>
++      <html:div class="loom-dlp-copy">
++        <html:h1 class="loom-dlp-title">İndirilenler</html:h1>
++        <html:span class="loom-dlp-sub">Loom İndirme Merkezi · by Edap Digital</html:span>
++      </html:div>
++    </html:div>
++  </html:div>
++
+   <richlistbox flex="1"
+                seltype="multiple"
+                id="downloadsListBox"
+diff --git a/browser/components/downloads/content/downloadsPanel.inc.xhtml b/browser/components/downloads/content/downloadsPanel.inc.xhtml
+index 3b1f6683bdbe..8e8c4b3daaff 100644
+--- a/browser/components/downloads/content/downloadsPanel.inc.xhtml
++++ b/browser/components/downloads/content/downloadsPanel.inc.xhtml
+@@ -99,6 +99,10 @@
+                   disablekeynav="true">
+ 
+     <panelview id="downloadsPanel-mainView">
++      <html:div class="loom-dl-header">
++        <html:span class="loom-dl-title">İndirilenler</html:span>
++        <html:span class="loom-dl-brand">Loom · Edap Digital</html:span>
++      </html:div>
+       <vbox class="panel-view-body-unscrollable">
+         <richlistbox id="downloadsListBox"
+                      data-l10n-id="downloads-panel-items"
 diff --git a/browser/components/preferences/jar.mn b/browser/components/preferences/jar.mn
 index 1fd3a8059cef..d1443f81fba3 100644
 --- a/browser/components/preferences/jar.mn
@@ -447,23 +2614,20 @@ index 37bb6e01c214..c0bee976c10e 100644
  ChromeUtils.defineESModuleGetters(lazy, {
    BrowserWindowTracker: "resource:///modules/BrowserWindowTracker.sys.mjs",
 diff --git a/browser/components/sidebar/sidebar-main.css b/browser/components/sidebar/sidebar-main.css
-index 5affb442464e..52dbd47ad037 100644
+index 5affb442464e..bccd78a79042 100644
 --- a/browser/components/sidebar/sidebar-main.css
 +++ b/browser/components/sidebar/sidebar-main.css
-@@ -219,3 +219,92 @@
+@@ -219,3 +219,93 @@
  .bottom-actions {
    align-self: end;
  }
 +
-+/* Loom: Stable slot wrapper so Top/Bottom switching NEVER tears down tabs */
-+.loom-tabstrip-slot {
-+  display: flex;
-+  flex-direction: column;
++/* Loom: Order native slotted #vertical-tabs directly (no extra wrapper that could clip #tabs-newtab-button!) */
++::slotted(#vertical-tabs) {
++  order: 0;
 +  flex: 1 1 0;
 +  min-height: 0;
 +  width: 100%;
-+  overflow: hidden;
-+  order: 0;
 +}
 +
 +#sidebar-tools-and-extensions-splitter {
@@ -491,9 +2655,13 @@ index 5affb442464e..52dbd47ad037 100644
 +  margin-inline: 6px;
 +  padding-inline: 0;
 +  box-sizing: border-box;
++  transition:
++    border-color 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
++    opacity 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
 +
 +  :host([expanded]) & {
 +    align-items: center;
++    height: auto !important;
 +  }
 +
 +  :host(:not([expanded])) & {
@@ -544,10 +2712,10 @@ index 5affb442464e..52dbd47ad037 100644
 +  }
 +}
 diff --git a/browser/components/sidebar/sidebar-main.mjs b/browser/components/sidebar/sidebar-main.mjs
-index 94e3a232cd31..1b7922cc5c96 100644
+index 94e3a232cd31..a18cc28b51f1 100644
 --- a/browser/components/sidebar/sidebar-main.mjs
 +++ b/browser/components/sidebar/sidebar-main.mjs
-@@ -147,6 +147,16 @@ export default class SidebarMain extends MozLitElement {
+@@ -147,6 +147,19 @@ export default class SidebarMain extends MozLitElement {
      window.addEventListener("SidebarItemChanged", this);
      window.addEventListener("SidebarItemRemoved", this);
  
@@ -555,6 +2723,9 @@ index 94e3a232cd31..1b7922cc5c96 100644
 +      observe: () => {
 +        this.requestUpdate();
 +        this.updateComplete?.then(() => {
++          if (this.buttonsWrapper) {
++            this.buttonsWrapper.style.height = "";
++          }
 +          window.SidebarController?._state?.handleUpdateToolsHeightOnLauncherExpanded?.();
 +        });
 +      },
@@ -564,7 +2735,7 @@ index 94e3a232cd31..1b7922cc5c96 100644
      this.setCustomize();
      this.createTabsObservers();
      this.createSplitter();
-@@ -155,6 +165,10 @@ export default class SidebarMain extends MozLitElement {
+@@ -155,6 +168,10 @@ export default class SidebarMain extends MozLitElement {
  
    disconnectedCallback() {
      super.disconnectedCallback();
@@ -575,7 +2746,7 @@ index 94e3a232cd31..1b7922cc5c96 100644
      this._sidebarBox.removeEventListener("sidebar-show", this);
      this._sidebarBox.removeEventListener("sidebar-hide", this);
      this._sidebarContainer.removeEventListener("contextmenu", this);
-@@ -546,6 +560,13 @@ export default class SidebarMain extends MozLitElement {
+@@ -546,6 +563,13 @@ export default class SidebarMain extends MozLitElement {
      if (!window.SidebarController.sidebarVerticalTabsEnabled) {
        return actions;
      }
@@ -589,7 +2760,7 @@ index 94e3a232cd31..1b7922cc5c96 100644
      const settingsFirst =
        this.expanded && !window.SidebarController._positionStart;
      actions.splice(
-@@ -912,9 +933,14 @@ export default class SidebarMain extends MozLitElement {
+@@ -912,9 +936,14 @@ export default class SidebarMain extends MozLitElement {
    }
  
    render() {
@@ -606,14 +2777,13 @@ index 94e3a232cd31..1b7922cc5c96 100644
      let messages = this.fluentStrings.formatMessagesSync([
        "sidebar-menu-more-tools-label",
      ]);
-@@ -922,6 +948,74 @@ export default class SidebarMain extends MozLitElement {
+@@ -922,6 +951,74 @@ export default class SidebarMain extends MozLitElement {
      let moreToolsTooltip = attributes?.find(
        attr => attr.name === "label"
      )?.value;
 +    const toolsAtTop =
-+      window.SidebarController.sidebarVerticalTabsEnabled &&
 +      Services.prefs.getStringPref("loom.sidebar.toolsPosition", "top") ===
-+        "top";
++      "top";
 +    const splitterEl = when(
 +      hasAnyTools &&
 +        !toolsAtTop &&
@@ -647,7 +2817,8 @@ index 94e3a232cd31..1b7922cc5c96 100644
 +          )}
 +        </button-group>
 +        ${when(
-+          !window.SidebarController.sidebarVerticalTabsEnabled,
++          !window.SidebarController.sidebarVerticalTabsEnabled &&
++            showNativeCustomize,
 +          () =>
 +            html` <div class="bottom-actions actions-list">
 +              ${repeat(
@@ -681,12 +2852,18 @@ index 94e3a232cd31..1b7922cc5c96 100644
      return html`
        <link
          rel="stylesheet"
-@@ -931,62 +1025,16 @@ export default class SidebarMain extends MozLitElement {
+@@ -931,62 +1028,14 @@ export default class SidebarMain extends MozLitElement {
          rel="stylesheet"
          href="chrome://browser/content/sidebar/sidebar-main.css"
        />
 -      <div class="wrapper">
--        <slot name="tabstrip"></slot>
++      <div
++        class=${classMap({
++          wrapper: true,
++          "loom-tools-top": toolsAtTop,
++        })}
++      >
+         <slot name="tabstrip"></slot>
 -        ${when(
 -          ((enabledToolsAndExtensionsCount > 2 && !this.expanded) ||
 -            this.expanded) &&
@@ -740,15 +2917,7 @@ index 94e3a232cd31..1b7922cc5c96 100644
 -            >
 -            </moz-button>
 -          </button-group>
-+      <div
-+        class=${classMap({
-+          wrapper: true,
-+          "loom-tools-top": toolsAtTop,
-+        })}
-+      >
-+        <div class="loom-tabstrip-slot">
-+          <slot name="tabstrip"></slot>
-         </div>
+-        </div>
 +        ${splitterEl} ${buttonsEl}
        </div>
      `;
@@ -990,6 +3159,77 @@ index 7e1cbee72d7e..1bda0bab0c0f 100644
      <script
        async
        type="module"
+diff --git a/browser/locales/en-US/browser/aboutLogins.ftl b/browser/locales/en-US/browser/aboutLogins.ftl
+index b2e58faedb5d..e5f762fba7d3 100644
+--- a/browser/locales/en-US/browser/aboutLogins.ftl
++++ b/browser/locales/en-US/browser/aboutLogins.ftl
+@@ -3,19 +3,19 @@
+ # file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ # NOTE: New strings should use the about-logins- prefix.
+ 
+-about-logins-page-title-name = Passwords
++about-logins-page-title-name = Loom Kasa — Şifreler
+ 
+ about-logins-login-filter2 =
+-  .placeholder = Search Passwords
++  .placeholder = Kasada şifre ara…
+   .key = F
+ 
+ create-login-button =
+-  .title = Add password
++  .title = Yeni şifre ekle
+ 
+-fxaccounts-sign-in-text = Get your passwords on your other devices
+-fxaccounts-sign-in-sync-button = Sign in to sync
++fxaccounts-sign-in-text = Şifrelerinizi cihazlarınız arasında eşitleyin
++fxaccounts-sign-in-sync-button = Hesap ile Eşitle
+ fxaccounts-avatar-button =
+-  .title = Manage account
++  .title = Hesabı yönet
+ 
+ ## The ⋯ menu that is in the top corner of the page
+ 
+@@ -64,15 +64,15 @@ about-logins-login-list-alerts-option = Alerts
+ login-list-last-changed-option = Last Modified
+ login-list-last-used-option = Last Used
+ 
+-login-list-intro-title2 = No passwords saved
+-login-list-intro-description = When you save a password in { -brand-product-name }, it will show up here.
++login-list-intro-title2 = Kayıtlı şifre yok
++login-list-intro-description = Loom içinde bir şifre kaydettiğinizde burada güvenle listelenir.
+ 
+-about-logins-login-list-empty-search-title2 = No passwords found
+-about-logins-login-list-empty-search-description = There are no results matching your search.
++about-logins-login-list-empty-search-title2 = Eşleşen şifre bulunamadı
++about-logins-login-list-empty-search-description = Aramanızla eşleşen bir kayıt yok.
+ 
+-login-list-item-title-new-login2 = Add password
++login-list-item-title-new-login2 = Yeni şifre ekle
+ 
+-login-list-item-subtitle-missing-username = (no username)
++login-list-item-subtitle-missing-username = (kullanıcı adı yok)
+ about-logins-list-item-breach-icon =
+   .title = Breached website
+ about-logins-list-item-vulnerable-password-icon =
+@@ -86,12 +86,12 @@ about-logins-list-section-week = Last 7 days
+ 
+ ## Introduction screen
+ 
+-about-logins-login-intro-heading-message = Save your passwords to a safe spot
+-login-intro-description2 = All passwords you save to { -brand-product-name } are encrypted. Plus, we watch out for breaches and alert you if you’re affected. <a data-l10n-name="breach-alert-link">Learn more</a>
+-login-intro-instructions-fxa2 = Create or sign in to your account on the device where your logins are saved.
+-login-intro-instructions-fxa-settings = Go to Settings > Sync > Turn on syncing… Select the Logins and passwords checkbox.
+-login-intro-instructions-fxa-passwords-help = Visit <a data-l10n-name="passwords-help-link">passwords support</a> for more help.
+-about-logins-intro-import3 = Select the plus sign button above to add a password now. You can also <a data-l10n-name="import-browser-link">import passwords from another browser</a> or <a data-l10n-name="import-file-link">from a file</a>.
++about-logins-login-intro-heading-message = Şifreleriniz Loom Kasa’da güvende
++login-intro-description2 = Loom Kasa’ya kaydettiğiniz tüm şifreler cihazınızda şifrelenerek saklanır; veri ihlallerine karşı proaktif uyarılar alırsınız. <a data-l10n-name="breach-alert-link">Detaylar</a>
++login-intro-instructions-fxa2 = Yeni şifre eklemek için sol üstteki + butonunu kullanın veya web sitelerinde otomatik kaydetmeyi onaylayın.
++login-intro-instructions-fxa-settings = İsterseniz Ayarlar › Eşitleme bölümünden Mozilla Hesabı bağlayarak şifrelerinizi diğer cihazlarınızla eşitleyebilirsiniz.
++login-intro-instructions-fxa-passwords-help = <a data-l10n-name="passwords-help-link">Yardım</a>
++about-logins-intro-import3 = Başka bir tarayıcıdan geçiş yapıyorsanız <a data-l10n-name="import-browser-link">tarayıcıdan içe aktarabilir</a> veya <a data-l10n-name="import-file-link">CSV dosyasından yükleyebilirsiniz</a>.
+ 
+ ## Login
+ 
 diff --git a/browser/locales/en-US/browser/preferences/preferences.ftl b/browser/locales/en-US/browser/preferences/preferences.ftl
 index 85fb0f487647..53ff08febdb9 100644
 --- a/browser/locales/en-US/browser/preferences/preferences.ftl
@@ -1022,6 +3262,240 @@ index c9da6610fc32..38e2506e5dc7 100644
  
  :root,
  body {
+diff --git a/browser/themes/shared/downloads/contentAreaDownloadsView.css b/browser/themes/shared/downloads/contentAreaDownloadsView.css
+index 57d8b74cbbac..4a06cae36c56 100644
+--- a/browser/themes/shared/downloads/contentAreaDownloadsView.css
++++ b/browser/themes/shared/downloads/contentAreaDownloadsView.css
+@@ -2,10 +2,83 @@
+  * License, v. 2.0. If a copy of the MPL was not distributed with this
+  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+ 
++/* Loom Downloads Page (about:downloads) — by Edap Digital */
+ @import url("chrome://global/skin/in-content/common.css");
+ 
++:root,
+ #contentAreaDownloadsView {
+-  padding: var(--space-xlarge);
++  color-scheme: dark;
++  background-color: #0c0d10;
++  color: #f0f2f6;
++  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
++}
++
++#contentAreaDownloadsView {
++  padding: 36px clamp(20px, 6vw, 72px) 48px;
++  background-image: radial-gradient(
++    ellipse 55% 40% at 50% 0%,
++    rgba(229, 231, 236, 0.035) 0%,
++    transparent 70%
++  );
++}
++
++#loom-downloads-page-header {
++  width: min(820px, 100%);
++  margin: 0 auto 22px;
++  padding-bottom: 18px;
++  border-bottom: 1px solid rgba(255, 255, 255, 0.075);
++  display: flex;
++  align-items: center;
++  justify-content: space-between;
++}
++
++.loom-dlp-left {
++  display: flex;
++  align-items: center;
++  gap: 12px;
++}
++
++.loom-dlp-mark {
++  width: 34px;
++  height: 34px;
++  border-radius: 10px;
++  background: linear-gradient(180deg, #1d2028 0%, #14161c 100%);
++  border: 1px solid rgba(255, 255, 255, 0.11);
++  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
++  color: #eceff5;
++  display: inline-flex;
++  align-items: center;
++  justify-content: center;
++  flex-shrink: 0;
++}
++
++.loom-dlp-copy {
++  display: flex;
++  flex-direction: column;
++  gap: 2px;
++}
++
++.loom-dlp-title {
++  margin: 0;
++  font-size: 19px;
++  font-weight: 600;
++  letter-spacing: -0.02em;
++  color: #f4f6fa;
++}
++
++.loom-dlp-sub {
++  font-size: 12px;
++  color: #7d8392;
++}
++
++#downloadsListBox {
++  width: min(820px, 100%);
++  margin: 0 auto;
++  background-color: transparent;
++  border: none;
++  color: #f0f2f6;
++  scrollbar-width: thin;
++  scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
+ }
+ 
+ #downloadsListBox:empty {
+@@ -13,14 +86,75 @@
+   background-color: transparent;
+ }
+ 
++#downloadsListBox.allDownloadsListBox > richlistitem {
++  min-height: 62px;
++  margin: 0 0 8px;
++  padding: 6px 10px;
++  border-radius: 12px;
++  background-color: #13151a;
++  border: 1px solid rgba(255, 255, 255, 0.07);
++  color: #f0f2f6;
++  transition:
++    background-color 140ms cubic-bezier(0.2, 0.8, 0.2, 1),
++    border-color 140ms cubic-bezier(0.2, 0.8, 0.2, 1),
++    transform 110ms cubic-bezier(0.2, 0.8, 0.2, 1);
++}
++
++#downloadsListBox.allDownloadsListBox > richlistitem:hover {
++  background-color: #181b22;
++  border-color: rgba(255, 255, 255, 0.13);
++}
++
++#downloadsListBox.allDownloadsListBox > richlistitem[selected] {
++  background-color: #1c2029;
++  border-color: rgba(229, 231, 236, 0.26);
++  color: #ffffff;
++}
++
++#downloadsListBox.allDownloadsListBox .downloadTarget {
++  font-size: 13.5px;
++  font-weight: 550;
++  color: #f2f4f8;
++}
++
++#downloadsListBox.allDownloadsListBox .downloadDetails {
++  font-size: 12px;
++  color: #8b919f;
++  opacity: 1;
++  font-variant-numeric: tabular-nums;
++}
++
+ .downloadButton:not([disabled]):hover,
+ .downloadButton:not([disabled]):hover:active {
+   background: transparent;
+   border: none;
+ }
+ 
++#downloadsListBox.allDownloadsListBox .downloadButton > .button-box {
++  padding: 7px;
++  border-radius: 8px;
++  transition:
++    background-color 130ms cubic-bezier(0.2, 0.8, 0.2, 1),
++    transform 100ms cubic-bezier(0.2, 0.8, 0.2, 1);
++}
++
++#downloadsListBox.allDownloadsListBox .downloadButton:hover > .button-box {
++  background-color: rgba(255, 255, 255, 0.09);
++}
++
++#downloadsListBox.allDownloadsListBox .downloadButton:hover:active > .button-box {
++  background-color: rgba(255, 255, 255, 0.15);
++  transform: scale(0.93);
++}
++
+ #downloadsListEmptyDescription {
+-  margin: 1em;
++  width: min(820px, 100%);
++  margin: 48px auto;
++  padding: 36px 24px;
++  border-radius: 14px;
++  background-color: #13151a;
++  border: 1px solid rgba(255, 255, 255, 0.07);
+   text-align: center;
+-  color: var(--text-color-deemphasized);
++  font-size: 13px;
++  color: #848a98;
+ }
+diff --git a/browser/themes/shared/downloads/progressmeter.css b/browser/themes/shared/downloads/progressmeter.css
+index ae77294313f5..9483a78adc08 100644
+--- a/browser/themes/shared/downloads/progressmeter.css
++++ b/browser/themes/shared/downloads/progressmeter.css
+@@ -5,14 +5,14 @@
+ /*** Common-styled progressmeter ***/
+ 
+ :root {
+-  --download-progress-fill-color: var(--toolbarbutton-icon-fill-attention);
+-  --download-progress-paused-color: GrayText;
+-  --download-progress-flare-color: rgba(255, 255, 255, 0.75);
++  --download-progress-fill-color: #e5e7ec;
++  --download-progress-paused-color: #6d7382;
++  --download-progress-flare-color: rgba(255, 255, 255, 0.45);
+ }
+ 
+ @media (prefers-color-scheme: dark) {
+   #contentAreaDownloadsView {
+-    --download-progress-fill-color: var(--color-accent-primary-selected);
++    --download-progress-fill-color: #e5e7ec;
+   }
+ }
+ 
+@@ -28,35 +28,25 @@
+ .downloadProgress {
+   appearance: none;
+   display: flex;
+-  margin-block: var(--space-small) var(--space-xxsmall);
+-  /* This value is kinda odd, it's used to align with the edge of the badge,
+-   * if shown, which is inside the edge of the image (the image gets 16px
+-   * margin). */
+-  /* stylelint-disable-next-line stylelint-plugin-mozilla/use-design-tokens */
++  margin-block: 7px 3px;
+   margin-inline-end: 18px;
+   border: none;
+-  /* Give the progress bar a fixed height */
+-  /* stylelint-disable-next-line stylelint-plugin-mozilla/use-design-tokens */
+-  height: 4px;
+-  border-radius: var(--border-radius-xsmall);
+-  background-color: color-mix(in srgb, currentColor 15%, transparent);
+-  @media -moz-pref("browser.nova.enabled") {
+-    /* Note: It is not ideal to reset the value of a base background color token. See follow-up Bug 2053911 */
+-    --background-color-canvas: light-dark(var(--color-gray-05), var(--color-gray-85));
+-    background-color: var(--background-color-canvas);
+-  }
++  height: 3px;
++  border-radius: 99px;
++  background-color: rgba(255, 255, 255, 0.085);
+ }
+ 
+ /* Ensure we have contrast in selected download items */
+ #downloadsListBox.allDownloadsListBox richlistitem[selected] .downloadProgress::-moz-progress-bar {
+-  --download-progress-fill-color: currentColor;
+-  --download-progress-flare-color: AccentColor;
++  --download-progress-fill-color: #ffffff;
++  --download-progress-flare-color: rgba(255, 255, 255, 0.65);
+ }
+ 
+ .downloadProgress::-moz-progress-bar {
+   appearance: none;
+   background-color: var(--download-progress-fill-color);
+-  border-radius: var(--border-radius-xsmall);
++  border-radius: 99px;
++  transition: width 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+ }
+ 
+ .downloadProgress[paused]::-moz-progress-bar {
 diff --git a/browser/themes/shared/icons/window-firefox.svg b/browser/themes/shared/icons/window-firefox.svg
 index de648f47bf8a..7f308ce6ce12 100644
 --- a/browser/themes/shared/icons/window-firefox.svg
@@ -1064,6 +3538,86 @@ index bef8f508d7af..5c7832e58a94 100644
    skin/classic/browser/formautofill-notification.css           (../shared/formautofill-notification.css)
    skin/classic/browser/identity-credential-notification.css    (../shared/identity-credential-notification.css)
    skin/classic/browser/menupanel.css                           (../shared/menupanel.css)
+diff --git a/browser/themes/shared/places/sidebar.css b/browser/themes/shared/places/sidebar.css
+index b954e4bd333f..0c0982d3287f 100644
+--- a/browser/themes/shared/places/sidebar.css
++++ b/browser/themes/shared/places/sidebar.css
+@@ -6,43 +6,52 @@
+ 
+ .sidebar-panel {
+   appearance: none;
+-  /* Background color comes from the embedder */
+-  background-color: transparent;
+-  color: var(--sidebar-text-color);
++  background-color: #121318;
++  color: #dfe2ea;
++  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+ }
+ 
+ /* Themed sidebars */
+ 
+ .sidebar-panel[lwt-sidebar] {
+-  color-scheme: light;
+-  scrollbar-color: light-dark(rgba(204, 204, 204, 0.5), rgba(249, 249, 250, 0.4)) light-dark(rgba(230, 230, 235, 0.5), rgba(20, 20, 25, 0.3));
++  color-scheme: dark;
++  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+ }
+ 
+ .sidebar-panel[lwt-sidebar="dark"] {
+   color-scheme: dark;
+ }
+ 
+-.sidebar-panel[lwt-sidebar] .sidebar-placesTreechildren {
++.sidebar-panel .sidebar-placesTreechildren {
++  &::-moz-tree-row {
++    min-height: 28px;
++    border-radius: 6px;
++  }
++
++  &::-moz-tree-row(hover) {
++    background-color: rgba(255, 255, 255, 0.055);
++  }
++
+   &::-moz-tree-row(selected) {
+-    background-color: light-dark(hsla(0, 0%, 80%, 0.3), rgba(249, 249, 250, 0.1));
++    background-color: rgba(255, 255, 255, 0.095);
+   }
+ 
+   &::-moz-tree-image(selected),
+   &::-moz-tree-twisty(selected),
+   &::-moz-tree-cell-text(selected) {
+-    color: var(--sidebar-text-color);
++    color: #ffffff;
+   }
+ }
+ 
+ .sidebar-panel[lwt-sidebar-highlight] .sidebar-placesTreechildren {
+   &::-moz-tree-row(selected, focus) {
+-    background-color: var(--lwt-sidebar-highlight-background-color);
++    background-color: rgba(229, 231, 236, 0.14);
+   }
+ 
+   &::-moz-tree-image(selected, focus),
+   &::-moz-tree-twisty(selected, focus),
+   &::-moz-tree-cell-text(selected, focus) {
+-    color: var(--lwt-sidebar-highlight-text-color, var(--sidebar-text-color));
++    color: #ffffff;
+   }
+ }
+ 
+@@ -51,9 +60,10 @@
+ .sidebar-placesTree {
+   appearance: none;
+   background-color: transparent;
+-  color: inherit;
++  color: #cfd4df;
+   border: 0;
+-  margin: 0;
++  margin: 0 4px;
++  font-size: 12.5px;
+ }
+ 
+ /* View button */
 diff --git a/browser/themes/shared/sidebar/firefox.svg b/browser/themes/shared/sidebar/firefox.svg
 index fece69447f6e..cb0427a9c484 100644
 --- a/browser/themes/shared/sidebar/firefox.svg
@@ -1080,12 +3634,475 @@ index fece69447f6e..cb0427a9c484 100644
 +  <path d="M11.4 6.8v4.8c0 1 .8 1.8 1.8 1.8h3.6" stroke="context-fill" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.72"/>
 +  <circle cx="16.5" cy="7.8" r="1.4" fill="context-fill"/>
  </svg>
+diff --git a/toolkit/components/satchel/megalist/content/icons/cpm-fox-illustration.svg b/toolkit/components/satchel/megalist/content/icons/cpm-fox-illustration.svg
+index ba8e5c0f93cf..8a41db8cb170 100644
+--- a/toolkit/components/satchel/megalist/content/icons/cpm-fox-illustration.svg
++++ b/toolkit/components/satchel/megalist/content/icons/cpm-fox-illustration.svg
+@@ -1,394 +1,69 @@
+ <!-- This Source Code Form is subject to the terms of the Mozilla Public
+    - License, v. 2.0. If a copy of the MPL was not distributed with this
+    - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
+-<svg width="204" height="182" viewBox="0 0 204 182" fill="none" xmlns="http://www.w3.org/2000/svg">
+-<g clip-path="url(#clip0_17800_12771)">
+-<mask id="mask0_17800_12771" style="mask-type:luminance" maskUnits="userSpaceOnUse" x="0" y="0" width="204" height="182">
+-<path d="M0 0H204V182H0V0Z" fill="white"/>
+-</mask>
+-<g mask="url(#mask0_17800_12771)">
+-<path d="M135.289 23.6719C164.953 36.9699 180.591 70.2759 173.021 103.62C172.792 104.673 172.519 105.715 172.201 106.744C172.201 106.744 114.524 79.1259 90.2707 91.4009C86.9307 93.0859 80.4147 95.1869 79.5267 87.8809C78.9597 83.2429 79.4767 78.0089 79.5947 73.3139C79.7997 65.1649 64.5727 38.5319 69.8667 33.0519C88.9617 13.2419 121.283 17.3879 135.289 23.6619V23.6719Z" fill="url(#paint0_linear_17800_12771)"/>
+-<path d="M122.673 181.94L120.269 179.432L120.44 119.104L26.3037 103.733V156.669C26.306 157.419 26.5602 158.145 27.0255 158.732C27.4907 159.319 28.14 159.733 28.8687 159.906L122.664 181.94H122.673Z" fill="url(#paint1_linear_17800_12771)"/>
+-<path d="M117.222 122.418V180.559L122.673 181.941L122.796 173.196L122.304 121.149L117.222 122.418Z" fill="url(#paint2_linear_17800_12771)"/>
+-<path d="M28.877 159.906C28.1469 159.736 27.4961 159.323 27.0305 158.735C26.5649 158.147 26.312 157.419 26.313 156.669V103.733L28.584 104.188V157.124C28.5866 157.873 28.841 158.6 29.3062 159.187C29.7714 159.774 30.4204 160.188 31.149 160.361" fill="url(#paint3_linear_17800_12771)"/>
+-<path opacity="0.23" d="M26.436 107.123L120.439 124.784L120.429 115.727L26.436 97.5732V107.123Z" fill="url(#paint4_linear_17800_12771)"/>
+-<path d="M126.62 83.1586C131.977 73.6836 141.896 65.4026 153.301 65.6766C154.747 65.7083 156.188 65.8665 157.607 66.1496L157.664 66.0556L68.1559 53.9876C61.5019 53.0976 54.7059 53.4476 48.2419 55.2656C33.8369 59.3256 23.9939 69.2166 24.1069 85.6286L24.2299 103.157C24.2357 103.88 24.4943 104.579 24.9611 105.133C25.4279 105.686 26.0734 106.058 26.7859 106.186L120.278 122.967C121.064 109.726 119.881 95.0836 126.629 83.1486L126.62 83.1586Z" fill="url(#paint5_linear_17800_12771)"/>
+-<path d="M120.307 122.977L121.064 123.11L121.282 122.778L120.307 122.977Z" fill="url(#paint6_linear_17800_12771)"/>
+-<path opacity="0.45" d="M75.7578 132.084L74.1398 131.895V124.427C74.1588 121.086 73.0128 117.944 70.9308 115.578C69.3028 113.723 67.2488 112.559 65.0538 112.17C63.9796 111.707 62.8388 111.416 61.6738 111.309C55.5138 110.779 50.4588 115.758 50.3928 122.392L50.3358 129.699C48.2628 129.765 46.5878 131.554 46.5118 133.93L45.8218 154.298C45.7358 156.853 47.5158 159.172 49.7958 159.475L70.3258 162.173V162.21L70.7228 162.22L71.1108 162.267C71.4608 162.314 71.8008 162.305 72.1328 162.267L73.6288 162.314C76.2308 162.314 79.3738 159.863 79.4778 157.289L80.2818 136.731C80.3858 134.157 78.3518 132.075 75.7488 132.075L75.7578 132.084ZM58.0118 123.547C58.1058 119.998 60.6338 117.262 63.6718 117.348C66.0278 118.455 67.7038 121.029 67.6848 123.878L67.6178 131.251L57.8228 130.343L58.0118 123.538V123.547Z" fill="url(#paint7_linear_17800_12771)" style="mix-blend-mode:multiply"/>
+-<path d="M68.9247 114.263C67.1077 111.991 64.6557 110.628 62.0347 110.401C56.4697 109.909 51.5757 114.689 51.0547 121.172L50.2607 131.081L54.9357 131.602L55.6657 121.636C55.9297 118.058 58.6277 115.427 61.6937 115.701C63.1417 115.834 64.4767 116.6 65.4697 117.85C66.5397 119.203 67.0697 120.945 66.9747 122.762L66.4167 132.88L71.2717 133.419L71.7547 123.235C71.9157 119.894 70.9027 116.705 68.9347 114.253L68.9247 114.263Z" fill="url(#paint8_linear_17800_12771)"/>
+-<path d="M68.2901 114.14C66.5201 111.906 64.0981 110.571 61.4851 110.344C55.9491 109.871 50.9891 114.584 50.3551 120.954L49.3901 130.703L54.0461 131.214L54.9461 121.399C55.2671 117.878 58.0021 115.275 61.0601 115.55C62.4981 115.682 63.8231 116.43 64.7801 117.66C65.8201 118.986 66.3221 120.708 66.1901 122.497L65.4511 132.463L70.2781 132.993L70.9411 122.97C71.1591 119.676 70.2121 116.544 68.2911 114.13L68.2901 114.14Z" fill="url(#paint9_linear_17800_12771)"/>
+-<path d="M72.994 130.967L69.227 130.352L66.208 160.818L69.511 161.065C72.114 161.178 75.361 158.878 75.578 156.313L77.32 135.822C77.537 133.248 75.607 131.08 73.004 130.967H72.994Z" fill="url(#paint10_linear_17800_12771)"/>
+-<path d="M69.3601 130.391L48.1782 127.457C45.9072 127.145 43.9001 128.952 43.7011 131.489L42.0921 151.8C41.8941 154.356 43.5592 156.75 45.8312 157.157L66.9942 160.924C69.4072 161.35 71.5461 159.552 71.7541 156.902L73.3832 135.786C73.5912 133.145 71.7831 130.722 69.3601 130.391Z" fill="url(#paint11_linear_17800_12771)"/>
+-<path d="M61.0027 141.568C61.2107 139.183 60.2998 136.802 57.8028 136.286C55.4558 136.124 53.9698 138.179 53.7628 140.564C53.6108 142.296 54.2928 143.934 55.4558 144.965L53.9318 153.503L58.5608 154.146V145.401C59.8858 144.71 60.8407 143.309 61.0027 141.568Z" fill="url(#paint12_linear_17800_12771)"/>
+-<path d="M53.762 140.564C53.97 138.179 55.712 136.409 57.803 136.286C57.5508 136.199 57.291 136.136 57.027 136.097C54.595 135.756 52.427 137.659 52.191 140.347C52.039 142.079 52.721 143.716 53.885 144.748L52.361 153.285L53.923 153.503L55.447 144.966C54.282 143.934 53.601 142.296 53.752 140.564H53.762Z" fill="url(#paint13_linear_17800_12771)"/>
+-<path opacity="0.45" d="M63.444 123.766C66.604 120.396 69.132 114.982 68.204 110.269C67.419 106.275 65.355 101.817 62.004 101.978C59.61 102.091 57.784 107.458 57.386 110.78C56.563 117.718 60.396 122.289 63.056 127.76C63.056 126.624 62.866 124.39 63.444 123.775V123.766Z" fill="url(#paint14_linear_17800_12771)" style="mix-blend-mode:multiply"/>
+-<path d="M63.293 119.977C63.293 120.516 62.819 120.961 62.28 120.895C57.841 120.355 54.377 116.304 54.377 111.411C54.377 106.518 57.841 102.467 62.28 101.927C62.82 101.861 63.293 102.306 63.293 102.846V105.912C63.293 106.338 62.999 106.726 62.583 106.811C60.69 107.199 59.242 109.121 59.242 111.421C59.242 113.72 60.68 115.642 62.582 116.03C62.999 116.115 63.292 116.494 63.292 116.929V119.996L63.293 119.977Z" fill="url(#paint15_linear_17800_12771)"/>
+-<path d="M30.1549 106.565C29.4427 106.437 28.7975 106.064 28.3309 105.511C27.8644 104.958 27.6058 104.259 27.5999 103.536L27.4769 86.0066C27.3629 69.5956 37.2069 59.7046 51.6119 55.6446C57.1769 54.0726 62.9979 53.5996 68.7619 54.0726L68.1559 53.9876C61.5019 53.0976 54.7059 53.4476 48.2419 55.2656C33.8369 59.3256 23.9939 69.2166 24.1069 85.6286L24.2299 103.157C24.2357 103.88 24.4943 104.579 24.9611 105.133C25.4279 105.686 26.0734 106.058 26.7859 106.186" fill="url(#paint16_linear_17800_12771)" fill-opacity="0.58"/>
+-<path d="M147.554 64.6926C137.285 65.6586 128.474 73.5136 123.542 82.4196C116.898 94.4116 117.939 109.073 117.229 122.418L120.277 122.967C121.063 109.726 119.88 95.0836 126.628 83.1486C131.985 73.6746 141.904 65.3926 153.309 65.6676C154.756 65.6993 156.197 65.8575 157.615 66.1406L157.672 66.0456L147.564 64.6836L147.554 64.6926Z" fill="url(#paint17_linear_17800_12771)"/>
+-<path d="M177.398 160.572C177.398 161.812 176.622 162.919 175.458 163.335L124.15 181.829C122.266 182.492 120.288 181.091 120.288 179.094V122.524L177.436 111.166L177.398 160.581V160.572Z" fill="url(#paint18_linear_17800_12771)"/>
+-<path d="M175.457 157.192C175.353 157.996 175.163 158.772 174.813 159.454C173.526 161.943 168.784 162.833 166.305 163.76L154.067 168.294C146.22 171.2 138.365 174.115 130.518 177.02C129.572 177.371 128.616 177.721 127.67 178.08C125.975 178.733 124.196 177.361 124.196 175.402L124.158 119.882L175.504 108.704V152.27C175.504 153.794 175.675 155.573 175.476 157.192H175.457Z" fill="url(#paint19_linear_17800_12771)"/>
+-<path opacity="0.15" d="M120.298 124.757L177.427 113.078V110.182L120.383 121.359L120.298 124.757Z" fill="url(#paint20_linear_17800_12771)" style="mix-blend-mode:multiply"/>
+-<path d="M176.477 111.395L120.269 122.939C121.041 109.704 119.868 95.08 126.514 83.159C131.782 73.693 141.536 65.427 152.752 65.701C168.724 66.098 175.882 80.939 176.021 91.273L176.477 111.395Z" fill="url(#paint21_linear_17800_12771)"/>
+-<path d="M174.915 111.689L124.104 122.147C124.17 109.668 123.481 96.6869 129.577 85.3799C134.213 76.7739 142.562 67.7329 153.014 67.9979C167.757 68.3759 174.356 82.5649 174.487 92.4459L174.915 111.689Z" fill="url(#paint22_linear_17800_12771)"/>
+-<path opacity="0.36" d="M97.5912 60.4915C99.5882 61.5415 107.046 60.5675 107.046 60.5675C109.412 60.6055 115.969 60.4915 115.969 60.4915C115.969 60.4915 105.496 65.6015 95.5991 77.1425C92.6371 80.5975 88.7511 84.6545 87.6251 89.1505C86.3851 94.0815 86.2052 96.5335 82.1922 100.054C79.0592 102.809 73.9581 102.591 71.6391 98.8895C69.0361 94.7445 71.8092 89.7755 72.8982 85.6105C74.1752 80.7085 75.7381 75.7485 77.6021 71.1305C74.2981 72.0765 70.8532 72.5025 67.4272 72.3125C67.3512 72.3025 67.2851 72.2935 67.2091 72.2935C63.2441 77.9735 60.9061 82.8935 60.6891 83.7745C59.5811 88.2515 59.2782 92.0085 55.6912 95.1985C51.2712 99.1355 45.4412 96.1925 45.1092 90.4185C44.9772 88.0245 45.5832 86.6335 46.1222 84.0685C47.1722 79.0425 49.1321 73.3635 51.2321 68.3475C50.9491 68.2625 50.6651 68.1865 50.3821 68.1015C51.5057 67.9847 52.626 67.8393 53.7421 67.6655C56.9501 67.1555 60.1112 66.3695 63.2062 65.4135C66.3012 64.4575 69.3391 63.3115 72.3391 62.0725C75.3771 60.8125 78.3781 59.4505 81.3491 58.0495C84.1321 56.7435 86.9152 55.4465 89.6502 54.0465C90.6553 53.536 91.6681 53.0406 92.6882 52.5605C93.2562 53.0145 93.8242 53.4685 94.4112 53.8945C96.2472 55.2295 95.5852 59.4315 97.5912 60.4915Z" fill="url(#paint23_linear_17800_12771)" style="mix-blend-mode:multiply"/>
+-<path d="M122.559 55.305C122.445 55.021 122.322 54.747 122.208 54.463C122.19 54.425 122.18 54.387 122.161 54.359C122.161 54.339 122.152 54.33 122.133 54.302L122.048 54.103C121.991 53.961 121.924 53.829 121.858 53.696C121.609 53.1533 121.348 52.6168 121.073 52.087C120.526 51.0283 119.909 50.0071 119.227 49.03C118.877 48.529 118.508 48.046 118.129 47.573L117.978 47.393C117.959 47.364 117.94 47.346 117.902 47.308C117.893 47.288 117.874 47.279 117.864 47.26C117.76 47.147 117.665 47.024 117.561 46.91C117.355 46.6753 117.143 46.4453 116.927 46.22C116.524 45.7958 116.104 45.3881 115.668 44.998C113.075 44.733 110.396 44.705 107.709 44.828C97.5529 45.301 88.2298 55.192 81.7658 63.587C80.9456 64.6488 80.1841 65.7548 79.4849 66.9C76.1439 72.417 73.4848 79.033 71.4588 85.526C70.3138 89.208 67.4548 93.609 69.9918 97.272C72.2538 100.547 77.3459 100.736 80.5259 98.303C84.5959 95.189 84.6998 92.596 86.0158 88.243C86.6678 86.094 102.579 59.886 124.158 58.325C123.789 57.274 122.975 56.355 122.559 55.334V55.305Z" fill="url(#paint24_linear_17800_12771)"/>
+-<path d="M91.6097 54.027C91.5071 53.774 91.4028 53.5216 91.2967 53.27C91.2867 53.241 91.2687 53.203 91.2597 53.175C91.2597 53.156 91.2497 53.147 91.2307 53.118C91.2013 53.0598 91.1759 52.9997 91.1547 52.938L90.9847 52.569C90.7628 52.078 90.5294 51.5922 90.2847 51.112C89.7927 50.155 89.2427 49.2289 88.6377 48.339C88.3247 47.884 87.9937 47.439 87.6527 47.014C87.6057 46.957 87.5677 46.9 87.5207 46.844C87.5017 46.824 87.4827 46.796 87.4547 46.767C87.4447 46.758 87.4347 46.739 87.4167 46.73C87.3317 46.626 87.2367 46.521 87.1417 46.408C86.9617 46.2 86.7727 45.991 86.5747 45.783C86.2156 45.3976 85.8395 45.0282 85.4477 44.676C83.1287 44.439 80.7347 44.411 78.3307 44.524C69.2447 44.95 60.9157 53.923 55.1327 61.532C54.3952 62.4941 53.7156 63.4992 53.0977 64.542C49.9077 69.871 46.1597 77.868 44.4567 84.532C43.8787 86.803 43.2447 88.034 43.3487 90.144C43.5857 95.255 49.3687 97.858 53.8547 94.374C57.4897 91.554 57.8587 88.232 59.0317 84.276C59.6097 82.326 73.7497 58.182 93.0387 56.772C92.7077 55.825 91.9787 54.982 91.6087 54.055L91.6097 54.027Z" fill="url(#paint25_linear_17800_12771)"/>
+-<path d="M91.6097 54.027C91.5071 53.774 91.4028 53.5216 91.2967 53.27C91.2867 53.241 91.2687 53.203 91.2597 53.175C91.2597 53.156 91.2497 53.147 91.2307 53.118C91.2013 53.0598 91.1759 52.9997 91.1547 52.938L90.9847 52.569C90.7628 52.078 90.5294 51.5922 90.2847 51.112C89.7927 50.155 89.2427 49.2289 88.6377 48.339C88.3247 47.884 87.9937 47.439 87.6527 47.014C87.6057 46.957 87.5677 46.9 87.5207 46.844C87.5017 46.824 87.4827 46.796 87.4547 46.767C87.4447 46.758 87.4347 46.739 87.4167 46.73C87.3317 46.626 87.2367 46.521 87.1417 46.408C86.9617 46.2 86.7727 45.991 86.5747 45.783C86.2156 45.3976 85.8395 45.0282 85.4477 44.676C83.1287 44.439 80.7347 44.411 78.3307 44.524C69.2447 44.95 60.9157 53.923 55.1327 61.532C54.3952 62.4941 53.7156 63.4992 53.0977 64.542C49.9077 69.871 46.1597 77.868 44.4567 84.532C43.8787 86.803 43.2447 88.034 43.3487 90.144C43.5857 95.255 49.3687 97.858 53.8547 94.374C57.4897 91.554 57.8587 88.232 59.0317 84.276C59.6097 82.326 73.7497 58.182 93.0387 56.772C92.7077 55.825 91.9787 54.982 91.6087 54.055L91.6097 54.027Z" fill="url(#paint26_linear_17800_12771)"/>
+-<path d="M110.983 57.9562C112.261 55.1922 118.801 51.1702 118.801 51.1702C118.801 51.1702 110.046 49.8732 101.774 53.8582C100.44 54.5022 103.979 47.8862 106.904 44.6582C104.737 44.7532 101.538 46.3902 99.6259 47.3282C97.1179 48.5482 94.8559 50.1482 92.7639 51.8702C88.4479 55.4392 84.8319 59.6402 81.5199 63.9382C80.6997 64.9998 79.9383 66.1054 79.2389 67.2502C75.8979 72.7682 73.2389 79.3842 71.2129 85.8772C70.0669 89.5592 67.2089 93.9602 69.7459 97.6232C72.0079 100.897 77.0999 101.087 80.2799 98.6542C84.3499 95.5402 84.5579 93.3732 85.8829 89.0102C87.2079 84.6372 91.4099 80.0852 94.4199 76.5542C99.9849 70.0242 107.188 63.5502 115.479 60.3132C118.195 59.2532 121.111 59.1012 123.959 58.6092C119.861 57.0292 113.387 57.4552 110.993 57.9562H110.983Z" fill="url(#paint27_linear_17800_12771)"/>
+-<path d="M107.084 60.559C104.878 60.039 102.682 59.423 100.449 59.035C99.871 58.94 99.389 58.865 98.839 58.808C98.309 58.751 97.789 58.713 97.259 58.666C96.199 58.571 95.149 58.466 94.089 58.363C91.883 58.145 89.669 57.946 87.444 57.918H86.498C84.738 59.858 83.091 61.884 81.51 63.938C80.6898 64.9995 79.9283 66.1052 79.229 67.25C75.888 72.768 73.229 79.384 71.203 85.877C70.058 89.558 67.199 93.96 69.736 97.622C71.998 100.897 77.09 101.086 80.27 98.654C84.34 95.54 84.548 93.373 85.873 89.01C87.198 84.637 91.4 80.084 94.41 76.554C99.37 70.734 105.635 64.96 112.8 61.486C110.869 61.373 108.958 61.004 107.084 60.559Z" fill="url(#paint28_linear_17800_12771)"/>
+-<path d="M40.3458 55.6152C40.4728 55.3702 40.6818 55.0792 40.9988 54.7252C42.5878 52.9282 47.0088 53.2272 49.1868 53.1452C52.8188 53.0092 53.9628 54.2712 57.6838 54.8972C63.9028 55.9412 68.9948 56.6132 74.5688 53.2822C82.5118 48.5252 88.3308 40.1282 96.5288 35.2082C101.521 32.2122 103.972 31.6582 109.02 28.5082C115.746 24.3142 104.635 25.6032 112.451 26.9742C116.509 27.6912 114.811 29.6242 113.105 31.8312C116.1 30.7052 117.834 33.1382 115.501 35.4712C112.605 38.3672 110.463 41.9072 107.667 44.8312C106.26 46.3012 104.971 47.9082 103.636 49.4332C99.3878 54.2802 96.1468 60.0172 90.9728 63.9932C85.5348 68.1782 78.5818 70.5482 71.7008 70.1752C64.3208 69.7762 57.6208 65.9912 50.3218 65.0552C48.9238 64.8752 43.9768 65.2282 43.2228 63.5852C42.7698 62.5952 44.1308 61.7882 44.7208 61.3702C44.3848 61.6062 42.5148 60.9072 42.1158 60.7162C41.2988 60.3362 40.8258 59.8362 40.9718 58.8922C41.0258 58.4736 41.241 58.0925 41.5718 57.8302C41.7798 57.6662 42.6788 57.5662 42.7328 57.3122C43.0868 55.8692 39.4108 57.3852 40.3548 55.6062L40.3458 55.6152Z" fill="url(#paint29_linear_17800_12771)"/>
+-<path opacity="0.6" d="M40.3458 55.6152C40.4728 55.3702 40.6818 55.0792 40.9988 54.7252C42.5878 52.9282 47.0088 53.2272 49.1868 53.1452C52.8188 53.0092 53.9628 54.2712 57.6838 54.8972C63.9028 55.9412 68.9948 56.6132 74.5688 53.2822C82.5118 48.5252 88.3308 40.1282 96.5288 35.2082C101.521 32.2122 103.972 31.6582 109.02 28.5082C115.746 24.3142 104.635 25.6032 112.451 26.9742C116.509 27.6912 114.811 29.6242 113.105 31.8312C116.1 30.7052 117.834 33.1382 115.501 35.4712C112.605 38.3672 110.463 41.9072 107.667 44.8312C106.26 46.3012 104.971 47.9082 103.636 49.4332C99.3878 54.2802 96.1468 60.0172 90.9728 63.9932C85.5348 68.1782 78.5818 70.5482 71.7008 70.1752C64.3208 69.7762 57.6208 65.9912 50.3218 65.0552C48.9238 64.8752 43.9768 65.2282 43.2228 63.5852C42.7698 62.5952 44.1308 61.7882 44.7208 61.3702C44.3848 61.6062 42.5148 60.9072 42.1158 60.7162C41.2988 60.3362 40.8258 59.8362 40.9718 58.8922C41.0258 58.4736 41.241 58.0925 41.5718 57.8302C41.7798 57.6662 42.6788 57.5662 42.7328 57.3122C43.0868 55.8692 39.4108 57.3852 40.3548 55.6062L40.3458 55.6152Z" fill="url(#paint30_linear_17800_12771)"/>
+-<path d="M112.098 26.0398C112.697 24.6698 111.054 23.8428 109.502 24.1598C105.117 25.0498 104.245 26.8478 97.5918 19.8398C95.3118 16.7438 86.0168 5.70576 82.0958 2.71876C78.3828 -0.113239 73.1358 -2.18324 71.9008 4.19876C70.5848 10.9788 71.0748 22.1998 71.0748 22.1998C71.0748 22.1998 66.8898 23.0258 65.0748 24.1058C64.6848 24.3418 54.4258 4.99676 48.0898 11.9958C45.5198 14.8378 47.2178 26.3118 47.1728 39.5748C47.1548 46.5918 45.9748 49.3878 43.2688 51.7938C41.9708 52.9468 39.9188 53.5538 39.5108 55.4068C38.7668 58.7838 45.9018 57.6668 47.2808 57.5488C58.4658 56.5778 64.5658 61.8968 76.1678 62.5238C82.7848 62.8778 87.0608 54.8978 90.3558 49.6698C93.2888 45.0218 96.7658 40.2648 100.914 36.6878C105.062 33.1118 109.783 31.4048 112.107 26.0578L112.098 26.0398Z" fill="url(#paint31_linear_17800_12771)"/>
+-<path d="M75.3322 18.8228C77.0842 18.0608 78.8452 17.3158 80.6342 16.6438C82.4312 15.9638 84.2742 15.3918 86.0982 14.7838C87.9412 14.1748 89.7932 13.6208 91.7272 13.3938L92.2802 13.3398C88.7302 9.19976 84.4462 4.51576 82.0952 2.71876C78.3822 -0.113239 73.1352 -2.18324 71.9012 4.19876C70.8752 9.49076 70.9472 17.4788 71.0292 20.7388C72.4632 20.1028 73.8982 19.4588 75.3322 18.8228Z" fill="url(#paint32_linear_17800_12771)"/>
+-<path d="M49.3147 32.2559C52.1747 30.1859 55.2517 28.4159 58.3747 26.7819C60.4527 25.6929 62.5677 24.6669 64.6747 23.6419C62.6947 20.7719 53.7897 5.68492 48.0797 11.9949C45.8827 14.4269 46.7997 23.1879 47.0897 33.9629C47.8118 33.3732 48.5504 32.804 49.3047 32.2559H49.3147Z" fill="url(#paint33_linear_17800_12771)"/>
+-<path opacity="0.51" d="M71.119 22.209L70.674 23.816L64.002 25.867C64.002 25.867 64.737 24.297 65.11 24.079C66.934 23.044 71.119 22.209 71.119 22.209Z" fill="url(#paint34_linear_17800_12771)"/>
+-<path d="M71.8374 67.4337C67.7874 66.4717 64.1114 63.5397 64.8284 58.9637C65.3184 55.8417 67.3984 53.8087 70.4024 52.8637C72.3184 52.2647 74.3964 51.9197 76.4024 52.0837C79.3354 52.3287 82.1494 53.3817 85.0994 52.6467C87.2514 52.1107 90.2924 49.9688 90.2924 49.9688C90.2924 49.9688 89.8564 54.4257 89.6294 55.4607C88.2314 61.7157 82.0944 67.1887 75.7134 67.7517C74.4694 67.8617 73.1354 67.7517 71.8274 67.4437L71.8374 67.4337Z" fill="#FFC635"/>
+-<path d="M69.6684 54.6542C67.6794 55.0632 66.7724 56.1342 66.6264 56.9872C66.4454 58.0402 67.7164 59.8922 70.1584 59.3932C72.4824 58.9212 73.4174 56.7432 72.8904 55.7342C72.5184 55.0172 71.4204 54.2912 69.6684 54.6542Z" fill="#200041"/>
+-<path d="M56.822 50.4136C56.377 50.1686 56.341 51.0766 56.786 51.4486C57.83 52.3386 59.182 53.0466 60.707 52.7646C62.541 52.4196 63.385 51.0946 63.767 49.6966C63.912 49.1696 63.285 48.4266 63.067 48.8616C62.45 50.0956 61.425 51.2666 59.745 51.2576C58.719 51.2576 57.694 50.8676 56.831 50.4046L56.822 50.4136Z" fill="url(#paint35_linear_17800_12771)"/>
+-<path d="M86.624 39.7932C86.951 39.2572 87.568 39.9382 87.332 40.5732C86.787 42.0712 85.789 43.6692 83.973 44.6132C81.785 45.7572 80.015 45.3672 78.717 44.5682C78.227 44.2682 78.408 43.2062 78.926 43.3782C80.387 43.8682 82.239 43.9872 84.036 42.6982C85.136 41.9082 85.988 40.8182 86.615 39.7932H86.624Z" fill="url(#paint36_linear_17800_12771)"/>
+-<path opacity="0.36" d="M125.143 74.0293C124.091 76.9993 123.935 81.2063 124.578 83.1443C131.688 62.1953 135.944 105.321 163.233 116.647C172.924 120.67 173.391 108.554 173.391 108.554C173.362 109.236 183.968 128.374 171.249 141.901C158.734 155.215 137.044 150.784 123.195 141.259C121.607 140.168 118.919 137.09 118.919 137.09L122.552 138.629C122.552 138.629 99.7621 114.592 125.143 74.0293Z" fill="url(#paint37_linear_17800_12771)" style="mix-blend-mode:multiply"/>
+-<path d="M122.232 68.7231C121.131 71.5761 121.044 75.6381 121.794 77.5171C129.215 57.3871 150.125 52.8281 150.135 52.8281C146.044 57.5711 133.685 96.6741 164.14 108.108C174.97 112.179 176.421 102.995 176.421 102.995C176.421 103.317 178.291 104.037 179.781 108.751C180.317 110.426 180.619 112.014 180.765 113.747C180.911 115.481 180.862 117.37 180.658 119.162C180.453 120.954 180.054 122.805 179.528 124.577C179.003 126.342 178.329 128.06 177.512 129.71C176.694 131.366 175.808 132.846 174.736 134.278C173.739 135.639 172.6 136.89 171.337 138.008C170.334 138.884 169.243 139.673 168.055 140.306C153.982 147.825 136.578 142.858 122.573 134.492C121.414 133.801 120.284 133.041 119.252 132.184C118.443 131.512 117.537 130.041 116.68 129.564C118.229 130.44 120.732 131.132 120.732 131.132C120.732 131.132 95.0399 107.456 122.222 68.7221L122.232 68.7231Z" fill="url(#paint38_linear_17800_12771)"/>
+-<path d="M130.52 127.109C122.047 123.826 118.745 110.912 119.904 104.523C119.738 108.107 121.901 111.477 124.608 114.37C121.229 105.078 121.375 91.2098 130.306 85.2588C124.608 100.355 130.559 112.441 143.161 121.976" fill="url(#paint39_linear_17800_12771)"/>
+-<path opacity="0.51" d="M122.232 68.7231C121.131 71.5761 121.044 75.6381 121.794 77.5171C129.215 57.3871 150.125 52.8281 150.135 52.8281C146.044 57.5711 133.685 96.6741 164.14 108.108C174.96 112.17 176.421 103.015 176.421 102.995C176.353 103.453 177.444 104.252 177.726 104.622C181.603 109.735 181.466 117.838 180.015 123.604C178.564 129.369 175.418 135.008 170.548 138.709C169.767 139.305 168.94 139.839 168.075 140.306C154.001 147.825 136.597 142.858 122.592 134.492C121.433 133.801 120.303 133.041 119.271 132.184C118.463 131.512 117.557 130.041 116.7 129.564C118.248 130.44 120.751 131.132 120.751 131.132C120.751 131.132 95.0591 107.456 122.242 68.7221L122.232 68.7231Z" fill="url(#paint40_linear_17800_12771)"/>
+-</g>
+-</g>
+-<defs>
+-<linearGradient id="paint0_linear_17800_12771" x1="50.0707" y1="5.93393" x2="171.435" y2="109.351" gradientUnits="userSpaceOnUse">
+-<stop stop-color="#FFB029"/>
+-<stop offset="0.06" stop-color="#FFA724"/>
+-<stop offset="0.34" stop-color="#FF8310"/>
+-<stop offset="0.58" stop-color="#FF6D04"/>
+-<stop offset="0.73" stop-color="#FF6600"/>
+-<stop offset="0.77" stop-color="#FE5F0B"/>
+-<stop offset="0.84" stop-color="#FD4F29"/>
+-<stop offset="0.93" stop-color="#FB3559"/>
+-<stop offset="0.97" stop-color="#FB2872"/>
+-</linearGradient>
+-<linearGradient id="paint1_linear_17800_12771" x1="75.5007" y1="53.0784" x2="73.6737" y2="212.568" gradientUnits="userSpaceOnUse">
+-<stop offset="0.12" stop-color="#F942FF"/>
+-<stop offset="0.26" stop-color="#C137FF"/>
+-<stop offset="0.48" stop-color="#6F26FF"/>
+-<stop offset="0.64" stop-color="#3C1CFF"/>
+-<stop offset="0.71" stop-color="#2919FF"/>
+-</linearGradient>
+-<linearGradient id="paint2_linear_17800_12771" x1="65.3457" y1="77.5934" x2="160.826" y2="206.123" gradientUnits="userSpaceOnUse">
+-<stop offset="0.07" stop-color="#F942FF"/>
+-<stop offset="0.16" stop-color="#E43EFF"/>
+-<stop offset="0.33" stop-color="#B033FF"/>
+-<stop offset="0.57" stop-color="#5C23FF"/>
+-<stop offset="0.71" stop-color="#2919FF"/>
+-</linearGradient>
+-<linearGradient id="paint3_linear_17800_12771" x1="31.149" y1="70.4004" x2="-29.39" y2="106.013" gradientUnits="userSpaceOnUse">
+-<stop offset="0.18" stop-color="#F942FF"/>
+-<stop offset="0.24" stop-color="#F240FF"/>
+-<stop offset="0.32" stop-color="#E03DFF"/>
+-<stop offset="0.41" stop-color="#C237FF"/>
+-<stop offset="0.52" stop-color="#982EFF"/>
+-<stop offset="0.63" stop-color="#6324FF"/>
+-<stop offset="0.74" stop-color="#2919FF"/>
+-</linearGradient>
+-<linearGradient id="paint4_linear_17800_12771" x1="76.447" y1="100.829" x2="71.383" y2="118.244" gradientUnits="userSpaceOnUse">
+-<stop stop-color="#A030B9"/>
+-<stop offset="0.02" stop-color="#9C2FB8"/>
+-<stop offset="0.51" stop-color="#2C12B4"/>
+-<stop offset="0.73" stop-color="#0007B3"/>
+-<stop offset="0.99" stop-color="#00073A"/>
+-</linearGradient>
+-<linearGradient id="paint5_linear_17800_12771" x1="94.2119" y1="29.2286" x2="82.1819" y2="190.563" gradientUnits="userSpaceOnUse">
+-<stop offset="0.18" stop-color="#F942FF"/>
+-<stop offset="0.24" stop-color="#F240FF"/>
+-<stop offset="0.32" stop-color="#E03DFF"/>
+-<stop offset="0.41" stop-color="#C237FF"/>
+-<stop offset="0.52" stop-color="#982EFF"/>
+-<stop offset="0.63" stop-color="#6324FF"/>
+-<stop offset="0.74" stop-color="#2919FF"/>
+-</linearGradient>
+-<linearGradient id="paint6_linear_17800_12771" x1="120.818" y1="122.608" x2="120.761" y2="123.393" gradientUnits="userSpaceOnUse">
+-<stop offset="0.18" stop-color="#F942FF"/>
+-<stop offset="0.24" stop-color="#F240FF"/>
+-<stop offset="0.32" stop-color="#E03DFF"/>
+-<stop offset="0.41" stop-color="#C237FF"/>
+-<stop offset="0.52" stop-color="#982EFF"/>
+-<stop offset="0.63" stop-color="#6324FF"/>
+-<stop offset="0.74" stop-color="#2919FF"/>
+-</linearGradient>
+-<linearGradient id="paint7_linear_17800_12771" x1="47.2848" y1="117.754" x2="72.5328" y2="158.453" gradientUnits="userSpaceOnUse">
+-<stop stop-color="#A030B9"/>
+-<stop offset="0.02" stop-color="#9C2FB8"/>
+-<stop offset="0.48" stop-color="#2C12B4"/>
+-<stop offset="0.68" stop-color="#0007B3"/>
+-<stop offset="0.99" stop-color="#00073A" stop-opacity="0"/>
+-</linearGradient>
+-<linearGradient id="paint8_linear_17800_12771" x1="52.3077" y1="112.21" x2="66.2107" y2="136.07" gradientUnits="userSpaceOnUse">
+-<stop stop-color="#9439B3"/>
+-<stop offset="0.11" stop-color="#2D16AD"/>
+-<stop offset="0.43" stop-color="#0107AB"/>
+-<stop offset="0.63" stop-color="#0107A8"/>
+-<stop offset="0.72" stop-color="#0107A1"/>
+-<stop offset="0.79" stop-color="#010794"/>
+-<stop offset="0.86" stop-color="#010781"/>
+-<stop offset="0.91" stop-color="#01076A"/>
+-<stop offset="0.96" stop-color="#01074D"/>
+-<stop offset="0.99" stop-color="#010737"/>
+-</linearGradient>
+-<linearGradient id="paint9_linear_17800_12771" x1="50.1451" y1="110.927" x2="60.0791" y2="154.367" gradientUnits="userSpaceOnUse">
+-<stop stop-color="#9D2FB8"/>
+-<stop offset="0.1" stop-color="#6E23B7"/>
+-<stop offset="0.19" stop-color="#4619B5"/>
+-<stop offset="0.29" stop-color="#2711B4"/>
+-<stop offset="0.38" stop-color="#110BB3"/>
+-<stop offset="0.46" stop-color="#0408B3"/>
+-<stop offset="0.54" stop-color="#0007B3"/>
+-<stop offset="0.99" stop-color="#00073A"/>
+-</linearGradient>
+-<linearGradient id="paint10_linear_17800_12771" x1="70.938" y1="120.42" x2="92.305" y2="181.746" gradientUnits="userSpaceOnUse">
+-<stop offset="0.05" stop-color="#F942FF"/>
+-<stop offset="0.14" stop-color="#F541FF"/>
+-<stop offset="0.22" stop-color="#E93EFF"/>
+-<stop offset="0.3" stop-color="#D53AFF"/>
+-<stop offset="0.38" stop-color="#B935FF"/>
+-<stop offset="0.46" stop-color="#942EFF"/>
+-<stop offset="0.54" stop-color="#6825FF"/>
+-<stop offset="0.62" stop-color="#351BFF"/>
+-<stop offset="0.64" stop-color="#2919FF"/>
+-</linearGradient>
+-<linearGradient id="paint11_linear_17800_12771" x1="29.3571" y1="97.9569" x2="76.3421" y2="166.686" gradientUnits="userSpaceOnUse">
+-<stop stop-color="white"/>
+-<stop offset="0.11" stop-color="#FDDBFF"/>
+-<stop offset="0.31" stop-color="#FCA5FF"/>
+-<stop offset="0.49" stop-color="#FA7AFF"/>
+-<stop offset="0.65" stop-color="#F95BFF"/>
+-<stop offset="0.79" stop-color="#F948FF"/>
+-<stop offset="0.89" stop-color="#F942FF"/>
+-</linearGradient>
+-<linearGradient id="paint12_linear_17800_12771" x1="65.0587" y1="162.76" x2="52.6627" y2="139.196" gradientUnits="userSpaceOnUse">
+-<stop stop-color="#9439B3"/>
+-<stop offset="0.36" stop-color="#2D16AD"/>
+-<stop offset="0.54" stop-color="#0107AB"/>
+-<stop offset="0.99" stop-color="#010737"/>
+-</linearGradient>
+-<linearGradient id="paint13_linear_17800_12771" x1="-270.936" y1="72.9081" x2="-268.209" y2="55.4761" gradientUnits="userSpaceOnUse">
+-<stop stop-color="#D55CF6" stop-opacity="0"/>
+-<stop offset="0.25" stop-color="#BB51DE" stop-opacity="0.12"/>
+-<stop offset="0.6" stop-color="#73349D" stop-opacity="0.46"/>
+-<stop offset="1" stop-color="#010737"/>
+-</linearGradient>
+-<linearGradient id="paint14_linear_17800_12771" x1="54.509" y1="112.238" x2="63.879" y2="115.172" gradientUnits="userSpaceOnUse">
+-<stop stop-color="#9C2FB8"/>
+-<stop offset="0.19" stop-color="#2C12B4"/>
+-<stop offset="0.27" stop-color="#0007B3"/>
+-<stop offset="0.99" stop-color="#00073A" stop-opacity="0"/>
+-</linearGradient>
+-<linearGradient id="paint15_linear_17800_12771" x1="51.921" y1="111.411" x2="67.256" y2="111.411" gradientUnits="userSpaceOnUse">
+-<stop offset="0.08" stop-color="#F589FF"/>
+-<stop offset="0.379" stop-color="#E552F6"/>
+-<stop offset="1" stop-color="#271AF4"/>
+-</linearGradient>
+-<linearGradient id="paint16_linear_17800_12771" x1="11.2449" y1="37.5956" x2="60.1209" y2="95.2356" gradientUnits="userSpaceOnUse">
+-<stop stop-color="white"/>
+-<stop offset="0.11" stop-color="#FDDBFF"/>
+-<stop offset="0.31" stop-color="#FCA5FF"/>
+-<stop offset="0.49" stop-color="#FA7AFF"/>
+-<stop offset="0.65" stop-color="#F95BFF"/>
+-<stop offset="0.79" stop-color="#F948FF"/>
+-<stop offset="0.89" stop-color="#F942FF"/>
+-</linearGradient>
+-<linearGradient id="paint17_linear_17800_12771" x1="105.825" y1="70.7786" x2="164.714" y2="114.468" gradientUnits="userSpaceOnUse">
+-<stop offset="0.08" stop-color="#F589FF"/>
+-<stop offset="0.26" stop-color="#E552F6"/>
+-<stop offset="0.4" stop-color="#AC41F5"/>
+-<stop offset="1" stop-color="#271AF4"/>
+-</linearGradient>
+-<linearGradient id="paint18_linear_17800_12771" x1="83.0351" y1="68.281" x2="197.246" y2="202.557" gradientUnits="userSpaceOnUse">
+-<stop offset="0.07" stop-color="#F942FF"/>
+-<stop offset="0.16" stop-color="#E43EFF"/>
+-<stop offset="0.33" stop-color="#B033FF"/>
+-<stop offset="0.57" stop-color="#5C23FF"/>
+-<stop offset="0.71" stop-color="#2919FF"/>
+-</linearGradient>
+-<linearGradient id="paint19_linear_17800_12771" x1="113.613" y1="77.9481" x2="190.817" y2="215.454" gradientUnits="userSpaceOnUse">
+-<stop stop-color="#A030B9"/>
+-<stop offset="0.02" stop-color="#9C2FB8"/>
+-<stop offset="0.51" stop-color="#2C12B4"/>
+-<stop offset="0.73" stop-color="#0007B3"/>
+-<stop offset="0.99" stop-color="#00073A"/>
+-</linearGradient>
+-<linearGradient id="paint20_linear_17800_12771" x1="153.954" y1="99.8556" x2="145.521" y2="128.837" gradientUnits="userSpaceOnUse">
+-<stop stop-color="#A030B9"/>
+-<stop offset="0.02" stop-color="#9C2FB8"/>
+-<stop offset="0.51" stop-color="#2C12B4"/>
+-<stop offset="0.73" stop-color="#0007B3"/>
+-<stop offset="0.99" stop-color="#00073A"/>
+-</linearGradient>
+-<linearGradient id="paint21_linear_17800_12771" x1="98.4046" y1="65.049" x2="202.037" y2="136.045" gradientUnits="userSpaceOnUse">
+-<stop offset="0.18" stop-color="#F942FF"/>
+-<stop offset="0.24" stop-color="#F240FF"/>
+-<stop offset="0.32" stop-color="#E03DFF"/>
+-<stop offset="0.4" stop-color="#C237FF"/>
+-<stop offset="0.5" stop-color="#982EFF"/>
+-<stop offset="0.61" stop-color="#6324FF"/>
+-<stop offset="0.71" stop-color="#2919FF"/>
+-</linearGradient>
+-<linearGradient id="paint22_linear_17800_12771" x1="131.048" y1="55.7549" x2="185.019" y2="197.402" gradientUnits="userSpaceOnUse">
+-<stop stop-color="#A030B9"/>
+-<stop offset="0.02" stop-color="#9C2FB8"/>
+-<stop offset="0.51" stop-color="#2C12B4"/>
+-<stop offset="0.73" stop-color="#0007B3"/>
+-<stop offset="0.99" stop-color="#00073A"/>
+-</linearGradient>
+-<linearGradient id="paint23_linear_17800_12771" x1="79.3812" y1="-230.708" x2="79.3812" y2="188.72" gradientUnits="userSpaceOnUse">
+-<stop stop-color="#E4D6F9"/>
+-<stop offset="0.08" stop-color="#DAC9F7"/>
+-<stop offset="0.36" stop-color="#BA9FF1"/>
+-<stop offset="0.62" stop-color="#A381EC"/>
+-<stop offset="0.84" stop-color="#956EE9"/>
+-<stop offset="1" stop-color="#9168E9"/>
+-</linearGradient>
+-<linearGradient id="paint24_linear_17800_12771" x1="122.351" y1="36.114" x2="104.021" y2="72.569" gradientUnits="userSpaceOnUse">
+-<stop offset="0.34" stop-color="#FF7408" stop-opacity="0"/>
+-<stop offset="0.42" stop-color="#FF7408"/>
+-<stop offset="0.68" stop-color="#FF6600"/>
+-<stop offset="0.72" stop-color="#FE5F0B"/>
+-<stop offset="0.81" stop-color="#FD4F29"/>
+-<stop offset="0.92" stop-color="#FB3559"/>
+-<stop offset="0.97" stop-color="#FB2872"/>
+-</linearGradient>
+-<linearGradient id="paint25_linear_17800_12771" x1="91.7087" y1="36.574" x2="74.8047" y2="70.175" gradientUnits="userSpaceOnUse">
+-<stop offset="0.34" stop-color="#FF7408" stop-opacity="0"/>
+-<stop offset="0.42" stop-color="#FF7408"/>
+-<stop offset="0.68" stop-color="#FF6600"/>
+-<stop offset="0.72" stop-color="#FE5F0B"/>
+-<stop offset="0.81" stop-color="#FD4F29"/>
+-<stop offset="0.92" stop-color="#FB3559"/>
+-<stop offset="0.97" stop-color="#FB2872"/>
+-</linearGradient>
+-<linearGradient id="paint26_linear_17800_12771" x1="53.5427" y1="57.33" x2="77.5447" y2="82.014" gradientUnits="userSpaceOnUse">
+-<stop offset="0.27" stop-color="#D71E5F" stop-opacity="0.97"/>
+-<stop offset="0.37" stop-color="#C21B5B" stop-opacity="0.97"/>
+-<stop offset="0.56" stop-color="#8E1652" stop-opacity="0.98"/>
+-<stop offset="0.83" stop-color="#3A0D44" stop-opacity="0.99"/>
+-<stop offset="1" stop-color="#00073A"/>
+-</linearGradient>
+-<linearGradient id="paint27_linear_17800_12771" x1="107.832" y1="38.9702" x2="86.1199" y2="108.441" gradientUnits="userSpaceOnUse">
+-<stop offset="0.16" stop-color="#BE0449" stop-opacity="0"/>
+-<stop offset="0.55" stop-color="#D71E5F" stop-opacity="0.97"/>
+-<stop offset="0.62" stop-color="#D31D5E" stop-opacity="0.97"/>
+-<stop offset="0.69" stop-color="#C81C5C" stop-opacity="0.97"/>
+-<stop offset="0.75" stop-color="#B51A59" stop-opacity="0.97"/>
+-<stop offset="0.8" stop-color="#9A1754" stop-opacity="0.98"/>
+-<stop offset="0.86" stop-color="#78134E" stop-opacity="0.98"/>
+-<stop offset="0.92" stop-color="#4F0F47" stop-opacity="0.99"/>
+-<stop offset="0.97" stop-color="#1E0A3F"/>
+-<stop offset="1" stop-color="#00073A"/>
+-</linearGradient>
+-<linearGradient id="paint28_linear_17800_12771" x1="79.352" y1="63.199" x2="99.71" y2="91.13" gradientUnits="userSpaceOnUse">
+-<stop offset="0.39" stop-color="#D71E5F" stop-opacity="0"/>
+-<stop offset="0.63" stop-color="#8E1652" stop-opacity="0.34"/>
+-<stop offset="1" stop-color="#00073A"/>
+-</linearGradient>
+-<linearGradient id="paint29_linear_17800_12771" x1="58.0378" y1="-1.13079" x2="112.433" y2="122.128" gradientUnits="userSpaceOnUse">
+-<stop stop-color="#FF6600"/>
+-<stop offset="0.02" stop-color="#FF7408"/>
+-<stop offset="0.06" stop-color="#FF8A14"/>
+-<stop offset="0.11" stop-color="#FF9B1D"/>
+-<stop offset="0.16" stop-color="#FFA724"/>
+-<stop offset="0.24" stop-color="#FFAE27"/>
+-<stop offset="0.47" stop-color="#FFB029"/>
+-<stop offset="0.57" stop-color="#FF9218"/>
+-<stop offset="0.7" stop-color="#FF6600"/>
+-<stop offset="0.71" stop-color="#FE5D0F"/>
+-<stop offset="0.75" stop-color="#FD4A32"/>
+-<stop offset="0.78" stop-color="#FC3B4E"/>
+-<stop offset="0.82" stop-color="#FB3062"/>
+-<stop offset="0.85" stop-color="#FB2A6E"/>
+-<stop offset="0.89" stop-color="#FB2872"/>
+-</linearGradient>
+-<linearGradient id="paint30_linear_17800_12771" x1="58.0378" y1="-1.13079" x2="112.433" y2="122.128" gradientUnits="userSpaceOnUse">
+-<stop offset="0.21" stop-color="#FFEB49"/>
+-<stop offset="0.28" stop-color="#FFE345" stop-opacity="0.95"/>
+-<stop offset="0.42" stop-color="#FFD13A" stop-opacity="0.81"/>
+-<stop offset="0.6" stop-color="#FFB22A" stop-opacity="0.58"/>
+-<stop offset="0.82" stop-color="#FF8913" stop-opacity="0.27"/>
+-<stop offset="1" stop-color="#FF6600" stop-opacity="0"/>
+-</linearGradient>
+-<linearGradient id="paint31_linear_17800_12771" x1="80.1238" y1="-18.4422" x2="116.174" y2="75.2858" gradientUnits="userSpaceOnUse">
+-<stop offset="0.26" stop-color="#FF6600"/>
+-<stop offset="0.29" stop-color="#FF6E00"/>
+-<stop offset="0.45" stop-color="#FF8F00"/>
+-<stop offset="0.54" stop-color="#FF9C00"/>
+-<stop offset="0.9" stop-color="#FF6700"/>
+-<stop offset="0.91" stop-color="#FF6600"/>
+-</linearGradient>
+-<linearGradient id="paint32_linear_17800_12771" x1="70.9752" y1="-4.92524" x2="83.6472" y2="21.1378" gradientUnits="userSpaceOnUse">
+-<stop offset="0.02" stop-color="#FB2872"/>
+-<stop offset="0.17" stop-color="#FD4737"/>
+-<stop offset="0.57" stop-color="#FF6600"/>
+-<stop offset="0.6" stop-color="#FF6600" stop-opacity="0.9"/>
+-<stop offset="0.66" stop-color="#FF6600" stop-opacity="0.66"/>
+-<stop offset="0.72" stop-color="#FF6600" stop-opacity="0.46"/>
+-<stop offset="0.78" stop-color="#FF6600" stop-opacity="0.29"/>
+-<stop offset="0.84" stop-color="#FF6600" stop-opacity="0.17"/>
+-<stop offset="0.9" stop-color="#FF6600" stop-opacity="0.07"/>
+-<stop offset="0.95" stop-color="#FF6600" stop-opacity="0.02"/>
+-<stop offset="1" stop-color="#FF6600" stop-opacity="0"/>
+-</linearGradient>
+-<linearGradient id="paint33_linear_17800_12771" x1="47.9527" y1="4.27792" x2="57.4797" y2="31.3529" gradientUnits="userSpaceOnUse">
+-<stop offset="0.02" stop-color="#FB2872"/>
+-<stop offset="0.17" stop-color="#FD4737"/>
+-<stop offset="0.57" stop-color="#FF6600"/>
+-<stop offset="0.6" stop-color="#FF6600" stop-opacity="0.9"/>
+-<stop offset="0.66" stop-color="#FF6600" stop-opacity="0.66"/>
+-<stop offset="0.72" stop-color="#FF6600" stop-opacity="0.46"/>
+-<stop offset="0.78" stop-color="#FF6600" stop-opacity="0.29"/>
+-<stop offset="0.84" stop-color="#FF6600" stop-opacity="0.17"/>
+-<stop offset="0.9" stop-color="#FF6600" stop-opacity="0.07"/>
+-<stop offset="0.95" stop-color="#FF6600" stop-opacity="0.02"/>
+-<stop offset="1" stop-color="#FF6600" stop-opacity="0"/>
+-</linearGradient>
+-<linearGradient id="paint34_linear_17800_12771" x1="68.078" y1="26.349" x2="66.952" y2="21.347" gradientUnits="userSpaceOnUse">
+-<stop offset="0.39" stop-color="#D4002F" stop-opacity="0"/>
+-<stop offset="0.72" stop-color="#D4002F" stop-opacity="0.65"/>
+-<stop offset="0.88" stop-color="#D4002F"/>
+-</linearGradient>
+-<linearGradient id="paint35_linear_17800_12771" x1="49.718" y1="44.7346" x2="53.553" y2="57.5996" gradientUnits="userSpaceOnUse">
+-<stop offset="0.16" stop-color="#A030B9"/>
+-<stop offset="0.88" stop-color="#00073A"/>
+-</linearGradient>
+-<linearGradient id="paint36_linear_17800_12771" x1="91.955" y1="29.1192" x2="96.803" y2="43.4932" gradientUnits="userSpaceOnUse">
+-<stop offset="0.16" stop-color="#A030B9"/>
+-<stop offset="0.88" stop-color="#00073A"/>
+-</linearGradient>
+-<linearGradient id="paint37_linear_17800_12771" x1="121.167" y1="65.9283" x2="169.648" y2="177.467" gradientUnits="userSpaceOnUse">
+-<stop stop-color="#7442E1"/>
+-<stop offset="1" stop-color="#3A0F6E"/>
+-</linearGradient>
+-<linearGradient id="paint38_linear_17800_12771" x1="108.359" y1="64.9031" x2="189.206" y2="171.605" gradientUnits="userSpaceOnUse">
+-<stop offset="0.07" stop-color="#FFEB49"/>
+-<stop offset="0.1" stop-color="#FFDF42"/>
+-<stop offset="0.35" stop-color="#FF8812"/>
+-<stop offset="0.46" stop-color="#FF6600"/>
+-<stop offset="0.64" stop-color="#FC3E49"/>
+-<stop offset="0.74" stop-color="#FB2872"/>
+-</linearGradient>
+-<linearGradient id="paint39_linear_17800_12771" x1="125.467" y1="73.2008" x2="130.881" y2="139.115" gradientUnits="userSpaceOnUse">
+-<stop stop-color="#FFEB49"/>
+-<stop offset="0.21" stop-color="#FFE545" stop-opacity="0.96"/>
+-<stop offset="0.3" stop-color="#FFD63D" stop-opacity="0.84"/>
+-<stop offset="0.47" stop-color="#FFBD2F" stop-opacity="0.66"/>
+-<stop offset="0.64" stop-color="#FF9A1C" stop-opacity="0.4"/>
+-<stop offset="0.77" stop-color="#FF6F05" stop-opacity="0.07"/>
+-<stop offset="1" stop-color="#FF6600" stop-opacity="0"/>
+-</linearGradient>
+-<linearGradient id="paint40_linear_17800_12771" x1="108.351" y1="64.9021" x2="189.216" y2="171.631" gradientUnits="userSpaceOnUse">
+-<stop offset="0.54" stop-color="#F92771" stop-opacity="0.02"/>
+-<stop offset="0.6" stop-color="#DB1964" stop-opacity="0.37"/>
+-<stop offset="0.66" stop-color="#C30E59" stop-opacity="0.64"/>
+-<stop offset="0.71" stop-color="#B30652" stop-opacity="0.84"/>
+-<stop offset="0.75" stop-color="#A8014D" stop-opacity="0.96"/>
+-<stop offset="0.78" stop-color="#A5004C"/>
+-</linearGradient>
+-<clipPath id="clip0_17800_12771">
+-<rect width="204" height="182" fill="white"/>
+-</clipPath>
+-</defs>
++<!-- Loom Vault Emblem — by Edap Digital -->
++<svg width="220" height="176" viewBox="0 0 220 176" fill="none" xmlns="http://www.w3.org/2000/svg">
++  <defs>
++    <radialGradient id="loomVaultGlow" cx="50%" cy="48%" r="50%">
++      <stop offset="0%" stop-color="#E5E7EC" stop-opacity="0.11"/>
++      <stop offset="62%" stop-color="#E5E7EC" stop-opacity="0.025"/>
++      <stop offset="100%" stop-color="#E5E7EC" stop-opacity="0"/>
++    </radialGradient>
++    <linearGradient id="loomShieldSurface" x1="110" y1="30" x2="110" y2="146" gradientUnits="userSpaceOnUse">
++      <stop offset="0%" stop-color="#1E2129"/>
++      <stop offset="100%" stop-color="#121419"/>
++    </linearGradient>
++    <linearGradient id="loomShieldStroke" x1="110" y1="30" x2="110" y2="146" gradientUnits="userSpaceOnUse">
++      <stop offset="0%" stop-color="#E5E7EC" stop-opacity="0.34"/>
++      <stop offset="55%" stop-color="#E5E7EC" stop-opacity="0.12"/>
++      <stop offset="100%" stop-color="#E5E7EC" stop-opacity="0.05"/>
++    </linearGradient>
++    <linearGradient id="loomCardSurface" x1="0" y1="0" x2="0" y2="1">
++      <stop offset="0%" stop-color="#181A21"/>
++      <stop offset="100%" stop-color="#111217"/>
++    </linearGradient>
++  </defs>
++
++  <!-- Subtle architectural ambient field -->
++  <ellipse cx="110" cy="88" rx="92" ry="70" fill="url(#loomVaultGlow)"/>
++
++  <!-- Precision dashed orbit ring -->
++  <circle cx="110" cy="88" r="64" stroke="#E5E7EC" stroke-opacity="0.07" stroke-width="1" stroke-dasharray="3 5"/>
++  <circle cx="110" cy="88" r="78" stroke="#E5E7EC" stroke-opacity="0.04" stroke-width="1"/>
++
++  <!-- Left & right floating matte credential plates -->
++  <rect x="20" y="62" width="52" height="36" rx="8" fill="url(#loomCardSurface)" stroke="#E5E7EC" stroke-opacity="0.09" stroke-width="1"/>
++  <circle cx="32" cy="75" r="3" fill="#E5E7EC" fill-opacity="0.22"/>
++  <rect x="40" y="73" width="22" height="3.5" rx="1.75" fill="#E5E7EC" fill-opacity="0.16"/>
++  <circle cx="31" cy="87" r="1.6" fill="#E5E7EC" fill-opacity="0.45"/>
++  <circle cx="38" cy="87" r="1.6" fill="#E5E7EC" fill-opacity="0.45"/>
++  <circle cx="45" cy="87" r="1.6" fill="#E5E7EC" fill-opacity="0.45"/>
++  <circle cx="52" cy="87" r="1.6" fill="#E5E7EC" fill-opacity="0.45"/>
++  <circle cx="59" cy="87" r="1.6" fill="#E5E7EC" fill-opacity="0.45"/>
++
++  <rect x="148" y="78" width="52" height="36" rx="8" fill="url(#loomCardSurface)" stroke="#E5E7EC" stroke-opacity="0.09" stroke-width="1"/>
++  <rect x="158" y="90" width="20" height="3.5" rx="1.75" fill="#E5E7EC" fill-opacity="0.24"/>
++  <rect x="158" y="98" width="32" height="3" rx="1.5" fill="#E5E7EC" fill-opacity="0.1"/>
++  <circle cx="189" cy="91.5" r="2.5" fill="#7AC89F" fill-opacity="0.8"/>
++
++  <!-- Subtle connector ticks -->
++  <line x1="72" y1="80" x2="80" y2="80" stroke="#E5E7EC" stroke-opacity="0.14" stroke-width="1"/>
++  <line x1="140" y1="96" x2="148" y2="96" stroke="#E5E7EC" stroke-opacity="0.14" stroke-width="1"/>
++
++  <!-- Central Sculptural Vault Shield -->
++  <path d="M110 30L152 46V85.5C152 114.2 134.2 135.4 110 146C85.8 135.4 68 114.2 68 85.5V46L110 30Z"
++        fill="url(#loomShieldSurface)" stroke="url(#loomShieldStroke)" stroke-width="1.25"/>
++  <path d="M110 38L144.5 51.2V85C144.5 109.2 129.8 127.4 110 137C90.2 127.4 75.5 109.2 75.5 85V51.2L110 38Z"
++        stroke="#E5E7EC" stroke-opacity="0.06" stroke-width="1"/>
++
++  <!-- Geometric Vault Lock Mechanism -->
++  <path d="M99 82V73C99 66.9249 103.925 62 110 62C116.075 62 121 66.9249 121 73V82"
++        stroke="#E5E7EC" stroke-opacity="0.86" stroke-width="2.2" stroke-linecap="round"/>
++  <rect x="93" y="81" width="34" height="27" rx="7" fill="#0E1015" stroke="#E5E7EC" stroke-opacity="0.28" stroke-width="1.25"/>
++  <circle cx="110" cy="92.5" r="3.2" fill="#E5E7EC"/>
++  <path d="M110 95.5V101.5" stroke="#E5E7EC" stroke-width="2" stroke-linecap="round"/>
++
++  <!-- Micro precision crosshairs -->
++  <path d="M110 14V20M107 17H113" stroke="#E5E7EC" stroke-opacity="0.22" stroke-width="1" stroke-linecap="round"/>
++  <path d="M110 156V162M107 159H113" stroke="#E5E7EC" stroke-opacity="0.16" stroke-width="1" stroke-linecap="round"/>
+ </svg>
 diff --git a/toolkit/locales/en-US/toolkit/branding/brandings.ftl b/toolkit/locales/en-US/toolkit/branding/brandings.ftl
 index 5a6374deafea..c2374e58615d 100644
 --- a/toolkit/locales/en-US/toolkit/branding/brandings.ftl
 +++ b/toolkit/locales/en-US/toolkit/branding/brandings.ftl
 @@ -15,19 +15,19 @@
- ## For further details, consult:
  ## https://mozilla-l10n.github.io/styleguides/mozilla_general/#brands-copyright-and-trademark
  
  -facebook-container-brand-name = Facebook Container
