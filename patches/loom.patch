@@ -2614,10 +2614,10 @@ index 37bb6e01c214..c0bee976c10e 100644
  ChromeUtils.defineESModuleGetters(lazy, {
    BrowserWindowTracker: "resource:///modules/BrowserWindowTracker.sys.mjs",
 diff --git a/browser/components/sidebar/sidebar-main.css b/browser/components/sidebar/sidebar-main.css
-index 5affb442464e..2bf568014d1c 100644
+index 5affb442464e..bccd78a79042 100644
 --- a/browser/components/sidebar/sidebar-main.css
 +++ b/browser/components/sidebar/sidebar-main.css
-@@ -219,3 +219,91 @@
+@@ -219,3 +219,93 @@
  .bottom-actions {
    align-self: end;
  }
@@ -2625,7 +2625,9 @@ index 5affb442464e..2bf568014d1c 100644
 +/* Loom: Order native slotted #vertical-tabs directly (no extra wrapper that could clip #tabs-newtab-button!) */
 +::slotted(#vertical-tabs) {
 +  order: 0;
++  flex: 1 1 0;
 +  min-height: 0;
++  width: 100%;
 +}
 +
 +#sidebar-tools-and-extensions-splitter {
@@ -2710,7 +2712,7 @@ index 5affb442464e..2bf568014d1c 100644
 +  }
 +}
 diff --git a/browser/components/sidebar/sidebar-main.mjs b/browser/components/sidebar/sidebar-main.mjs
-index 94e3a232cd31..fba614cfcfe7 100644
+index 94e3a232cd31..a18cc28b51f1 100644
 --- a/browser/components/sidebar/sidebar-main.mjs
 +++ b/browser/components/sidebar/sidebar-main.mjs
 @@ -147,6 +147,19 @@ export default class SidebarMain extends MozLitElement {
@@ -2780,9 +2782,8 @@ index 94e3a232cd31..fba614cfcfe7 100644
        attr => attr.name === "label"
      )?.value;
 +    const toolsAtTop =
-+      window.SidebarController.sidebarVerticalTabsEnabled &&
 +      Services.prefs.getStringPref("loom.sidebar.toolsPosition", "top") ===
-+        "top";
++      "top";
 +    const splitterEl = when(
 +      hasAnyTools &&
 +        !toolsAtTop &&
@@ -2816,7 +2817,8 @@ index 94e3a232cd31..fba614cfcfe7 100644
 +          )}
 +        </button-group>
 +        ${when(
-+          !window.SidebarController.sidebarVerticalTabsEnabled,
++          !window.SidebarController.sidebarVerticalTabsEnabled &&
++            showNativeCustomize,
 +          () =>
 +            html` <div class="bottom-actions actions-list">
 +              ${repeat(

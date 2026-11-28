@@ -327,8 +327,43 @@
    * 1. Live Pref Sync
    * ------------------------------------------------------------------------ */
 
+  let isRepairingSidebarState = false;
+
+  function ensureVerticalSidebarIntegrity() {
+    if (isRepairingSidebarState) {
+      return;
+    }
+    isRepairingSidebarState = true;
+    try {
+      const revamp = getPref("sidebar.revamp", "bool", true);
+      const vertical = getPref("sidebar.verticalTabs", "bool", true);
+      const visibility = getPref(
+        "sidebar.visibility",
+        "string",
+        "expand-on-hover"
+      );
+
+      if (!revamp) {
+        Services.prefs.setBoolPref("sidebar.revamp", true);
+      }
+      if (!vertical) {
+        Services.prefs.setBoolPref("sidebar.verticalTabs", true);
+      }
+      if (visibility === "hide-on-close" || visibility === "hide-launcher") {
+        Services.prefs.setStringPref("sidebar.visibility", "expand-on-hover");
+      }
+    } catch (e) {
+      console.error("Loom sidebar integrity sync failed:", e);
+    } finally {
+      isRepairingSidebarState = false;
+    }
+  }
+
   function applyAllPrefs() {
+    ensureVerticalSidebarIntegrity();
     const root = document.documentElement;
+    const verticalTabsEnabled = getPref("sidebar.verticalTabs", "bool", true);
+    root.toggleAttribute("loom-horizontal-tabs", !verticalTabsEnabled);
     const mood = getPref("loom.ui.mood", "string", "obsidian");
     const accent = getPref("loom.ui.accent", "string", "mono");
     const density = getPref("loom.ui.density", "string", "normal");
@@ -2896,6 +2931,7 @@
     Services.prefs.addObserver("loom.", prefObserver);
     Services.prefs.addObserver("sidebar.position_start", prefObserver);
     Services.prefs.addObserver("sidebar.visibility", prefObserver);
+    Services.prefs.addObserver("sidebar.verticalTabs", prefObserver);
 
     window.addEventListener("keydown", onKeyDown, true);
     tc.addEventListener("TabOpen", onTabOpen);
@@ -2921,6 +2957,7 @@
         Services.prefs.removeObserver("loom.", prefObserver);
         Services.prefs.removeObserver("sidebar.position_start", prefObserver);
         Services.prefs.removeObserver("sidebar.visibility", prefObserver);
+        Services.prefs.removeObserver("sidebar.verticalTabs", prefObserver);
         window.removeEventListener("keydown", onKeyDown, true);
         tc.removeEventListener("TabOpen", onTabOpen);
         tc.removeEventListener("TabSelect", onTabSelect);

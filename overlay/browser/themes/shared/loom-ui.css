@@ -1995,6 +1995,12 @@
   background-color: transparent;
   padding-inline: 10px;
   padding-block: 2px 4px;
+  color: #8b919f;
+
+  #personal-toolbar-empty-description {
+    color: #7c8291;
+    font-size: 11.5px;
+  }
 
   toolbarbutton.bookmark-item {
     border-radius: 7px;
