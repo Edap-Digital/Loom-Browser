@@ -66,9 +66,9 @@ fi
 echo "Loom dosyaları firefox/ üzerine uygulandı."
 case "$(uname -s 2>/dev/null || echo "")" in
   MINGW*|MSYS*|CYGWIN*)
-    echo "Hızlı derleme için: cd firefox && ./mach build faster && ./mach run"
+    echo "Hızlı derleme + dil paketi için: cd firefox && ./mach build faster && ../scripts/install-locales.sh && ./mach run"
     ;;
   *)
-    echo "Hızlı derleme için: cd firefox && \$(uv python find 3.12) ./mach build faster"
+    echo "Hızlı derleme + dil paketi için: cd firefox && \$(uv python find 3.12) ./mach build faster && ../scripts/install-locales.sh"
     ;;
 esac

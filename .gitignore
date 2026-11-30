@@ -1,6 +1,7 @@
-# Large Gecko checkout & compiled object directory (managed via scripts/setup.sh)
+# Large Gecko checkout, compiled object directory, and upstream l10n cache
 firefox/
 obj-loom/
+.l10n-upstream/
 dist/
 notes/
 
