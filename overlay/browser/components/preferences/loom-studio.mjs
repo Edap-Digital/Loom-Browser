@@ -2,22 +2,32 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+const {
+  LOOM_LOCALES,
+  getActiveLocale,
+  isLocaleInstalled,
+  setBrowserLocale,
+  t,
+  localizeSpaceName,
+  getDefaultSpacesForLocale,
+} = ChromeUtils.importESModule("chrome://browser/content/loom-i18n.mjs");
+
 const XHTML_NS = "http://www.w3.org/1999/xhtml";
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 const STUDIO_TABS = [
-  { id: "appearance", label: "Görünüm", icon: "swatch" },
-  { id: "spaces", label: "Çalışma Alanları", icon: "grid" },
-  { id: "sidebar", label: "Kenar Çubuğu", icon: "sidebar" },
-  { id: "newtab", label: "Yeni Sekme", icon: "clock" },
-  { id: "system", label: "Bellek & Araçlar", icon: "sliders" },
+  { id: "appearance", labelKey: "studio.tab.appearance", icon: "swatch" },
+  { id: "spaces", labelKey: "studio.tab.spaces", icon: "grid" },
+  { id: "sidebar", labelKey: "studio.tab.sidebar", icon: "sidebar" },
+  { id: "newtab", labelKey: "studio.tab.newtab", icon: "clock" },
+  { id: "system", labelKey: "studio.tab.system", icon: "sliders" },
 ];
 
 const MOODS = [
   {
     id: "obsidian",
     name: "Obsidian",
-    desc: "Derin mat grafit",
+    descKey: "mood.obsidian.desc",
     bg: "#0e0f12",
     surface: "#17191e",
     dot: "#d4d7df",
@@ -25,7 +35,7 @@ const MOODS = [
   {
     id: "slate",
     name: "Slate",
-    desc: "Soğuk arduvaz",
+    descKey: "mood.slate.desc",
     bg: "#0e1217",
     surface: "#161c24",
     dot: "#9eb4ce",
@@ -33,7 +43,7 @@ const MOODS = [
   {
     id: "noir",
     name: "Warm Noir",
-    desc: "Sıcak kömür",
+    descKey: "mood.noir.desc",
     bg: "#121010",
     surface: "#1c1919",
     dot: "#cbbba8",
@@ -41,7 +51,7 @@ const MOODS = [
   {
     id: "pine",
     name: "Pine",
-    desc: "Koyu çam",
+    descKey: "mood.pine.desc",
     bg: "#0d1210",
     surface: "#151d1a",
     dot: "#97bda9",
@@ -49,7 +59,7 @@ const MOODS = [
   {
     id: "graphite",
     name: "Graphite",
-    desc: "Saf monokrom",
+    descKey: "mood.graphite.desc",
     bg: "#0a0a0b",
     surface: "#141416",
     dot: "#9ea2aa",
@@ -57,12 +67,12 @@ const MOODS = [
 ];
 
 const ACCENTS = [
-  { id: "mono", label: "Monokrom", color: "#e5e7ec" },
-  { id: "slate", label: "Arduvaz", color: "#a6bdd8" },
-  { id: "pine", label: "Çam", color: "#95c5aa" },
-  { id: "sand", label: "Kum", color: "#d3bfa7" },
-  { id: "indigo", label: "İndigo", color: "#adb5e2" },
-  { id: "amber", label: "Kehribar", color: "#d9b485" },
+  { id: "mono", labelKey: "accent.mono", color: "#e5e7ec" },
+  { id: "slate", labelKey: "accent.slate", color: "#a6bdd8" },
+  { id: "pine", labelKey: "accent.pine", color: "#95c5aa" },
+  { id: "sand", labelKey: "accent.sand", color: "#d3bfa7" },
+  { id: "indigo", labelKey: "accent.indigo", color: "#adb5e2" },
+  { id: "amber", labelKey: "accent.amber", color: "#d9b485" },
 ];
 
 const SPACE_COLORS = [
@@ -112,24 +122,11 @@ const UI_ICONS = {
     '<path d="M3 4.5h10M3 8h10M3 11.5h10"/><circle cx="6" cy="4.5" r="1.2" fill="currentColor"/><circle cx="10.2" cy="8" r="1.2" fill="currentColor"/><circle cx="7" cy="11.5" r="1.2" fill="currentColor"/>',
 };
 
-const DEFAULT_SPACES = [
-  { id: "general", name: "Genel", icon: "grid", color: "#d4d7df", homeUrl: "" },
-  { id: "work", name: "İş", icon: "briefcase", color: "#9eb4ce", homeUrl: "" },
-  { id: "dev", name: "Geliştirme", icon: "code", color: "#97bda9", homeUrl: "" },
-  { id: "research", name: "Araştırma", icon: "book", color: "#cbbba8", homeUrl: "" },
-];
-
 const DEFAULT_QUICK_LINKS = [
   { title: "GitHub", url: "https://github.com" },
   { title: "YouTube", url: "https://youtube.com" },
   { title: "MDN Docs", url: "https://developer.mozilla.org" },
   { title: "Wikipedia", url: "https://wikipedia.org" },
-];
-
-const AMBIENT_LEVELS = [
-  { id: "subtle", label: "Hafif" },
-  { id: "balanced", label: "Dengeli" },
-  { id: "vivid", label: "Belirgin" },
 ];
 
 const CANVAS_GAPS = [
@@ -146,18 +143,6 @@ const CANVAS_RADII = [
   { value: 16, label: "16 px" },
 ];
 
-const DENSITIES = [
-  { value: "compact", label: "Kompakt" },
-  { value: "normal", label: "Dengeli" },
-  { value: "spacious", label: "Ferah" },
-];
-
-const SIDEBAR_VISIBILITY = [
-  { value: "expand-on-hover", label: "Üzerine Gelince" },
-  { value: "always-show", label: "Her Zaman Açık" },
-  { value: "hide-sidebar", label: "Gizlenebilir" },
-];
-
 const SIDEBAR_WIDTHS = [
   { value: 200, label: "200 px" },
   { value: 220, label: "220 px" },
@@ -165,13 +150,7 @@ const SIDEBAR_WIDTHS = [
   { value: 280, label: "280 px" },
 ];
 
-const SLEEP_TIMEOUTS = [
-  { value: 5 * 60 * 1000, label: "5 dk" },
-  { value: 10 * 60 * 1000, label: "10 dk" },
-  { value: 15 * 60 * 1000, label: "15 dk" },
-  { value: 30 * 60 * 1000, label: "30 dk" },
-  { value: 60 * 60 * 1000, label: "60 dk" },
-];
+const SLEEP_MINUTES = [5, 10, 15, 30, 60];
 
 function el(tag, attrs = {}, ...children) {
   const node = document.createElementNS(XHTML_NS, tag);
@@ -264,7 +243,7 @@ function readSpaces() {
     if (Array.isArray(parsed) && parsed.length) {
       return parsed.map(item => ({
         id: String(item.id || `space_${Date.now()}`),
-        name: String(item.name || "Alan"),
+        name: String(item.name || t("cmd.badgeSpace")),
         icon: SPACE_ICONS[item.icon] ? item.icon : "grid",
         color:
           typeof item.color === "string" &&
@@ -275,7 +254,7 @@ function readSpaces() {
       }));
     }
   } catch {}
-  return DEFAULT_SPACES.map(s => ({ ...s }));
+  return getDefaultSpacesForLocale();
 }
 
 function writeSpaces(list) {
@@ -450,38 +429,11 @@ export const gLoomPane = {
       "data-category": "paneLoom",
     });
 
-    const tabNav = this._buildTabBar();
-
-    const panels = {
-      appearance: this._buildAppearanceTab(),
-      spaces: this._buildSpacesTab(),
-      sidebar: this._buildSidebarTab(),
-      newtab: this._buildNewTabTab(),
-      system: this._buildSystemTab(),
-    };
-
-    for (const [id, panel] of Object.entries(panels)) {
-      panel.classList.add("loom-tab-panel");
-      this._tabPanels.set(id, panel);
-    }
-
-    section.append(
-      this._buildHeader(),
-      this._buildMetricsStrip(),
-      tabNav,
-      panels.appearance,
-      panels.spaces,
-      panels.sidebar,
-      panels.newtab,
-      panels.system,
-      this._buildFooter()
-    );
-
     mainPrefPane.prepend(section);
     this._container = section;
 
     this._consumePendingTab();
-    this._selectTab(this._activeTab);
+    this._renderSection();
 
     const prefObserver = {
       observe: (_subject, _topic, data) => {
@@ -499,6 +451,11 @@ export const gLoomPane = {
         }
       },
     };
+    const localeObserver = {
+      observe: () => {
+        this._renderSection();
+      },
+    };
 
     Services.prefs.addObserver("loom.", prefObserver);
     Services.prefs.addObserver("sidebar.visibility", prefObserver);
@@ -506,6 +463,7 @@ export const gLoomPane = {
     Services.prefs.addObserver("sidebar.main.tools", prefObserver);
     Services.prefs.addObserver("browser.contentblocking.category", prefObserver);
     Services.obs.addObserver(tabTopicObserver, "loom-studio-select-tab");
+    Services.obs.addObserver(localeObserver, "intl:app-locales-changed");
 
     this._statsTimer = window.setInterval(() => {
       if (this._container && !this._container.hidden) {
@@ -536,6 +494,7 @@ export const gLoomPane = {
             tabTopicObserver,
             "loom-studio-select-tab"
           );
+          Services.obs.removeObserver(localeObserver, "intl:app-locales-changed");
         } catch {}
         if (this._statsTimer) {
           window.clearInterval(this._statsTimer);
@@ -544,7 +503,45 @@ export const gLoomPane = {
       },
       { once: true }
     );
+  },
 
+  _renderSection() {
+    if (!this._container) {
+      return;
+    }
+    this._syncCallbacks = [];
+    this._tabButtons = new Map();
+    this._tabPanels = new Map();
+    this._container.textContent = "";
+
+    const tabNav = this._buildTabBar();
+
+    const panels = {
+      appearance: this._buildAppearanceTab(),
+      spaces: this._buildSpacesTab(),
+      sidebar: this._buildSidebarTab(),
+      newtab: this._buildNewTabTab(),
+      system: this._buildSystemTab(),
+    };
+
+    for (const [id, panel] of Object.entries(panels)) {
+      panel.classList.add("loom-tab-panel");
+      this._tabPanels.set(id, panel);
+    }
+
+    this._container.append(
+      this._buildHeader(),
+      this._buildMetricsStrip(),
+      tabNav,
+      panels.appearance,
+      panels.spaces,
+      panels.sidebar,
+      panels.newtab,
+      panels.system,
+      this._buildFooter()
+    );
+
+    this._selectTab(this._activeTab);
     this._refreshAll();
   },
 
@@ -581,7 +578,7 @@ export const gLoomPane = {
     const bar = el("nav", {
       className: "loom-studio-tabs",
       role: "tablist",
-      "aria-label": "Loom Studio Bölümleri",
+      "aria-label": t("studio.title"),
     });
 
     for (const tab of STUDIO_TABS) {
@@ -594,7 +591,7 @@ export const gLoomPane = {
           onClick: () => this._selectTab(tab.id),
         },
         svgIcon(tab.icon, 13),
-        el("span", {}, tab.label)
+        el("span", {}, t(tab.labelKey))
       );
       this._tabButtons.set(tab.id, btn);
       bar.appendChild(btn);
@@ -663,15 +660,15 @@ export const gLoomPane = {
           );
           this._editingSpaceId = null;
           this._refreshAll();
-          resetBtn.textContent = "Sıfırlandı";
+          resetBtn.textContent = t("studio.resetDone");
           resetBtn.disabled = true;
           window.setTimeout(() => {
-            resetBtn.textContent = "Varsayılana Sıfırla";
+            resetBtn.textContent = t("studio.resetAll");
             resetBtn.disabled = false;
           }, 1600);
         },
       },
-      "Varsayılana Sıfırla"
+      t("studio.resetAll")
     );
 
     return el(
@@ -680,12 +677,8 @@ export const gLoomPane = {
       el(
         "div",
         { className: "loom-studio-title-wrap" },
-        el("h1", { className: "loom-studio-h1" }, "Loom Studio"),
-        el(
-          "p",
-          { className: "loom-studio-subtitle" },
-          "Görünüm, özel çalışma alanları, üst araç çubuğu, yeni sekme widget'ları ve bellek yönetimi."
-        )
+        el("h1", { className: "loom-studio-h1" }, t("studio.title")),
+        el("p", { className: "loom-studio-subtitle" }, t("studio.subtitle"))
       ),
       resetBtn
     );
@@ -694,7 +687,7 @@ export const gLoomPane = {
   _buildMetricsStrip() {
     const activeVal = el("span", { className: "loom-metric-val" }, "0");
     const sleepingVal = el("span", { className: "loom-metric-val" }, "0");
-    const ramVal = el("span", { className: "loom-metric-val" }, "Hazır");
+    const ramVal = el("span", { className: "loom-metric-val" }, t("metrics.ready"));
 
     this._statEls = { activeVal, sleepingVal, ramVal };
 
@@ -707,15 +700,17 @@ export const gLoomPane = {
           sleepBtn.disabled = true;
           const slept = await sleepAllBackgroundTabs();
           sleepBtn.textContent =
-            slept > 0 ? `${slept} sekme uyutuldu` : "Uyutulacak sekme yok";
+            slept > 0
+              ? t("metrics.sleptCount", { count: slept })
+              : t("metrics.noneToSleep");
           this._refreshStats();
           window.setTimeout(() => {
-            sleepBtn.textContent = "Arka Planı Uyut";
+            sleepBtn.textContent = t("metrics.sleepBtn");
             sleepBtn.disabled = false;
           }, 1800);
         },
       },
-      "Arka Planı Uyut"
+      t("metrics.sleepBtn")
     );
 
     return el(
@@ -727,21 +722,21 @@ export const gLoomPane = {
         el(
           "div",
           { className: "loom-metric-cell" },
-          el("span", { className: "loom-metric-label" }, "Aktif"),
+          el("span", { className: "loom-metric-label" }, t("metrics.active")),
           activeVal
         ),
         el("div", { className: "loom-metric-sep" }),
         el(
           "div",
           { className: "loom-metric-cell" },
-          el("span", { className: "loom-metric-label" }, "Uykuda"),
+          el("span", { className: "loom-metric-label" }, t("metrics.sleeping")),
           sleepingVal
         ),
         el("div", { className: "loom-metric-sep" }),
         el(
           "div",
           { className: "loom-metric-cell" },
-          el("span", { className: "loom-metric-label" }, "Bellek Kazancı"),
+          el("span", { className: "loom-metric-label" }, t("metrics.saved")),
           ramVal
         )
       ),
@@ -749,8 +744,63 @@ export const gLoomPane = {
     );
   },
 
+  _buildLanguageRow() {
+    const pillGroup = el("div", { className: "loom-segmented" });
+    const btns = [];
+    let hasMissing = false;
+
+    for (const loc of LOOM_LOCALES) {
+      const installed = isLocaleInstalled(loc.code);
+      if (!installed) {
+        hasMissing = true;
+      }
+      const b = el(
+        "button",
+        {
+          type: "button",
+          className: "loom-seg-btn",
+          disabled: installed ? null : "",
+          title: installed ? loc.nativeName : t("lang.missingPack"),
+          onClick: () => {
+            if (installed && loc.code !== getActiveLocale()) {
+              setBrowserLocale(loc.code);
+            }
+          },
+        },
+        loc.nativeName
+      );
+      btns.push({ btn: b, code: loc.code });
+      pillGroup.appendChild(b);
+    }
+
+    this._syncCallbacks.push(() => {
+      const cur = getActiveLocale();
+      for (const { btn, code } of btns) {
+        const active = code === cur;
+        btn.classList.toggle("is-active", active);
+        btn.setAttribute("aria-pressed", String(active));
+      }
+    });
+
+    return el(
+      "div",
+      { className: "loom-row loom-row-wrap" },
+      el(
+        "div",
+        { className: "loom-row-copy" },
+        el("div", { className: "loom-row-title" }, t("lang.rowTitle")),
+        el(
+          "div",
+          { className: "loom-row-desc" },
+          hasMissing ? t("lang.missingPack") : t("lang.rowDesc")
+        )
+      ),
+      pillGroup
+    );
+  },
+
   /* ------------------------------------------------------------------------
-   * TAB 1: Appearance & Canvas
+   * TAB 1: Appearance, Language & Canvas
    * ------------------------------------------------------------------------ */
 
   _buildAppearanceTab() {
@@ -791,7 +841,7 @@ export const gLoomPane = {
         },
         preview,
         el("span", { className: "loom-mood-name" }, mood.name),
-        el("span", { className: "loom-mood-desc" }, mood.desc)
+        el("span", { className: "loom-mood-desc" }, t(mood.descKey))
       );
       moodButtons.push(btn);
       swatchGrid.appendChild(btn);
@@ -812,7 +862,7 @@ export const gLoomPane = {
           className: "loom-accent-swatch",
           style: { backgroundColor: acc.color },
         }),
-        el("span", {}, acc.label)
+        el("span", {}, t(acc.labelKey))
       );
       accentButtons.push(btn);
       accentRow.appendChild(btn);
@@ -842,7 +892,13 @@ export const gLoomPane = {
       el(
         "section",
         { className: "loom-group" },
-        el("h2", { className: "loom-group-title" }, "Yüzey ve Vurgu Tonu"),
+        el("h2", { className: "loom-group-title" }, t("lang.sectionTitle")),
+        el("div", { className: "loom-surface-panel" }, this._buildLanguageRow())
+      ),
+      el(
+        "section",
+        { className: "loom-group" },
+        el("h2", { className: "loom-group-title" }, t("appearance.surfaceGroup")),
         el(
           "div",
           { className: "loom-surface-panel" },
@@ -853,67 +909,71 @@ export const gLoomPane = {
             el(
               "div",
               { className: "loom-row-copy" },
-              el("div", { className: "loom-row-title" }, "Vurgu Rengi"),
-              el(
-                "div",
-                { className: "loom-row-desc" },
-                "Aktif sekme çizgisi, düğmeler ve yeni sekme vurgusu."
-              )
+              el("div", { className: "loom-row-title" }, t("appearance.accentTitle")),
+              el("div", { className: "loom-row-desc" }, t("appearance.accentDesc"))
             ),
             accentRow
           ),
           this._makeToggleRow({
-            title: "Site Rengine Duyarlı Tonlama",
-            desc: "Aktif sitenin baskın rengini kabuk yüzeyine hafif yansıma olarak ekler.",
+            title: t("appearance.ambientTitle"),
+            desc: t("appearance.ambientDesc"),
             pref: "loom.ui.ambientTint.enabled",
             defaultValue: true,
           }),
           this._makeSegmentedRow({
-            title: "Tonlama Yoğunluğu",
-            desc: "Yansımanın yüzey üzerindeki belirginliği.",
+            title: t("appearance.ambientIntensityTitle"),
+            desc: t("appearance.ambientIntensityDesc"),
             pref: "loom.ui.ambientTint.intensity",
             type: "string",
             defaultValue: "subtle",
-            options: AMBIENT_LEVELS.map(l => ({ value: l.id, label: l.label })),
+            options: [
+              { value: "subtle", label: t("appearance.ambient.subtle") },
+              { value: "balanced", label: t("appearance.ambient.balanced") },
+              { value: "vivid", label: t("appearance.ambient.vivid") },
+            ],
           })
         )
       ),
       el(
         "section",
         { className: "loom-group" },
-        el("h2", { className: "loom-group-title" }, "Tuval ve Yoğunluk"),
+        el("h2", { className: "loom-group-title" }, t("appearance.canvasGroup")),
         el(
           "div",
           { className: "loom-surface-panel" },
           this._makeToggleRow({
-            title: "Yüzen Web Tuvali",
-            desc: "Sayfa alanını ince kenar boşluğu ve yumuşak köşelerle ayırır.",
+            title: t("appearance.floatingTitle"),
+            desc: t("appearance.floatingDesc"),
             pref: "loom.ui.floatingCanvas",
             defaultValue: true,
           }),
           this._makeSegmentedRow({
-            title: "Kenar Boşluğu",
-            desc: "Tuval ve kenar çubuğu arasındaki mesafe.",
+            title: t("appearance.gapTitle"),
+            desc: t("appearance.gapDesc"),
             pref: "loom.ui.canvasGap",
             type: "int",
             defaultValue: 8,
             options: CANVAS_GAPS,
           }),
           this._makeSegmentedRow({
-            title: "Köşe Yuvarlaklığı",
-            desc: "Web tuvali ve kenar çubuğu köşe yarıçapı.",
+            title: t("appearance.radiusTitle"),
+            desc: t("appearance.radiusDesc"),
             pref: "loom.ui.canvasRadius",
             type: "int",
             defaultValue: 12,
             options: CANVAS_RADII,
           }),
           this._makeSegmentedRow({
-            title: "Arayüz Yoğunluğu",
-            desc: "Dikey sekme satır yüksekliği ve ferahlık seviyesi.",
+            title: t("appearance.densityTitle"),
+            desc: t("appearance.densityDesc"),
             pref: "loom.ui.density",
             type: "string",
             defaultValue: "normal",
-            options: DENSITIES,
+            options: [
+              { value: "compact", label: t("appearance.density.compact") },
+              { value: "normal", label: t("appearance.density.normal") },
+              { value: "spacious", label: t("appearance.density.spacious") },
+            ],
           })
         )
       )
@@ -942,7 +1002,7 @@ export const gLoomPane = {
           const icon = iconKeys[list.length % iconKeys.length];
           list.push({
             id,
-            name: `Alan ${nextNum}`,
+            name: t("spaces.newName", { n: nextNum }),
             icon,
             color,
             homeUrl: "",
@@ -953,7 +1013,7 @@ export const gLoomPane = {
           this._renderSpacesEditor();
         },
       },
-      "+ Yeni Çalışma Alanı"
+      t("spaces.addBtn")
     );
 
     const resetSpacesBtn = el(
@@ -963,12 +1023,12 @@ export const gLoomPane = {
         className: "loom-btn-secondary",
         onClick: () => {
           this._editingSpaceId = null;
-          writeSpaces(DEFAULT_SPACES.map(s => ({ ...s })));
+          writeSpaces(getDefaultSpacesForLocale());
           setPref("loom.spaces.active", "string", "general");
           this._renderSpacesEditor();
         },
       },
-      "Varsayılan Alanlar"
+      t("spaces.defaultsBtn")
     );
 
     this._syncCallbacks.push(changedPref => {
@@ -987,25 +1047,25 @@ export const gLoomPane = {
       el(
         "section",
         { className: "loom-group" },
-        el("h2", { className: "loom-group-title" }, "Çalışma Alanı Davranışı"),
+        el("h2", { className: "loom-group-title" }, t("spaces.behaviorGroup")),
         el(
           "div",
           { className: "loom-surface-panel" },
           this._makeToggleRow({
-            title: "Loom Çalışma Alanlarını Etkinleştir",
-            desc: "Sekmeleri iş, geliştirme, kişisel gibi kendi belirlediğin alanlara ayır (Ctrl+Alt+1..9).",
+            title: t("spaces.enableTitle"),
+            desc: t("spaces.enableDesc"),
             pref: "loom.features.spaces.enabled",
             defaultValue: true,
           }),
           this._makeToggleRow({
-            title: "Sabitlenmiş Sekmeler Tüm Alanlarda Görünsün",
-            desc: "Sabitlediğin (pinned) sekmeler çalışma alanı değiştirsen bile hep erişilebilir kalır.",
+            title: t("spaces.pinnedGlobalTitle"),
+            desc: t("spaces.pinnedGlobalDesc"),
             pref: "loom.spaces.pinnedGlobal",
             defaultValue: true,
           }),
           this._makeToggleRow({
-            title: "Aktif Alan Adını Kenar Çubuğunda Göster",
-            desc: "Kenar çubuğunun üst başlığında aktif çalışma alanının adını ve renk noktasını gösterir.",
+            title: t("spaces.showNameTitle"),
+            desc: t("spaces.showNameDesc"),
             pref: "loom.spaces.showNameInSidebar",
             defaultValue: true,
           })
@@ -1017,11 +1077,7 @@ export const gLoomPane = {
         el(
           "div",
           { className: "loom-group-head-row" },
-          el(
-            "h2",
-            { className: "loom-group-title" },
-            "Özel Çalışma Alanların"
-          ),
+          el("h2", { className: "loom-group-title" }, t("spaces.customGroup")),
           el(
             "div",
             { className: "loom-btn-group" },
@@ -1029,11 +1085,7 @@ export const gLoomPane = {
             addSpaceBtn
           )
         ),
-        el(
-          "div",
-          { className: "loom-surface-panel" },
-          editorWrap
-        )
+        el("div", { className: "loom-surface-panel" }, editorWrap)
       )
     );
   },
@@ -1052,13 +1104,14 @@ export const gLoomPane = {
       const isExpanded = this._editingSpaceId === space.id;
       const isActive = space.id === activeId;
       const count = tabCounts.get(space.id) || 0;
+      const displayName = localizeSpaceName(space);
 
       const badgeShortcut = idx < 9 ? `Ctrl+Alt+${idx + 1}` : `#${idx + 1}`;
-      const subParts = [`${count} sekme`];
+      const subParts = [t("spaces.tabsCount", { count })];
       if (space.homeUrl) {
-        subParts.push(`Başlangıç: ${space.homeUrl}`);
+        subParts.push(t("spaces.homePrefix", { url: space.homeUrl }));
       } else if (!isActive) {
-        subParts.push("Düzenlemek için tıkla");
+        subParts.push(t("spaces.clickToEdit"));
       }
 
       const activateBtn = el(
@@ -1086,9 +1139,13 @@ export const gLoomPane = {
           el(
             "span",
             { className: "loom-space-name-line" },
-            el("span", { className: "loom-space-row-name" }, space.name),
+            el("span", { className: "loom-space-row-name" }, displayName),
             isActive
-              ? el("span", { className: "loom-space-active-badge" }, "Aktif")
+              ? el(
+                  "span",
+                  { className: "loom-space-active-badge" },
+                  t("spaces.activeBadge")
+                )
               : null
           ),
           el("span", { className: "loom-space-row-sub" }, subParts.join(" · "))
@@ -1102,10 +1159,10 @@ export const gLoomPane = {
             {
               type: "button",
               className: "loom-btn-secondary loom-btn-xs",
-              title: `${space.name} alanına geç`,
+              title: t("spaces.switchTitle", { name: displayName }),
               onClick: () => setPref("loom.spaces.active", "string", space.id),
             },
-            "Geç"
+            t("spaces.switchBtn")
           )
         : null;
 
@@ -1114,7 +1171,7 @@ export const gLoomPane = {
         {
           type: "button",
           className: "loom-icon-mini",
-          title: "Yukarı Taşı",
+          title: t("spaces.moveUp"),
           disabled: idx === 0 ? "" : null,
           onClick: () => {
             if (idx === 0) {
@@ -1134,7 +1191,7 @@ export const gLoomPane = {
         {
           type: "button",
           className: "loom-icon-mini",
-          title: "Aşağı Taşı",
+          title: t("spaces.moveDown"),
           disabled: idx === list.length - 1 ? "" : null,
           onClick: () => {
             if (idx >= list.length - 1) {
@@ -1159,7 +1216,7 @@ export const gLoomPane = {
             this._renderSpacesEditor();
           },
         },
-        isExpanded ? "Kapat" : "Düzenle"
+        isExpanded ? t("spaces.closeBtn") : t("spaces.editBtn")
       );
 
       const deleteBtn = el(
@@ -1169,8 +1226,8 @@ export const gLoomPane = {
           className: "loom-btn-danger loom-btn-xs",
           title:
             list.length <= 1
-              ? "En az bir çalışma alanı kalmalıdır"
-              : "Çalışma alanını sil",
+              ? t("spaces.deleteDisabled")
+              : t("spaces.deleteTitle"),
           disabled: list.length <= 1 ? "" : null,
           onClick: () => {
             if (list.length <= 1) {
@@ -1187,7 +1244,7 @@ export const gLoomPane = {
             this._renderSpacesEditor();
           },
         },
-        "Sil"
+        t("spaces.deleteBtn")
       );
 
       const topRow = el(
@@ -1211,15 +1268,15 @@ export const gLoomPane = {
         const nameInput = el("input", {
           type: "text",
           className: "loom-text-input",
-          value: space.name,
-          placeholder: "Çalışma alanı adı",
+          value: displayName,
+          placeholder: t("spaces.namePlaceholder"),
         });
 
         const urlInput = el("input", {
           type: "text",
           className: "loom-text-input",
           value: space.homeUrl || "",
-          placeholder: "Opsiyonel açılış adresi (ör. github.com)",
+          placeholder: t("spaces.homePlaceholder"),
         });
 
         const saveFieldChanges = () => {
@@ -1311,7 +1368,7 @@ export const gLoomPane = {
               setPref("loom.spaces.active", "string", space.id);
             },
           },
-          "Bu Alana Geç"
+          t("spaces.switchNow")
         );
 
         const doneEditBtn = el(
@@ -1325,7 +1382,7 @@ export const gLoomPane = {
               this._renderSpacesEditor();
             },
           },
-          "Kaydet"
+          t("spaces.saveBtn")
         );
 
         const details = el(
@@ -1337,24 +1394,20 @@ export const gLoomPane = {
             el(
               "label",
               { className: "loom-field" },
-              el("span", { className: "loom-field-label" }, "Alan Adı"),
+              el("span", { className: "loom-field-label" }, t("spaces.nameLabel")),
               nameInput
             ),
             el(
               "label",
               { className: "loom-field" },
-              el(
-                "span",
-                { className: "loom-field-label" },
-                "Varsayılan Açılış Sayfası (Opsiyonel)"
-              ),
+              el("span", { className: "loom-field-label" }, t("spaces.homeLabel")),
               urlInput
             )
           ),
           el(
             "div",
             { className: "loom-field" },
-            el("span", { className: "loom-field-label" }, "İkon"),
+            el("span", { className: "loom-field-label" }, t("spaces.iconLabel")),
             iconPicker
           ),
           el(
@@ -1363,7 +1416,7 @@ export const gLoomPane = {
             el(
               "div",
               { className: "loom-field" },
-              el("span", { className: "loom-field-label" }, "Vurgu Rengi"),
+              el("span", { className: "loom-field-label" }, t("spaces.colorLabel")),
               colorPicker
             ),
             el("div", { className: "loom-btn-group" }, switchNowBtn, doneEditBtn)
@@ -1387,57 +1440,61 @@ export const gLoomPane = {
       el(
         "section",
         { className: "loom-group" },
-        el("h2", { className: "loom-group-title" }, "Konum ve Yerleşim"),
+        el("h2", { className: "loom-group-title" }, t("sidebar.layoutGroup")),
         el(
           "div",
           { className: "loom-surface-panel" },
           this._makeSegmentedRow({
-            title: "Araç ve Ayar İkonları Konumu",
-            desc: "Ayarlar, çalışma alanları ve kenar çubuğu araç ikonlarını üstte veya altta göster.",
+            title: t("sidebar.toolsPosTitle"),
+            desc: t("sidebar.toolsPosDesc"),
             pref: "loom.sidebar.toolsPosition",
             type: "string",
             defaultValue: "top",
             options: [
-              { value: "top", label: "Üst (Önerilen)" },
-              { value: "bottom", label: "Alt" },
+              { value: "top", label: t("sidebar.posTopRec") },
+              { value: "bottom", label: t("sidebar.posBottom") },
             ],
           }),
           this._makeSegmentedRow({
-            title: "Bellek ve Medya Çubuğu Konumu",
-            desc: "Aktif sekme bellek göstergesi ve medya kontrolcüsünü üstte veya altta konumlandır.",
+            title: t("sidebar.statusPosTitle"),
+            desc: t("sidebar.statusPosDesc"),
             pref: "loom.sidebar.statusPosition",
             type: "string",
             defaultValue: "bottom",
             options: [
-              { value: "bottom", label: "Alt" },
-              { value: "top", label: "Üst" },
+              { value: "bottom", label: t("sidebar.posBottom") },
+              { value: "top", label: t("sidebar.posTop") },
             ],
           }),
           this._makeSegmentedRow({
-            title: "Kenar Çubuğu Davranışı",
-            desc: "Daraltılmış modda fare yaklaşınca sayfa kaymadan açılır veya sabit geniş kalır.",
+            title: t("sidebar.visibilityTitle"),
+            desc: t("sidebar.visibilityDesc"),
             pref: "sidebar.visibility",
             type: "string",
             defaultValue: "expand-on-hover",
-            options: SIDEBAR_VISIBILITY,
+            options: [
+              { value: "expand-on-hover", label: t("sidebar.vis.hover") },
+              { value: "always-show", label: t("sidebar.vis.always") },
+              { value: "hide-sidebar", label: t("sidebar.vis.hide") },
+            ],
           }),
           this._makeSegmentedRow({
-            title: "Kenar Çubuğu Genişliği",
-            desc: "Açık durumdaki yatay genişlik.",
+            title: t("sidebar.widthTitle"),
+            desc: t("sidebar.widthDesc"),
             pref: "loom.ui.sidebarWidth",
             type: "int",
             defaultValue: 220,
             options: SIDEBAR_WIDTHS,
           }),
           this._makeSegmentedRow({
-            title: "Kenar Konumu",
-            desc: "Dikey sekme çubuğunu sol veya sağ kenara yerleştir.",
+            title: t("sidebar.sideTitle"),
+            desc: t("sidebar.sideDesc"),
             pref: "sidebar.position_start",
             type: "bool",
             defaultValue: true,
             options: [
-              { value: true, label: "Sol" },
-              { value: false, label: "Sağ" },
+              { value: true, label: t("sidebar.sideLeft") },
+              { value: false, label: t("sidebar.sideRight") },
             ],
           })
         )
@@ -1445,58 +1502,58 @@ export const gLoomPane = {
       el(
         "section",
         { className: "loom-group" },
-        el("h2", { className: "loom-group-title" }, "Görünür İkonlar ve Paneller"),
+        el("h2", { className: "loom-group-title" }, t("sidebar.iconsGroup")),
         el(
           "div",
           { className: "loom-surface-panel" },
           this._makeToggleRow({
-            title: "Loom Studio Ayarlar İkonu",
-            desc: "Kenar çubuğu üst çubuğunda tek tıkla Loom Studio'yu açan ayarlar ikonu.",
+            title: t("sidebar.settingsBtnTitle"),
+            desc: t("sidebar.settingsBtnDesc"),
             pref: "loom.sidebar.showSettingsBtn",
             defaultValue: true,
           }),
           this._makeToggleRow({
-            title: "Komut Paleti İkonu",
-            desc: "Genişletilmiş üst çubukta hızlı Komut Paleti (Ctrl+K) düğmesi.",
+            title: t("sidebar.cmdBtnTitle"),
+            desc: t("sidebar.cmdBtnDesc"),
             pref: "loom.sidebar.showCommandBtn",
             defaultValue: true,
           }),
           this._makeToggleRow({
-            title: "Dev Kit İkonu",
-            desc: "Genişletilmiş üst çubukta Edap Digital Dev Kit kısayolu.",
+            title: t("sidebar.devBtnTitle"),
+            desc: t("sidebar.devBtnDesc"),
             pref: "loom.sidebar.showDevKitBtn",
             defaultValue: false,
           }),
           this._makeSidebarToolRow(
             "history",
-            "Geçmiş Paneli İkonu",
-            "Son ziyaret edilen sayfalara kenar çubuğundan hızlı erişim."
+            t("sidebar.toolHistoryTitle"),
+            t("sidebar.toolHistoryDesc")
           ),
           this._makeSidebarToolRow(
             "bookmarks",
-            "Yer İmleri Paneli İkonu",
-            "Kayıtlı yer imlerini kenar çubuğunda açar."
+            t("sidebar.toolBookmarksTitle"),
+            t("sidebar.toolBookmarksDesc")
           ),
           this._makeSidebarToolRow(
             "syncedtabs",
-            "Eşitlenen Sekmeler İkonu",
-            "Mozilla Hesabı üzerinden diğer cihazlardaki sekmeleri gösterir."
+            t("sidebar.toolSyncedTitle"),
+            t("sidebar.toolSyncedDesc")
           ),
           this._makeToggleRow({
-            title: "Arka Plan Medya Kontrolcüsü",
-            desc: "Ses çalan sekmeler için kenar çubuğunda susturma ve geçiş çubuğu.",
+            title: t("sidebar.mediaTitle"),
+            desc: t("sidebar.mediaDesc"),
             pref: "loom.features.mediaBar.enabled",
             defaultValue: true,
           }),
           this._makeToggleRow({
-            title: "Kenar Çubuğu Bellek Göstergesi",
-            desc: "Aktif/uyuyan sekme sayacını kenar çubuğunun altında gösterir.",
+            title: t("sidebar.ramPillTitle"),
+            desc: t("sidebar.ramPillDesc"),
             pref: "loom.ui.showRamPill",
             defaultValue: true,
           }),
           this._makeToggleRow({
-            title: "Klasik Kenar Çubuğu Panel İkonu",
-            desc: "İsteğe bağlı olarak yerleşik kenar çubuğu özelleştirme dişlisini araç şeridine ekler.",
+            title: t("sidebar.nativeCustTitle"),
+            desc: t("sidebar.nativeCustDesc"),
             pref: "loom.sidebar.showNativeCustomize",
             defaultValue: false,
           })
@@ -1545,7 +1602,7 @@ export const gLoomPane = {
     const nameInput = el("input", {
       type: "text",
       className: "loom-text-input loom-text-input-compact",
-      placeholder: "Örn. Ege",
+      placeholder: t("newtab.namePlaceholder"),
       value: getPref("loom.newtab.userName", "string", ""),
     });
     nameInput.addEventListener("change", () => {
@@ -1576,30 +1633,30 @@ export const gLoomPane = {
       el(
         "section",
         { className: "loom-group" },
-        el("h2", { className: "loom-group-title" }, "Yeni Sekme Başlığı ve Saat"),
+        el("h2", { className: "loom-group-title" }, t("newtab.headerGroup")),
         el(
           "div",
           { className: "loom-surface-panel" },
           this._makeToggleRow({
-            title: "Loom Saat ve Tarih",
-            desc: "Yeni sekmenin merkezinde sade saat ve tarih gösterir (hiçbir öğeyle çakışmaz).",
+            title: t("newtab.clockTitle"),
+            desc: t("newtab.clockDesc"),
             pref: "loom.newtab.showClock",
             defaultValue: true,
           }),
           this._makeSegmentedRow({
-            title: "Saat Formatı",
-            desc: "24 saatlik veya 12 saatlik zaman gösterimi.",
+            title: t("newtab.clockFmtTitle"),
+            desc: t("newtab.clockFmtDesc"),
             pref: "loom.newtab.clock24h",
             type: "bool",
             defaultValue: true,
             options: [
-              { value: true, label: "24 Saat" },
-              { value: false, label: "12 Saat" },
+              { value: true, label: t("newtab.clock24") },
+              { value: false, label: t("newtab.clock12") },
             ],
           }),
           this._makeToggleRow({
-            title: "Kişisel Karşılama Satırı",
-            desc: "Günün saatine göre sade selamlama metni gösterir.",
+            title: t("newtab.greetingTitle"),
+            desc: t("newtab.greetingDesc"),
             pref: "loom.newtab.showGreeting",
             defaultValue: true,
           }),
@@ -1609,24 +1666,20 @@ export const gLoomPane = {
             el(
               "div",
               { className: "loom-row-copy" },
-              el("div", { className: "loom-row-title" }, "Karşılama İsmi"),
-              el(
-                "div",
-                { className: "loom-row-desc" },
-                "Boş bırakırsan yalnızca selamlama ve tarih görünür."
-              )
+              el("div", { className: "loom-row-title" }, t("newtab.nameTitle")),
+              el("div", { className: "loom-row-desc" }, t("newtab.nameDesc"))
             ),
             nameInput
           ),
           this._makeToggleRow({
-            title: "Aktif Çalışma Alanı Rozeti",
-            desc: "Yeni sekmenin en üstünde bulunduğun çalışma alanını ince bir rozetle gösterir.",
+            title: t("newtab.spaceBadgeTitle"),
+            desc: t("newtab.spaceBadgeDesc"),
             pref: "loom.newtab.showSpaceBadge",
             defaultValue: true,
           }),
           this._makeToggleRow({
-            title: "Arama Çubuğu",
-            desc: "Yeni sekmedeki ortalanmış Loom arama çubuğu.",
+            title: t("newtab.searchTitle"),
+            desc: t("newtab.searchDesc"),
             pref: "loom.newtab.showSearch",
             defaultValue: true,
           })
@@ -1635,25 +1688,25 @@ export const gLoomPane = {
       el(
         "section",
         { className: "loom-group" },
-        el("h2", { className: "loom-group-title" }, "Loom Özel Widget'ları"),
+        el("h2", { className: "loom-group-title" }, t("newtab.widgetsGroup")),
         el(
           "div",
           { className: "loom-surface-panel" },
           this._makeToggleRow({
-            title: "Hızlı Bağlantılar Widget'ı",
-            desc: "Sponsorsuz, tamamen kendi seçtiğin hızlı erişim bağlantıları.",
+            title: t("newtab.quickLinksTitle"),
+            desc: t("newtab.quickLinksDesc"),
             pref: "loom.newtab.showQuickLinks",
             defaultValue: true,
           }),
           this._makeToggleRow({
-            title: "Hızlı Not Defteri Widget'ı",
-            desc: "Yeni sekmede otomatik kaydedilen yerel not kartı.",
+            title: t("newtab.scratchpadTitle"),
+            desc: t("newtab.scratchpadDesc"),
             pref: "loom.newtab.showScratchpad",
             defaultValue: true,
           }),
           this._makeToggleRow({
-            title: "Odak Sayacı (Pomodoro) Widget'ı",
-            desc: "25 / 15 / 5 dakikalık sade odaklanma zamanlayıcısı.",
+            title: t("newtab.timerTitle"),
+            desc: t("newtab.timerDesc"),
             pref: "loom.newtab.showFocusTimer",
             defaultValue: true,
           })
@@ -1665,7 +1718,11 @@ export const gLoomPane = {
         el(
           "div",
           { className: "loom-group-head-row" },
-          el("h2", { className: "loom-group-title" }, "Hızlı Bağlantıları Yönet"),
+          el(
+            "h2",
+            { className: "loom-group-title" },
+            t("newtab.manageLinksGroup")
+          ),
           el(
             "button",
             {
@@ -1676,7 +1733,7 @@ export const gLoomPane = {
                 this._renderQuickLinksEditor();
               },
             },
-            "Varsayılanlar"
+            t("newtab.defaultsBtn")
           )
         ),
         el("div", { className: "loom-surface-panel" }, linksWrap)
@@ -1694,11 +1751,7 @@ export const gLoomPane = {
     const listEl = el("div", { className: "loom-link-rows" });
     if (!links.length) {
       listEl.appendChild(
-        el(
-          "div",
-          { className: "loom-empty-note" },
-          "Henüz hızlı bağlantı eklenmemiş."
-        )
+        el("div", { className: "loom-empty-note" }, t("newtab.emptyLinks"))
       );
     } else {
       links.forEach((item, idx) => {
@@ -1707,7 +1760,7 @@ export const gLoomPane = {
           {
             type: "button",
             className: "loom-icon-mini",
-            title: "Yukarı Taşı",
+            title: t("spaces.moveUp"),
             disabled: idx === 0 ? "" : null,
             onClick: () => {
               if (idx === 0) {
@@ -1727,7 +1780,7 @@ export const gLoomPane = {
           {
             type: "button",
             className: "loom-icon-mini",
-            title: "Aşağı Taşı",
+            title: t("spaces.moveDown"),
             disabled: idx === links.length - 1 ? "" : null,
             onClick: () => {
               if (idx >= links.length - 1) {
@@ -1753,7 +1806,7 @@ export const gLoomPane = {
               this._renderQuickLinksEditor();
             },
           },
-          "Kaldır"
+          t("newtab.removeBtn")
         );
 
         listEl.appendChild(
@@ -1766,7 +1819,13 @@ export const gLoomPane = {
               el("span", { className: "loom-row-title" }, item.title),
               el("span", { className: "loom-row-desc" }, item.url)
             ),
-            el("div", { className: "loom-space-row-actions" }, upBtn, downBtn, delBtn)
+            el(
+              "div",
+              { className: "loom-space-row-actions" },
+              upBtn,
+              downBtn,
+              delBtn
+            )
           )
         );
       });
@@ -1775,12 +1834,12 @@ export const gLoomPane = {
     const titleIn = el("input", {
       type: "text",
       className: "loom-text-input",
-      placeholder: "Başlık (ör. Linear)",
+      placeholder: t("newtab.linkTitlePh"),
     });
     const urlIn = el("input", {
       type: "text",
       className: "loom-text-input",
-      placeholder: "URL (ör. linear.app)",
+      placeholder: t("newtab.linkUrlPh"),
     });
 
     const submitQuickLink = () => {
@@ -1813,7 +1872,7 @@ export const gLoomPane = {
         className: "loom-btn-primary",
         onClick: submitQuickLink,
       },
-      "Ekle"
+      t("newtab.addBtn")
     );
 
     const addBar = el(
@@ -1834,8 +1893,8 @@ export const gLoomPane = {
   _buildSystemTab() {
     const shieldGroup = el("div", { className: "loom-segmented" });
     const shieldBtns = [
-      { id: "standard", label: "Dengeli" },
-      { id: "strict", label: "Sıkı Koruma" },
+      { id: "standard", label: t("system.shieldBalanced") },
+      { id: "strict", label: t("system.shieldStrict") },
     ].map(opt => {
       const b = el(
         "button",
@@ -1866,12 +1925,8 @@ export const gLoomPane = {
       el(
         "div",
         { className: "loom-row-copy" },
-        el("div", { className: "loom-row-title" }, "Loom Gizlilik Kalkanı"),
-        el(
-          "div",
-          { className: "loom-row-desc" },
-          "İzleyici, kripto madenciliği ve parmak izi koruma seviyesi."
-        )
+        el("div", { className: "loom-row-title" }, t("system.shieldTitle")),
+        el("div", { className: "loom-row-desc" }, t("system.shieldDesc"))
       ),
       shieldGroup
     );
@@ -1879,14 +1934,14 @@ export const gLoomPane = {
     const shortcuts = el(
       "div",
       { className: "loom-shortcuts-grid" },
-      this._makeShortcutRow("Ctrl + K", "Komut Paleti"),
-      this._makeShortcutRow("Alt + Z", "Odak Modu"),
-      this._makeShortcutRow("Ctrl + Shift + S", "Yan Yana Böl"),
-      this._makeShortcutRow("Alt + Tık", "Glance Önizleme"),
-      this._makeShortcutRow("Ctrl + Shift + C", "Temiz Link Kopyala"),
-      this._makeShortcutRow("Ctrl + Shift + D", "Geliştirici Paneli"),
-      this._makeShortcutRow("Ctrl + Alt + 1..9", "Çalışma Alanı Değiştir"),
-      this._makeShortcutRow("Ctrl + L", "Adres Çubuğu")
+      this._makeShortcutRow("Ctrl + K", t("shortcut.cmdBar")),
+      this._makeShortcutRow("Alt + Z", t("shortcut.focus")),
+      this._makeShortcutRow("Ctrl + Shift + S", t("shortcut.split")),
+      this._makeShortcutRow(t("shortcut.altClick"), t("shortcut.glance")),
+      this._makeShortcutRow("Ctrl + Shift + C", t("shortcut.cleanCopy")),
+      this._makeShortcutRow("Ctrl + Shift + D", t("shortcut.devKit")),
+      this._makeShortcutRow("Ctrl + Alt + 1..9", t("shortcut.spaces")),
+      this._makeShortcutRow("Ctrl + L", t("shortcut.urlbar"))
     );
 
     return el(
@@ -1895,34 +1950,37 @@ export const gLoomPane = {
       el(
         "section",
         { className: "loom-group" },
-        el("h2", { className: "loom-group-title" }, "Bellek ve Gizlilik"),
+        el("h2", { className: "loom-group-title" }, t("system.memGroup")),
         el(
           "div",
           { className: "loom-surface-panel" },
           this._makeToggleRow({
-            title: "Otomatik Sekme Uyutma",
-            desc: "Sabitlenmemiş ve ses çalmayan arka plan sekmelerini bellekten boşaltır.",
+            title: t("system.autoSleepTitle"),
+            desc: t("system.autoSleepDesc"),
             pref: "loom.tabs.autoDiscard.enabled",
             defaultValue: true,
           }),
           this._makeSegmentedRow({
-            title: "Uyutma Süresi",
-            desc: "Hareketsizlik süresi dolduğunda sekme uykuya alınır.",
+            title: t("system.sleepTimeoutTitle"),
+            desc: t("system.sleepTimeoutDesc"),
             pref: "loom.tabs.autoDiscard.timeoutMs",
             type: "int",
             defaultValue: 10 * 60 * 1000,
-            options: SLEEP_TIMEOUTS,
+            options: SLEEP_MINUTES.map(m => ({
+              value: m * 60 * 1000,
+              label: t("system.sleepMin", { m }),
+            })),
           }),
           this._makeToggleRow({
-            title: "Uyuyan Sekmeleri Soluklaştır",
-            desc: "Uykudaki sekmelerin ikon opaklığını %50 seviyesine indirir.",
+            title: t("system.dimTitle"),
+            desc: t("system.dimDesc"),
             pref: "loom.ui.dimDiscardedTabs",
             defaultValue: true,
           }),
           shieldRow,
           this._makeToggleRow({
-            title: "Temiz Bağlantı Kopyalama (Ctrl+Shift+C)",
-            desc: "Bağlantı kopyalarken utm, fbclid ve gclid gibi izleme parametrelerini temizler.",
+            title: t("system.cleanCopyTitle"),
+            desc: t("system.cleanCopyDesc"),
             pref: "loom.features.cleanCopy.enabled",
             defaultValue: true,
           })
@@ -1931,37 +1989,37 @@ export const gLoomPane = {
       el(
         "section",
         { className: "loom-group" },
-        el("h2", { className: "loom-group-title" }, "Akış ve Geliştirici Araçları"),
+        el("h2", { className: "loom-group-title" }, t("system.toolsGroup")),
         el(
           "div",
           { className: "loom-surface-panel" },
           this._makeToggleRow({
-            title: "Komut Paleti (Ctrl+K)",
-            desc: "Açık sekmeler, çalışma alanları, sekme taşıma ve hızlı arama.",
+            title: t("system.cmdBarTitle"),
+            desc: t("system.cmdBarDesc"),
             pref: "loom.features.commandBar.enabled",
             defaultValue: true,
           }),
           this._makeToggleRow({
-            title: "Weaver Odak Modu (Alt+Z)",
-            desc: "Üst ve yan çubuğu gizler; ekran kenarına yaklaşınca sayfayı kaydırmadan açılır.",
+            title: t("system.focusTitle"),
+            desc: t("system.focusDesc"),
             pref: "loom.features.focusMode.enabled",
             defaultValue: true,
           }),
           this._makeToggleRow({
-            title: "Glance Bağlantı Önizleme (Alt+Tık)",
-            desc: "Bağlantıları yeni sekme açmadan sayfa üstünde yüzen önizleme penceresinde açar.",
+            title: t("system.glanceTitle"),
+            desc: t("system.glanceDesc"),
             pref: "loom.features.glance.enabled",
             defaultValue: true,
           }),
           this._makeToggleRow({
-            title: "Edap Digital Dev Kit (Ctrl+Shift+D)",
-            desc: "Responsive görünüm, domain önbellek temizliği ve site bazlı canlı CSS Boosts.",
+            title: t("system.devKitTitle"),
+            desc: t("system.devKitDesc"),
             pref: "loom.features.devkit.enabled",
             defaultValue: true,
           }),
           this._makeToggleRow({
-            title: "Minimal Performans Göstergesi",
-            desc: "Sağ üst köşede sade FPS ve kare süresi göstergesini açar.",
+            title: t("system.perfHudTitle"),
+            desc: t("system.perfHudDesc"),
             pref: "loom.devkit.perfHud",
             defaultValue: false,
           }),
@@ -2073,7 +2131,9 @@ export const gLoomPane = {
     this._statEls.activeVal.textContent = String(stats.activeTabs);
     this._statEls.sleepingVal.textContent = String(stats.sleepingTabs);
     this._statEls.ramVal.textContent =
-      stats.estimatedSavedMb > 0 ? `~${stats.estimatedSavedMb} MB` : "Hazır";
+      stats.estimatedSavedMb > 0
+        ? `~${stats.estimatedSavedMb} MB`
+        : t("metrics.ready");
   },
 
   _refreshAll(changedPref = "") {
