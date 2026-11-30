@@ -52,6 +52,12 @@ const MESSAGES = {
     "studio.tab.sidebar": "Sidebar",
     "studio.tab.newtab": "New Tab",
     "studio.tab.system": "Memory & Tools",
+    "settings.railEyebrow": "Settings",
+    "preview.label": "Live Shell Preview",
+    "preview.floatingOn": "Floating",
+    "preview.floatingOff": "Edge-to-Edge",
+    "preview.ambientOn": "Ambient On",
+    "preview.ambientOff": "Ambient Off",
 
     // Metrics strip
     "metrics.active": "Active",
@@ -421,6 +427,12 @@ const MESSAGES = {
     "studio.tab.sidebar": "Kenar Çubuğu",
     "studio.tab.newtab": "Yeni Sekme",
     "studio.tab.system": "Bellek & Araçlar",
+    "settings.railEyebrow": "Ayarlar",
+    "preview.label": "Canlı Kabuk Önizlemesi",
+    "preview.floatingOn": "Yüzen Tuval",
+    "preview.floatingOff": "Tam Kenar",
+    "preview.ambientOn": "Ortam Tonu Açık",
+    "preview.ambientOff": "Ortam Tonu Kapalı",
 
     // Metrics strip
     "metrics.active": "Aktif",

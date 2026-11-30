@@ -3,91 +3,272 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 /* ==========================================================================
- * Loom Studio Settings (about:preferences) — by Edap Digital
- * Quiet-Luxury Studio Aesthetic — Matte Surfaces, Hairline Borders,
- * Bulletproof Button/Switch Isolation (Immune to Linux 6.3em & common-shared)
+ * Loom Browser Settings (about:preferences) — by Edap Digital
+ *
+ * Full-Surface Architectural Redesign:
+ * - Unifies the left navigation rail, sticky search header, ALL native Gecko
+ *   Settings panes (Shadow DOM Acorn components + XUL dialogs), and Loom Studio.
+ * - Restrained industrial matte surfaces, hairline borders, crisp typography,
+ *   and live Mood / Accent synchronization. Zero generic gradients or clutter.
  * ========================================================================== */
 
 :root {
   color-scheme: dark;
-  --loom-pref-bg: #0c0d10;
-  --loom-pref-rail: #101115;
-  --loom-pref-surface: #131418;
-  --loom-pref-surface-elevated: #181a20;
-  --loom-pref-surface-hover: #1c1f26;
+
+  /* Loom Studio Surface Architecture (Obsidian Default) */
+  --loom-pref-bg: #0b0c0f;
+  --loom-pref-rail: #0e0f13;
+  --loom-pref-surface: #121419;
+  --loom-pref-surface-elevated: #171a21;
+  --loom-pref-surface-hover: #1c2029;
+  --loom-pref-well: #090a0d;
   --loom-pref-border: rgba(255, 255, 255, 0.08);
-  --loom-pref-border-strong: rgba(255, 255, 255, 0.17);
-  --loom-pref-text: #eceef2;
-  --loom-pref-muted: #8b909a;
+  --loom-pref-border-subtle: rgba(255, 255, 255, 0.055);
+  --loom-pref-border-strong: rgba(255, 255, 255, 0.16);
+  --loom-pref-specular: rgba(255, 255, 255, 0.032);
+  --loom-pref-text: #edeff3;
+  --loom-pref-text-secondary: #b2b7c2;
+  --loom-pref-muted: #828894;
   --loom-pref-accent: #e5e7ec;
-  --loom-pref-accent-ink: #0c0d10;
+  --loom-pref-accent-ink: #0b0c0f;
+  --loom-pref-danger: #d47680;
   --loom-pref-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 
+  /* ---- Mozilla Acorn / Shadow DOM Design System Token Overrides ---- */
+  --background-color-canvas: var(--loom-pref-bg) !important;
+  --background-color-box: var(--loom-pref-surface) !important;
+  --background-color-box-info: var(--loom-pref-surface-elevated) !important;
+  --background-color-list-item-hover: rgba(255, 255, 255, 0.055) !important;
+  --background-color-overlay: rgba(4, 5, 8, 0.68) !important;
+  --background-color-information: rgba(166, 189, 216, 0.12) !important;
+  --background-color-success: rgba(149, 197, 170, 0.12) !important;
+  --background-color-warning: rgba(217, 180, 133, 0.13) !important;
+  --background-color-critical: rgba(212, 118, 128, 0.14) !important;
+
+  --text-color: var(--loom-pref-text) !important;
+  --text-color-deemphasized: var(--loom-pref-muted) !important;
+  --text-color-disabled: rgba(130, 136, 148, 0.45) !important;
+  --text-color-list-item-hover: #ffffff !important;
+  --text-color-accent-primary-selected: var(--loom-pref-accent-ink) !important;
+
+  --icon-color: #aeb4c0 !important;
+  --icon-color-information: #a6bdd8 !important;
+  --icon-color-success: #95c5aa !important;
+  --icon-color-warning: #d9b485 !important;
+  --icon-color-critical: #df8c95 !important;
+
+  --border-color: var(--loom-pref-border) !important;
+  --border-color-deemphasized: var(--loom-pref-border-subtle) !important;
+  --border-color-interactive: var(--loom-pref-border-strong) !important;
+  --border-color-interactive-hover: rgba(255, 255, 255, 0.26) !important;
+  --border-color-interactive-active: rgba(255, 255, 255, 0.34) !important;
+  --border-color-card: var(--loom-pref-border) !important;
+  --border-color-selected: var(--loom-pref-accent) !important;
+
+  --color-accent-primary: var(--loom-pref-accent) !important;
+  --color-accent-primary-hover: color-mix(in srgb, var(--loom-pref-accent) 82%, #ffffff) !important;
+  --color-accent-primary-active: color-mix(in srgb, var(--loom-pref-accent) 84%, #000000) !important;
+  --color-accent-primary-selected: var(--loom-pref-accent) !important;
+  --color-accent-attention: var(--loom-pref-accent) !important;
+
+  --link-color: var(--loom-pref-accent) !important;
+  --link-color-hover: #ffffff !important;
+  --link-color-active: color-mix(in srgb, var(--loom-pref-accent) 80%, #000000) !important;
+  --link-color-visited: var(--loom-pref-accent) !important;
+
+  --focus-outline-color: color-mix(in srgb, var(--loom-pref-accent) 78%, #ffffff) !important;
+  --focus-outline-width: 2px;
+  --focus-outline-offset: 2px;
+
+  /* Cards & Grouped Setting Boxes */
+  --card-background-color: var(--loom-pref-surface) !important;
+  --card-border-color: var(--loom-pref-border) !important;
+  --card-border-radius: 12px !important;
+  --card-border-radius-compact: 9px !important;
+  --card-box-shadow: inset 0 1px 0 var(--loom-pref-specular) !important;
+  --card-box-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+  --card-padding: 18px !important;
+  --card-padding-inline: 18px !important;
+  --card-padding-block: 16px !important;
+
+  --box-border-color: var(--loom-pref-border) !important;
+  --box-border-radius: 12px !important;
+  --box-padding: 14px 18px !important;
+  --box-button-background-color: var(--loom-pref-surface) !important;
+  --box-button-background-color-hover: var(--loom-pref-surface-elevated) !important;
+  --box-button-background-color-active: var(--loom-pref-surface-hover) !important;
+  --box-button-text-color: var(--loom-pref-text) !important;
+  --box-button-text-color-hover: #ffffff !important;
+
+  /* Buttons */
+  --button-background-color: rgba(255, 255, 255, 0.04) !important;
+  --button-background-color-hover: rgba(255, 255, 255, 0.085) !important;
+  --button-background-color-active: rgba(255, 255, 255, 0.125) !important;
+  --button-background-color-ghost: transparent !important;
+  --button-background-color-ghost-hover: rgba(255, 255, 255, 0.06) !important;
+  --button-background-color-ghost-active: rgba(255, 255, 255, 0.1) !important;
+  --button-background-color-primary: var(--loom-pref-accent) !important;
+  --button-background-color-primary-hover: #ffffff !important;
+  --button-background-color-primary-active: color-mix(in srgb, var(--loom-pref-accent) 85%, #000000) !important;
+  --button-background-color-destructive: rgba(212, 118, 128, 0.14) !important;
+  --button-background-color-destructive-hover: rgba(212, 118, 128, 0.24) !important;
+  --button-background-color-destructive-active: rgba(212, 118, 128, 0.34) !important;
+  --button-border-color: var(--loom-pref-border) !important;
+  --button-border-color-hover: var(--loom-pref-border-strong) !important;
+  --button-border-color-active: var(--loom-pref-border-strong) !important;
+  --button-border-color-primary: transparent !important;
+  --button-border-color-destructive: rgba(212, 118, 128, 0.28) !important;
+  --button-border-color-destructive-hover: rgba(212, 118, 128, 0.45) !important;
+  --button-border-radius: 8px !important;
+  --button-text-color: #d6dae3 !important;
+  --button-text-color-hover: #ffffff !important;
+  --button-text-color-active: #ffffff !important;
+  --button-text-color-primary: var(--loom-pref-accent-ink) !important;
+  --button-text-color-primary-hover: #0b0c0f !important;
+  --button-text-color-destructive: #f3c4c9 !important;
+  --button-text-color-destructive-hover: #ffffff !important;
+  --button-font-weight: 500 !important;
+  --button-min-height: 32px !important;
+
+  /* Native Shadow DOM Toggles */
+  --toggle-background-color: #1e212a !important;
+  --toggle-background-color-hover: #262a35 !important;
+  --toggle-background-color-active: #2d3240 !important;
+  --toggle-background-color-pressed: var(--loom-pref-accent) !important;
+  --toggle-background-color-pressed-hover: color-mix(in srgb, var(--loom-pref-accent) 85%, #ffffff) !important;
+  --toggle-background-color-pressed-active: var(--loom-pref-accent) !important;
+  --toggle-border-color: rgba(255, 255, 255, 0.16) !important;
+  --toggle-border-color-hover: rgba(255, 255, 255, 0.25) !important;
+  --toggle-dot-background-color: #b4bac6 !important;
+  --toggle-dot-background-color-on-pressed: var(--loom-pref-accent-ink) !important;
+  --toggle-width: 38px !important;
+  --toggle-height: 21px !important;
+
+  /* Inputs & Selects */
+  --input-background-color: var(--loom-pref-well) !important;
+  --input-border-color: var(--loom-pref-border) !important;
+  --input-border-radius: 8px !important;
+  --input-text-color: var(--loom-pref-text) !important;
+  --input-min-height: 34px !important;
+
+  --select-background-color: var(--loom-pref-surface-elevated) !important;
+  --select-background-color-hover: var(--loom-pref-surface-hover) !important;
+  --select-border-color: var(--loom-pref-border) !important;
+  --select-border-color-hover: var(--loom-pref-border-strong) !important;
+  --select-border-radius: 8px !important;
+  --select-text-color: var(--loom-pref-text) !important;
+  --select-min-height: 32px !important;
+
+  /* Dialogs, Popups, Tables & Message Bars */
+  --popup-background-color: var(--loom-pref-surface-elevated) !important;
+  --popup-border-color: var(--loom-pref-border-strong) !important;
+  --popup-border-radius: 10px !important;
+  --popup-box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55) !important;
+  --panel-background-color: var(--loom-pref-surface-elevated) !important;
+  --panel-border-color: var(--loom-pref-border-strong) !important;
+  --panel-text-color: var(--loom-pref-text) !important;
+  --dialog-background-color: var(--loom-pref-surface) !important;
+  --dialog-border-color: var(--loom-pref-border-strong) !important;
+  --dialog-border-radius: 14px !important;
+  --table-background-color: var(--loom-pref-surface) !important;
+  --table-border-color: var(--loom-pref-border) !important;
+  --table-header-background-color: var(--loom-pref-surface-elevated) !important;
+  --table-header-text-color: var(--loom-pref-muted) !important;
+  --table-row-background-color: var(--loom-pref-bg) !important;
+  --table-row-background-color-alternate: rgba(255, 255, 255, 0.018) !important;
+  --message-bar-background-color: var(--loom-pref-surface-elevated) !important;
+  --message-bar-border-radius: 10px !important;
+
+  /* Legacy in-content variables (XUL widgets & sub-dialogs) */
   --in-content-page-background: var(--loom-pref-bg) !important;
+  --in-content-page-color: var(--loom-pref-text) !important;
   --in-content-box-background: var(--loom-pref-surface) !important;
+  --in-content-box-background-odd: rgba(255, 255, 255, 0.02) !important;
   --in-content-box-border-color: var(--loom-pref-border) !important;
   --in-content-border-color: var(--loom-pref-border) !important;
+  --in-content-border-hover: var(--loom-pref-border-strong) !important;
+  --in-content-button-background: rgba(255, 255, 255, 0.045) !important;
+  --in-content-button-background-hover: rgba(255, 255, 255, 0.09) !important;
+  --in-content-button-background-active: rgba(255, 255, 255, 0.14) !important;
+  --in-content-button-text-color: var(--loom-pref-text) !important;
   --in-content-primary-button-background: var(--loom-pref-accent) !important;
   --in-content-primary-button-text-color: var(--loom-pref-accent-ink) !important;
   --in-content-primary-button-background-hover: #ffffff !important;
   --in-content-accent-color: var(--loom-pref-accent) !important;
-  --color-accent-primary: var(--loom-pref-accent) !important;
-  --background-color-canvas: var(--loom-pref-bg) !important;
-  --background-color-box: var(--loom-pref-surface) !important;
-  --border-color-card: var(--loom-pref-border) !important;
-  --text-color: var(--loom-pref-text) !important;
-  --text-color-deemphasized: var(--loom-pref-muted) !important;
-  --card-border-radius: 12px;
+  --in-content-focus-outline-color: var(--focus-outline-color) !important;
+  --in-content-item-hover: rgba(255, 255, 255, 0.05) !important;
+  --in-content-item-selected: color-mix(in srgb, var(--loom-pref-accent) 16%, transparent) !important;
+  --in-content-item-selected-text: #ffffff !important;
 
-  --page-nav-margin-inline-start: 0px;
-  --page-nav-margin-block-start: 20px;
-  --page-nav-border-color: var(--loom-pref-border);
-  --page-nav-button-border-radius: 8px;
-  --page-nav-button-padding: 8px 11px;
-  --page-nav-button-gap: 2px;
-  --page-nav-button-background-color-hover: rgba(255, 255, 255, 0.05);
-  --page-nav-button-background-color-selected: rgba(255, 255, 255, 0.09);
-  --page-nav-button-text-color: #969ba6;
-  --page-nav-button-text-color-hover: #eceef2;
-  --page-nav-button-text-color-selected: #ffffff;
-  --page-nav-button-indicator-background-color: var(--loom-pref-accent);
-  --page-nav-button-indicator-width: 2px;
+  /* Left Navigation Rail Tokens (moz-page-nav) */
+  --page-nav-margin-inline-start: 0px !important;
+  --page-nav-margin-block-start: 22px !important;
+  --page-nav-gap: 14px !important;
+  --page-nav-border-color: var(--loom-pref-border) !important;
+  --page-nav-hr-background-color: var(--loom-pref-border) !important;
+  --page-nav-heading-logo-size: 22px !important;
+  --page-nav-button-border-radius: 8px !important;
+  --page-nav-button-border-radius-focused: 8px !important;
+  --page-nav-button-padding: 7px 11px !important;
+  --page-nav-button-gap: 2px !important;
+  --page-nav-button-background-color: transparent !important;
+  --page-nav-button-background-color-hover: rgba(255, 255, 255, 0.045) !important;
+  --page-nav-button-background-color-active: rgba(255, 255, 255, 0.075) !important;
+  --page-nav-button-background-color-selected: rgba(255, 255, 255, 0.075) !important;
+  --page-nav-button-text-color: #8f95a1 !important;
+  --page-nav-button-text-color-hover: #e8ebf0 !important;
+  --page-nav-button-text-color-active: #ffffff !important;
+  --page-nav-button-text-color-selected: #ffffff !important;
+  --page-nav-button-indicator-background-color: var(--loom-pref-accent) !important;
+  --page-nav-button-indicator-width: 2.5px !important;
+
+  /* Typography Scale */
+  --font-size-heading-xlarge: 1.5rem;
+  --font-size-heading-large: 1.2rem;
+  --font-size-heading-medium: 0.95rem;
+  --font-weight-heading: 600;
 }
 
-/* Surface Moods */
+/* ---- Surface Moods (Propagates Live to ALL Native + Studio Panes) ---- */
+
 :root[data-loom-mood="slate"] {
-  --loom-pref-bg: #0c1015;
-  --loom-pref-rail: #0f141a;
-  --loom-pref-surface: #131820;
-  --loom-pref-surface-elevated: #181f29;
-  --loom-pref-surface-hover: #1d2531;
+  --loom-pref-bg: #0b0f14;
+  --loom-pref-rail: #0e1319;
+  --loom-pref-surface: #121821;
+  --loom-pref-surface-elevated: #171f2a;
+  --loom-pref-surface-hover: #1d2735;
+  --loom-pref-well: #080b0f;
 }
 
 :root[data-loom-mood="noir"] {
-  --loom-pref-bg: #100e0e;
-  --loom-pref-rail: #141212;
-  --loom-pref-surface: #181515;
-  --loom-pref-surface-elevated: #1f1b1b;
-  --loom-pref-surface-hover: #262121;
+  --loom-pref-bg: #100e0d;
+  --loom-pref-rail: #141110;
+  --loom-pref-surface: #181514;
+  --loom-pref-surface-elevated: #1f1b1a;
+  --loom-pref-surface-hover: #272221;
+  --loom-pref-well: #0b0a09;
 }
 
 :root[data-loom-mood="pine"] {
-  --loom-pref-bg: #0b100e;
-  --loom-pref-rail: #0f1513;
-  --loom-pref-surface: #131a17;
-  --loom-pref-surface-elevated: #18211d;
-  --loom-pref-surface-hover: #1e2924;
+  --loom-pref-bg: #0a0f0d;
+  --loom-pref-rail: #0d1411;
+  --loom-pref-surface: #121a16;
+  --loom-pref-surface-elevated: #17211c;
+  --loom-pref-surface-hover: #1d2a24;
+  --loom-pref-well: #070b09;
 }
 
 :root[data-loom-mood="graphite"] {
-  --loom-pref-bg: #09090a;
-  --loom-pref-rail: #0d0d0f;
-  --loom-pref-surface: #121214;
-  --loom-pref-surface-elevated: #17171a;
-  --loom-pref-surface-hover: #1d1d21;
+  --loom-pref-bg: #080809;
+  --loom-pref-rail: #0c0c0e;
+  --loom-pref-surface: #111114;
+  --loom-pref-surface-elevated: #16161a;
+  --loom-pref-surface-hover: #1c1c21;
+  --loom-pref-well: #060607;
 }
 
-/* Studio Accent Presets */
+/* ---- Studio Accent Presets ---- */
+
 :root[data-loom-accent="slate"] {
   --loom-pref-accent: #a6bdd8;
 }
@@ -108,27 +289,39 @@
   --loom-pref-accent: #d9b485;
 }
 
+/* ==========================================================================
+ * 1. Global Canvas, Scrollbars & Subtle Pane Motion
+ * ========================================================================== */
+
+@keyframes loomPaneEnter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
+}
+
+#preferences-root {
+  background-color: var(--loom-pref-bg) !important;
+  color: var(--loom-pref-text) !important;
+  -moz-osx-font-smoothing: grayscale;
+}
+
 #preferences-body {
   background-color: var(--loom-pref-bg) !important;
   color: var(--loom-pref-text) !important;
   transition: background-color 240ms var(--loom-pref-ease);
 }
 
-#categories {
-  width: 236px !important;
-  padding: 0 12px 16px 14px;
-  background-color: var(--loom-pref-rail);
-  border-inline-end: 1px solid var(--loom-pref-border);
-}
-
-@media (max-width: 950px) {
-  #categories {
-    width: auto !important;
-    padding-inline: 8px;
-  }
-}
-
-/* Hide Mozilla marketing & Labs clutter while keeping Mozilla Account & Sync */
+/* Hide Mozilla marketing promos & unrelated brand noise (keep Account & Sync) */
 #category-more-from-mozilla,
 #paneMoreFromMozilla,
 #category-experimental,
@@ -139,54 +332,355 @@
   display: none !important;
 }
 
-.main-content {
-  background: transparent !important;
-  padding-inline: 40px !important;
-  overflow-y: auto;
+/* ==========================================================================
+ * 2. Left Navigation Rail (#categories)
+ * ========================================================================== */
+
+#categories {
+  width: 248px !important;
+  padding: 0 14px 18px 16px !important;
+  background-color: var(--loom-pref-rail) !important;
+  border-inline-end: 1px solid var(--loom-pref-border) !important;
+  box-shadow: inset -1px 0 0 rgba(0, 0, 0, 0.25);
+  transition: background-color 240ms var(--loom-pref-ease);
 }
 
-.pane-container {
-  width: min(100%, 780px) !important;
-  margin-inline: auto !important;
-  padding-bottom: 72px;
+#categories moz-page-nav-button {
+  font-size: 13px;
+  letter-spacing: -0.005em;
 }
 
-#search-container {
-  background-color: var(--loom-pref-bg) !important;
-  padding-block: 20px 14px !important;
-  margin-inline-start: 0 !important;
-  width: 100% !important;
+#category-loom {
+  margin-bottom: 4px;
 }
 
-#searchInput {
-  background-color: var(--loom-pref-surface) !important;
-  border: 1px solid var(--loom-pref-border) !important;
-  border-radius: 10px !important;
+#nav-separator {
+  border: 0 !important;
+  height: 1px !important;
+  margin: 8px 6px !important;
+  background-color: var(--loom-pref-border) !important;
 }
 
-#searchInput:focus-within {
-  background-color: var(--loom-pref-surface-elevated) !important;
-  border-color: var(--loom-pref-border-strong) !important;
+/* Subtle Edap Digital studio stamp at bottom of rail */
+.loom-rail-signature {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 10px 2px 10px;
+  margin-top: 6px;
+  border-top: 1px solid var(--loom-pref-border-subtle);
+  font-size: 11px;
+  color: var(--loom-pref-muted);
+  letter-spacing: 0.02em;
+  user-select: none;
 }
 
-groupbox,
-moz-card,
-.info-box-container,
-.sync-group {
-  border-radius: 12px !important;
+.loom-rail-signature-brand {
+  font-weight: 550;
+  color: var(--loom-pref-text-secondary);
+}
+
+.loom-rail-signature-tag {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 10px;
+  opacity: 0.72;
+}
+
+@media (max-width: 950px) {
+  #categories {
+    width: auto !important;
+    padding-inline: 8px !important;
+  }
+
+  .loom-rail-signature {
+    display: none !important;
+  }
 }
 
 /* ==========================================================================
- * Loom Studio Complete Control Isolation
- * Overrides Linux html|button { min-width: 6.3em }, common-shared.css
- * min-height: 32px, margins, padding, and high-specificity hover/active rules.
+ * 3. Main Content Column & Sticky Top Bar (Search + Live Language Switcher)
+ * ========================================================================== */
+
+.main-content {
+  background: transparent !important;
+  padding-inline: 44px !important;
+  overflow-y: auto;
+}
+
+@media (max-width: 950px) {
+  .main-content {
+    padding-inline: 20px !important;
+  }
+}
+
+.pane-container {
+  width: min(100%, 820px) !important;
+  margin-inline: auto !important;
+  padding-bottom: 84px;
+}
+
+#search-container {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 12 !important;
+  margin-inline: -16px !important;
+  width: calc(100% + 32px) !important;
+  padding: 18px 16px 14px 16px !important;
+  margin-block-end: 16px !important;
+  background-color: color-mix(in srgb, var(--loom-pref-bg) 88%, transparent) !important;
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid transparent;
+  transition:
+    border-color 180ms var(--loom-pref-ease),
+    background-color 240ms var(--loom-pref-ease);
+}
+
+.main-content.is-scrolled #search-container {
+  border-bottom-color: var(--loom-pref-border);
+}
+
+.loom-topbar-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.loom-topbar-search-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+#searchInput {
+  flex: 1;
+  width: 100% !important;
+  --input-background-color: var(--loom-pref-surface) !important;
+  --input-border-color: var(--loom-pref-border) !important;
+  --input-border-radius: 9px !important;
+  --input-min-height: 36px !important;
+  background: transparent !important;
+  border: none !important;
+}
+
+.loom-search-kbd {
+  position: absolute;
+  inset-inline-end: 10px;
+  pointer-events: none;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 10.5px;
+  font-weight: 500;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background-color: rgba(255, 255, 255, 0.045);
+  border: 1px solid var(--loom-pref-border);
+  color: var(--loom-pref-muted);
+  transition: opacity 120ms var(--loom-pref-ease);
+}
+
+.loom-topbar-search-wrap.has-value .loom-search-kbd,
+.loom-topbar-search-wrap:focus-within .loom-search-kbd {
+  opacity: 0;
+}
+
+/* Topbar Quick Language Pill (accessible from ANY Settings pane) */
+.loom-topbar-lang {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  height: 36px;
+  box-sizing: border-box;
+  border-radius: 9px;
+  background-color: var(--loom-pref-surface);
+  border: 1px solid var(--loom-pref-border);
+  flex-shrink: 0;
+}
+
+.loom-topbar-lang button {
+  appearance: none !important;
+  margin: 0 !important;
+  min-width: 34px !important;
+  min-height: 0 !important;
+  height: 28px !important;
+  padding: 0 9px !important;
+  border: 1px solid transparent !important;
+  border-radius: 6px !important;
+  background: transparent !important;
+  color: var(--loom-pref-muted) !important;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.04em !important;
+  cursor: pointer;
+  transition:
+    background-color 140ms var(--loom-pref-ease),
+    color 140ms var(--loom-pref-ease),
+    border-color 140ms var(--loom-pref-ease);
+}
+
+.loom-topbar-lang button:enabled:hover:not(.is-active) {
+  color: var(--loom-pref-text) !important;
+  background-color: rgba(255, 255, 255, 0.05) !important;
+}
+
+.loom-topbar-lang button.is-active,
+.loom-topbar-lang button.is-active:enabled:hover {
+  background-color: var(--loom-pref-surface-hover) !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  color: #ffffff !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.loom-topbar-lang button:disabled {
+  opacity: 0.35 !important;
+  cursor: default;
+}
+
+/* ==========================================================================
+ * 4. Native Gecko Panes & Sub-Dialogs Architectural Polish
+ *    (Sync, Home, Search, Privacy, Passwords, Appearance, Downloads, Tabs, etc.)
+ * ========================================================================== */
+
+#mainPrefPane > setting-pane:not([hidden]),
+#mainPrefPane > section:not([hidden]),
+#mainPrefPane > [data-category]:not([hidden]) {
+  animation: loomPaneEnter 180ms var(--loom-pref-ease);
+}
+
+/* Editorial headings across all native panes */
+#mainPrefPane moz-page-header {
+  display: block;
+  margin-bottom: 6px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--loom-pref-border-subtle);
+}
+
+#mainPrefPane html|h1,
+#mainPrefPane h1 {
+  font-size: 24px !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.028em !important;
+  color: var(--loom-pref-text) !important;
+}
+
+#mainPrefPane setting-group {
+  gap: 10px;
+}
+
+#mainPrefPane setting-group > moz-fieldset {
+  --fieldset-legend-font-size: 11.5px;
+  --fieldset-legend-font-weight: 600;
+}
+
+#mainPrefPane groupbox,
+#mainPrefPane .info-box-container,
+#mainPrefPane .sync-group {
+  background-color: var(--loom-pref-surface) !important;
+  border: 1px solid var(--loom-pref-border) !important;
+  border-radius: 12px !important;
+  box-shadow: inset 0 1px 0 var(--loom-pref-specular) !important;
+  padding: 16px 18px !important;
+}
+
+#mainPrefPane moz-card {
+  --card-background-color: var(--loom-pref-surface);
+  --card-border-color: var(--loom-pref-border);
+  --card-border-radius: 12px;
+  --card-box-shadow: inset 0 1px 0 var(--loom-pref-specular);
+}
+
+#mainPrefPane moz-box-group {
+  background-color: var(--loom-pref-surface);
+  box-shadow: inset 0 1px 0 var(--loom-pref-specular);
+}
+
+#mainPrefPane moz-box-item,
+#mainPrefPane moz-box-button,
+#mainPrefPane moz-box-link {
+  background-color: var(--loom-pref-surface);
+}
+
+#mainPrefPane richlistbox,
+#mainPrefPane tree {
+  background-color: var(--loom-pref-well) !important;
+  border: 1px solid var(--loom-pref-border) !important;
+  border-radius: 10px !important;
+  overflow: hidden;
+}
+
+#mainPrefPane richlistitem {
+  border-bottom: 1px solid var(--loom-pref-border-subtle);
+  padding: 6px 10px;
+}
+
+#mainPrefPane richlistitem:last-child {
+  border-bottom: none;
+}
+
+#mainPrefPane menulist {
+  background-color: var(--loom-pref-surface-elevated) !important;
+  border: 1px solid var(--loom-pref-border) !important;
+  border-radius: 8px !important;
+  color: var(--loom-pref-text) !important;
+  min-height: 32px !important;
+}
+
+#mainPrefPane menulist:hover {
+  background-color: var(--loom-pref-surface-hover) !important;
+  border-color: var(--loom-pref-border-strong) !important;
+}
+
+/* Sub-dialogs (Clear Data, Permissions, Fonts, Colors, Connection, etc.) */
+.dialogOverlay {
+  background-color: rgba(4, 5, 8, 0.72) !important;
+  backdrop-filter: blur(6px);
+}
+
+.dialogBox {
+  background-color: var(--loom-pref-surface) !important;
+  border: 1px solid var(--loom-pref-border-strong) !important;
+  border-radius: 14px !important;
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+  overflow: hidden;
+}
+
+.dialogTitleBar {
+  background-color: var(--loom-pref-rail) !important;
+  border-bottom: 1px solid var(--loom-pref-border) !important;
+  padding: 10px 14px !important;
+}
+
+.dialogTitle {
+  font-size: 13.5px !important;
+  font-weight: 600 !important;
+  color: var(--loom-pref-text) !important;
+}
+
+/* Search results empty state */
+#no-results-message {
+  background-color: var(--loom-pref-surface);
+  border: 1px solid var(--loom-pref-border);
+  border-radius: 12px;
+  padding: 28px 24px !important;
+}
+
+/* ==========================================================================
+ * 5. Loom Studio — Complete Control Isolation
+ *    Overrides Linux html|button { min-width: 6.3em }, common-shared.css
+ *    min-height: 32px, margins, padding, and high-specificity hover/active rules.
  * ========================================================================== */
 
 #loomStudioPane {
   display: flex;
   flex-direction: column;
   gap: 20px;
-  padding-top: 4px;
+  padding-top: 2px;
 }
 
 #loomStudioPane[hidden] {
@@ -231,7 +725,7 @@ moz-card,
   padding: 0 11px;
   border-radius: 8px;
   border: 1px solid var(--loom-pref-border);
-  background-color: #0b0c0f;
+  background-color: var(--loom-pref-well);
   color: var(--loom-pref-text);
   font-family: inherit;
   font-size: 12.5px;
@@ -248,7 +742,7 @@ moz-card,
 
 #loomStudioPane input.loom-text-input:focus {
   border-color: var(--loom-pref-accent);
-  background-color: #0e1014;
+  background-color: #0d0f14;
   outline: none;
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--loom-pref-accent) 22%, transparent);
 }
@@ -262,7 +756,7 @@ moz-card,
 }
 
 /* ==========================================================================
- * Header & Tab Navigation
+ * 6. Loom Studio Header, Telemetry Strip & Architectural Underline Tabs
  * ========================================================================== */
 
 #loomStudioPane .loom-studio-header {
@@ -273,75 +767,113 @@ moz-card,
   flex-wrap: wrap;
 }
 
-#loomStudioPane .loom-studio-h1 {
-  margin: 0 !important;
-  font-size: 23px;
-  font-weight: 600;
-  letter-spacing: -0.025em;
-  color: var(--loom-pref-text);
-}
-
-#loomStudioPane .loom-studio-subtitle {
-  margin: 5px 0 0 0;
-  font-size: 13px;
+#loomStudioPane .loom-studio-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
   color: var(--loom-pref-muted);
 }
 
-/* Studio Sub-Tabs Rail */
+#loomStudioPane .loom-studio-eyebrow-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--loom-pref-accent);
+}
+
+#loomStudioPane .loom-studio-h1 {
+  margin: 0 !important;
+  font-size: 25px !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.03em !important;
+  color: var(--loom-pref-text) !important;
+  line-height: 1.15;
+}
+
+#loomStudioPane .loom-studio-subtitle {
+  margin: 6px 0 0 0;
+  font-size: 13px;
+  color: var(--loom-pref-muted);
+  line-height: 1.45;
+  max-width: 560px;
+}
+
+/* Architectural Underline Tab Rail (Linear / Hardware Console feel) */
 #loomStudioPane .loom-studio-tabs {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  padding: 4px;
-  border-radius: 11px;
-  background-color: #0e1014;
-  border: 1px solid var(--loom-pref-border);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25);
+  padding: 0;
+  border-bottom: 1px solid var(--loom-pref-border);
 }
 
 #loomStudioPane .loom-studio-tab {
-  flex: 1 1 auto;
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 7px;
-  height: 34px;
-  padding: 0 12px;
-  border-radius: 7.5px;
-  border: 1px solid transparent;
+  height: 38px;
+  padding: 0 13px;
+  border-radius: 8px 8px 0 0;
+  border: none;
   background-color: transparent;
   color: var(--loom-pref-muted);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
   transition:
-    background-color 150ms var(--loom-pref-ease),
     color 150ms var(--loom-pref-ease),
-    border-color 150ms var(--loom-pref-ease),
-    box-shadow 150ms var(--loom-pref-ease);
+    background-color 150ms var(--loom-pref-ease);
+}
+
+#loomStudioPane .loom-studio-tab::after {
+  content: "";
+  position: absolute;
+  inset-inline: 10px;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background-color: transparent;
+  transform: scaleX(0.4);
+  opacity: 0;
+  transition:
+    transform 180ms var(--loom-pref-ease),
+    opacity 180ms var(--loom-pref-ease),
+    background-color 180ms var(--loom-pref-ease);
 }
 
 #loomStudioPane .loom-studio-tab:enabled:hover:not(.is-active) {
   color: var(--loom-pref-text);
-  background-color: rgba(255, 255, 255, 0.045);
+  background-color: rgba(255, 255, 255, 0.03);
 }
 
 #loomStudioPane .loom-studio-tab.is-active,
 #loomStudioPane .loom-studio-tab.is-active:enabled:hover,
 #loomStudioPane .loom-studio-tab.is-active:enabled:hover:active {
-  background-color: #22252e;
-  border-color: rgba(255, 255, 255, 0.11);
   color: #ffffff;
-  box-shadow:
-    0 1px 3px rgba(0, 0, 0, 0.35),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  font-weight: 550;
+  background-color: transparent;
+}
+
+#loomStudioPane .loom-studio-tab.is-active::after {
+  background-color: var(--loom-pref-accent);
+  transform: scaleX(1);
+  opacity: 1;
 }
 
 #loomStudioPane .loom-tab-panel {
   display: flex;
   flex-direction: column;
   gap: 22px;
+  animation: loomPaneEnter 180ms var(--loom-pref-ease);
 }
 
 #loomStudioPane .loom-tab-panel[hidden] {
@@ -354,24 +886,24 @@ moz-card,
   gap: 22px;
 }
 
-/* Metrics Bar */
+/* Telemetry / Metrics Bar */
 #loomStudioPane .loom-metrics-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
-  padding: 14px 18px;
+  padding: 13px 18px;
   border-radius: 12px;
   background-color: var(--loom-pref-surface);
   border: 1px solid var(--loom-pref-border);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  box-shadow: inset 0 1px 0 var(--loom-pref-specular);
 }
 
 #loomStudioPane .loom-metrics-group {
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: 22px;
   flex-wrap: wrap;
 }
 
@@ -384,13 +916,14 @@ moz-card,
 #loomStudioPane .loom-metric-label {
   font-size: 11px;
   font-weight: 500;
+  letter-spacing: 0.02em;
   color: var(--loom-pref-muted);
 }
 
 #loomStudioPane .loom-metric-val {
   font-size: 17px;
   font-weight: 600;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
   font-variant-numeric: tabular-nums;
   color: var(--loom-pref-text);
 }
@@ -402,7 +935,289 @@ moz-card,
 }
 
 /* ==========================================================================
- * Handcrafted Tactile Studio Buttons
+ * 7. Live Architectural Shell Preview (Updates in Real Time!)
+ * ========================================================================== */
+
+#loomStudioPane .loom-live-preview-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px 14px 18px;
+  border-radius: 12px;
+  background-color: var(--loom-pref-surface);
+  border: 1px solid var(--loom-pref-border);
+  box-shadow: inset 0 1px 0 var(--loom-pref-specular);
+}
+
+#loomStudioPane .loom-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+#loomStudioPane .loom-preview-title {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--loom-pref-muted);
+}
+
+#loomStudioPane .loom-preview-specs {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  color: var(--loom-pref-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+#loomStudioPane .loom-preview-stage {
+  border-radius: 10px;
+  border: 1px solid var(--loom-pref-border-strong);
+  background-color: var(--loom-pref-bg);
+  overflow: hidden;
+  transition: background-color 220ms var(--loom-pref-ease);
+}
+
+#loomStudioPane .loom-preview-chrome {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 28px;
+  padding: 0 11px;
+  border-bottom: 1px solid var(--loom-pref-border-subtle);
+  background-color: var(--loom-pref-rail);
+  transition: background-color 220ms var(--loom-pref-ease);
+}
+
+#loomStudioPane .loom-preview-dots {
+  display: inline-flex;
+  gap: 5px;
+}
+
+#loomStudioPane .loom-preview-dots span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: rgba(255, 255, 255, 0.14);
+}
+
+#loomStudioPane .loom-preview-url {
+  margin-inline: auto;
+  height: 17px;
+  padding: 0 18px;
+  border-radius: 5px;
+  background-color: var(--loom-pref-well);
+  border: 1px solid var(--loom-pref-border-subtle);
+  color: var(--loom-pref-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 10px;
+  display: inline-flex;
+  align-items: center;
+}
+
+#loomStudioPane .loom-preview-body {
+  display: flex;
+  height: 132px;
+  padding: var(--pv-gap, 8px);
+  gap: var(--pv-gap, 8px);
+  box-sizing: border-box;
+  background-color: var(--loom-pref-bg);
+  transition:
+    padding 180ms var(--loom-pref-ease),
+    gap 180ms var(--loom-pref-ease),
+    background-color 220ms var(--loom-pref-ease);
+}
+
+#loomStudioPane .loom-preview-body[data-side="right"] {
+  flex-direction: row-reverse;
+}
+
+#loomStudioPane .loom-preview-body[data-ambient="true"] {
+  background-color: color-mix(in srgb, var(--loom-pref-accent) 7%, var(--loom-pref-bg));
+}
+
+#loomStudioPane .loom-preview-sidebar {
+  width: 112px;
+  flex-shrink: 0;
+  border-radius: var(--pv-radius, 8px);
+  background-color: var(--loom-pref-rail);
+  border: 1px solid var(--loom-pref-border);
+  padding: 7px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  transition:
+    border-radius 180ms var(--loom-pref-ease),
+    background-color 220ms var(--loom-pref-ease);
+}
+
+#loomStudioPane .loom-preview-sidebar[data-tools="bottom"] {
+  flex-direction: column-reverse;
+}
+
+#loomStudioPane .loom-pv-dock {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 3px;
+}
+
+#loomStudioPane .loom-pv-space {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 9.5px;
+  font-weight: 550;
+  color: var(--loom-pref-text-secondary);
+}
+
+#loomStudioPane .loom-pv-space-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background-color: var(--loom-pref-accent);
+}
+
+#loomStudioPane .loom-pv-icons {
+  display: inline-flex;
+  gap: 4px;
+}
+
+#loomStudioPane .loom-pv-icons span {
+  width: 6px;
+  height: 6px;
+  border-radius: 2px;
+  background-color: rgba(255, 255, 255, 0.16);
+}
+
+#loomStudioPane .loom-pv-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+}
+
+#loomStudioPane .loom-pv-tab {
+  position: relative;
+  height: 15px;
+  border-radius: 4px;
+  background-color: rgba(255, 255, 255, 0.03);
+  border: 1px solid transparent;
+  display: flex;
+  align-items: center;
+  padding-inline: 6px;
+  gap: 5px;
+}
+
+#loomStudioPane .loom-pv-tab::after {
+  content: "";
+  height: 3px;
+  width: 58%;
+  border-radius: 2px;
+  background-color: rgba(255, 255, 255, 0.14);
+}
+
+#loomStudioPane .loom-pv-tab.is-active {
+  background-color: var(--loom-pref-surface-elevated);
+  border-color: var(--loom-pref-border);
+}
+
+#loomStudioPane .loom-pv-tab.is-active::before {
+  content: "";
+  width: 2px;
+  height: 9px;
+  border-radius: 2px;
+  background-color: var(--loom-pref-accent);
+}
+
+#loomStudioPane .loom-pv-tab.is-active::after {
+  width: 68%;
+  background-color: rgba(255, 255, 255, 0.42);
+}
+
+#loomStudioPane .loom-pv-tab.is-sleeping {
+  opacity: 0.45;
+}
+
+#loomStudioPane .loom-preview-canvas {
+  flex: 1;
+  min-width: 0;
+  border-radius: var(--pv-radius, 8px);
+  background-color: var(--loom-pref-surface);
+  border: 1px solid var(--loom-pref-border);
+  padding: 14px 18px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  box-shadow: inset 0 1px 0 var(--loom-pref-specular);
+  transition:
+    border-radius 180ms var(--loom-pref-ease),
+    background-color 220ms var(--loom-pref-ease);
+}
+
+#loomStudioPane .loom-pv-line-lg {
+  height: 8px;
+  width: 42%;
+  border-radius: 3px;
+  background-color: rgba(255, 255, 255, 0.18);
+}
+
+#loomStudioPane .loom-pv-line-md {
+  height: 5px;
+  width: 68%;
+  border-radius: 3px;
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+#loomStudioPane .loom-pv-cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+  margin-top: 4px;
+}
+
+#loomStudioPane .loom-pv-mini-card {
+  height: 36px;
+  border-radius: 6px;
+  background-color: var(--loom-pref-surface-elevated);
+  border: 1px solid var(--loom-pref-border-subtle);
+  padding: 6px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+#loomStudioPane .loom-pv-mini-card span:first-child {
+  width: 46%;
+  height: 3.5px;
+  border-radius: 2px;
+  background-color: rgba(255, 255, 255, 0.22);
+}
+
+#loomStudioPane .loom-pv-mini-card span:last-child {
+  width: 72%;
+  height: 3px;
+  border-radius: 2px;
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+#loomStudioPane .loom-pv-mini-card.is-accent {
+  border-color: color-mix(in srgb, var(--loom-pref-accent) 32%, transparent);
+}
+
+#loomStudioPane .loom-pv-mini-card.is-accent span:first-child {
+  background-color: var(--loom-pref-accent);
+}
+
+/* ==========================================================================
+ * 8. Handcrafted Tactile Studio Buttons
  * ========================================================================== */
 
 #loomStudioPane .loom-btn-primary,
@@ -446,8 +1261,8 @@ moz-card,
   color: var(--loom-pref-accent-ink);
   border: 1px solid transparent;
   box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.3),
-    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    0 1px 2px rgba(0, 0, 0, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
 }
 
 #loomStudioPane .loom-btn-primary:enabled:hover {
@@ -525,13 +1340,13 @@ moz-card,
 }
 
 /* ==========================================================================
- * Grouped Setting Panels
+ * 9. Grouped Setting Panels, Mood Swatches & Accents
  * ========================================================================== */
 
 #loomStudioPane .loom-group {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 9px;
 }
 
 #loomStudioPane .loom-group-head-row {
@@ -544,9 +1359,9 @@ moz-card,
 
 #loomStudioPane .loom-group-title {
   margin: 0 !important;
-  font-size: 11.5px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.07em !important;
   text-transform: uppercase;
   color: var(--loom-pref-muted);
   padding-inline: 2px;
@@ -556,7 +1371,7 @@ moz-card,
   border-radius: 12px;
   background-color: var(--loom-pref-surface);
   border: 1px solid var(--loom-pref-border);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.025);
+  box-shadow: inset 0 1px 0 var(--loom-pref-specular);
   overflow: hidden;
 }
 
@@ -567,7 +1382,7 @@ moz-card,
 #loomStudioPane .loom-panel-pad + .loom-row,
 #loomStudioPane .loom-row + .loom-row,
 #loomStudioPane .loom-row + .loom-panel-pad {
-  border-top: 1px solid rgba(255, 255, 255, 0.055);
+  border-top: 1px solid var(--loom-pref-border-subtle);
 }
 
 /* Mood Swatches */
@@ -616,7 +1431,7 @@ moz-card,
 #loomStudioPane .loom-mood-card.is-active:enabled:hover {
   background-color: rgba(255, 255, 255, 0.075);
   border-color: var(--loom-pref-accent);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--loom-pref-accent) 28%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--loom-pref-accent) 26%, transparent);
 }
 
 #loomStudioPane .loom-mood-preview {
@@ -681,7 +1496,7 @@ moz-card,
   padding: 0 11px;
   border-radius: 8px;
   border: 1px solid var(--loom-pref-border);
-  background-color: #0d0e12;
+  background-color: var(--loom-pref-well);
   color: var(--loom-pref-muted);
   font-size: 12px;
   font-weight: 500;
@@ -694,13 +1509,13 @@ moz-card,
 
 #loomStudioPane .loom-accent-pill:enabled:hover {
   color: var(--loom-pref-text);
-  background-color: #161820;
+  background-color: var(--loom-pref-surface-elevated);
   border-color: var(--loom-pref-border-strong);
 }
 
 #loomStudioPane .loom-accent-pill.is-active,
 #loomStudioPane .loom-accent-pill.is-active:enabled:hover {
-  background-color: #242832;
+  background-color: var(--loom-pref-surface-hover);
   border-color: rgba(255, 255, 255, 0.28);
   color: #ffffff;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
@@ -720,6 +1535,11 @@ moz-card,
   justify-content: space-between;
   gap: 18px;
   padding: 14px 18px;
+  transition: background-color 140ms var(--loom-pref-ease);
+}
+
+#loomStudioPane .loom-row:hover {
+  background-color: rgba(255, 255, 255, 0.014);
 }
 
 #loomStudioPane .loom-row-wrap {
@@ -743,11 +1563,11 @@ moz-card,
 #loomStudioPane .loom-row-desc {
   font-size: 12px;
   color: var(--loom-pref-muted);
-  line-height: 1.45;
+  line-height: 1.46;
 }
 
 /* ==========================================================================
- * Pixel-Aligned Minimal Toggle Switch (40px x 22px, Perfectly Centered Thumb)
+ * 10. Pixel-Aligned Minimal Toggle Switch (40px x 22px)
  * ========================================================================== */
 
 #loomStudioPane .loom-switch {
@@ -758,7 +1578,7 @@ moz-card,
   height: 22px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  background-color: #20232b;
+  background-color: #1e212a;
   cursor: pointer;
   flex-shrink: 0;
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
@@ -769,7 +1589,7 @@ moz-card,
 }
 
 #loomStudioPane .loom-switch:enabled:hover {
-  background-color: #282c36;
+  background-color: #262a35;
   border-color: rgba(255, 255, 255, 0.24);
 }
 
@@ -813,7 +1633,7 @@ moz-card,
 }
 
 /* ==========================================================================
- * Crisp Elevated Segmented Control
+ * 11. Crisp Elevated Segmented Control
  * ========================================================================== */
 
 #loomStudioPane .loom-segmented {
@@ -823,8 +1643,8 @@ moz-card,
   gap: 3px;
   padding: 3px;
   border-radius: 9px;
-  background-color: #0b0c0f;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background-color: var(--loom-pref-well);
+  border: 1px solid var(--loom-pref-border);
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.3);
   flex-shrink: 0;
 }
@@ -863,7 +1683,7 @@ moz-card,
 #loomStudioPane .loom-seg-btn.is-active,
 #loomStudioPane .loom-seg-btn.is-active:enabled:hover,
 #loomStudioPane .loom-seg-btn.is-active:enabled:hover:active {
-  background-color: #252832;
+  background-color: var(--loom-pref-surface-hover);
   color: #ffffff;
   border-color: rgba(255, 255, 255, 0.13);
   box-shadow:
@@ -872,7 +1692,7 @@ moz-card,
 }
 
 /* ==========================================================================
- * Spaces Customizer Editor
+ * 12. Spaces Customizer Editor, Quick Links & Shortcuts
  * ========================================================================== */
 
 #loomStudioPane .loom-spaces-editor {
@@ -881,7 +1701,7 @@ moz-card,
 }
 
 #loomStudioPane .loom-space-editor-item + .loom-space-editor-item {
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  border-top: 1px solid var(--loom-pref-border-subtle);
 }
 
 #loomStudioPane .loom-space-row-top {
@@ -1024,8 +1844,8 @@ moz-card,
   flex-direction: column;
   gap: 14px;
   padding: 15px 18px 16px 18px;
-  background-color: rgba(255, 255, 255, 0.02);
-  border-top: 1px solid rgba(255, 255, 255, 0.055);
+  background-color: rgba(255, 255, 255, 0.018);
+  border-top: 1px solid var(--loom-pref-border-subtle);
 }
 
 #loomStudioPane .loom-field-grid {
@@ -1063,7 +1883,7 @@ moz-card,
   height: 34px;
   border-radius: 8px;
   border: 1px solid var(--loom-pref-border);
-  background-color: #0d0e12;
+  background-color: var(--loom-pref-well);
   color: var(--loom-pref-muted);
   display: inline-flex;
   align-items: center;
@@ -1077,13 +1897,13 @@ moz-card,
 
 #loomStudioPane .loom-icon-choice:enabled:hover {
   color: #ffffff;
-  background-color: #191c24;
+  background-color: var(--loom-pref-surface-elevated);
   border-color: var(--loom-pref-border-strong);
 }
 
 #loomStudioPane .loom-icon-choice.is-active,
 #loomStudioPane .loom-icon-choice.is-active:enabled:hover {
-  background-color: #262a35;
+  background-color: var(--loom-pref-surface-hover);
   border-color: var(--loom-pref-accent);
   color: #ffffff;
 }
@@ -1102,7 +1922,9 @@ moz-card,
   border-radius: 50%;
   border: 2px solid transparent;
   cursor: pointer;
-  transition: transform 130ms var(--loom-pref-ease), box-shadow 130ms var(--loom-pref-ease);
+  transition:
+    transform 130ms var(--loom-pref-ease),
+    box-shadow 130ms var(--loom-pref-ease);
 }
 
 #loomStudioPane .loom-color-choice:enabled:hover {
@@ -1113,7 +1935,7 @@ moz-card,
 #loomStudioPane .loom-color-choice.is-active,
 #loomStudioPane .loom-color-choice.is-active:enabled:hover {
   border-color: #ffffff;
-  box-shadow: 0 0 0 2px #0d0e12;
+  box-shadow: 0 0 0 2px var(--loom-pref-well);
   transform: scale(1.06);
 }
 
@@ -1140,7 +1962,7 @@ moz-card,
 }
 
 #loomStudioPane .loom-link-row + .loom-link-row {
-  border-top: 1px solid rgba(255, 255, 255, 0.055);
+  border-top: 1px solid var(--loom-pref-border-subtle);
 }
 
 #loomStudioPane .loom-link-row-copy {
@@ -1157,8 +1979,8 @@ moz-card,
   align-items: center;
   gap: 8px;
   padding: 13px 18px;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
-  background-color: rgba(255, 255, 255, 0.02);
+  border-top: 1px solid var(--loom-pref-border-subtle);
+  background-color: rgba(255, 255, 255, 0.018);
 }
 
 @media (max-width: 600px) {
@@ -1177,7 +1999,7 @@ moz-card,
 #loomStudioPane .loom-shortcuts-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px 20px;
+  gap: 8px 22px;
 }
 
 @media (max-width: 600px) {
@@ -1205,8 +2027,8 @@ moz-card,
   font-weight: 500;
   padding: 3px 7px;
   border-radius: 5px;
-  background-color: #1b1d24;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background-color: var(--loom-pref-surface-elevated);
+  border: 1px solid var(--loom-pref-border);
   color: var(--loom-pref-text);
   white-space: nowrap;
 }

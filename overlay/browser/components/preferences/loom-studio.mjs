@@ -397,6 +397,145 @@ function applyShieldLevel(level) {
   Services.prefs.setBoolPref("privacy.query_stripping.enabled.pbmode", true);
 }
 
+function syncDocumentThemeAttrs() {
+  try {
+    const mood = getPref("loom.ui.mood", "string", "obsidian");
+    const accent = getPref("loom.ui.accent", "string", "mono");
+    document.documentElement.setAttribute("data-loom-mood", mood);
+    document.documentElement.setAttribute("data-loom-accent", accent);
+  } catch {}
+}
+
+function initLoomSettingsShell() {
+  if (document.documentElement.hasAttribute("data-loom-shell-ready")) {
+    return;
+  }
+  document.documentElement.setAttribute("data-loom-shell-ready", "true");
+  syncDocumentThemeAttrs();
+
+  // 1. Enhance sticky #search-container with Ctrl+F hint and global TR/EN pill
+  const searchContainer = document.getElementById("search-container");
+  const searchInput = document.getElementById("searchInput");
+  let topbarLangBtns = [];
+
+  if (searchContainer && searchInput && !document.getElementById("loom-topbar-row")) {
+    const kbdHint = el("kbd", { className: "loom-search-kbd", "aria-hidden": "true" }, "Ctrl+F");
+    const searchWrap = el("div", { className: "loom-topbar-search-wrap" });
+
+    const syncSearchHasVal = () => {
+      searchWrap.classList.toggle("has-value", Boolean(searchInput.value?.trim()));
+    };
+    searchInput.addEventListener("input", syncSearchHasVal);
+
+    const langPill = el("div", {
+      className: "loom-topbar-lang",
+      role: "group",
+      "aria-label": t("lang.rowTitle"),
+    });
+
+    topbarLangBtns = LOOM_LOCALES.map(loc => {
+      const installed = isLocaleInstalled(loc.code);
+      const b = el(
+        "button",
+        {
+          type: "button",
+          disabled: installed ? null : "",
+          title: installed ? loc.nativeName : t("lang.missingPack"),
+          onClick: () => {
+            if (installed && loc.code !== getActiveLocale()) {
+              setBrowserLocale(loc.code);
+            }
+          },
+        },
+        loc.shortLabel
+      );
+      langPill.appendChild(b);
+      return { btn: b, code: loc.code };
+    });
+
+    const topbarRow = el(
+      "div",
+      { id: "loom-topbar-row", className: "loom-topbar-row" },
+      searchWrap,
+      langPill
+    );
+    searchContainer.insertBefore(topbarRow, searchInput);
+    searchWrap.append(searchInput, kbdHint);
+    syncSearchHasVal();
+  }
+
+  const syncTopbarLang = () => {
+    const cur = getActiveLocale();
+    for (const { btn, code } of topbarLangBtns) {
+      const active = code === cur;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    }
+  };
+  syncTopbarLang();
+
+  // 2. Scroll hairline state on .main-content
+  const mainContent = document.querySelector(".main-content");
+  if (mainContent) {
+    const onScroll = () => {
+      mainContent.classList.toggle("is-scrolled", mainContent.scrollTop > 8);
+    };
+    mainContent.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+  }
+
+  // 3. Subtle Edap Digital signature at the bottom of the left navigation rail
+  const categoriesNav = document.getElementById("categories");
+  if (categoriesNav && !document.getElementById("loom-rail-signature")) {
+    const sig = el(
+      "div",
+      {
+        id: "loom-rail-signature",
+        slot: "secondary-nav",
+        className: "loom-rail-signature",
+      },
+      el("span", { className: "loom-rail-signature-brand" }, "Loom"),
+      el("span", { className: "loom-rail-signature-tag" }, "Edap Digital")
+    );
+    categoriesNav.appendChild(sig);
+  }
+
+  // Keep mood, accent & topbar language synced even on native panes
+  const shellPrefObs = {
+    observe() {
+      syncDocumentThemeAttrs();
+    },
+  };
+  const shellLocaleObs = {
+    observe() {
+      syncTopbarLang();
+    },
+  };
+  Services.prefs.addObserver("loom.ui.mood", shellPrefObs);
+  Services.prefs.addObserver("loom.ui.accent", shellPrefObs);
+  Services.obs.addObserver(shellLocaleObs, "intl:app-locales-changed");
+
+  window.addEventListener(
+    "unload",
+    () => {
+      try {
+        Services.prefs.removeObserver("loom.ui.mood", shellPrefObs);
+        Services.prefs.removeObserver("loom.ui.accent", shellPrefObs);
+        Services.obs.removeObserver(shellLocaleObs, "intl:app-locales-changed");
+      } catch {}
+    },
+    { once: true }
+  );
+}
+
+// Apply Loom surface mood/accent immediately, before first paint
+syncDocumentThemeAttrs();
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initLoomSettingsShell, { once: true });
+} else {
+  initLoomSettingsShell();
+}
+
 export const gLoomPane = {
   _initialized: false,
   _container: null,
@@ -677,6 +816,12 @@ export const gLoomPane = {
       el(
         "div",
         { className: "loom-studio-title-wrap" },
+        el(
+          "div",
+          { className: "loom-studio-eyebrow" },
+          el("span", { className: "loom-studio-eyebrow-dot" }),
+          el("span", {}, "LOOM STUDIO · EDAP DIGITAL")
+        ),
         el("h1", { className: "loom-studio-h1" }, t("studio.title")),
         el("p", { className: "loom-studio-subtitle" }, t("studio.subtitle"))
       ),
@@ -803,6 +948,119 @@ export const gLoomPane = {
    * TAB 1: Appearance, Language & Canvas
    * ------------------------------------------------------------------------ */
 
+  _buildLivePreviewCard() {
+    const specsEl = el("span", { className: "loom-preview-specs" }, "");
+    const pvSpaceDot = el("span", { className: "loom-pv-space-dot" });
+    const pvSpaceName = el("span", {}, "Loom");
+
+    const pvSidebar = el(
+      "div",
+      { className: "loom-preview-sidebar" },
+      el(
+        "div",
+        { className: "loom-pv-dock" },
+        el("span", { className: "loom-pv-space" }, pvSpaceDot, pvSpaceName),
+        el(
+          "span",
+          { className: "loom-pv-icons" },
+          el("span", {}),
+          el("span", {})
+        )
+      ),
+      el(
+        "div",
+        { className: "loom-pv-tabs" },
+        el("div", { className: "loom-pv-tab is-active" }),
+        el("div", { className: "loom-pv-tab" }),
+        el("div", { className: "loom-pv-tab is-sleeping" })
+      )
+    );
+
+    const pvCanvas = el(
+      "div",
+      { className: "loom-preview-canvas" },
+      el("div", { className: "loom-pv-line-lg" }),
+      el("div", { className: "loom-pv-line-md" }),
+      el(
+        "div",
+        { className: "loom-pv-cards" },
+        el("div", { className: "loom-pv-mini-card is-accent" }, el("span", {}), el("span", {})),
+        el("div", { className: "loom-pv-mini-card" }, el("span", {}), el("span", {})),
+        el("div", { className: "loom-pv-mini-card" }, el("span", {}), el("span", {}))
+      )
+    );
+
+    const pvBody = el(
+      "div",
+      { className: "loom-preview-body" },
+      pvSidebar,
+      pvCanvas
+    );
+
+    const stage = el(
+      "div",
+      { className: "loom-preview-stage", "aria-hidden": "true" },
+      el(
+        "div",
+        { className: "loom-preview-chrome" },
+        el(
+          "div",
+          { className: "loom-preview-dots" },
+          el("span", {}),
+          el("span", {}),
+          el("span", {})
+        ),
+        el("div", { className: "loom-preview-url" }, "loom.edap.digital")
+      ),
+      pvBody
+    );
+
+    this._syncCallbacks.push(() => {
+      const moodId = getPref("loom.ui.mood", "string", "obsidian");
+      const accentId = getPref("loom.ui.accent", "string", "mono");
+      const floating = getPref("loom.ui.floatingCanvas", "bool", true);
+      const gap = floating ? getPref("loom.ui.canvasGap", "int", 8) : 0;
+      const radius = floating ? getPref("loom.ui.canvasRadius", "int", 12) : 0;
+      const ambient = getPref("loom.ui.ambientTint.enabled", "bool", true);
+      const posStart = getPref("sidebar.position_start", "bool", true);
+      const toolsPos = getPref("loom.sidebar.toolsPosition", "string", "top");
+
+      const spaces = readSpaces();
+      const activeId = getPref("loom.spaces.active", "string", spaces[0]?.id || "general");
+      const activeSpace = spaces.find(s => s.id === activeId) || spaces[0];
+      if (activeSpace) {
+        pvSpaceDot.style.backgroundColor = activeSpace.color;
+        pvSpaceName.textContent = localizeSpaceName(activeSpace);
+      }
+
+      pvBody.style.setProperty("--pv-gap", `${Math.max(0, Math.round(gap * 0.75))}px`);
+      pvBody.style.setProperty("--pv-radius", `${Math.max(0, Math.round(radius * 0.65))}px`);
+      pvBody.setAttribute("data-side", posStart ? "left" : "right");
+      pvBody.setAttribute("data-ambient", String(ambient));
+      pvSidebar.setAttribute("data-tools", toolsPos === "bottom" ? "bottom" : "top");
+
+      const moodObj = MOODS.find(m => m.id === moodId) || MOODS[0];
+      const accentObj = ACCENTS.find(a => a.id === accentId) || ACCENTS[0];
+      const floatTxt = floating
+        ? `${t("preview.floatingOn")} ${gap}px · R${radius}`
+        : t("preview.floatingOff");
+      const ambTxt = ambient ? t("preview.ambientOn") : t("preview.ambientOff");
+      specsEl.textContent = `${moodObj.name} · ${t(accentObj.labelKey)} · ${floatTxt} · ${ambTxt}`;
+    });
+
+    return el(
+      "div",
+      { className: "loom-live-preview-card" },
+      el(
+        "div",
+        { className: "loom-preview-head" },
+        el("span", { className: "loom-preview-title" }, t("preview.label")),
+        specsEl
+      ),
+      stage
+    );
+  },
+
   _buildAppearanceTab() {
     const swatchGrid = el("div", { className: "loom-mood-grid" });
     const moodButtons = [];
@@ -889,6 +1147,7 @@ export const gLoomPane = {
     return el(
       "div",
       { className: "loom-tab-stack" },
+      this._buildLivePreviewCard(),
       el(
         "section",
         { className: "loom-group" },
