@@ -102,6 +102,7 @@
   };
 
   let clockTimer = null;
+  let clockIntervalMs = 10000;
   let focusInterval = null;
   let focusDurationSec = 25 * 60;
   let focusRemainingSec = 25 * 60;
@@ -235,13 +236,36 @@
       base = msg("morning");
     } else if (hour >= 12 && hour < 18) {
       base = msg("afternoon");
-    } else if (hour >= 18 && hour < 23) {
+    } else if (hour >= 18 && hour < 22) {
       base = msg("evening");
     } else {
       base = msg("night");
     }
     const cleanName = userName.trim();
     return cleanName ? `${base}, ${cleanName}` : base;
+  }
+
+  function safeWallpaperUrl(raw) {
+    const trimmed = String(raw || "").trim();
+    if (!trimmed) {
+      return "";
+    }
+    if (/^(https?:\/\/|data:image\/)/i.test(trimmed)) {
+      return trimmed.replace(/["'()\\\r\n]/g, "");
+    }
+    return "";
+  }
+
+  function setClockTicker(showSeconds) {
+    const desired = showSeconds ? 1000 : 10000;
+    if (clockTimer && clockIntervalMs === desired) {
+      return;
+    }
+    if (clockTimer) {
+      window.clearInterval(clockTimer);
+    }
+    clockIntervalMs = desired;
+    clockTimer = window.setInterval(updateClockAndHeader, desired);
   }
 
   function formatTimer(sec) {
@@ -335,22 +359,43 @@
     }
     const showClock = rpmBool("loom.newtab.showClock", true);
     const clock24h = rpmBool("loom.newtab.clock24h", true);
+    const showSeconds = rpmBool("loom.newtab.showSeconds", false);
+    const clockStyle = rpmStr("loom.newtab.clockStyle", "minimal") || "minimal";
+    const clockSize = rpmStr("loom.newtab.clockSize", "normal") || "normal";
     const showGreeting = rpmBool("loom.newtab.showGreeting", true);
     const userName = rpmStr("loom.newtab.userName", "");
+    const customNote = rpmStr("loom.newtab.customNote", "").trim();
     const showSpaceBadge = rpmBool("loom.newtab.showSpaceBadge", true);
+
+    setClockTicker(showClock && showSeconds);
 
     const now = new Date();
     const h24 = now.getHours();
     const mm = String(now.getMinutes()).padStart(2, "0");
+    const ss = String(now.getSeconds()).padStart(2, "0");
+
+    els.timeEl.setAttribute("data-style", clockStyle);
+    els.timeEl.setAttribute("data-size", clockSize);
 
     if (showClock) {
       els.timeEl.hidden = false;
       if (clock24h) {
-        els.timeEl.textContent = `${String(h24).padStart(2, "0")}:${mm}`;
+        els.timeHH.textContent = String(h24).padStart(2, "0");
+        els.timeMM.textContent = mm;
+        els.timeAmPm.hidden = true;
       } else {
         const suffix = h24 >= 12 ? "PM" : "AM";
         const h12 = h24 % 12 || 12;
-        els.timeEl.textContent = `${h12}:${mm} ${suffix}`;
+        els.timeHH.textContent = String(h12).padStart(2, "0");
+        els.timeMM.textContent = mm;
+        els.timeAmPm.textContent = suffix;
+        els.timeAmPm.hidden = false;
+      }
+      if (showSeconds) {
+        els.timeSS.textContent = `:${ss}`;
+        els.timeSS.hidden = false;
+      } else {
+        els.timeSS.hidden = true;
       }
       els.wordmarkEl.hidden = true;
     } else {
@@ -371,12 +416,24 @@
 
     if (showGreeting) {
       els.sublineEl.hidden = false;
-      els.sublineEl.textContent = `${getGreeting(h24, userName)} · ${dateStr}`;
+      els.greetingSpan.hidden = false;
+      els.greetingSpan.textContent = getGreeting(h24, userName);
+      els.subSep.hidden = false;
+      els.dateSpan.textContent = dateStr;
     } else if (showClock) {
       els.sublineEl.hidden = false;
-      els.sublineEl.textContent = dateStr;
+      els.greetingSpan.hidden = true;
+      els.subSep.hidden = true;
+      els.dateSpan.textContent = dateStr;
     } else {
       els.sublineEl.hidden = true;
+    }
+
+    if (customNote) {
+      els.noteEl.hidden = false;
+      els.noteEl.textContent = customNote;
+    } else {
+      els.noteEl.hidden = true;
     }
 
     const activeSpace = showSpaceBadge ? readActiveSpace() : null;
@@ -430,8 +487,27 @@
     }
     const mood = rpmStr("loom.ui.mood", "obsidian");
     const accent = rpmStr("loom.ui.accent", "mono");
+    const layout = rpmStr("loom.newtab.layout", "centered") || "centered";
+    const searchStyle = rpmStr("loom.newtab.searchStyle", "rounded") || "rounded";
+    const backdrop = rpmStr("loom.newtab.backdrop", "vignette") || "vignette";
+    const wallpaperUrl = safeWallpaperUrl(rpmStr("loom.newtab.wallpaperUrl", ""));
+
     document.documentElement.setAttribute("data-loom-mood", mood);
     document.documentElement.setAttribute("data-loom-accent", accent);
+    document.documentElement.setAttribute("data-loom-nt-layout", layout);
+    document.documentElement.setAttribute("data-loom-nt-search-style", searchStyle);
+    document.documentElement.setAttribute(
+      "data-loom-nt-backdrop",
+      backdrop === "custom" && !wallpaperUrl ? "vignette" : backdrop
+    );
+    if (backdrop === "custom" && wallpaperUrl) {
+      document.documentElement.style.setProperty(
+        "--loom-nt-wallpaper",
+        `url("${wallpaperUrl}")`
+      );
+    } else {
+      document.documentElement.style.removeProperty("--loom-nt-wallpaper");
+    }
 
     const showSearch = rpmBool("loom.newtab.showSearch", true);
     document.documentElement.setAttribute(
@@ -477,20 +553,48 @@
     spacePill.append(spaceDot, spaceName);
     spacePill.addEventListener("click", () => openStudioTab("spaces"));
 
+    const timeHH = document.createElement("span");
+    timeHH.className = "loom-nt-time-hh";
+    const timeColon = document.createElement("span");
+    timeColon.className = "loom-nt-time-colon";
+    timeColon.textContent = ":";
+    const timeMM = document.createElement("span");
+    timeMM.className = "loom-nt-time-mm";
+    const timeSS = document.createElement("span");
+    timeSS.className = "loom-nt-time-ss";
+    timeSS.hidden = true;
+    const timeAmPm = document.createElement("span");
+    timeAmPm.className = "loom-nt-time-ampm";
+    timeAmPm.hidden = true;
+
     const timeEl = document.createElement("div");
     timeEl.id = "loom-nt-time";
+    timeEl.append(timeHH, timeColon, timeMM, timeSS, timeAmPm);
 
     const wordmarkEl = document.createElement("div");
     wordmarkEl.id = "loom-nt-wordmark";
     wordmarkEl.textContent = "Loom";
     wordmarkEl.hidden = true;
 
+    const greetingSpan = document.createElement("span");
+    greetingSpan.className = "loom-nt-greeting";
+    const subSep = document.createElement("span");
+    subSep.className = "loom-nt-sub-sep";
+    subSep.textContent = "·";
+    const dateSpan = document.createElement("span");
+    dateSpan.className = "loom-nt-date";
+
     const sublineEl = document.createElement("div");
     sublineEl.id = "loom-nt-subline";
+    sublineEl.append(greetingSpan, subSep, dateSpan);
+
+    const noteEl = document.createElement("div");
+    noteEl.id = "loom-nt-note";
+    noteEl.hidden = true;
 
     const hero = document.createElement("header");
     hero.id = "loom-nt-hero";
-    hero.append(spacePill, timeEl, wordmarkEl, sublineEl);
+    hero.append(spacePill, timeEl, wordmarkEl, sublineEl, noteEl);
 
     const rootEl = document.getElementById("root");
     if (rootEl && rootEl.parentNode === document.body) {
@@ -763,8 +867,16 @@
       spaceDot,
       spaceName,
       timeEl,
+      timeHH,
+      timeMM,
+      timeSS,
+      timeAmPm,
       wordmarkEl,
       sublineEl,
+      greetingSpan,
+      subSep,
+      dateSpan,
+      noteEl,
       workspace,
       linksWrap,
       linksList,
@@ -789,7 +901,6 @@
     };
 
     syncSettings();
-    clockTimer = window.setInterval(updateClockAndHeader, 15000);
 
     // Live-sync when user switches back from Loom Studio Settings tab
     document.addEventListener("visibilitychange", () => {

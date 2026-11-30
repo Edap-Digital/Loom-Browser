@@ -779,9 +779,17 @@ export const gLoomPane = {
             "loom.devkit.perfHud",
             "loom.newtab.showClock",
             "loom.newtab.clock24h",
+            "loom.newtab.clockStyle",
+            "loom.newtab.clockSize",
+            "loom.newtab.showSeconds",
             "loom.newtab.showGreeting",
             "loom.newtab.userName",
+            "loom.newtab.customNote",
+            "loom.newtab.layout",
             "loom.newtab.showSearch",
+            "loom.newtab.searchStyle",
+            "loom.newtab.backdrop",
+            "loom.newtab.wallpaperUrl",
             "loom.newtab.showQuickLinks",
             "loom.newtab.quickLinks",
             "loom.newtab.showScratchpad",
@@ -1854,8 +1862,171 @@ export const gLoomPane = {
   },
 
   /* ------------------------------------------------------------------------
-   * TAB 4: New Tab & Bespoke Loom Widgets
+   * TAB 4: New Tab / Home Screen Studio & Bespoke Loom Widgets
    * ------------------------------------------------------------------------ */
+
+  _buildNewTabLivePreview() {
+    const specsEl = el("span", { className: "loom-preview-specs" }, "");
+    const pvBadgeDot = el("span", { className: "loom-nt-pv-badge-dot" });
+    const pvBadgeLabel = el("span", {}, "Loom");
+    const pvBadge = el("div", { className: "loom-nt-pv-badge" }, pvBadgeDot, pvBadgeLabel);
+
+    const pvHH = el("span", { className: "loom-nt-pv-hh" }, "22");
+    const pvColon = el("span", { className: "loom-nt-pv-colon" }, ":");
+    const pvMM = el("span", { className: "loom-nt-pv-mm" }, "48");
+    const pvSS = el("span", { className: "loom-nt-pv-ss", hidden: "" }, ":15");
+    const pvAmPm = el("span", { className: "loom-nt-pv-ampm", hidden: "" }, "PM");
+    const pvClock = el(
+      "div",
+      { className: "loom-nt-pv-clock" },
+      pvHH,
+      pvColon,
+      pvMM,
+      pvSS,
+      pvAmPm
+    );
+    const pvWordmark = el("div", { className: "loom-nt-pv-wordmark", hidden: "" }, "Loom");
+    const pvGreeting = el("div", { className: "loom-nt-pv-greeting" }, "");
+    const pvNote = el("div", { className: "loom-nt-pv-note", hidden: "" }, "");
+    const pvSearch = el(
+      "div",
+      { className: "loom-nt-pv-search" },
+      el("span", { className: "loom-nt-pv-search-dot" }),
+      el("span", { className: "loom-nt-pv-search-bar" })
+    );
+    const pvChips = el(
+      "div",
+      { className: "loom-nt-pv-chips" },
+      el("span", {}),
+      el("span", {}),
+      el("span", {}),
+      el("span", {})
+    );
+
+    const pvInner = el(
+      "div",
+      { className: "loom-nt-pv-inner" },
+      pvBadge,
+      pvClock,
+      pvWordmark,
+      pvGreeting,
+      pvNote,
+      pvSearch,
+      pvChips
+    );
+
+    const stage = el(
+      "div",
+      { className: "loom-nt-pv-stage", "aria-hidden": "true" },
+      pvInner
+    );
+
+    this._syncCallbacks.push(() => {
+      const showClock = getPref("loom.newtab.showClock", "bool", true);
+      const clock24h = getPref("loom.newtab.clock24h", "bool", true);
+      const clockStyle = getPref("loom.newtab.clockStyle", "string", "minimal") || "minimal";
+      const clockSize = getPref("loom.newtab.clockSize", "string", "normal") || "normal";
+      const showSeconds = getPref("loom.newtab.showSeconds", "bool", false);
+      const showGreeting = getPref("loom.newtab.showGreeting", "bool", true);
+      const userName = getPref("loom.newtab.userName", "string", "").trim();
+      const customNote = getPref("loom.newtab.customNote", "string", "").trim();
+      const showSpaceBadge = getPref("loom.newtab.showSpaceBadge", "bool", true);
+      const layout = getPref("loom.newtab.layout", "string", "centered") || "centered";
+      const showSearch = getPref("loom.newtab.showSearch", "bool", true);
+      const searchStyle = getPref("loom.newtab.searchStyle", "string", "rounded") || "rounded";
+      const backdrop = getPref("loom.newtab.backdrop", "string", "vignette") || "vignette";
+      const rawWall = getPref("loom.newtab.wallpaperUrl", "string", "").trim();
+      const wallUrl = /^(https?:\/\/|data:image\/)/i.test(rawWall)
+        ? rawWall.replace(/["'()\\\r\n]/g, "")
+        : "";
+      const showLinks = getPref("loom.newtab.showQuickLinks", "bool", true);
+
+      const now = new Date();
+      const h24 = now.getHours();
+      const mm = String(now.getMinutes()).padStart(2, "0");
+      const ss = String(now.getSeconds()).padStart(2, "0");
+
+      pvClock.hidden = !showClock;
+      pvWordmark.hidden = showClock;
+      pvClock.setAttribute("data-style", clockStyle);
+      pvClock.setAttribute("data-size", clockSize);
+      if (clock24h) {
+        pvHH.textContent = String(h24).padStart(2, "0");
+        pvMM.textContent = mm;
+        pvAmPm.hidden = true;
+      } else {
+        pvHH.textContent = String(h24 % 12 || 12).padStart(2, "0");
+        pvMM.textContent = mm;
+        pvAmPm.textContent = h24 >= 12 ? "PM" : "AM";
+        pvAmPm.hidden = false;
+      }
+      pvSS.hidden = !showSeconds;
+      pvSS.textContent = `:${ss}`;
+
+      const loc = getActiveLocale();
+      const isTr = loc === "tr";
+      let greet = isTr ? "İyi günler" : "Good afternoon";
+      if (h24 >= 5 && h24 < 12) {
+        greet = isTr ? "Günaydın" : "Good morning";
+      } else if (h24 >= 18 && h24 < 22) {
+        greet = isTr ? "İyi akşamlar" : "Good evening";
+      } else if (h24 >= 22 || h24 < 5) {
+        greet = isTr ? "İyi geceler" : "Good night";
+      }
+      const dateStr = now.toLocaleDateString(isTr ? "tr-TR" : "en-US", {
+        day: "numeric",
+        month: "long",
+      });
+      if (showGreeting) {
+        pvGreeting.hidden = false;
+        pvGreeting.textContent = `${userName ? `${greet}, ${userName}` : greet} · ${dateStr}`;
+      } else if (showClock) {
+        pvGreeting.hidden = false;
+        pvGreeting.textContent = dateStr;
+      } else {
+        pvGreeting.hidden = true;
+      }
+
+      pvNote.hidden = !customNote;
+      pvNote.textContent = customNote;
+
+      const spaces = readSpaces();
+      const activeId = getPref("loom.spaces.active", "string", spaces[0]?.id || "general");
+      const activeSpace = spaces.find(s => s.id === activeId) || spaces[0];
+      pvBadge.hidden = !showSpaceBadge || !activeSpace;
+      if (activeSpace) {
+        pvBadgeDot.style.backgroundColor = activeSpace.color;
+        pvBadgeLabel.textContent = localizeSpaceName(activeSpace);
+      }
+
+      pvSearch.hidden = !showSearch;
+      pvSearch.setAttribute("data-style", searchStyle);
+      pvChips.hidden = !showLinks;
+      pvInner.setAttribute("data-layout", layout);
+
+      const effectiveBackdrop = backdrop === "custom" && !wallUrl ? "vignette" : backdrop;
+      stage.setAttribute("data-backdrop", effectiveBackdrop);
+      if (effectiveBackdrop === "custom" && wallUrl) {
+        stage.style.setProperty("--pv-wall", `url("${wallUrl}")`);
+      } else {
+        stage.style.removeProperty("--pv-wall");
+      }
+
+      specsEl.textContent = `${t(`newtab.clockStyle.${clockStyle}`)} · ${t(`newtab.layout.${layout}`)} · ${t(`newtab.backdrop.${backdrop}`)}`;
+    });
+
+    return el(
+      "div",
+      { className: "loom-live-preview-card" },
+      el(
+        "div",
+        { className: "loom-preview-head" },
+        el("span", { className: "loom-preview-title" }, t("newtab.previewLabel")),
+        specsEl
+      ),
+      stage
+    );
+  },
 
   _buildNewTabTab() {
     const nameInput = el("input", {
@@ -1864,9 +2035,45 @@ export const gLoomPane = {
       placeholder: t("newtab.namePlaceholder"),
       value: getPref("loom.newtab.userName", "string", ""),
     });
-    nameInput.addEventListener("change", () => {
-      setPref("loom.newtab.userName", "string", nameInput.value.trim());
+    nameInput.addEventListener("input", () => {
+      setPref("loom.newtab.userName", "string", nameInput.value);
     });
+
+    const noteInput = el("input", {
+      type: "text",
+      className: "loom-text-input loom-text-input-compact",
+      placeholder: t("newtab.notePlaceholder"),
+      value: getPref("loom.newtab.customNote", "string", ""),
+    });
+    noteInput.addEventListener("input", () => {
+      setPref("loom.newtab.customNote", "string", noteInput.value);
+    });
+
+    const wallpaperInput = el("input", {
+      type: "text",
+      className: "loom-text-input loom-text-input-wide",
+      placeholder: t("newtab.wallpaperPlaceholder"),
+      value: getPref("loom.newtab.wallpaperUrl", "string", ""),
+    });
+    wallpaperInput.addEventListener("change", () => {
+      const cleaned = wallpaperInput.value.trim();
+      setPref("loom.newtab.wallpaperUrl", "string", cleaned);
+      if (cleaned) {
+        setPref("loom.newtab.backdrop", "string", "custom");
+      }
+    });
+
+    const wallpaperRow = el(
+      "div",
+      { className: "loom-row loom-row-wrap" },
+      el(
+        "div",
+        { className: "loom-row-copy" },
+        el("div", { className: "loom-row-title" }, t("newtab.wallpaperTitle")),
+        el("div", { className: "loom-row-desc" }, t("newtab.wallpaperDesc"))
+      ),
+      wallpaperInput
+    );
 
     this._syncCallbacks.push(changedPref => {
       if (!changedPref || changedPref === "loom.newtab.userName") {
@@ -1874,6 +2081,22 @@ export const gLoomPane = {
         if (document.activeElement !== nameInput) {
           nameInput.value = val;
         }
+      }
+      if (!changedPref || changedPref === "loom.newtab.customNote") {
+        const val = getPref("loom.newtab.customNote", "string", "");
+        if (document.activeElement !== noteInput) {
+          noteInput.value = val;
+        }
+      }
+      if (!changedPref || changedPref === "loom.newtab.wallpaperUrl") {
+        const val = getPref("loom.newtab.wallpaperUrl", "string", "");
+        if (document.activeElement !== wallpaperInput) {
+          wallpaperInput.value = val;
+        }
+      }
+      if (!changedPref || changedPref === "loom.newtab.backdrop") {
+        const bd = getPref("loom.newtab.backdrop", "string", "vignette");
+        wallpaperRow.hidden = bd !== "custom";
       }
     });
 
@@ -1889,6 +2112,7 @@ export const gLoomPane = {
     return el(
       "div",
       { className: "loom-tab-stack" },
+      this._buildNewTabLivePreview(),
       el(
         "section",
         { className: "loom-group" },
@@ -1903,6 +2127,31 @@ export const gLoomPane = {
             defaultValue: true,
           }),
           this._makeSegmentedRow({
+            title: t("newtab.clockStyleTitle"),
+            desc: t("newtab.clockStyleDesc"),
+            pref: "loom.newtab.clockStyle",
+            type: "string",
+            defaultValue: "minimal",
+            options: [
+              { value: "minimal", label: t("newtab.clockStyle.minimal") },
+              { value: "editorial", label: t("newtab.clockStyle.editorial") },
+              { value: "mono", label: t("newtab.clockStyle.mono") },
+              { value: "split", label: t("newtab.clockStyle.split") },
+            ],
+          }),
+          this._makeSegmentedRow({
+            title: t("newtab.clockSizeTitle"),
+            desc: t("newtab.clockSizeDesc"),
+            pref: "loom.newtab.clockSize",
+            type: "string",
+            defaultValue: "normal",
+            options: [
+              { value: "compact", label: t("newtab.clockSize.compact") },
+              { value: "normal", label: t("newtab.clockSize.normal") },
+              { value: "large", label: t("newtab.clockSize.large") },
+            ],
+          }),
+          this._makeSegmentedRow({
             title: t("newtab.clockFmtTitle"),
             desc: t("newtab.clockFmtDesc"),
             pref: "loom.newtab.clock24h",
@@ -1912,6 +2161,12 @@ export const gLoomPane = {
               { value: true, label: t("newtab.clock24") },
               { value: false, label: t("newtab.clock12") },
             ],
+          }),
+          this._makeToggleRow({
+            title: t("newtab.secondsTitle"),
+            desc: t("newtab.secondsDesc"),
+            pref: "loom.newtab.showSeconds",
+            defaultValue: false,
           }),
           this._makeToggleRow({
             title: t("newtab.greetingTitle"),
@@ -1930,18 +2185,76 @@ export const gLoomPane = {
             ),
             nameInput
           ),
+          el(
+            "div",
+            { className: "loom-row loom-row-wrap" },
+            el(
+              "div",
+              { className: "loom-row-copy" },
+              el("div", { className: "loom-row-title" }, t("newtab.noteTitle")),
+              el("div", { className: "loom-row-desc" }, t("newtab.noteDesc"))
+            ),
+            noteInput
+          ),
           this._makeToggleRow({
             title: t("newtab.spaceBadgeTitle"),
             desc: t("newtab.spaceBadgeDesc"),
             pref: "loom.newtab.showSpaceBadge",
             defaultValue: true,
+          })
+        )
+      ),
+      el(
+        "section",
+        { className: "loom-group" },
+        el("h2", { className: "loom-group-title" }, t("newtab.layoutGroup")),
+        el(
+          "div",
+          { className: "loom-surface-panel" },
+          this._makeSegmentedRow({
+            title: t("newtab.layoutTitle"),
+            desc: t("newtab.layoutDesc"),
+            pref: "loom.newtab.layout",
+            type: "string",
+            defaultValue: "centered",
+            options: [
+              { value: "centered", label: t("newtab.layout.centered") },
+              { value: "editorial", label: t("newtab.layout.editorial") },
+            ],
           }),
           this._makeToggleRow({
             title: t("newtab.searchTitle"),
             desc: t("newtab.searchDesc"),
             pref: "loom.newtab.showSearch",
             defaultValue: true,
-          })
+          }),
+          this._makeSegmentedRow({
+            title: t("newtab.searchStyleTitle"),
+            desc: t("newtab.searchStyleDesc"),
+            pref: "loom.newtab.searchStyle",
+            type: "string",
+            defaultValue: "rounded",
+            options: [
+              { value: "rounded", label: t("newtab.searchStyle.rounded") },
+              { value: "pill", label: t("newtab.searchStyle.pill") },
+              { value: "minimal", label: t("newtab.searchStyle.minimal") },
+            ],
+          }),
+          this._makeSegmentedRow({
+            title: t("newtab.backdropTitle"),
+            desc: t("newtab.backdropDesc"),
+            pref: "loom.newtab.backdrop",
+            type: "string",
+            defaultValue: "vignette",
+            options: [
+              { value: "matte", label: t("newtab.backdrop.matte") },
+              { value: "vignette", label: t("newtab.backdrop.vignette") },
+              { value: "grid", label: t("newtab.backdrop.grid") },
+              { value: "horizon", label: t("newtab.backdrop.horizon") },
+              { value: "custom", label: t("newtab.backdrop.custom") },
+            ],
+          }),
+          wallpaperRow
         )
       ),
       el(
