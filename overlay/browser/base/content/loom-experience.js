@@ -22,6 +22,16 @@
   const XHTML_NS = "http://www.w3.org/1999/xhtml";
   const SVG_NS = "http://www.w3.org/2000/svg";
 
+  const {
+    LOOM_LOCALES,
+    t,
+    getActiveLocale,
+    isLocaleInstalled,
+    setBrowserLocale,
+    localizeSpaceName,
+    getDefaultSpacesForLocale,
+  } = ChromeUtils.importESModule("chrome://browser/content/loom-i18n.mjs");
+
   const MOOD_ACCENTS = {
     obsidian: "184, 192, 210",
     slate: "154, 178, 206",
@@ -39,13 +49,6 @@
     "206, 184, 152",
     "148, 188, 186",
     "170, 178, 204",
-  ];
-
-  const DEFAULT_SPACES = [
-    { id: "general", name: "Genel", icon: "grid", color: "#d4d7df", homeUrl: "" },
-    { id: "work", name: "İş", icon: "briefcase", color: "#9eb4ce", homeUrl: "" },
-    { id: "dev", name: "Geliştirme", icon: "code", color: "#97bda9", homeUrl: "" },
-    { id: "research", name: "Araştırma", icon: "book", color: "#cbbba8", homeUrl: "" },
   ];
 
   const TRACKING_PARAMS = new Set([
@@ -141,12 +144,13 @@
   let sampleCanvas = null;
   let sampleCtx = null;
 
-  let spacesList = [...DEFAULT_SPACES];
+  let spacesList = getDefaultSpacesForLocale();
   let activeSpaceId = "general";
   let isSyncingSpaces = false;
 
   let sidebarTopEl = null;
   let utilityRowEl = null;
+  let headerIdentityEl = null;
   let spaceHeaderDotEl = null;
   let spaceHeaderLabelEl = null;
   let settingsQuickBtn = null;
@@ -156,6 +160,7 @@
   let spacesBarEl = null;
   let spaceCollapsedBtn = null;
   let spaceExpandedStrip = null;
+  let mediaJumpBtn = null;
 
   let ramPillEl = null;
   let ramLabelEl = null;
@@ -216,11 +221,11 @@
     try {
       const raw = getPref("loom.spaces.list", "string", "");
       if (!raw) {
-        return [...DEFAULT_SPACES];
+        return getDefaultSpacesForLocale();
       }
       const parsed = JSON.parse(raw);
       if (!Array.isArray(parsed) || !parsed.length) {
-        return [...DEFAULT_SPACES];
+        return getDefaultSpacesForLocale();
       }
       const cleaned = [];
       const seen = new Set();
@@ -246,9 +251,9 @@
           homeUrl: typeof item.homeUrl === "string" ? item.homeUrl.trim() : "",
         });
       }
-      return cleaned.length ? cleaned : [...DEFAULT_SPACES];
+      return cleaned.length ? cleaned : getDefaultSpacesForLocale();
     } catch {
-      return [...DEFAULT_SPACES];
+      return getDefaultSpacesForLocale();
     }
   }
 
@@ -429,13 +434,11 @@
       const isBottom = toolsPosition === "bottom";
       flipDockBtn.setAttribute(
         "title",
-        isBottom
-          ? "Ayarları ve araçları üste taşı"
-          : "Ayarları ve araçları alta taşı"
+        isBottom ? t("chrome.moveDockTop") : t("chrome.moveDockBottom")
       );
       flipDockBtn.setAttribute(
         "aria-label",
-        isBottom ? "Üste taşı" : "Alta taşı"
+        isBottom ? t("chrome.moveTopAria") : t("chrome.moveBottomAria")
       );
     }
     root.style.setProperty("--loom-canvas-gap", `${canvasGap}px`);
@@ -491,7 +494,7 @@
       if (spacesEnabled && showSpaceName && curSpace) {
         spaceHeaderDotEl.hidden = false;
         spaceHeaderDotEl.style.backgroundColor = curSpace.color;
-        spaceHeaderLabelEl.textContent = curSpace.name;
+        spaceHeaderLabelEl.textContent = localizeSpaceName(curSpace);
       } else {
         spaceHeaderDotEl.hidden = true;
         spaceHeaderLabelEl.textContent = "Loom";
@@ -770,7 +773,7 @@
     syncSpaceTabsVisibility();
     scheduleTabStatsUpdate();
     if (notify) {
-      showToast(`Sekme · ${space.name} alanına taşındı`);
+      showToast(t("chrome.tabMovedToast", { name: localizeSpaceName(space) }));
     }
   }
 
@@ -901,7 +904,7 @@
       if (spacesEnabled && showName) {
         spaceHeaderDotEl.hidden = false;
         spaceHeaderDotEl.style.backgroundColor = curSpace.color;
-        spaceHeaderLabelEl.textContent = curSpace.name;
+        spaceHeaderLabelEl.textContent = localizeSpaceName(curSpace);
       } else {
         spaceHeaderDotEl.hidden = true;
         spaceHeaderLabelEl.textContent = "Loom";
@@ -909,6 +912,7 @@
     }
 
     if (spaceCollapsedBtn) {
+      const displayName = localizeSpaceName(curSpace);
       spaceCollapsedBtn.replaceChildren(
         svgIcon(curSpace.icon, 14),
         el("span", {
@@ -918,9 +922,9 @@
       );
       spaceCollapsedBtn.setAttribute(
         "title",
-        `Çalışma Alanı: ${curSpace.name} · Değiştirmek için tıkla`
+        t("chrome.spaceTooltip", { name: displayName })
       );
-      spaceCollapsedBtn.setAttribute("aria-label", curSpace.name);
+      spaceCollapsedBtn.setAttribute("aria-label", displayName);
     }
 
     if (spaceExpandedStrip) {
@@ -939,6 +943,7 @@
     spaceExpandedStrip.textContent = "";
 
     spacesList.forEach((space, idx) => {
+      const displayName = localizeSpaceName(space);
       const shortcutHint = idx < 9 ? ` (Ctrl+Alt+${idx + 1})` : "";
       const btn = el(
         "button",
@@ -946,8 +951,8 @@
           type: "button",
           className: `loom-space-btn${space.id === activeSpaceId ? " is-active" : ""}`,
           "data-space": space.id,
-          title: `${space.name}${shortcutHint}`,
-          "aria-label": space.name,
+          title: `${displayName}${shortcutHint}`,
+          "aria-label": displayName,
         },
         svgIcon(space.icon, 13),
         el("span", {
@@ -964,8 +969,8 @@
       {
         type: "button",
         className: "loom-space-add-btn",
-        title: "Çalışma Alanlarını Özelleştir",
-        "aria-label": "Çalışma Alanlarını Özelleştir",
+        title: t("chrome.customizeSpaces"),
+        "aria-label": t("chrome.customizeSpaces"),
       },
       svgIcon("plus", 12)
     );
@@ -987,7 +992,9 @@
     syncSpaceTabsVisibility();
     scheduleTabStatsUpdate();
     if (notify) {
-      showToast(`Çalışma Alanı · ${space.name}`);
+      showToast(
+        t("chrome.spaceSwitchedToast", { name: localizeSpaceName(space) })
+      );
     }
   }
 
@@ -1016,13 +1023,17 @@
 
     // Row 1 (Fixed 34px): Active Space Title / Loom label + Top Utility Icons (Settings, Command Bar, DevKit)
     const headerDot = el("span", { className: "loom-header-space-dot" });
-    const headerLabel = el("span", { className: "loom-header-space-name" }, "Genel");
+    const headerLabel = el(
+      "span",
+      { className: "loom-header-space-name" },
+      localizeSpaceName(getActiveSpace()) || "Loom"
+    );
     const headerIdentity = el(
       "button",
       {
         type: "button",
         className: "loom-sidebar-identity",
-        title: "Çalışma alanlarını özelleştir",
+        title: t("chrome.customizeSpaces"),
       },
       headerDot,
       headerLabel
@@ -1034,8 +1045,8 @@
       {
         type: "button",
         className: "loom-util-btn loom-util-expanded-only",
-        title: "Komut Paleti (Ctrl+K)",
-        "aria-label": "Komut Paleti",
+        title: t("chrome.commandBarTitle"),
+        "aria-label": t("chrome.commandBarAria"),
       },
       svgIcon("command", 13)
     );
@@ -1046,7 +1057,7 @@
       {
         type: "button",
         className: "loom-util-btn loom-util-expanded-only",
-        title: "Edap Digital Dev Kit (Ctrl+Shift+D)",
+        title: t("chrome.devKitTitle"),
         "aria-label": "Dev Kit",
       },
       svgIcon("terminal", 13)
@@ -1058,8 +1069,8 @@
       {
         type: "button",
         className: "loom-util-btn loom-util-expanded-only",
-        title: "Ayarları ve araçları alta/üste taşı",
-        "aria-label": "Konumu değiştir",
+        title: t("chrome.moveDockBottom"),
+        "aria-label": t("chrome.moveBottomAria"),
       },
       svgIcon("flipDock", 13)
     );
@@ -1070,8 +1081,8 @@
         Services.prefs.setStringPref("loom.sidebar.toolsPosition", next);
         showToast(
           next === "top"
-            ? "Kenar çubuğu araçları üste taşındı"
-            : "Kenar çubuğu araçları alta taşındı"
+            ? t("chrome.movedTopToast")
+            : t("chrome.movedBottomToast")
         );
       } catch {}
     });
@@ -1081,8 +1092,8 @@
       {
         type: "button",
         className: "loom-util-btn loom-util-primary-gear",
-        title: "Loom Studio Ayarları",
-        "aria-label": "Loom Studio Ayarları",
+        title: t("chrome.settingsTitle"),
+        "aria-label": t("chrome.settingsTitle"),
       },
       svgIcon("settings", 14)
     );
@@ -1114,7 +1125,7 @@
     const expandedStrip = el("div", {
       className: "loom-spaces-strip",
       role: "toolbar",
-      "aria-label": "Çalışma Alanları",
+      "aria-label": t("studio.tab.spaces"),
     });
 
     const spacesBar = el(
@@ -1135,6 +1146,7 @@
 
     sidebarTopEl = topDock;
     utilityRowEl = utilityRow;
+    headerIdentityEl = headerIdentity;
     spaceHeaderDotEl = headerDot;
     spaceHeaderLabelEl = headerLabel;
     settingsQuickBtn = gearBtn;
@@ -1156,7 +1168,7 @@
 
     const menu = document.createXULElement("menu");
     menu.id = "loom-context-move-space";
-    menu.setAttribute("label", "Çalışma Alanına Taşı");
+    menu.setAttribute("label", t("chrome.ctxMoveToSpace"));
 
     const popup = document.createXULElement("menupopup");
     popup.id = "loom-context-move-space-popup";
@@ -1175,6 +1187,7 @@
       if (e.target !== tabContextMenu) {
         return;
       }
+      menu.setAttribute("label", t("chrome.ctxMoveToSpace"));
       const spacesEnabled = getPref("loom.features.spaces.enabled", "bool", true);
       const targetTab = window.TabContextMenu?.contextTab;
       if (!spacesEnabled || !targetTab || spacesList.length < 2) {
@@ -1187,7 +1200,7 @@
 
       for (const space of spacesList) {
         const item = document.createXULElement("menuitem");
-        item.setAttribute("label", space.name);
+        item.setAttribute("label", localizeSpaceName(space));
         item.setAttribute("type", "radio");
         if (space.id === currentTabSpace) {
           item.setAttribute("checked", "true");
@@ -1200,7 +1213,7 @@
 
       const sep = document.createXULElement("menuseparator");
       const manageItem = document.createXULElement("menuitem");
-      manageItem.setAttribute("label", "Çalışma Alanlarını Özelleştir...");
+      manageItem.setAttribute("label", t("chrome.ctxCustomizeSpaces"));
       manageItem.addEventListener("command", () => openStudioTab("spaces"));
       popup.append(sep, manageItem);
     });
@@ -1223,7 +1236,7 @@
     if (current.splitview) {
       try {
         current.splitview.unsplitTabs();
-        showToast("Bölünmüş görünüm kapatıldı");
+        showToast(t("chrome.splitClosed"));
       } catch (e) {
         console.error(e);
       }
@@ -1243,10 +1256,10 @@
 
     try {
       gBrowser.addTabSplitView([current, partner], { insertBefore: current });
-      showToast("Bölünmüş görünüm açıldı");
+      showToast(t("chrome.splitOpened"));
     } catch (e) {
       console.error(e);
-      showToast("Bu sekme bölünmüş görünüm için uygun değil");
+      showToast(t("chrome.splitUnsupported"));
     }
   }
 
@@ -1288,8 +1301,8 @@
         .copyString(cleanUrl);
       showToast(
         removed > 0
-          ? `Temiz bağlantı kopyalandı (${removed} izleyici parametresi silindi)`
-          : "Bağlantı kopyalandı"
+          ? t("chrome.cleanCopyStripped", { count: removed })
+          : t("chrome.cleanCopyDone")
       );
     } catch (e) {
       console.error(e);
@@ -1328,10 +1341,10 @@
         {
           type: "button",
           className: "loom-glance-btn",
-          title: "Temiz bağlantıyı kopyala",
+          title: t("chrome.glanceCopyTitle"),
         },
         svgIcon("link", 13),
-        el("span", {}, "Kopyala")
+        el("span", {}, t("chrome.glanceCopy"))
       );
       copyBtn.addEventListener("click", () => cleanCopyUrl(glanceCurrentUrl));
 
@@ -1340,10 +1353,10 @@
         {
           type: "button",
           className: "loom-glance-btn loom-glance-btn-primary",
-          title: "Tam sekmede aç",
+          title: t("chrome.glanceOpenTabTitle"),
         },
         svgIcon("arrowUpRight", 13),
-        el("span", {}, "Sekmede Aç")
+        el("span", {}, t("chrome.glanceOpenTab"))
       );
       expandBtn.addEventListener("click", () => {
         const target = glanceCurrentUrl;
@@ -1358,7 +1371,7 @@
         {
           type: "button",
           className: "loom-glance-icon-btn",
-          title: "Kapat (Esc)",
+          title: t("chrome.glanceCloseTitle"),
         },
         svgIcon("close", 14)
       );
@@ -1389,7 +1402,7 @@
         {
           id: "loom-glance-modal",
           role: "dialog",
-          "aria-label": "Loom Glance Önizleme",
+          "aria-label": t("chrome.glanceDialogAria"),
         },
         header,
         frameWrap
@@ -1518,14 +1531,14 @@
       ResponsiveUIManager.toggle(window, window.gBrowser.selectedTab);
     } catch (e) {
       console.error(e);
-      showToast("Responsive görünüm başlatılamadı");
+      showToast(t("chrome.rdmFailed"));
     }
   }
 
   function clearActiveDomainData() {
     const host = getActiveHostname();
     if (!host) {
-      showToast("Yalnızca web sayfaları için geçerlidir");
+      showToast(t("chrome.webOnly"));
       return;
     }
     try {
@@ -1534,7 +1547,7 @@
         Ci.nsIClearDataService.CLEAR_DOM_STORAGES |
         Ci.nsIClearDataService.CLEAR_NETWORK_CACHE;
       Services.clearData.deleteDataFromHost(host, true, flags, () => {
-        showToast(`${host} çerez ve önbelleği temizlendi`);
+        showToast(t("chrome.domainCleared", { host }));
         try {
           window.gBrowser?.selectedBrowser?.reloadWithFlags(
             Ci.nsIWebNavigation.LOAD_FLAGS_BYPASS_CACHE
@@ -1580,7 +1593,11 @@
           const fps = Math.round((perfFrames * 1000) / delta);
           const frameMs = (delta / perfFrames).toFixed(1);
           const tabCount = window.gBrowser?.tabs?.length || 0;
-          perfHudEl.textContent = `${fps} FPS · ${frameMs} ms · ${tabCount} sekme`;
+          perfHudEl.textContent = t("chrome.perfHudText", {
+            fps,
+            ms: frameMs,
+            tabs: tabCount,
+          });
           perfFrames = 0;
           perfLastSample = now;
         }
@@ -1595,7 +1612,7 @@
       return;
     }
     const host = getActiveHostname();
-    devkitHostEl.textContent = host || "Yerel sayfa";
+    devkitHostEl.textContent = host || t("chrome.localPage");
     const rules = readBoostRules();
     devkitCssAreaEl.value = host ? rules[host] || "" : "";
     devkitCssAreaEl.disabled = !host;
@@ -1616,7 +1633,11 @@
       const hostTag = el("span", { className: "loom-dk-host" }, "");
       const closeBtn = el(
         "button",
-        { type: "button", className: "loom-glance-icon-btn", title: "Kapat" },
+        {
+          type: "button",
+          className: "loom-glance-icon-btn",
+          title: t("chrome.dkClose"),
+        },
         svgIcon("close", 13)
       );
       closeBtn.addEventListener("click", () => {
@@ -1627,7 +1648,7 @@
         "button",
         { type: "button", className: "loom-dk-action" },
         svgIcon("split", 13),
-        el("span", {}, "Responsive")
+        el("span", {}, t("chrome.dkResponsive"))
       );
       rdmBtn.addEventListener("click", toggleResponsiveMode);
 
@@ -1635,14 +1656,14 @@
         "button",
         { type: "button", className: "loom-dk-action" },
         svgIcon("refresh", 13),
-        el("span", {}, "Sert Yenile")
+        el("span", {}, t("chrome.dkHardReload"))
       );
       reloadBtn.addEventListener("click", () => {
         try {
           window.gBrowser?.selectedBrowser?.reloadWithFlags(
             Ci.nsIWebNavigation.LOAD_FLAGS_BYPASS_CACHE
           );
-          showToast("Önbelleksiz yenileniyor");
+          showToast(t("chrome.dkReloading"));
         } catch {}
       });
 
@@ -1650,7 +1671,7 @@
         "button",
         { type: "button", className: "loom-dk-action" },
         svgIcon("trash", 13),
-        el("span", {}, "Site Verisi Sil")
+        el("span", {}, t("chrome.dkClearSite"))
       );
       clearBtn.addEventListener("click", clearActiveDomainData);
 
@@ -1658,7 +1679,7 @@
         "button",
         { type: "button", className: "loom-dk-action" },
         svgIcon("terminal", 13),
-        el("span", {}, "FPS Göstergesi")
+        el("span", {}, t("chrome.dkFps"))
       );
       perfBtn.addEventListener("click", () => {
         const cur = getPref("loom.devkit.perfHud", "bool", false);
@@ -1668,14 +1689,13 @@
       const cssArea = el("textarea", {
         className: "loom-dk-textarea",
         spellcheck: "false",
-        placeholder:
-          "/* Aktif site için özel CSS (Loom Boosts) */\nbody { max-width: 960px; margin: auto; }",
+        placeholder: t("chrome.dkBoostPlaceholder"),
       });
 
       const darkPresetBtn = el(
         "button",
         { type: "button", className: "loom-dk-mini-btn" },
-        "Koyu Mod Zorla"
+        t("chrome.dkForceDark")
       );
       darkPresetBtn.addEventListener("click", () => {
         cssArea.value =
@@ -1685,7 +1705,7 @@
       const clearBoostBtn = el(
         "button",
         { type: "button", className: "loom-dk-mini-btn" },
-        "Temizle"
+        t("chrome.dkClear")
       );
       clearBoostBtn.addEventListener("click", () => {
         const host = getActiveHostname();
@@ -1696,7 +1716,7 @@
         delete rules[host];
         cssArea.value = "";
         writeBoostRules(rules);
-        showToast(`${host} için Boost kaldırıldı`);
+        showToast(t("chrome.dkBoostRemoved", { host }));
       });
 
       const applyBoostBtn = el(
@@ -1705,7 +1725,7 @@
           type: "button",
           className: "loom-dk-mini-btn loom-dk-mini-primary",
         },
-        "Uygula"
+        t("chrome.dkApply")
       );
       applyBoostBtn.addEventListener("click", () => {
         const host = getActiveHostname();
@@ -1716,11 +1736,11 @@
         if (cssArea.value.trim()) {
           rules[host] = cssArea.value;
           writeBoostRules(rules);
-          showToast(`${host} için CSS Boost uygulandı`);
+          showToast(t("chrome.dkBoostApplied", { host }));
         } else {
           delete rules[host];
           writeBoostRules(rules);
-          showToast(`${host} için Boost temizlendi`);
+          showToast(t("chrome.dkBoostCleared", { host }));
         }
       });
 
@@ -1758,7 +1778,7 @@
           el(
             "div",
             { className: "loom-dk-boost-head" },
-            el("span", {}, "Loom Boosts (Site CSS)"),
+            el("span", {}, t("chrome.dkBoostTitle")),
             darkPresetBtn
           ),
           cssArea,
@@ -1821,13 +1841,19 @@
     ramCompactEl.textContent = String(activeCount);
     ramLabelEl.textContent =
       sleepingCount > 0
-        ? `${activeCount} aktif · ${sleepingCount} uykuda`
-        : `${activeCount} aktif sekme`;
+        ? t("chrome.ramActiveSleeping", {
+            active: activeCount,
+            sleeping: sleepingCount,
+          })
+        : t("chrome.ramActiveOnly", { active: activeCount });
     ramPillEl.setAttribute(
       "title",
       sleepingCount > 0
-        ? `Bellek: ${activeCount} aktif, ${sleepingCount} uykuda. Arka plan sekmelerini uyutmak için tıklayın.`
-        : `Bellek: ${activeCount} aktif sekme. Arka plan sekmelerini uyutmak için tıklayın.`
+        ? t("chrome.ramTitleSleeping", {
+            active: activeCount,
+            sleeping: sleepingCount,
+          })
+        : t("chrome.ramTitleActive", { active: activeCount })
     );
     ramPillEl.toggleAttribute("has-sleeping", sleepingCount > 0);
   }
@@ -1886,7 +1912,9 @@
     }
 
     if (ramPillEl && discardedCount > 0 && ramLabelEl) {
-      ramLabelEl.textContent = `${discardedCount} sekme uyutuldu`;
+      ramLabelEl.textContent = t("chrome.ramSleptLabel", {
+        count: discardedCount,
+      });
       window.setTimeout(scheduleTabStatsUpdate, 1800);
     } else {
       scheduleTabStatsUpdate();
@@ -1894,8 +1922,8 @@
 
     showToast(
       discardedCount > 0
-        ? `${discardedCount} arka plan sekmesi uyutuldu`
-        : "Uyutulacak arka plan sekmesi yok"
+        ? t("chrome.ramSleptToast", { count: discardedCount })
+        : t("chrome.ramNoneToast")
     );
     return discardedCount;
   }
@@ -1911,7 +1939,11 @@
       { id: "loom-ram-pill", type: "button" },
       el("span", { className: "loom-ram-dot" }),
       el("span", { className: "loom-ram-compact" }, "1"),
-      el("span", { className: "loom-ram-label" }, "1 aktif sekme")
+      el(
+        "span",
+        { className: "loom-ram-label" },
+        t("chrome.ramActiveOnly", { active: 1 })
+      )
     );
     pill.addEventListener("click", () => {
       sleepBackgroundTabsNow().catch(console.error);
@@ -1949,7 +1981,7 @@
       {
         type: "button",
         className: "loom-media-jump",
-        title: "Ses çalan sekmeye git",
+        title: t("chrome.mediaJump"),
       },
       eq,
       icon,
@@ -1969,7 +2001,7 @@
       {
         type: "button",
         className: "loom-media-mute",
-        title: "Sesi Kapat / Aç",
+        title: t("chrome.mediaToggle"),
       },
       svgIcon("volumeOn", 13)
     );
@@ -1995,6 +2027,7 @@
     }
 
     mediaDockEl = dock;
+    mediaJumpBtn = jumpBtn;
     mediaTitleEl = title;
     mediaIconEl = icon;
     mediaMuteBtn = muteBtn;
@@ -2038,7 +2071,7 @@
     mediaDockEl.hidden = false;
     const isMuted = Boolean(trackedMediaTab.muted);
     mediaDockEl.classList.toggle("is-muted", isMuted);
-    mediaTitleEl.textContent = trackedMediaTab.label || "Medya Oynatılıyor";
+    mediaTitleEl.textContent = trackedMediaTab.label || t("chrome.mediaPlaying");
     if (trackedMediaTab.image) {
       mediaIconEl.src = trackedMediaTab.image;
       mediaIconEl.hidden = false;
@@ -2046,7 +2079,10 @@
       mediaIconEl.hidden = true;
     }
     mediaMuteBtn.replaceChildren(svgIcon(isMuted ? "volumeOff" : "volumeOn", 13));
-    mediaMuteBtn.setAttribute("title", isMuted ? "Sesi Aç" : "Sesi Kapat");
+    mediaMuteBtn.setAttribute(
+      "title",
+      isMuted ? t("chrome.mediaUnmute") : t("chrome.mediaMute")
+    );
   }
 
   /* ------------------------------------------------------------------------
@@ -2058,14 +2094,14 @@
     if (enabled) {
       root.setAttribute("loom-focus-mode", "true");
       if (notify) {
-        showToast("Odak Modu açık · Çıkmak için Alt+Z");
+        showToast(t("chrome.focusOn"));
       }
     } else {
       root.removeAttribute("loom-focus-mode");
       root.removeAttribute("loom-focus-reveal-top");
       root.removeAttribute("loom-focus-reveal-sidebar");
       if (notify) {
-        showToast("Odak Modu kapatıldı");
+        showToast(t("chrome.focusOff"));
       }
     }
   }
@@ -2199,58 +2235,75 @@
     const isPinned = Boolean(selectedTab?.pinned);
     const isFocus = document.documentElement.hasAttribute("loom-focus-mode");
     const isSplit = Boolean(selectedTab?.splitview);
+    const currentLocale = getActiveLocale();
+
+    const languageCommands = LOOM_LOCALES.filter(
+      loc => loc.code !== currentLocale && isLocaleInstalled(loc.code)
+    ).map(loc => ({
+      kind: "action",
+      iconName: "globe",
+      title: t("cmd.langSwitch", { lang: loc.nativeName }),
+      subtitle: t("cmd.langSwitchSub"),
+      keywords: `dil language locale ${loc.code} ${loc.nativeName} turkce turkish english ingilizce`,
+      badge: t("cmd.badgeLang"),
+      run: () => {
+        if (setBrowserLocale(loc.code)) {
+          showToast(t("lang.switchedToast", { lang: loc.nativeName }, loc.code));
+        }
+      },
+    }));
 
     return [
       {
         kind: "action",
         iconName: "split",
-        title: isSplit ? "Bölünmüş Görünümü Kapat" : "Yan Yana Böl (Split View)",
-        subtitle: "Aktif sekmeyi yanındaki sekmeyle tek tuvalde böl",
-        keywords: "split bol yan yana iki ekran",
+        title: isSplit ? t("cmd.splitClose") : t("cmd.splitOpen"),
+        subtitle: t("cmd.splitSub"),
+        keywords: "split bol yan yana iki ekran side",
         badge: "Ctrl+Shift+S",
         run: () => toggleSplitView(),
       },
       {
         kind: "action",
         iconName: "link",
-        title: "Temiz Bağlantıyı Kopyala",
-        subtitle: "İzleyici parametrelerini silerek aktif URL'yi kopyala",
-        keywords: "link url kopyala clean copy utm gizlilik",
+        title: t("cmd.cleanCopy"),
+        subtitle: t("cmd.cleanCopySub"),
+        keywords: "link url kopyala clean copy utm gizlilik privacy",
         badge: "Ctrl+Shift+C",
         run: () => cleanCopyUrl(),
       },
       {
         kind: "action",
         iconName: "terminal",
-        title: "Edap Digital Dev Kit Panelini Aç",
-        subtitle: "Responsive görünüm, domain önbellek temizliği ve CSS Boosts",
-        keywords: "dev gelistirici css boost responsive fps",
+        title: t("cmd.devKit"),
+        subtitle: t("cmd.devKitSub"),
+        keywords: "dev gelistirici developer css boost responsive fps",
         badge: "Ctrl+Shift+D",
         run: () => toggleDevKit(),
       },
       {
         kind: "action",
         iconName: "sleep",
-        title: "Arka Plan Sekmelerini Uyut",
-        subtitle: "Sabitlenmemiş ve ses çalmayan sekmeleri bellekten boşalt",
-        keywords: "ram uyut sleep discard bellek",
+        title: t("cmd.sleep"),
+        subtitle: t("cmd.sleepSub"),
+        keywords: "ram uyut sleep discard bellek memory",
         badge: "RAM",
         run: () => sleepBackgroundTabsNow().catch(console.error),
       },
       {
         kind: "action",
         iconName: "focus",
-        title: isFocus ? "Odak Modunu Kapat" : "Odak Modunu Aç",
-        subtitle: "Tüm çerçeveyi gizleyip sade okuma/çalışma akışına geç",
-        keywords: "odak focus weaver zen gizle",
+        title: isFocus ? t("cmd.focusClose") : t("cmd.focusOpen"),
+        subtitle: t("cmd.focusSub"),
+        keywords: "odak focus weaver zen gizle hide",
         badge: "Alt+Z",
         run: () => toggleFocusMode(),
       },
       {
         kind: "action",
         iconName: "sliders",
-        title: "Loom Studio Ayarları",
-        subtitle: "Görünüm, çalışma alanları, kenar çubuğu ve widget özelleştirme",
+        title: t("cmd.studio"),
+        subtitle: t("cmd.studioSub"),
         keywords: "ayarlar settings studio preferences ozellestir customize",
         badge: "Studio",
         run: () => openStudioTab("appearance"),
@@ -2258,17 +2311,18 @@
       {
         kind: "action",
         iconName: "grid",
-        title: "Çalışma Alanlarını Özelleştir",
-        subtitle: "Alan isimleri, ikonları ve renklerini düzenle veya yenisini ekle",
-        keywords: "calisma alani space ekle duzenle ozellestir",
+        title: t("cmd.spaces"),
+        subtitle: t("cmd.spacesSub"),
+        keywords: "calisma alani space workspace ekle duzenle ozellestir",
         badge: "Spaces",
         run: () => openStudioTab("spaces"),
       },
+      ...languageCommands,
       {
         kind: "action",
         iconName: "user",
-        title: "Mozilla Hesabı ve Eşitleme",
-        subtitle: "Yer imleri, şifreler ve sekmeleri eşitle",
+        title: t("cmd.sync"),
+        subtitle: t("cmd.syncSub"),
         keywords: "mozilla hesap account sync",
         badge: "Sync",
         run: () => window.openPreferences?.("sync"),
@@ -2276,10 +2330,10 @@
       {
         kind: "action",
         iconName: "pin",
-        title: isPinned ? "Sekme Sabitlemesini Kaldır" : "Aktif Sekmeyi Sabitle",
-        subtitle: "Sabitlenmiş sekmeler uyutulmaz",
+        title: isPinned ? t("cmd.unpin") : t("cmd.pin"),
+        subtitle: t("cmd.pinSub"),
         keywords: "sabitle pin unpin",
-        badge: "Sekme",
+        badge: t("cmd.badgeTab"),
         run: () => {
           if (selectedTab && gBrowser) {
             if (selectedTab.pinned) {
@@ -2290,33 +2344,39 @@
           }
         },
       },
-      ...spacesList.map((space, i) => ({
-        kind: "action",
-        iconName: space.icon,
-        title: `Çalışma Alanı: ${space.name}`,
-        subtitle: `${space.name} alanındaki sekmelere geç`,
-        keywords: `space alan calisma ${space.name} ${space.id}`,
-        badge: i < 9 ? `Ctrl+Alt+${i + 1}` : "Alan",
-        run: () => switchSpace(space.id, true),
-      })),
+      ...spacesList.map((space, i) => {
+        const displayName = localizeSpaceName(space);
+        return {
+          kind: "action",
+          iconName: space.icon,
+          title: t("cmd.spaceSwitch", { name: displayName }),
+          subtitle: t("cmd.spaceSwitchSub", { name: displayName }),
+          keywords: `space alan calisma workspace ${displayName} ${space.name} ${space.id}`,
+          badge: i < 9 ? `Ctrl+Alt+${i + 1}` : t("cmd.badgeSpace"),
+          run: () => switchSpace(space.id, true),
+        };
+      }),
       ...(selectedTab && spacesList.length > 1
         ? spacesList
             .filter(s => s.id !== getTabSpace(selectedTab))
-            .map(space => ({
-              kind: "action",
-              iconName: space.icon,
-              title: `Aktif Sekmeyi Taşı → ${space.name}`,
-              subtitle: "Seçili sekmeyi bu çalışma alanına aktar",
-              keywords: `tasi move space alan ${space.name}`,
-              badge: "Taşı",
-              run: () => setTabSpace(selectedTab, space.id, true),
-            }))
+            .map(space => {
+              const displayName = localizeSpaceName(space);
+              return {
+                kind: "action",
+                iconName: space.icon,
+                title: t("cmd.moveTab", { name: displayName }),
+                subtitle: t("cmd.moveTabSub"),
+                keywords: `tasi move space alan workspace ${displayName} ${space.name}`,
+                badge: t("cmd.badgeMove"),
+                run: () => setTabSpace(selectedTab, space.id, true),
+              };
+            })
         : []),
       {
         kind: "action",
         iconName: "plus",
-        title: "Yeni Sekme",
-        subtitle: "Aktif çalışma alanında yeni sekme aç",
+        title: t("cmd.newTab"),
+        subtitle: t("cmd.newTabSub"),
         keywords: "yeni sekme new tab",
         badge: "Ctrl+T",
         run: () => {
@@ -2330,70 +2390,70 @@
       {
         kind: "action",
         iconName: "shield",
-        title: "Yeni Gizli Pencere",
-        subtitle: "İz bırakmadan gezinme oturumu başlat",
-        keywords: "gizli private pencere",
-        badge: "Gizli",
+        title: t("cmd.private"),
+        subtitle: t("cmd.privateSub"),
+        keywords: "gizli private pencere window",
+        badge: t("cmd.badgePrivate"),
         run: () => window.OpenBrowserWindow?.({ private: true }),
       },
       {
         kind: "action",
         iconName: "swatch",
-        title: "Yüzey Tonu: Obsidian",
-        subtitle: "Derin mat grafit yüzey",
-        keywords: "tema mood obsidian grafit",
-        badge: "Ton",
+        title: t("cmd.moodTitle", { name: "Obsidian" }),
+        subtitle: t("mood.obsidian.desc"),
+        keywords: "tema theme mood obsidian grafit",
+        badge: t("cmd.badgeMood"),
         run: () => {
           Services.prefs.setStringPref("loom.ui.mood", "obsidian");
-          showToast("Yüzey · Obsidian");
+          showToast(t("cmd.moodToast", { name: "Obsidian" }));
         },
       },
       {
         kind: "action",
         iconName: "swatch",
-        title: "Yüzey Tonu: Slate",
-        subtitle: "Soğuk taş ve arduvaz yüzey",
-        keywords: "tema mood slate mavi",
-        badge: "Ton",
+        title: t("cmd.moodTitle", { name: "Slate" }),
+        subtitle: t("mood.slate.desc"),
+        keywords: "tema theme mood slate mavi",
+        badge: t("cmd.badgeMood"),
         run: () => {
           Services.prefs.setStringPref("loom.ui.mood", "slate");
-          showToast("Yüzey · Slate");
+          showToast(t("cmd.moodToast", { name: "Slate" }));
         },
       },
       {
         kind: "action",
         iconName: "swatch",
-        title: "Yüzey Tonu: Warm Noir",
-        subtitle: "Sıcak kömür ve kum tonu",
-        keywords: "tema mood noir sicak",
-        badge: "Ton",
+        title: t("cmd.moodTitle", { name: "Warm Noir" }),
+        subtitle: t("mood.noir.desc"),
+        keywords: "tema theme mood noir sicak warm",
+        badge: t("cmd.badgeMood"),
         run: () => {
           Services.prefs.setStringPref("loom.ui.mood", "noir");
-          showToast("Yüzey · Warm Noir");
+          showToast(t("cmd.moodToast", { name: "Warm Noir" }));
         },
       },
       {
         kind: "action",
         iconName: "swatch",
-        title: "Yüzey Tonu: Pine",
-        subtitle: "Koyu çam dinginliği",
-        keywords: "tema mood pine yesil",
-        badge: "Ton",
+        title: t("cmd.moodTitle", { name: "Pine" }),
+        subtitle: t("mood.pine.desc"),
+        keywords: "tema theme mood pine yesil forest",
+        badge: t("cmd.badgeMood"),
         run: () => {
           Services.prefs.setStringPref("loom.ui.mood", "pine");
-          showToast("Yüzey · Pine");
+          showToast(t("cmd.moodToast", { name: "Pine" }));
         },
       },
       {
         kind: "action",
         iconName: "swatch",
-        title: "Yüzey Tonu: Graphite",
-        subtitle: "Saf monokrom siyah",
-        keywords: "tema mood graphite minimal siyah",
-        badge: "Ton",
+        title: t("cmd.moodTitle", { name: "Graphite" }),
+        subtitle: t("mood.graphite.desc"),
+        keywords: "tema theme mood graphite minimal siyah mono",
+        badge: t("cmd.badgeMood"),
         run: () => {
           Services.prefs.setStringPref("loom.ui.mood", "graphite");
-          showToast("Yüzey · Graphite");
+          showToast(t("cmd.moodToast", { name: "Graphite" }));
         },
       },
     ];
@@ -2409,10 +2469,10 @@
         if (tab.closing) {
           continue;
         }
-        const label = tab.label || "Sekme";
+        const label = tab.label || t("cmd.tabFallback");
         const spec = tab.linkedBrowser?.currentURI?.spec || "";
         const tabSpaceObj = spacesList.find(s => s.id === getTabSpace(tab));
-        const spaceName = tabSpaceObj?.name || "";
+        const spaceName = tabSpaceObj ? localizeSpaceName(tabSpaceObj) : "";
         const haystack = `${label} ${spec} ${spaceName}`.toLowerCase();
         if (!q || haystack.includes(q)) {
           const isSleeping =
@@ -2420,15 +2480,15 @@
             tab.hasAttribute("discarded") ||
             tab.hasAttribute("pending");
           const isAudio = tab.soundPlaying || tab.hasAttribute("soundplaying");
-          let badge = spaceName || "Sekme";
+          let badge = spaceName || t("cmd.tabFallback");
           if (tab.selected) {
-            badge = "Aktif";
+            badge = t("cmd.badgeActive");
           } else if (isAudio) {
-            badge = "Ses";
+            badge = t("cmd.badgeAudio");
           } else if (isSleeping) {
-            badge = "Uykuda";
+            badge = t("cmd.badgeSleeping");
           } else if (tab.pinned) {
-            badge = "Sabit";
+            badge = t("cmd.badgePinned");
           }
 
           let host = spec;
@@ -2472,10 +2532,10 @@
       results.push({
         kind: "web",
         iconName: urlMode ? "arrowUpRight" : "search",
-        title: urlMode ? `Adrese Git: ${trimmed}` : `Web'de Ara: "${trimmed}"`,
-        subtitle: urlMode
-          ? "Yeni sekmede aç"
-          : "Varsayılan arama motorunda ara",
+        title: urlMode
+          ? t("cmd.goUrl", { q: trimmed })
+          : t("cmd.searchWeb", { q: trimmed }),
+        subtitle: urlMode ? t("cmd.openNewTab") : t("cmd.searchDefault"),
         badge: "Enter",
         run: () => navigateFromCommandBar(trimmed).catch(console.error),
       });
@@ -2492,11 +2552,7 @@
 
     if (!commandItems.length) {
       commandListEl.appendChild(
-        el(
-          "div",
-          { className: "loom-cmd-empty" },
-          "Eşleşen sekme veya komut bulunamadı."
-        )
+        el("div", { className: "loom-cmd-empty" }, t("cmd.empty"))
       );
       return;
     }
@@ -2608,7 +2664,7 @@
       type: "text",
       autocomplete: "off",
       spellcheck: "false",
-      placeholder: "Sekme ara, > komut çalıştır veya adres yaz...",
+      placeholder: t("cmd.placeholder"),
     });
 
     const list = el("div", { id: "loom-cmd-list", role: "listbox" });
@@ -2616,7 +2672,7 @@
     const footer = el(
       "div",
       { className: "loom-cmd-footer" },
-      el("span", {}, "↑↓ Gezin · Enter Seç · > Komutlar · Esc Kapat"),
+      el("span", {}, t("cmd.footerHint")),
       el("span", { className: "loom-cmd-brand" }, "Loom · by Edap Digital")
     );
 
@@ -2625,7 +2681,7 @@
       {
         id: "loom-command-dialog",
         role: "dialog",
-        "aria-label": "Loom Komut Paleti",
+        "aria-label": t("chrome.commandBarAria"),
       },
       el(
         "div",
@@ -2693,6 +2749,94 @@
     commandListEl = list;
   }
 
+  function syncLoomLocalePref() {
+    try {
+      const active = getActiveLocale();
+      if (getPref("loom.ui.locale", "string", "") !== active) {
+        Services.prefs.setStringPref("loom.ui.locale", active);
+      }
+    } catch {}
+  }
+
+  function updateAppMenuQuickStripLabels() {
+    const map = [
+      ["loom-appmenu-cmd", "appmenu.cmd", "appmenu.cmdTip"],
+      ["loom-appmenu-split", "appmenu.split", "appmenu.splitTip"],
+      ["loom-appmenu-focus", "appmenu.focus", "appmenu.focusTip"],
+      ["loom-appmenu-studio", "appmenu.studio", "appmenu.studioTip"],
+    ];
+    const templateContent =
+      document.getElementById("appMenu-viewCache")?.content || null;
+    for (const [id, labelKey, tipKey] of map) {
+      const targets = [
+        document.getElementById(id),
+        templateContent?.getElementById(id),
+      ];
+      for (const node of targets) {
+        if (!node) {
+          continue;
+        }
+        node.setAttribute("label", t(labelKey));
+        node.setAttribute("tooltiptext", t(tipKey));
+      }
+    }
+  }
+
+  function updateLocalizedChromeStrings() {
+    syncLoomLocalePref();
+    updateAppMenuQuickStripLabels();
+
+    if (headerIdentityEl) {
+      headerIdentityEl.setAttribute("title", t("chrome.customizeSpaces"));
+    }
+    if (commandQuickBtn) {
+      commandQuickBtn.setAttribute("title", t("chrome.commandBarTitle"));
+      commandQuickBtn.setAttribute("aria-label", t("chrome.commandBarAria"));
+    }
+    if (devkitQuickBtn) {
+      devkitQuickBtn.setAttribute("title", t("chrome.devKitTitle"));
+    }
+    if (settingsQuickBtn) {
+      settingsQuickBtn.setAttribute("title", t("chrome.settingsTitle"));
+      settingsQuickBtn.setAttribute("aria-label", t("chrome.settingsTitle"));
+    }
+    if (spaceExpandedStrip) {
+      spaceExpandedStrip.setAttribute("aria-label", t("studio.tab.spaces"));
+    }
+    if (mediaJumpBtn) {
+      mediaJumpBtn.setAttribute("title", t("chrome.mediaJump"));
+    }
+    const moveMenu = document.getElementById("loom-context-move-space");
+    if (moveMenu) {
+      moveMenu.setAttribute("label", t("chrome.ctxMoveToSpace"));
+    }
+
+    // Re-build lazy floating overlays cleanly so their labels match the new locale
+    if (commandOverlayEl && commandOverlayEl.hidden) {
+      commandOverlayEl.remove();
+      commandOverlayEl = null;
+      commandInputEl = null;
+      commandListEl = null;
+    }
+    if (glanceOverlayEl && glanceOverlayEl.hidden) {
+      glanceOverlayEl.remove();
+      glanceOverlayEl = null;
+      glanceUrlEl = null;
+      glanceFrameWrapEl = null;
+    }
+    if (devkitDrawerEl && devkitDrawerEl.hidden) {
+      devkitDrawerEl.remove();
+      devkitDrawerEl = null;
+      devkitHostEl = null;
+      devkitCssAreaEl = null;
+      devkitPerfBtn = null;
+    }
+
+    applyAllPrefs();
+    scheduleTabStatsUpdate();
+    updateMediaDock();
+  }
+
   /* ------------------------------------------------------------------------
    * 13. Public Window API & Lifecycle
    * ------------------------------------------------------------------------ */
@@ -2717,11 +2861,13 @@
       return;
     }
 
+    syncLoomLocalePref();
     mountSidebarTopDock();
     mountRamPill();
     mountMediaDock();
     mountFocusEdges();
     mountTabContextSpaceMenu();
+    updateAppMenuQuickStripLabels();
     applyAllPrefs();
 
     const tc = gBrowser.tabContainer;
@@ -2928,10 +3074,16 @@
         applyAllPrefs();
       },
     };
+    const localeObserver = {
+      observe() {
+        updateLocalizedChromeStrings();
+      },
+    };
     Services.prefs.addObserver("loom.", prefObserver);
     Services.prefs.addObserver("sidebar.position_start", prefObserver);
     Services.prefs.addObserver("sidebar.visibility", prefObserver);
     Services.prefs.addObserver("sidebar.verticalTabs", prefObserver);
+    Services.obs.addObserver(localeObserver, "intl:app-locales-changed");
 
     window.addEventListener("keydown", onKeyDown, true);
     tc.addEventListener("TabOpen", onTabOpen);
@@ -2958,6 +3110,9 @@
         Services.prefs.removeObserver("sidebar.position_start", prefObserver);
         Services.prefs.removeObserver("sidebar.visibility", prefObserver);
         Services.prefs.removeObserver("sidebar.verticalTabs", prefObserver);
+        try {
+          Services.obs.removeObserver(localeObserver, "intl:app-locales-changed");
+        } catch {}
         window.removeEventListener("keydown", onKeyDown, true);
         tc.removeEventListener("TabOpen", onTabOpen);
         tc.removeEventListener("TabSelect", onTabSelect);

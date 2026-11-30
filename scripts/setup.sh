@@ -63,21 +63,24 @@ if [[ "$IS_WINDOWS" == true ]]; then
     echo "  cd firefox"
     echo "  ./mach bootstrap --no-interactive --application-choice=browser_artifact_mode"
     echo "  ./mach build"
-    echo "  ./mach run"
+    echo "  cd .. && ./scripts/install-locales.sh"
+    echo "  cd firefox && ./mach run"
   else
     echo "Windows Derleme:"
     echo "  (Önerilen hızlı UI geliştirme için: ./scripts/setup.sh --artifact)"
     echo "  cd firefox"
     echo "  ./mach bootstrap --no-interactive --application-choice=browser"
     echo "  ./mach build"
-    echo "  ./mach run"
+    echo "  cd .. && ./scripts/install-locales.sh"
+    echo "  cd firefox && ./mach run"
   fi
 else
   echo "İlk tam derleme için:"
   echo "  cd firefox && \$(uv python find 3.12) ./mach bootstrap --no-interactive --application-choice=browser"
   echo "  cd firefox && \$(uv python find 3.12) ./mach build"
+  echo "  ./scripts/install-locales.sh"
   echo ""
   echo "Sonraki arayüz/JS/CSS değişikliklerinde hızlı derleme:"
-  echo "  cd firefox && \$(uv python find 3.12) ./mach build faster"
+  echo "  cd firefox && \$(uv python find 3.12) ./mach build faster && ../scripts/install-locales.sh"
   echo "  cd firefox && \$(uv python find 3.12) ./mach run"
 fi

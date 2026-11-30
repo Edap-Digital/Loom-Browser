@@ -25,13 +25,123 @@
     { title: "Wikipedia", url: "https://wikipedia.org" },
   ];
 
+  const DEFAULT_SPACE_NAMES = {
+    general: { tr: "Genel", "en-US": "General" },
+    work: { tr: "İş", "en-US": "Work" },
+    dev: { tr: "Geliştirme", "en-US": "Dev" },
+    research: { tr: "Araştırma", "en-US": "Research" },
+  };
+  const KNOWN_DEFAULT_SPACE_SET = Object.fromEntries(
+    Object.entries(DEFAULT_SPACE_NAMES).map(([id, map]) => [
+      id,
+      new Set(Object.values(map)),
+    ])
+  );
+
+  const NT_MESSAGES = {
+    "en-US": {
+      dateLocale: "en-US",
+      morning: "Good morning",
+      afternoon: "Good afternoon",
+      evening: "Good evening",
+      night: "Good night",
+      customizeSpaces: "Customize workspaces",
+      removeLink: "Remove",
+      removeLinkAria: "Remove {title}",
+      addLinkTitle: "Add quick link",
+      addLinkBtn: "+ Add",
+      titlePh: "Title (e.g. Figma)",
+      urlPh: "URL (e.g. figma.com)",
+      save: "Save",
+      cancel: "Cancel",
+      scratchTitle: "Scratchpad",
+      scratchAuto: "Auto-saved",
+      scratchSaving: "Saving…",
+      scratchSaved: "Saved",
+      scratchCleared: "Cleared",
+      scratchClearBtn: "Clear",
+      scratchPh: "Jot down a quick thought, task, or link…",
+      timerTitle: "Focus Timer",
+      timerUnit: "{m}m",
+      timerStart: "Start",
+      timerPause: "Pause",
+      timerReset: "Reset",
+      timerDone: "Done",
+      customizeBtn: "Customize",
+    },
+    tr: {
+      dateLocale: "tr-TR",
+      morning: "Günaydın",
+      afternoon: "İyi günler",
+      evening: "İyi akşamlar",
+      night: "İyi geceler",
+      customizeSpaces: "Çalışma alanlarını özelleştir",
+      removeLink: "Kaldır",
+      removeLinkAria: "{title} bağlantısını kaldır",
+      addLinkTitle: "Hızlı bağlantı ekle",
+      addLinkBtn: "+ Ekle",
+      titlePh: "Başlık (ör. Figma)",
+      urlPh: "Adres (ör. figma.com)",
+      save: "Kaydet",
+      cancel: "İptal",
+      scratchTitle: "Not Defteri",
+      scratchAuto: "Otomatik kaydolur",
+      scratchSaving: "Kaydediliyor…",
+      scratchSaved: "Kaydedildi",
+      scratchCleared: "Temizlendi",
+      scratchClearBtn: "Temizle",
+      scratchPh: "Hızlı bir fikir, yapılacaklar veya bağlantı bırak…",
+      timerTitle: "Odak Sayacı",
+      timerUnit: "{m} dk",
+      timerStart: "Başlat",
+      timerPause: "Duraklat",
+      timerReset: "Sıfırla",
+      timerDone: "Tamamlandı",
+      customizeBtn: "Özelleştir",
+    },
+  };
+
   let clockTimer = null;
   let focusInterval = null;
   let focusDurationSec = 25 * 60;
   let focusRemainingSec = 25 * 60;
   let focusRunning = false;
+  let focusFinished = false;
+  let scratchState = "auto";
 
   let els = null;
+
+  function resolveLocale() {
+    const raw =
+      rpmStr("loom.ui.locale", "") ||
+      document.documentElement.getAttribute("lang") ||
+      navigator.language ||
+      "en-US";
+    const s = String(raw).trim().toLowerCase();
+    if (s === "tr" || s.startsWith("tr-")) {
+      return "tr";
+    }
+    return "en-US";
+  }
+
+  function msg(key, vars = {}) {
+    const loc = resolveLocale();
+    const table = NT_MESSAGES[loc] || NT_MESSAGES["en-US"];
+    let str = table[key] ?? NT_MESSAGES["en-US"][key] ?? key;
+    for (const [k, v] of Object.entries(vars)) {
+      str = str.replaceAll(`{${k}}`, String(v));
+    }
+    return str;
+  }
+
+  function localizeSpaceName(id, name) {
+    const loc = resolveLocale();
+    const known = KNOWN_DEFAULT_SPACE_SET[id];
+    if (known && known.has(name)) {
+      return DEFAULT_SPACE_NAMES[id]?.[loc] || name;
+    }
+    return name;
+  }
 
   function rpmBool(pref, fallback) {
     try {
@@ -105,7 +215,7 @@
           const found = list.find(s => s && s.id === activeId) || list[0];
           if (found?.name) {
             return {
-              name: String(found.name),
+              name: localizeSpaceName(String(found.id || ""), String(found.name)),
               color:
                 typeof found.color === "string" &&
                 /^#[0-9a-fA-F]{3,8}$/.test(found.color)
@@ -120,15 +230,15 @@
   }
 
   function getGreeting(hour, userName) {
-    let base = "İyi günler";
+    let base = msg("afternoon");
     if (hour >= 5 && hour < 12) {
-      base = "Günaydın";
+      base = msg("morning");
     } else if (hour >= 12 && hour < 18) {
-      base = "İyi günler";
+      base = msg("afternoon");
     } else if (hour >= 18 && hour < 23) {
-      base = "İyi akşamlar";
+      base = msg("evening");
     } else {
-      base = "İyi geceler";
+      base = msg("night");
     }
     const cleanName = userName.trim();
     return cleanName ? `${base}, ${cleanName}` : base;
@@ -188,8 +298,11 @@
       const delBtn = document.createElement("button");
       delBtn.type = "button";
       delBtn.className = "loom-nt-link-del";
-      delBtn.title = "Kaldır";
-      delBtn.setAttribute("aria-label", `${item.title} bağlantısını kaldır`);
+      delBtn.title = msg("removeLink");
+      delBtn.setAttribute(
+        "aria-label",
+        msg("removeLinkAria", { title: item.title })
+      );
       delBtn.textContent = "×";
       delBtn.addEventListener("click", e => {
         e.preventDefault();
@@ -205,8 +318,8 @@
     const addBtn = document.createElement("button");
     addBtn.type = "button";
     addBtn.className = "loom-nt-link-add";
-    addBtn.title = "Hızlı bağlantı ekle";
-    addBtn.textContent = "+ Ekle";
+    addBtn.title = msg("addLinkTitle");
+    addBtn.textContent = msg("addLinkBtn");
     addBtn.addEventListener("click", () => {
       els.addForm.hidden = !els.addForm.hidden;
       if (!els.addForm.hidden) {
@@ -247,7 +360,7 @@
 
     let dateStr = "";
     try {
-      dateStr = now.toLocaleDateString("tr-TR", {
+      dateStr = now.toLocaleDateString(msg("dateLocale"), {
         weekday: "long",
         day: "numeric",
         month: "long",
@@ -276,6 +389,41 @@
     }
   }
 
+  function applyLocalizedNewTabLabels() {
+    if (!els) {
+      return;
+    }
+    els.spacePill.title = msg("customizeSpaces");
+    els.addTitleInput.placeholder = msg("titlePh");
+    els.addUrlInput.placeholder = msg("urlPh");
+    els.addSaveBtn.textContent = msg("save");
+    els.addCancelBtn.textContent = msg("cancel");
+    els.scratchTitle.textContent = msg("scratchTitle");
+    els.scratchClearBtn.textContent = msg("scratchClearBtn");
+    els.scratchArea.placeholder = msg("scratchPh");
+    if (scratchState === "auto") {
+      els.scratchStatus.textContent = msg("scratchAuto");
+    } else if (scratchState === "saving") {
+      els.scratchStatus.textContent = msg("scratchSaving");
+    } else if (scratchState === "saved") {
+      els.scratchStatus.textContent = msg("scratchSaved");
+    } else if (scratchState === "cleared") {
+      els.scratchStatus.textContent = msg("scratchCleared");
+    }
+    els.timerTitle.textContent = msg("timerTitle");
+    els.timerToggleBtn.textContent = focusRunning
+      ? msg("timerPause")
+      : msg("timerStart");
+    els.timerResetBtn.textContent = msg("timerReset");
+    if (focusFinished) {
+      els.timerDisplay.textContent = msg("timerDone");
+    }
+    els.presetBtns.forEach(({ btn, mins }) => {
+      btn.textContent = msg("timerUnit", { m: mins });
+    });
+    els.customizeLabel.textContent = msg("customizeBtn");
+  }
+
   function syncSettings() {
     if (!els) {
       return;
@@ -294,6 +442,8 @@
     const showQuickLinks = rpmBool("loom.newtab.showQuickLinks", true);
     const showScratchpad = rpmBool("loom.newtab.showScratchpad", true);
     const showFocusTimer = rpmBool("loom.newtab.showFocusTimer", true);
+
+    applyLocalizedNewTabLabels();
 
     els.linksWrap.hidden = !showQuickLinks;
     if (showQuickLinks) {
@@ -437,21 +587,24 @@
       try {
         window.localStorage.removeItem(SCRATCH_KEY);
       } catch {}
-      scratchStatus.textContent = "Temizlendi";
+      scratchState = "cleared";
+      scratchStatus.textContent = msg("scratchCleared");
       scratchArea.focus();
     });
 
     let saveTimer = null;
     scratchArea.addEventListener("input", () => {
       scratchClearBtn.hidden = !scratchArea.value.trim();
-      scratchStatus.textContent = "Kaydediliyor...";
+      scratchState = "saving";
+      scratchStatus.textContent = msg("scratchSaving");
       if (saveTimer) {
         window.clearTimeout(saveTimer);
       }
       saveTimer = window.setTimeout(() => {
         try {
           window.localStorage.setItem(SCRATCH_KEY, scratchArea.value);
-          scratchStatus.textContent = "Kaydedildi";
+          scratchState = "saved";
+          scratchStatus.textContent = msg("scratchSaved");
         } catch {
           scratchStatus.textContent = "";
         }
@@ -506,26 +659,27 @@
         window.clearInterval(focusInterval);
         focusInterval = null;
       }
-      timerToggleBtn.textContent = "Başlat";
+      timerToggleBtn.textContent = msg("timerStart");
     };
 
     const presetBtns = [25, 15, 5].map(mins => {
       const b = document.createElement("button");
       b.type = "button";
       b.className = `loom-nt-preset${mins === 25 ? " is-active" : ""}`;
-      b.textContent = `${mins} dk`;
+      b.textContent = msg("timerUnit", { m: mins });
       b.addEventListener("click", () => {
         stopTimer();
+        focusFinished = false;
         focusDurationSec = mins * 60;
         focusRemainingSec = focusDurationSec;
         timerDisplay.textContent = formatTimer(focusRemainingSec);
         updateTimerProgress();
         for (const other of presetBtns) {
-          other.classList.toggle("is-active", other === b);
+          other.btn.classList.toggle("is-active", other.btn === b);
         }
       });
       presetsWrap.appendChild(b);
-      return b;
+      return { btn: b, mins };
     });
 
     timerToggleBtn.addEventListener("click", () => {
@@ -536,8 +690,9 @@
       if (focusRemainingSec <= 0) {
         focusRemainingSec = focusDurationSec;
       }
+      focusFinished = false;
       focusRunning = true;
-      timerToggleBtn.textContent = "Duraklat";
+      timerToggleBtn.textContent = msg("timerPause");
       updateTimerProgress();
       focusInterval = window.setInterval(() => {
         focusRemainingSec = Math.max(0, focusRemainingSec - 1);
@@ -545,13 +700,15 @@
         updateTimerProgress();
         if (focusRemainingSec === 0) {
           stopTimer();
-          timerDisplay.textContent = "Tamamlandı";
+          focusFinished = true;
+          timerDisplay.textContent = msg("timerDone");
         }
       }, 1000);
     });
 
     timerResetBtn.addEventListener("click", () => {
       stopTimer();
+      focusFinished = false;
       focusRemainingSec = focusDurationSec;
       timerDisplay.textContent = formatTimer(focusRemainingSec);
       updateTimerProgress();
@@ -589,7 +746,10 @@
     customizeBtn.id = "loom-nt-customize-btn";
     customizeBtn.type = "button";
     customizeBtn.innerHTML =
-      '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 4.5h10M3 8h10M3 11.5h10"/><circle cx="6" cy="4.5" r="1.2" fill="currentColor"/><circle cx="10.5" cy="8" r="1.2" fill="currentColor"/><circle cx="7" cy="11.5" r="1.2" fill="currentColor"/></svg><span>Özelleştir</span>';
+      '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 4.5h10M3 8h10M3 11.5h10"/><circle cx="6" cy="4.5" r="1.2" fill="currentColor"/><circle cx="10.5" cy="8" r="1.2" fill="currentColor"/><circle cx="7" cy="11.5" r="1.2" fill="currentColor"/></svg>';
+    const customizeLabel = document.createElement("span");
+    customizeLabel.textContent = msg("customizeBtn");
+    customizeBtn.appendChild(customizeLabel);
     customizeBtn.addEventListener("click", () => openStudioTab("newtab"));
 
     const footer = document.createElement("footer");
@@ -611,9 +771,21 @@
       addForm,
       addTitleInput,
       addUrlInput,
+      addSaveBtn,
+      addCancelBtn,
       widgetsGrid,
       scratchCard,
+      scratchTitle,
+      scratchStatus,
+      scratchClearBtn,
+      scratchArea,
       timerCard,
+      timerTitle,
+      timerDisplay,
+      timerToggleBtn,
+      timerResetBtn,
+      presetBtns,
+      customizeLabel,
     };
 
     syncSettings();

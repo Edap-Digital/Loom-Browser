@@ -11,6 +11,10 @@ if [[ ! -x "$OBJ_BIN/loom" && ! -x "$OBJ_BIN/firefox" ]]; then
   exit 1
 fi
 
+if [[ -x "$ROOT_DIR/scripts/install-locales.sh" ]]; then
+  "$ROOT_DIR/scripts/install-locales.sh"
+fi
+
 rm -rf "$STAGE_DIR"
 mkdir -p "$STAGE_DIR"
 

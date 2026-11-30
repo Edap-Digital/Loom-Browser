@@ -1,0 +1,894 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+/**
+ * Loom Browser i18n Engine — by Edap Digital
+ *
+ * Extensible multi-locale dictionary synced with Gecko's Services.locale.
+ * To add a new language in the future (e.g. "de", "fr", "es"):
+ *   1. Append an entry to LOOM_LOCALES
+ *   2. Add a matching dictionary block in MESSAGES
+ *   3. Add the locale code to LOOM_LOCALES in scripts/install-locales.sh
+ */
+
+export const LOOM_LOCALES = [
+  { code: "tr", nativeName: "Türkçe", shortLabel: "TR" },
+  { code: "en-US", nativeName: "English", shortLabel: "EN" },
+];
+
+const DEFAULT_SPACE_NAMES = {
+  general: { tr: "Genel", "en-US": "General" },
+  work: { tr: "İş", "en-US": "Work" },
+  dev: { tr: "Geliştirme", "en-US": "Dev" },
+  research: { tr: "Araştırma", "en-US": "Research" },
+};
+
+const KNOWN_DEFAULT_NAME_SETS = Object.fromEntries(
+  Object.entries(DEFAULT_SPACE_NAMES).map(([id, map]) => [
+    id,
+    new Set(Object.values(map)),
+  ])
+);
+
+const MESSAGES = {
+  "en-US": {
+    // Language & Studio Header
+    "lang.sectionTitle": "Language",
+    "lang.rowTitle": "Browser Language",
+    "lang.rowDesc":
+      "Applies uniformly to Loom Studio, menus, New Tab, and all native browser settings.",
+    "lang.missingPack":
+      "Turkish pack is not staged yet — run ./scripts/install-locales.sh and restart.",
+    "lang.switchedToast": "Language · {lang}",
+
+    "studio.title": "Loom Studio",
+    "studio.subtitle":
+      "Appearance, custom workspaces, top toolbar, New Tab widgets, and memory control.",
+    "studio.resetAll": "Reset Defaults",
+    "studio.resetDone": "Reset",
+    "studio.tab.appearance": "Appearance",
+    "studio.tab.spaces": "Workspaces",
+    "studio.tab.sidebar": "Sidebar",
+    "studio.tab.newtab": "New Tab",
+    "studio.tab.system": "Memory & Tools",
+
+    // Metrics strip
+    "metrics.active": "Active",
+    "metrics.sleeping": "Sleeping",
+    "metrics.saved": "Memory Saved",
+    "metrics.ready": "Ready",
+    "metrics.sleepBtn": "Sleep Background",
+    "metrics.sleptCount": "{count} tabs put to sleep",
+    "metrics.noneToSleep": "No tabs to sleep",
+
+    // Moods & Accents
+    "mood.obsidian.desc": "Deep matte graphite",
+    "mood.slate.desc": "Cool slate stone",
+    "mood.noir.desc": "Warm charcoal",
+    "mood.pine.desc": "Deep forest pine",
+    "mood.graphite.desc": "Pure monochrome",
+    "accent.mono": "Monochrome",
+    "accent.slate": "Slate",
+    "accent.pine": "Pine",
+    "accent.sand": "Sand",
+    "accent.indigo": "Indigo",
+    "accent.amber": "Amber",
+
+    // Appearance tab
+    "appearance.surfaceGroup": "Surface & Accent",
+    "appearance.accentTitle": "Accent Color",
+    "appearance.accentDesc":
+      "Active tab thread, primary controls, and New Tab highlights.",
+    "appearance.ambientTitle": "Site-Adaptive Ambient Tint",
+    "appearance.ambientDesc":
+      "Reflects the active website's dominant tone softly on the browser shell.",
+    "appearance.ambientIntensityTitle": "Tint Intensity",
+    "appearance.ambientIntensityDesc":
+      "How noticeable the ambient reflection appears on surfaces.",
+    "appearance.ambient.subtle": "Subtle",
+    "appearance.ambient.balanced": "Balanced",
+    "appearance.ambient.vivid": "Vivid",
+    "appearance.canvasGroup": "Canvas & Density",
+    "appearance.floatingTitle": "Floating Web Canvas",
+    "appearance.floatingDesc":
+      "Frames the web page with subtle margins and rounded corners.",
+    "appearance.gapTitle": "Canvas Margin",
+    "appearance.gapDesc": "Spacing between the web canvas and the sidebar.",
+    "appearance.radiusTitle": "Corner Radius",
+    "appearance.radiusDesc":
+      "Corner curvature for the web canvas and sidebar.",
+    "appearance.densityTitle": "UI Density",
+    "appearance.densityDesc": "Vertical tab row height and breathing room.",
+    "appearance.density.compact": "Compact",
+    "appearance.density.normal": "Balanced",
+    "appearance.density.spacious": "Spacious",
+
+    // Workspaces tab
+    "spaces.behaviorGroup": "Workspace Behavior",
+    "spaces.enableTitle": "Enable Loom Workspaces",
+    "spaces.enableDesc":
+      "Organize tabs into custom workspaces like Work, Dev, or Research (Ctrl+Alt+1..9).",
+    "spaces.pinnedGlobalTitle": "Show Pinned Tabs Across All Workspaces",
+    "spaces.pinnedGlobalDesc":
+      "Keep pinned tabs accessible regardless of which workspace is active.",
+    "spaces.showNameTitle": "Show Active Workspace Name in Sidebar",
+    "spaces.showNameDesc":
+      "Displays the current workspace title and color dot in the sidebar header.",
+    "spaces.customGroup": "Your Workspaces",
+    "spaces.addBtn": "+ New Workspace",
+    "spaces.defaultsBtn": "Default Spaces",
+    "spaces.newName": "Space {n}",
+    "spaces.tabsCount": "{count} tabs",
+    "spaces.homePrefix": "Start: {url}",
+    "spaces.clickToEdit": "Click to edit",
+    "spaces.activeBadge": "Active",
+    "spaces.switchBtn": "Switch",
+    "spaces.switchTitle": "Switch to {name}",
+    "spaces.moveUp": "Move Up",
+    "spaces.moveDown": "Move Down",
+    "spaces.editBtn": "Edit",
+    "spaces.closeBtn": "Close",
+    "spaces.deleteBtn": "Delete",
+    "spaces.deleteDisabled": "At least one workspace is required",
+    "spaces.deleteTitle": "Delete workspace",
+    "spaces.nameLabel": "Workspace Name",
+    "spaces.namePlaceholder": "Workspace name",
+    "spaces.homeLabel": "Default Start Page (Optional)",
+    "spaces.homePlaceholder": "Optional start URL (e.g. github.com)",
+    "spaces.iconLabel": "Icon",
+    "spaces.colorLabel": "Accent Color",
+    "spaces.switchNow": "Switch Here",
+    "spaces.saveBtn": "Save",
+
+    // Sidebar tab
+    "sidebar.layoutGroup": "Position & Layout",
+    "sidebar.toolsPosTitle": "Tools & Settings Position",
+    "sidebar.toolsPosDesc":
+      "Place Settings, Workspaces, and sidebar tool icons at the top or bottom.",
+    "sidebar.posTopRec": "Top (Recommended)",
+    "sidebar.posTop": "Top",
+    "sidebar.posBottom": "Bottom",
+    "sidebar.statusPosTitle": "Memory & Media Bar Position",
+    "sidebar.statusPosDesc":
+      "Position the active tab memory indicator and media dock at the top or bottom.",
+    "sidebar.visibilityTitle": "Sidebar Behavior",
+    "sidebar.visibilityDesc":
+      "Expands smoothly on hover without shifting the page, or stays pinned wide.",
+    "sidebar.vis.hover": "Expand on Hover",
+    "sidebar.vis.always": "Always Expanded",
+    "sidebar.vis.hide": "Hideable",
+    "sidebar.widthTitle": "Sidebar Width",
+    "sidebar.widthDesc": "Horizontal width when expanded.",
+    "sidebar.sideTitle": "Sidebar Edge",
+    "sidebar.sideDesc": "Dock the vertical tab strip on the left or right edge.",
+    "sidebar.sideLeft": "Left",
+    "sidebar.sideRight": "Right",
+    "sidebar.iconsGroup": "Visible Icons & Panels",
+    "sidebar.settingsBtnTitle": "Loom Studio Settings Icon",
+    "sidebar.settingsBtnDesc":
+      "One-click Settings icon in the sidebar header to open Loom Studio.",
+    "sidebar.cmdBtnTitle": "Command Bar Icon",
+    "sidebar.cmdBtnDesc":
+      "Quick Command Palette (Ctrl+K) button when sidebar is expanded.",
+    "sidebar.devBtnTitle": "Dev Kit Icon",
+    "sidebar.devBtnDesc":
+      "Quick Edap Digital Dev Kit button when sidebar is expanded.",
+    "sidebar.toolHistoryTitle": "History Panel Icon",
+    "sidebar.toolHistoryDesc":
+      "Quick access to recently visited pages from the sidebar.",
+    "sidebar.toolBookmarksTitle": "Bookmarks Panel Icon",
+    "sidebar.toolBookmarksDesc": "Opens saved bookmarks inside the sidebar.",
+    "sidebar.toolSyncedTitle": "Synced Tabs Icon",
+    "sidebar.toolSyncedDesc":
+      "Shows tabs from your other devices via Mozilla Account.",
+    "sidebar.mediaTitle": "Background Media Controls",
+    "sidebar.mediaDesc":
+      "Compact mute and jump-to-tab bar whenever a tab plays audio.",
+    "sidebar.ramPillTitle": "Sidebar Memory Indicator",
+    "sidebar.ramPillDesc":
+      "Displays active/sleeping tab count and lets you sleep tabs in one click.",
+    "sidebar.nativeCustTitle": "Classic Sidebar Customize Icon",
+    "sidebar.nativeCustDesc":
+      "Optionally show the built-in sidebar customization gear in the tool strip.",
+
+    // New Tab tab
+    "newtab.headerGroup": "New Tab Header & Clock",
+    "newtab.clockTitle": "Loom Clock & Date",
+    "newtab.clockDesc":
+      "Shows a minimal editorial clock and date centered above the workspace.",
+    "newtab.clockFmtTitle": "Clock Format",
+    "newtab.clockFmtDesc": "24-hour or 12-hour time display.",
+    "newtab.clock24": "24-Hour",
+    "newtab.clock12": "12-Hour",
+    "newtab.greetingTitle": "Personal Greeting",
+    "newtab.greetingDesc": "Shows a quiet time-of-day greeting line.",
+    "newtab.nameTitle": "Greeting Name",
+    "newtab.nameDesc": "Leave empty to show only the greeting and date.",
+    "newtab.namePlaceholder": "e.g. Alex",
+    "newtab.spaceBadgeTitle": "Active Workspace Badge",
+    "newtab.spaceBadgeDesc":
+      "Shows a subtle badge for your active workspace at the top of New Tab.",
+    "newtab.searchTitle": "Search Bar",
+    "newtab.searchDesc": "Centered minimal Loom search bar on New Tab.",
+    "newtab.widgetsGroup": "Loom Bespoke Widgets",
+    "newtab.quickLinksTitle": "Quick Links Widget",
+    "newtab.quickLinksDesc":
+      "Sponsor-free quick links tailored entirely by you.",
+    "newtab.scratchpadTitle": "Scratchpad Widget",
+    "newtab.scratchpadDesc": "Locally auto-saved quick notes card on New Tab.",
+    "newtab.timerTitle": "Focus Timer (Pomodoro) Widget",
+    "newtab.timerDesc": "Minimal 25 / 15 / 5 minute focus timer.",
+    "newtab.manageLinksGroup": "Manage Quick Links",
+    "newtab.defaultsBtn": "Defaults",
+    "newtab.emptyLinks": "No quick links added yet.",
+    "newtab.removeBtn": "Remove",
+    "newtab.linkTitlePh": "Title (e.g. Linear)",
+    "newtab.linkUrlPh": "URL (e.g. linear.app)",
+    "newtab.addBtn": "Add",
+
+    // System tab
+    "system.memGroup": "Memory & Privacy",
+    "system.autoSleepTitle": "Automatic Tab Sleeping",
+    "system.autoSleepDesc":
+      "Unloads inactive unpinned background tabs without audio to save RAM.",
+    "system.sleepTimeoutTitle": "Sleep After Inactivity",
+    "system.sleepTimeoutDesc": "Put background tabs to sleep after this period.",
+    "system.sleepMin": "{m} min",
+    "system.dimTitle": "Dim Sleeping Tabs",
+    "system.dimDesc": "Lowers icon opacity to 50% on sleeping tabs.",
+    "system.shieldTitle": "Loom Privacy Shield",
+    "system.shieldDesc":
+      "Tracker, cryptominer, and fingerprinter protection level.",
+    "system.shieldBalanced": "Balanced",
+    "system.shieldStrict": "Strict",
+    "system.cleanCopyTitle": "Clean Link Copy (Ctrl+Shift+C)",
+    "system.cleanCopyDesc":
+      "Strips utm, fbclid, gclid and tracking parameters when copying links.",
+    "system.toolsGroup": "Flow & Developer Tools",
+    "system.cmdBarTitle": "Command Bar (Ctrl+K)",
+    "system.cmdBarDesc":
+      "Search open tabs, workspaces, move tabs, and run quick commands.",
+    "system.focusTitle": "Weaver Focus Mode (Alt+Z)",
+    "system.focusDesc":
+      "Hides top bar and sidebar; hover screen edges to reveal without reflow.",
+    "system.glanceTitle": "Glance Link Preview (Alt+Click)",
+    "system.glanceDesc":
+      "Preview links in a floating modal without opening a new tab.",
+    "system.devKitTitle": "Edap Digital Dev Kit (Ctrl+Shift+D)",
+    "system.devKitDesc":
+      "Responsive design mode, domain cache clear, and live per-site CSS Boosts.",
+    "system.perfHudTitle": "Minimal Performance Pill",
+    "system.perfHudDesc":
+      "Displays a quiet FPS & frame-time counter in the top-right corner.",
+    "shortcut.cmdBar": "Command Bar",
+    "shortcut.focus": "Focus Mode",
+    "shortcut.split": "Split View",
+    "shortcut.glance": "Glance Preview",
+    "shortcut.cleanCopy": "Clean Copy Link",
+    "shortcut.devKit": "Dev Kit Panel",
+    "shortcut.spaces": "Switch Workspace",
+    "shortcut.urlbar": "Address Bar",
+    "shortcut.altClick": "Alt + Click",
+
+    // Chrome / Experience UI
+    "chrome.moveDockTop": "Move tools & settings to top",
+    "chrome.moveDockBottom": "Move tools & settings to bottom",
+    "chrome.moveTopAria": "Move to top",
+    "chrome.moveBottomAria": "Move to bottom",
+    "chrome.movedTopToast": "Sidebar tools moved to top",
+    "chrome.movedBottomToast": "Sidebar tools moved to bottom",
+    "chrome.customizeSpaces": "Customize workspaces",
+    "chrome.commandBarTitle": "Command Bar (Ctrl+K)",
+    "chrome.commandBarAria": "Command Bar",
+    "chrome.devKitTitle": "Edap Digital Dev Kit (Ctrl+Shift+D)",
+    "chrome.settingsTitle": "Loom Studio Settings",
+    "chrome.spaceTooltip": "Workspace: {name} · Click to switch",
+    "chrome.spaceSwitchedToast": "Workspace · {name}",
+    "chrome.tabMovedToast": "Tab moved to {name}",
+    "chrome.ctxMoveToSpace": "Move to Workspace",
+    "chrome.ctxCustomizeSpaces": "Customize Workspaces…",
+    "chrome.splitClosed": "Split view closed",
+    "chrome.splitOpened": "Split view enabled",
+    "chrome.splitUnsupported": "This tab cannot be split",
+    "chrome.cleanCopyStripped":
+      "Clean link copied ({count} trackers removed)",
+    "chrome.cleanCopyDone": "Link copied",
+    "chrome.glanceCopyTitle": "Copy clean link",
+    "chrome.glanceCopy": "Copy",
+    "chrome.glanceOpenTabTitle": "Open in full tab",
+    "chrome.glanceOpenTab": "Open in Tab",
+    "chrome.glanceCloseTitle": "Close (Esc)",
+    "chrome.glanceDialogAria": "Loom Glance Preview",
+    "chrome.rdmFailed": "Could not start Responsive Design Mode",
+    "chrome.webOnly": "Available on web pages only",
+    "chrome.domainCleared": "Cleared cookies & cache for {host}",
+    "chrome.perfHudText": "{fps} FPS · {ms} ms · {tabs} tabs",
+    "chrome.localPage": "Local page",
+    "chrome.dkClose": "Close",
+    "chrome.dkResponsive": "Responsive",
+    "chrome.dkHardReload": "Hard Reload",
+    "chrome.dkReloading": "Reloading without cache",
+    "chrome.dkClearSite": "Clear Site Data",
+    "chrome.dkFps": "FPS Meter",
+    "chrome.dkBoostPlaceholder":
+      "/* Custom CSS for this site (Loom Boosts) */\nbody { max-width: 960px; margin: auto; }",
+    "chrome.dkForceDark": "Force Dark",
+    "chrome.dkClear": "Clear",
+    "chrome.dkApply": "Apply",
+    "chrome.dkBoostRemoved": "Boost removed for {host}",
+    "chrome.dkBoostApplied": "CSS Boost applied to {host}",
+    "chrome.dkBoostCleared": "Boost cleared for {host}",
+    "chrome.dkBoostTitle": "Loom Boosts (Site CSS)",
+    "chrome.ramActiveSleeping": "{active} active · {sleeping} sleeping",
+    "chrome.ramActiveOnly": "{active} active tabs",
+    "chrome.ramTitleSleeping":
+      "Memory: {active} active, {sleeping} sleeping. Click to sleep background tabs.",
+    "chrome.ramTitleActive":
+      "Memory: {active} active tabs. Click to sleep background tabs.",
+    "chrome.ramSleptLabel": "{count} tabs sleeping",
+    "chrome.ramSleptToast": "{count} background tabs put to sleep",
+    "chrome.ramNoneToast": "No background tabs to sleep",
+    "chrome.mediaJump": "Jump to audio tab",
+    "chrome.mediaToggle": "Mute / Unmute",
+    "chrome.mediaPlaying": "Playing Media",
+    "chrome.mediaUnmute": "Unmute",
+    "chrome.mediaMute": "Mute",
+    "chrome.focusOn": "Focus Mode on · Alt+Z to exit",
+    "chrome.focusOff": "Focus Mode off",
+
+    // AppMenu Quick Strip
+    "appmenu.cmd": "Command",
+    "appmenu.cmdTip": "Command Bar (Ctrl+K)",
+    "appmenu.split": "Split",
+    "appmenu.splitTip": "Split View (Ctrl+Shift+S)",
+    "appmenu.focus": "Focus",
+    "appmenu.focusTip": "Focus Mode (Alt+Z)",
+    "appmenu.studio": "Studio",
+    "appmenu.studioTip": "Loom Studio Settings",
+
+    // Command Bar
+    "cmd.placeholder": "Search tabs, > run command, or type a URL…",
+    "cmd.footerHint": "↑↓ Navigate · Enter Select · > Commands · Esc Close",
+    "cmd.empty": "No matching tabs or commands.",
+    "cmd.splitClose": "Close Split View",
+    "cmd.splitOpen": "Split View Side-by-Side",
+    "cmd.splitSub": "Pair active tab with its neighbor on one canvas",
+    "cmd.cleanCopy": "Copy Clean Link",
+    "cmd.cleanCopySub": "Copy current URL with tracking parameters removed",
+    "cmd.devKit": "Open Edap Digital Dev Kit",
+    "cmd.devKitSub": "Responsive view, domain cache clear & CSS Boosts",
+    "cmd.sleep": "Sleep Background Tabs",
+    "cmd.sleepSub": "Unload inactive unpinned tabs without audio to free RAM",
+    "cmd.focusClose": "Exit Focus Mode",
+    "cmd.focusOpen": "Enter Focus Mode",
+    "cmd.focusSub": "Hide browser chrome for distraction-free reading",
+    "cmd.studio": "Loom Studio Settings",
+    "cmd.studioSub": "Appearance, workspaces, sidebar, language & widgets",
+    "cmd.spaces": "Customize Workspaces",
+    "cmd.spacesSub": "Add, rename, or style your workspaces",
+    "cmd.sync": "Account & Sync",
+    "cmd.syncSub": "Sync bookmarks, passwords, and tabs",
+    "cmd.unpin": "Unpin Active Tab",
+    "cmd.pin": "Pin Active Tab",
+    "cmd.pinSub": "Pinned tabs never go to sleep",
+    "cmd.badgeTab": "Tab",
+    "cmd.spaceSwitch": "Workspace: {name}",
+    "cmd.spaceSwitchSub": "Switch to tabs in {name}",
+    "cmd.badgeSpace": "Space",
+    "cmd.moveTab": "Move Active Tab → {name}",
+    "cmd.moveTabSub": "Send current tab to this workspace",
+    "cmd.badgeMove": "Move",
+    "cmd.newTab": "New Tab",
+    "cmd.newTabSub": "Open a new tab in the active workspace",
+    "cmd.private": "New Private Window",
+    "cmd.privateSub": "Start a private browsing session",
+    "cmd.badgePrivate": "Private",
+    "cmd.moodTitle": "Surface Mood: {name}",
+    "cmd.badgeMood": "Mood",
+    "cmd.moodToast": "Surface · {name}",
+    "cmd.langSwitch": "Switch Language → {lang}",
+    "cmd.langSwitchSub": "Change Loom and browser interface language",
+    "cmd.badgeLang": "Lang",
+    "cmd.tabFallback": "Tab",
+    "cmd.badgeActive": "Active",
+    "cmd.badgeAudio": "Audio",
+    "cmd.badgeSleeping": "Sleeping",
+    "cmd.badgePinned": "Pinned",
+    "cmd.goUrl": "Go to: {q}",
+    "cmd.searchWeb": "Search Web: \"{q}\"",
+    "cmd.openNewTab": "Open in new tab",
+    "cmd.searchDefault": "Search with default engine",
+  },
+
+  tr: {
+    // Language & Studio Header
+    "lang.sectionTitle": "Dil",
+    "lang.rowTitle": "Tarayıcı Dili",
+    "lang.rowDesc":
+      "Loom Studio, menüler, Yeni Sekme ve tüm yerleşik tarayıcı ayarlarına tek seferde uygulanır.",
+    "lang.missingPack":
+      "Türkçe dil paketi henüz kurulmamış — ./scripts/install-locales.sh çalıştırıp yeniden başlatın.",
+    "lang.switchedToast": "Dil · {lang}",
+
+    "studio.title": "Loom Studio",
+    "studio.subtitle":
+      "Görünüm, özel çalışma alanları, üst araç çubuğu, yeni sekme widget'ları ve bellek yönetimi.",
+    "studio.resetAll": "Varsayılana Sıfırla",
+    "studio.resetDone": "Sıfırlandı",
+    "studio.tab.appearance": "Görünüm",
+    "studio.tab.spaces": "Çalışma Alanları",
+    "studio.tab.sidebar": "Kenar Çubuğu",
+    "studio.tab.newtab": "Yeni Sekme",
+    "studio.tab.system": "Bellek & Araçlar",
+
+    // Metrics strip
+    "metrics.active": "Aktif",
+    "metrics.sleeping": "Uykuda",
+    "metrics.saved": "Bellek Kazancı",
+    "metrics.ready": "Hazır",
+    "metrics.sleepBtn": "Arka Planı Uyut",
+    "metrics.sleptCount": "{count} sekme uyutuldu",
+    "metrics.noneToSleep": "Uyutulacak sekme yok",
+
+    // Moods & Accents
+    "mood.obsidian.desc": "Derin mat grafit",
+    "mood.slate.desc": "Soğuk arduvaz",
+    "mood.noir.desc": "Sıcak kömür",
+    "mood.pine.desc": "Koyu çam",
+    "mood.graphite.desc": "Saf monokrom",
+    "accent.mono": "Monokrom",
+    "accent.slate": "Arduvaz",
+    "accent.pine": "Çam",
+    "accent.sand": "Kum",
+    "accent.indigo": "İndigo",
+    "accent.amber": "Kehribar",
+
+    // Appearance tab
+    "appearance.surfaceGroup": "Yüzey ve Vurgu Tonu",
+    "appearance.accentTitle": "Vurgu Rengi",
+    "appearance.accentDesc":
+      "Aktif sekme çizgisi, düğmeler ve yeni sekme vurgusu.",
+    "appearance.ambientTitle": "Site Rengine Duyarlı Tonlama",
+    "appearance.ambientDesc":
+      "Aktif sitenin baskın rengini kabuk yüzeyine hafif yansıma olarak ekler.",
+    "appearance.ambientIntensityTitle": "Tonlama Yoğunluğu",
+    "appearance.ambientIntensityDesc":
+      "Yansımanın yüzey üzerindeki belirginliği.",
+    "appearance.ambient.subtle": "Hafif",
+    "appearance.ambient.balanced": "Dengeli",
+    "appearance.ambient.vivid": "Belirgin",
+    "appearance.canvasGroup": "Tuval ve Yoğunluk",
+    "appearance.floatingTitle": "Yüzen Web Tuvali",
+    "appearance.floatingDesc":
+      "Sayfa alanını ince kenar boşluğu ve yumuşak köşelerle ayırır.",
+    "appearance.gapTitle": "Kenar Boşluğu",
+    "appearance.gapDesc": "Tuval ve kenar çubuğu arasındaki mesafe.",
+    "appearance.radiusTitle": "Köşe Yuvarlaklığı",
+    "appearance.radiusDesc": "Web tuvali ve kenar çubuğu köşe yarıçapı.",
+    "appearance.densityTitle": "Arayüz Yoğunluğu",
+    "appearance.densityDesc": "Dikey sekme satır yüksekliği ve ferahlık seviyesi.",
+    "appearance.density.compact": "Kompakt",
+    "appearance.density.normal": "Dengeli",
+    "appearance.density.spacious": "Ferah",
+
+    // Workspaces tab
+    "spaces.behaviorGroup": "Çalışma Alanı Davranışı",
+    "spaces.enableTitle": "Loom Çalışma Alanlarını Etkinleştir",
+    "spaces.enableDesc":
+      "Sekmeleri iş, geliştirme, kişisel gibi kendi belirlediğin alanlara ayır (Ctrl+Alt+1..9).",
+    "spaces.pinnedGlobalTitle": "Sabitlenmiş Sekmeler Tüm Alanlarda Görünsün",
+    "spaces.pinnedGlobalDesc":
+      "Sabitlediğin (pinned) sekmeler çalışma alanı değiştirsen bile hep erişilebilir kalır.",
+    "spaces.showNameTitle": "Aktif Alan Adını Kenar Çubuğunda Göster",
+    "spaces.showNameDesc":
+      "Kenar çubuğunun üst başlığında aktif çalışma alanının adını ve renk noktasını gösterir.",
+    "spaces.customGroup": "Özel Çalışma Alanların",
+    "spaces.addBtn": "+ Yeni Çalışma Alanı",
+    "spaces.defaultsBtn": "Varsayılan Alanlar",
+    "spaces.newName": "Alan {n}",
+    "spaces.tabsCount": "{count} sekme",
+    "spaces.homePrefix": "Başlangıç: {url}",
+    "spaces.clickToEdit": "Düzenlemek için tıkla",
+    "spaces.activeBadge": "Aktif",
+    "spaces.switchBtn": "Geç",
+    "spaces.switchTitle": "{name} alanına geç",
+    "spaces.moveUp": "Yukarı Taşı",
+    "spaces.moveDown": "Aşağı Taşı",
+    "spaces.editBtn": "Düzenle",
+    "spaces.closeBtn": "Kapat",
+    "spaces.deleteBtn": "Sil",
+    "spaces.deleteDisabled": "En az bir çalışma alanı kalmalıdır",
+    "spaces.deleteTitle": "Çalışma alanını sil",
+    "spaces.nameLabel": "Alan Adı",
+    "spaces.namePlaceholder": "Çalışma alanı adı",
+    "spaces.homeLabel": "Varsayılan Açılış Sayfası (Opsiyonel)",
+    "spaces.homePlaceholder": "Opsiyonel açılış adresi (ör. github.com)",
+    "spaces.iconLabel": "İkon",
+    "spaces.colorLabel": "Vurgu Rengi",
+    "spaces.switchNow": "Bu Alana Geç",
+    "spaces.saveBtn": "Kaydet",
+
+    // Sidebar tab
+    "sidebar.layoutGroup": "Konum ve Yerleşim",
+    "sidebar.toolsPosTitle": "Araç ve Ayar İkonları Konumu",
+    "sidebar.toolsPosDesc":
+      "Ayarlar, çalışma alanları ve kenar çubuğu araç ikonlarını üstte veya altta göster.",
+    "sidebar.posTopRec": "Üst (Önerilen)",
+    "sidebar.posTop": "Üst",
+    "sidebar.posBottom": "Alt",
+    "sidebar.statusPosTitle": "Bellek ve Medya Çubuğu Konumu",
+    "sidebar.statusPosDesc":
+      "Aktif sekme bellek göstergesi ve medya kontrolcüsünü üstte veya altta konumlandır.",
+    "sidebar.visibilityTitle": "Kenar Çubuğu Davranışı",
+    "sidebar.visibilityDesc":
+      "Daraltılmış modda fare yaklaşınca sayfa kaymadan açılır veya sabit geniş kalır.",
+    "sidebar.vis.hover": "Üzerine Gelince",
+    "sidebar.vis.always": "Her Zaman Açık",
+    "sidebar.vis.hide": "Gizlenebilir",
+    "sidebar.widthTitle": "Kenar Çubuğu Genişliği",
+    "sidebar.widthDesc": "Açık durumdaki yatay genişlik.",
+    "sidebar.sideTitle": "Kenar Konumu",
+    "sidebar.sideDesc": "Dikey sekme çubuğunu sol veya sağ kenara yerleştir.",
+    "sidebar.sideLeft": "Sol",
+    "sidebar.sideRight": "Sağ",
+    "sidebar.iconsGroup": "Görünür İkonlar ve Paneller",
+    "sidebar.settingsBtnTitle": "Loom Studio Ayarlar İkonu",
+    "sidebar.settingsBtnDesc":
+      "Kenar çubuğu üst çubuğunda tek tıkla Loom Studio'yu açan ayarlar ikonu.",
+    "sidebar.cmdBtnTitle": "Komut Paleti İkonu",
+    "sidebar.cmdBtnDesc":
+      "Genişletilmiş üst çubukta hızlı Komut Paleti (Ctrl+K) düğmesi.",
+    "sidebar.devBtnTitle": "Dev Kit İkonu",
+    "sidebar.devBtnDesc":
+      "Genişletilmiş üst çubukta Edap Digital Dev Kit kısayolu.",
+    "sidebar.toolHistoryTitle": "Geçmiş Paneli İkonu",
+    "sidebar.toolHistoryDesc":
+      "Son ziyaret edilen sayfalara kenar çubuğundan hızlı erişim.",
+    "sidebar.toolBookmarksTitle": "Yer İmleri Paneli İkonu",
+    "sidebar.toolBookmarksDesc": "Kayıtlı yer imlerini kenar çubuğunda açar.",
+    "sidebar.toolSyncedTitle": "Eşitlenen Sekmeler İkonu",
+    "sidebar.toolSyncedDesc":
+      "Mozilla Hesabı üzerinden diğer cihazlardaki sekmeleri gösterir.",
+    "sidebar.mediaTitle": "Arka Plan Medya Kontrolcüsü",
+    "sidebar.mediaDesc":
+      "Ses çalan sekmeler için kenar çubuğunda susturma ve geçiş çubuğu.",
+    "sidebar.ramPillTitle": "Kenar Çubuğu Bellek Göstergesi",
+    "sidebar.ramPillDesc":
+      "Aktif/uyuyan sekme sayacını gösterir; tek tıkla arka planı uyutur.",
+    "sidebar.nativeCustTitle": "Klasik Kenar Çubuğu Panel İkonu",
+    "sidebar.nativeCustDesc":
+      "İsteğe bağlı olarak yerleşik kenar çubuğu özelleştirme dişlisini araç şeridine ekler.",
+
+    // New Tab tab
+    "newtab.headerGroup": "Yeni Sekme Başlığı ve Saat",
+    "newtab.clockTitle": "Loom Saat ve Tarih",
+    "newtab.clockDesc":
+      "Yeni sekmenin merkezinde sade saat ve tarih gösterir (hiçbir öğeyle çakışmaz).",
+    "newtab.clockFmtTitle": "Saat Formatı",
+    "newtab.clockFmtDesc": "24 saatlik veya 12 saatlik zaman gösterimi.",
+    "newtab.clock24": "24 Saat",
+    "newtab.clock12": "12 Saat",
+    "newtab.greetingTitle": "Kişisel Karşılama Satırı",
+    "newtab.greetingDesc": "Günün saatine göre sade selamlama metni gösterir.",
+    "newtab.nameTitle": "Karşılama İsmi",
+    "newtab.nameDesc": "Boş bırakırsan yalnızca selamlama ve tarih görünür.",
+    "newtab.namePlaceholder": "Örn. Ege",
+    "newtab.spaceBadgeTitle": "Aktif Çalışma Alanı Rozeti",
+    "newtab.spaceBadgeDesc":
+      "Yeni sekmenin en üstünde bulunduğun çalışma alanını ince bir rozetle gösterir.",
+    "newtab.searchTitle": "Arama Çubuğu",
+    "newtab.searchDesc": "Yeni sekmedeki ortalanmış Loom arama çubuğu.",
+    "newtab.widgetsGroup": "Loom Özel Widget'ları",
+    "newtab.quickLinksTitle": "Hızlı Bağlantılar Widget'ı",
+    "newtab.quickLinksDesc":
+      "Sponsorsuz, tamamen kendi seçtiğin hızlı erişim bağlantıları.",
+    "newtab.scratchpadTitle": "Hızlı Not Defteri Widget'ı",
+    "newtab.scratchpadDesc": "Yeni sekmede otomatik kaydedilen yerel not kartı.",
+    "newtab.timerTitle": "Odak Sayacı (Pomodoro) Widget'ı",
+    "newtab.timerDesc": "25 / 15 / 5 dakikalık sade odaklanma zamanlayıcısı.",
+    "newtab.manageLinksGroup": "Hızlı Bağlantıları Yönet",
+    "newtab.defaultsBtn": "Varsayılanlar",
+    "newtab.emptyLinks": "Henüz hızlı bağlantı eklenmemiş.",
+    "newtab.removeBtn": "Kaldır",
+    "newtab.linkTitlePh": "Başlık (ör. Linear)",
+    "newtab.linkUrlPh": "URL (ör. linear.app)",
+    "newtab.addBtn": "Ekle",
+
+    // System tab
+    "system.memGroup": "Bellek ve Gizlilik",
+    "system.autoSleepTitle": "Otomatik Sekme Uyutma",
+    "system.autoSleepDesc":
+      "Sabitlenmemiş ve ses çalmayan arka plan sekmelerini bellekten boşaltır.",
+    "system.sleepTimeoutTitle": "Uyutma Süresi",
+    "system.sleepTimeoutDesc": "Hareketsizlik süresi dolduğunda sekme uykuya alınır.",
+    "system.sleepMin": "{m} dk",
+    "system.dimTitle": "Uyuyan Sekmeleri Soluklaştır",
+    "system.dimDesc": "Uykudaki sekmelerin ikon opaklığını %50 seviyesine indirir.",
+    "system.shieldTitle": "Loom Gizlilik Kalkanı",
+    "system.shieldDesc":
+      "İzleyici, kripto madenciliği ve parmak izi koruma seviyesi.",
+    "system.shieldBalanced": "Dengeli",
+    "system.shieldStrict": "Sıkı Koruma",
+    "system.cleanCopyTitle": "Temiz Bağlantı Kopyalama (Ctrl+Shift+C)",
+    "system.cleanCopyDesc":
+      "Bağlantı kopyalarken utm, fbclid ve gclid gibi izleme parametrelerini temizler.",
+    "system.toolsGroup": "Akış ve Geliştirici Araçları",
+    "system.cmdBarTitle": "Komut Paleti (Ctrl+K)",
+    "system.cmdBarDesc":
+      "Açık sekmeler, çalışma alanları, sekme taşıma ve hızlı arama.",
+    "system.focusTitle": "Weaver Odak Modu (Alt+Z)",
+    "system.focusDesc":
+      "Üst ve yan çubuğu gizler; ekran kenarına yaklaşınca sayfayı kaydırmadan açılır.",
+    "system.glanceTitle": "Glance Bağlantı Önizleme (Alt+Tık)",
+    "system.glanceDesc":
+      "Bağlantıları yeni sekme açmadan sayfa üstünde yüzen önizleme penceresinde açar.",
+    "system.devKitTitle": "Edap Digital Dev Kit (Ctrl+Shift+D)",
+    "system.devKitDesc":
+      "Responsive görünüm, domain önbellek temizliği ve site bazlı canlı CSS Boosts.",
+    "system.perfHudTitle": "Minimal Performans Göstergesi",
+    "system.perfHudDesc":
+      "Sağ üst köşede sade FPS ve kare süresi göstergesini açar.",
+    "shortcut.cmdBar": "Komut Paleti",
+    "shortcut.focus": "Odak Modu",
+    "shortcut.split": "Yan Yana Böl",
+    "shortcut.glance": "Glance Önizleme",
+    "shortcut.cleanCopy": "Temiz Link Kopyala",
+    "shortcut.devKit": "Geliştirici Paneli",
+    "shortcut.spaces": "Çalışma Alanı Değiştir",
+    "shortcut.urlbar": "Adres Çubuğu",
+    "shortcut.altClick": "Alt + Tık",
+
+    // Chrome / Experience UI
+    "chrome.moveDockTop": "Ayarları ve araçları üste taşı",
+    "chrome.moveDockBottom": "Ayarları ve araçları alta taşı",
+    "chrome.moveTopAria": "Üste taşı",
+    "chrome.moveBottomAria": "Alta taşı",
+    "chrome.movedTopToast": "Kenar çubuğu araçları üste taşındı",
+    "chrome.movedBottomToast": "Kenar çubuğu araçları alta taşındı",
+    "chrome.customizeSpaces": "Çalışma alanlarını özelleştir",
+    "chrome.commandBarTitle": "Komut Paleti (Ctrl+K)",
+    "chrome.commandBarAria": "Komut Paleti",
+    "chrome.devKitTitle": "Edap Digital Dev Kit (Ctrl+Shift+D)",
+    "chrome.settingsTitle": "Loom Studio Ayarları",
+    "chrome.spaceTooltip": "Çalışma Alanı: {name} · Değiştirmek için tıkla",
+    "chrome.spaceSwitchedToast": "Çalışma Alanı · {name}",
+    "chrome.tabMovedToast": "Sekme · {name} alanına taşındı",
+    "chrome.ctxMoveToSpace": "Çalışma Alanına Taşı",
+    "chrome.ctxCustomizeSpaces": "Çalışma Alanlarını Özelleştir…",
+    "chrome.splitClosed": "Bölünmüş görünüm kapatıldı",
+    "chrome.splitOpened": "Bölünmüş görünüm açıldı",
+    "chrome.splitUnsupported": "Bu sekme bölünmüş görünüm için uygun değil",
+    "chrome.cleanCopyStripped":
+      "Temiz bağlantı kopyalandı ({count} izleyici parametresi silindi)",
+    "chrome.cleanCopyDone": "Bağlantı kopyalandı",
+    "chrome.glanceCopyTitle": "Temiz bağlantıyı kopyala",
+    "chrome.glanceCopy": "Kopyala",
+    "chrome.glanceOpenTabTitle": "Tam sekmede aç",
+    "chrome.glanceOpenTab": "Sekmede Aç",
+    "chrome.glanceCloseTitle": "Kapat (Esc)",
+    "chrome.glanceDialogAria": "Loom Glance Önizleme",
+    "chrome.rdmFailed": "Responsive görünüm başlatılamadı",
+    "chrome.webOnly": "Yalnızca web sayfaları için geçerlidir",
+    "chrome.domainCleared": "{host} çerez ve önbelleği temizlendi",
+    "chrome.perfHudText": "{fps} FPS · {ms} ms · {tabs} sekme",
+    "chrome.localPage": "Yerel sayfa",
+    "chrome.dkClose": "Kapat",
+    "chrome.dkResponsive": "Responsive",
+    "chrome.dkHardReload": "Sert Yenile",
+    "chrome.dkReloading": "Önbelleksiz yenileniyor",
+    "chrome.dkClearSite": "Site Verisi Sil",
+    "chrome.dkFps": "FPS Göstergesi",
+    "chrome.dkBoostPlaceholder":
+      "/* Aktif site için özel CSS (Loom Boosts) */\nbody { max-width: 960px; margin: auto; }",
+    "chrome.dkForceDark": "Koyu Mod Zorla",
+    "chrome.dkClear": "Temizle",
+    "chrome.dkApply": "Uygula",
+    "chrome.dkBoostRemoved": "{host} için Boost kaldırıldı",
+    "chrome.dkBoostApplied": "{host} için CSS Boost uygulandı",
+    "chrome.dkBoostCleared": "{host} için Boost temizlendi",
+    "chrome.dkBoostTitle": "Loom Boosts (Site CSS)",
+    "chrome.ramActiveSleeping": "{active} aktif · {sleeping} uykuda",
+    "chrome.ramActiveOnly": "{active} aktif sekme",
+    "chrome.ramTitleSleeping":
+      "Bellek: {active} aktif, {sleeping} uykuda. Arka plan sekmelerini uyutmak için tıklayın.",
+    "chrome.ramTitleActive":
+      "Bellek: {active} aktif sekme. Arka plan sekmelerini uyutmak için tıklayın.",
+    "chrome.ramSleptLabel": "{count} sekme uyutuldu",
+    "chrome.ramSleptToast": "{count} arka plan sekmesi uyutuldu",
+    "chrome.ramNoneToast": "Uyutulacak arka plan sekmesi yok",
+    "chrome.mediaJump": "Ses çalan sekmeye git",
+    "chrome.mediaToggle": "Sesi Kapat / Aç",
+    "chrome.mediaPlaying": "Medya Oynatılıyor",
+    "chrome.mediaUnmute": "Sesi Aç",
+    "chrome.mediaMute": "Sesi Kapat",
+    "chrome.focusOn": "Odak Modu açık · Çıkmak için Alt+Z",
+    "chrome.focusOff": "Odak Modu kapatıldı",
+
+    // AppMenu Quick Strip
+    "appmenu.cmd": "Komut",
+    "appmenu.cmdTip": "Komut Paleti (Ctrl+K)",
+    "appmenu.split": "Böl",
+    "appmenu.splitTip": "Yan Yana Böl (Ctrl+Shift+S)",
+    "appmenu.focus": "Odak",
+    "appmenu.focusTip": "Odak Modu (Alt+Z)",
+    "appmenu.studio": "Studio",
+    "appmenu.studioTip": "Loom Studio Ayarları",
+
+    // Command Bar
+    "cmd.placeholder": "Sekme ara, > komut çalıştır veya adres yaz…",
+    "cmd.footerHint": "↑↓ Gezin · Enter Seç · > Komutlar · Esc Kapat",
+    "cmd.empty": "Eşleşen sekme veya komut bulunamadı.",
+    "cmd.splitClose": "Bölünmüş Görünümü Kapat",
+    "cmd.splitOpen": "Yan Yana Böl (Split View)",
+    "cmd.splitSub": "Aktif sekmeyi yanındaki sekmeyle tek tuvalde böl",
+    "cmd.cleanCopy": "Temiz Bağlantıyı Kopyala",
+    "cmd.cleanCopySub": "İzleyici parametrelerini silerek aktif URL'yi kopyala",
+    "cmd.devKit": "Edap Digital Dev Kit Panelini Aç",
+    "cmd.devKitSub": "Responsive görünüm, domain önbellek temizliği ve CSS Boosts",
+    "cmd.sleep": "Arka Plan Sekmelerini Uyut",
+    "cmd.sleepSub": "Sabitlenmemiş ve ses çalmayan sekmeleri bellekten boşalt",
+    "cmd.focusClose": "Odak Modunu Kapat",
+    "cmd.focusOpen": "Odak Modunu Aç",
+    "cmd.focusSub": "Tüm çerçeveyi gizleyip sade okuma/çalışma akışına geç",
+    "cmd.studio": "Loom Studio Ayarları",
+    "cmd.studioSub": "Görünüm, çalışma alanları, kenar çubuğu, dil ve widgetlar",
+    "cmd.spaces": "Çalışma Alanlarını Özelleştir",
+    "cmd.spacesSub": "Alan isimleri, ikonları ve renklerini düzenle veya yenisini ekle",
+    "cmd.sync": "Mozilla Hesabı ve Eşitleme",
+    "cmd.syncSub": "Yer imleri, şifreler ve sekmeleri eşitle",
+    "cmd.unpin": "Sekme Sabitlemesini Kaldır",
+    "cmd.pin": "Aktif Sekmeyi Sabitle",
+    "cmd.pinSub": "Sabitlenmiş sekmeler uyutulmaz",
+    "cmd.badgeTab": "Sekme",
+    "cmd.spaceSwitch": "Çalışma Alanı: {name}",
+    "cmd.spaceSwitchSub": "{name} alanındaki sekmelere geç",
+    "cmd.badgeSpace": "Alan",
+    "cmd.moveTab": "Aktif Sekmeyi Taşı → {name}",
+    "cmd.moveTabSub": "Seçili sekmeyi bu çalışma alanına aktar",
+    "cmd.badgeMove": "Taşı",
+    "cmd.newTab": "Yeni Sekme",
+    "cmd.newTabSub": "Aktif çalışma alanında yeni sekme aç",
+    "cmd.private": "Yeni Gizli Pencere",
+    "cmd.privateSub": "İz bırakmadan gezinme oturumu başlat",
+    "cmd.badgePrivate": "Gizli",
+    "cmd.moodTitle": "Yüzey Tonu: {name}",
+    "cmd.badgeMood": "Ton",
+    "cmd.moodToast": "Yüzey · {name}",
+    "cmd.langSwitch": "Dili Değiştir → {lang}",
+    "cmd.langSwitchSub": "Loom ve tarayıcı arayüz dilini değiştir",
+    "cmd.badgeLang": "Dil",
+    "cmd.tabFallback": "Sekme",
+    "cmd.badgeActive": "Aktif",
+    "cmd.badgeAudio": "Ses",
+    "cmd.badgeSleeping": "Uykuda",
+    "cmd.badgePinned": "Sabit",
+    "cmd.goUrl": "Adrese Git: {q}",
+    "cmd.searchWeb": "Web'de Ara: \"{q}\"",
+    "cmd.openNewTab": "Yeni sekmede aç",
+    "cmd.searchDefault": "Varsayılan arama motorunda ara",
+  },
+};
+
+export function normalizeLocale(raw) {
+  const s = String(raw || "").trim().toLowerCase();
+  if (s === "tr" || s.startsWith("tr-")) {
+    return "tr";
+  }
+  return "en-US";
+}
+
+export function getAvailableGeckoLocales() {
+  try {
+    return new Set(Services.locale.availableLocales || ["en-US"]);
+  } catch {
+    return new Set(["en-US"]);
+  }
+}
+
+export function isLocaleInstalled(code) {
+  const avail = getAvailableGeckoLocales();
+  if (avail.has(code)) {
+    return true;
+  }
+  const base = code.split("-")[0].toLowerCase();
+  for (const loc of avail) {
+    if (loc.toLowerCase() === base || loc.toLowerCase().startsWith(`${base}-`)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Always matches Gecko's actual resolved appLocale so Loom UI and native
+ * browser Settings/Menus NEVER show mixed languages.
+ */
+export function getActiveLocale() {
+  try {
+    const appLoc = Services.locale.appLocaleAsBCP47;
+    if (appLoc) {
+      return normalizeLocale(appLoc);
+    }
+  } catch {}
+  try {
+    const pref = Services.prefs.getStringPref("loom.ui.locale", "");
+    if (pref) {
+      return normalizeLocale(pref);
+    }
+  } catch {}
+  return "en-US";
+}
+
+export function setBrowserLocale(code) {
+  const target = normalizeLocale(code);
+  if (!isLocaleInstalled(target)) {
+    return false;
+  }
+  try {
+    Services.locale.requestedLocales = [target];
+    Services.prefs.setStringPref("loom.ui.locale", target);
+    return true;
+  } catch (e) {
+    console.error("Loom setBrowserLocale failed:", e);
+    return false;
+  }
+}
+
+export function t(key, vars = {}, localeOverride = "") {
+  const loc = localeOverride ? normalizeLocale(localeOverride) : getActiveLocale();
+  const table = MESSAGES[loc] || MESSAGES["en-US"];
+  let str = table[key] ?? MESSAGES["en-US"][key] ?? key;
+  if (vars && typeof vars === "object") {
+    for (const [k, v] of Object.entries(vars)) {
+      str = str.replaceAll(`{${k}}`, String(v));
+    }
+  }
+  return str;
+}
+
+export function localizeSpaceName(space, localeOverride = "") {
+  if (!space) {
+    return "";
+  }
+  const loc = localeOverride ? normalizeLocale(localeOverride) : getActiveLocale();
+  const known = KNOWN_DEFAULT_NAME_SETS[space.id];
+  if (known && known.has(space.name)) {
+    return DEFAULT_SPACE_NAMES[space.id]?.[loc] || space.name;
+  }
+  return space.name;
+}
+
+export function getDefaultSpacesForLocale(localeOverride = "") {
+  const loc = localeOverride ? normalizeLocale(localeOverride) : getActiveLocale();
+  return [
+    {
+      id: "general",
+      name: DEFAULT_SPACE_NAMES.general[loc] || "General",
+      icon: "grid",
+      color: "#d4d7df",
+      homeUrl: "",
+    },
+    {
+      id: "work",
+      name: DEFAULT_SPACE_NAMES.work[loc] || "Work",
+      icon: "briefcase",
+      color: "#9eb4ce",
+      homeUrl: "",
+    },
+    {
+      id: "dev",
+      name: DEFAULT_SPACE_NAMES.dev[loc] || "Dev",
+      icon: "code",
+      color: "#97bda9",
+      homeUrl: "",
+    },
+    {
+      id: "research",
+      name: DEFAULT_SPACE_NAMES.research[loc] || "Research",
+      icon: "book",
+      color: "#cbbba8",
+      homeUrl: "",
+    },
+  ];
+}

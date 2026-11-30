@@ -4,6 +4,7 @@ Mozilla Gecko motoru üzerine inşa edilen; minimalist, düşük RAM tüketimli,
 
 ## Öne Çıkan Özellikler
 - **Dikey Sekme Çubuğu & Yüzen Tuval:** Üst yatay sekme çubuğu gizli, `52px ↔ 220px` daralabilen dikey sekme kenar çubuğu, üst/alt taşınabilir araç ve bellek çubuğu ve isteğe bağlı yüzen web tuvali.
+- **İki Dilli Arayüz (`Türkçe ↔ English`):** Loom Studio, Yeni Sekme, Kenar Çubuğu, Komut Paleti, Loom Kasa, İndirilenler ve tüm yerleşik Gecko ayarları tek dilde uyumlu çalışır; Loom Studio › Görünüm veya `Ctrl+K` üzerinden anında dil değiştirilebilir.
 - **Loom Studio (`about:preferences`):** Yeniden başlatma gerektirmeden anlık çalışan yüzey tonları (*Obsidian, Slate, Warm Noir, Pine, Graphite*), ortam ışığı, kenar boşluğu, RAM uyutma süresi, özelleştirilebilir çalışma alanları ve yeni sekme widget'ları (Mozilla Hesabı & Eşitleme tam uyumlu).
 - **Loom Kasa (`about:logins`):** Edap Digital tasarım dilinde mat obsidian yerel şifre kasası.
 - **Loom Hızlı Menü, Yer İmleri & İndirilenler:** Sağ menüde Komut/Böl/Odak/Studio hızlı şeridi, yenilenmiş yer imi panelleri ve `about:downloads` indirme merkezi.
@@ -28,9 +29,10 @@ Bu depo **overlay + patch** yapısını kullanır. Windows'ta ve Linux'ta yapıl
    cd firefox
    ./mach bootstrap --no-interactive --application-choice=browser_artifact_mode
    ./mach build
-   ./mach run
+   cd .. && ./scripts/install-locales.sh
+   cd firefox && ./mach run
    ```
-*(Tam C++ derlemesi ve `.exe` paketi için `--artifact` olmadan `./scripts/setup.sh` çalıştırıp Visual Studio 2022 C++ Build Tools ile `./mach build && ./mach package` kullanabilirsin.)*
+*(Tam C++ derlemesi ve `.exe` paketi için `--artifact` olmadan `./scripts/setup.sh` çalıştırıp Visual Studio 2022 C++ Build Tools ile `./mach build && ../scripts/install-locales.sh && ./mach package` kullanabilirsin.)*
 
 ### Linux Kurulumu
 ```bash
@@ -40,7 +42,15 @@ cd loom-browser
 cd firefox
 $(uv python find 3.12) ./mach bootstrap --no-interactive --application-choice=browser
 $(uv python find 3.12) ./mach build
+cd .. && ./scripts/install-locales.sh
 ```
+
+### Dil Paketi Yönetimi (Genişletilebilir)
+- Varsayılan kurulum `tr` (Türkçe) ve `en-US` (İngilizce) dillerini kurar:
+  ```bash
+  ./scripts/install-locales.sh
+  ```
+- İleride yeni dil eklemek için (`de`, `fr`, `es` vb.) `LOOM_LOCALES="tr,de,fr" ./scripts/install-locales.sh` çalıştırmak ve `loom-i18n.mjs` sözlüğüne ilgili dili eklemek yeterlidir.
 
 ---
 
