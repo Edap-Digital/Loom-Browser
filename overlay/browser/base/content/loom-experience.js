@@ -2758,33 +2758,22 @@
     } catch {}
   }
 
-  function updateAppMenuQuickStripLabels() {
-    const map = [
-      ["loom-appmenu-cmd", "appmenu.cmd", "appmenu.cmdTip"],
-      ["loom-appmenu-split", "appmenu.split", "appmenu.splitTip"],
-      ["loom-appmenu-focus", "appmenu.focus", "appmenu.focusTip"],
-      ["loom-appmenu-studio", "appmenu.studio", "appmenu.studioTip"],
-    ];
-    const templateContent =
-      document.getElementById("appMenu-viewCache")?.content || null;
-    for (const [id, labelKey, tipKey] of map) {
-      const targets = [
-        document.getElementById(id),
-        templateContent?.getElementById(id),
-      ];
-      for (const node of targets) {
-        if (!node) {
-          continue;
-        }
-        node.setAttribute("label", t(labelKey));
-        node.setAttribute("tooltiptext", t(tipKey));
+  function ensureCleanLoomTheme() {
+    try {
+      const activeTheme = getPref("extensions.activeThemeID", "string", "");
+      if (activeTheme && activeTheme.startsWith("nova-") && activeTheme.endsWith("@mozilla.org")) {
+        const { AddonManager } = ChromeUtils.importESModule(
+          "resource://gre/modules/AddonManager.sys.mjs"
+        );
+        AddonManager.getAddonByID("default-theme@mozilla.org")
+          .then(addon => addon?.enable())
+          .catch(() => {});
       }
-    }
+    } catch {}
   }
 
   function updateLocalizedChromeStrings() {
     syncLoomLocalePref();
-    updateAppMenuQuickStripLabels();
 
     if (headerIdentityEl) {
       headerIdentityEl.setAttribute("title", t("chrome.customizeSpaces"));
@@ -2862,12 +2851,12 @@
     }
 
     syncLoomLocalePref();
+    ensureCleanLoomTheme();
     mountSidebarTopDock();
     mountRamPill();
     mountMediaDock();
     mountFocusEdges();
     mountTabContextSpaceMenu();
-    updateAppMenuQuickStripLabels();
     applyAllPrefs();
 
     const tc = gBrowser.tabContainer;

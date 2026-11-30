@@ -484,9 +484,16 @@ function initLoomSettingsShell() {
     onScroll();
   }
 
-  // 3. Subtle Edap Digital signature at the bottom of the left navigation rail
+  // 3. Subtle Edap Digital signature with Aperture Loom emblem at bottom of left rail
   const categoriesNav = document.getElementById("categories");
   if (categoriesNav && !document.getElementById("loom-rail-signature")) {
+    const railMark = el("img", {
+      className: "loom-rail-mark",
+      src: "chrome://branding/content/about-logo.svg",
+      alt: "",
+      width: "16",
+      height: "16",
+    });
     const sig = el(
       "div",
       {
@@ -494,7 +501,12 @@ function initLoomSettingsShell() {
         slot: "secondary-nav",
         className: "loom-rail-signature",
       },
-      el("span", { className: "loom-rail-signature-brand" }, "Loom"),
+      el(
+        "span",
+        { className: "loom-rail-signature-left" },
+        railMark,
+        el("span", { className: "loom-rail-signature-brand" }, "Loom")
+      ),
       el("span", { className: "loom-rail-signature-tag" }, "Edap Digital")
     );
     categoriesNav.appendChild(sig);
@@ -827,7 +839,13 @@ export const gLoomPane = {
         el(
           "div",
           { className: "loom-studio-eyebrow" },
-          el("span", { className: "loom-studio-eyebrow-dot" }),
+          el("img", {
+            className: "loom-studio-eyebrow-mark",
+            src: "chrome://branding/content/about-logo.svg",
+            alt: "",
+            width: "15",
+            height: "15",
+          }),
           el("span", {}, "LOOM STUDIO · EDAP DIGITAL")
         ),
         el("h1", { className: "loom-studio-h1" }, t("studio.title")),

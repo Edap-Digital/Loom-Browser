@@ -573,7 +573,8 @@
 
     const wordmarkEl = document.createElement("div");
     wordmarkEl.id = "loom-nt-wordmark";
-    wordmarkEl.textContent = "Loom";
+    wordmarkEl.innerHTML =
+      '<svg class="loom-nt-emblem" width="28" height="28" viewBox="0 0 512 512" aria-hidden="true"><rect x="20" y="20" width="472" height="472" rx="112" fill="#13151b" stroke="rgba(255,255,255,0.14)" stroke-width="10"/><rect x="112" y="112" width="288" height="288" rx="70" fill="none" stroke="rgba(243,245,249,0.22)" stroke-width="22"/><path d="M170 162 L170 308 C170 328 186 344 206 344 L344 344" fill="none" stroke="#f4f6fa" stroke-width="46" stroke-linecap="round" stroke-linejoin="round"/><path d="M242 172 L242 268 L334 268" fill="none" stroke="#9aa3b2" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/><circle cx="330" cy="184" r="24" fill="#d3bfa7"/></svg><span>Loom</span>';
     wordmarkEl.hidden = true;
 
     const greetingSpan = document.createElement("span");
@@ -844,7 +845,8 @@
     // 3. Footer (in normal flow — NEVER overlaps widgets!)
     const brandSpan = document.createElement("span");
     brandSpan.className = "loom-nt-brand";
-    brandSpan.textContent = "Loom  ·  by Edap Digital";
+    brandSpan.innerHTML =
+      '<svg class="loom-nt-brand-mark" width="15" height="15" viewBox="0 0 512 512" aria-hidden="true"><rect x="24" y="24" width="464" height="464" rx="112" fill="#13151b" stroke="rgba(255,255,255,0.16)" stroke-width="14"/><rect x="112" y="112" width="288" height="288" rx="70" fill="none" stroke="rgba(243,245,249,0.22)" stroke-width="24"/><path d="M170 162 L170 308 C170 328 186 344 206 344 L344 344" fill="none" stroke="#f4f6fa" stroke-width="48" stroke-linecap="round" stroke-linejoin="round"/><circle cx="330" cy="184" r="26" fill="#d3bfa7"/></svg><span>Loom  ·  by Edap Digital</span>';
 
     const customizeBtn = document.createElement("button");
     customizeBtn.id = "loom-nt-customize-btn";

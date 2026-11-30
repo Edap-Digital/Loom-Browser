@@ -23,10 +23,23 @@ index c06993a8f543..97c0f2fc9a6d 100644
      var where = lazy.BrowserUtils.whereToOpenLink(data);
      if (where == "current") {
 diff --git a/browser/app/profile/firefox.js b/browser/app/profile/firefox.js
-index 58b364b49e21..5ee2d7e6fc05 100644
+index 58b364b49e21..155302aa28c1 100644
 --- a/browser/app/profile/firefox.js
 +++ b/browser/app/profile/firefox.js
-@@ -2354,22 +2354,130 @@ pref("pdfjs.handleOctetStream", true);
+@@ -82,10 +82,8 @@ pref("extensions.dataCollectionPermissions.enabled", true);
+ // Dictionary download preference
+ pref("browser.dictionaries.download.url", "https://addons.mozilla.org/%LOCALE%/firefox/language-tools/");
+ 
+-// Whether the Nova Themes picker should be enabled in the about:addons page.
+-// (needs also browser.nova.enabled for the Nova Themes picker to be shown
+-// in the about:addons page).
+-pref("browser.aboutaddons.novaThemesPickerEnabled", true);
++// Disable Firefox's built-in Nova Themes picker so Loom Studio stays the single source of truth.
++pref("browser.aboutaddons.novaThemesPickerEnabled", false);
+ 
+ // At startup, should we check to see if the installation
+ // date is older than some threshold
+@@ -2354,22 +2352,130 @@ pref("pdfjs.handleOctetStream", true);
  pref("sidebar.position_start", true);
  pref("sidebar.revamp", true);
  pref("sidebar.animation.enabled", true);
@@ -161,7 +174,7 @@ index 58b364b49e21..5ee2d7e6fc05 100644
  // Sidebar UI state is stored per-window via session restore. Use this pref
  // as a backup to restore the sidebar UI state when a user has PPB mode on
  // or has history cleared on browser close.
-@@ -2407,7 +2515,7 @@ pref(
+@@ -2407,7 +2513,7 @@ pref(
    '{"visibilityPref":"browser.resourceMonitor.enabled"}'
  );
  
@@ -170,49 +183,6 @@ index 58b364b49e21..5ee2d7e6fc05 100644
  pref("browser.ml.chat.hideLocalhost", true);
  pref("browser.ml.chat.maxLength", 7000);
  pref("browser.ml.chat.menu", true);
-diff --git a/browser/base/content/appmenu-viewcache.inc.xhtml b/browser/base/content/appmenu-viewcache.inc.xhtml
-index 4766fb5ca536..3c27dca4e7bc 100644
---- a/browser/base/content/appmenu-viewcache.inc.xhtml
-+++ b/browser/base/content/appmenu-viewcache.inc.xhtml
-@@ -6,6 +6,38 @@
-   <panelview id="appMenu-mainView" class="PanelUI-subView"
-              lockpanelvertical="true">
-     <vbox class="panel-subview-body">
-+      <html:div id="loom-appmenu-header">
-+        <html:div class="loom-am-brand-row">
-+          <html:span class="loom-am-mark" aria-hidden="true">
-+            <html:svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-+              <html:rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/>
-+              <html:rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/>
-+              <html:rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/>
-+              <html:rect x="9" y="9" width="4.5" height="4.5" rx="1"/>
-+            </html:svg>
-+          </html:span>
-+          <html:span class="loom-am-title">Loom</html:span>
-+          <html:span class="loom-am-by">by Edap Digital</html:span>
-+        </html:div>
-+        <html:div class="loom-am-quick-grid">
-+          <toolbarbutton id="loom-appmenu-cmd"
-+                         class="loom-am-pill"
-+                         label="Command"
-+                         tooltiptext="Command Bar (Ctrl+K)"/>
-+          <toolbarbutton id="loom-appmenu-split"
-+                         class="loom-am-pill"
-+                         label="Split"
-+                         tooltiptext="Split View (Ctrl+Shift+S)"/>
-+          <toolbarbutton id="loom-appmenu-focus"
-+                         class="loom-am-pill"
-+                         label="Focus"
-+                         tooltiptext="Focus Mode (Alt+Z)"/>
-+          <toolbarbutton id="loom-appmenu-studio"
-+                         class="loom-am-pill loom-am-pill-accent"
-+                         label="Studio"
-+                         tooltiptext="Loom Studio Settings"/>
-+        </html:div>
-+      </html:div>
-       <vbox id="appMenu-addon-banners"/>
-       <toolbarbutton id="appMenu-update-banner" class="panel-banner-item subviewbutton"
-                      wrap="true"
 diff --git a/browser/base/content/browser.xhtml b/browser/base/content/browser.xhtml
 index 3c0ca972d183..75d10631cca7 100644
 --- a/browser/base/content/browser.xhtml
@@ -2434,33 +2404,6 @@ index 7d6462dfd2eb..8ccac8e89b71 100644
  }
  
  .menuitem-preferences {
-diff --git a/browser/components/customizableui/content/panelUI.js b/browser/components/customizableui/content/panelUI.js
-index 761783934e78..04c5948b9468 100644
---- a/browser/components/customizableui/content/panelUI.js
-+++ b/browser/components/customizableui/content/panelUI.js
-@@ -498,6 +498,22 @@ const PanelUI = {
-   onCommand(aEvent) {
-     let { target } = aEvent;
-     switch (target.id) {
-+      case "loom-appmenu-cmd":
-+        this.hide();
-+        setTimeout(() => window.LoomBrowser?.toggleCommandBar?.(), 0);
-+        break;
-+      case "loom-appmenu-split":
-+        this.hide();
-+        setTimeout(() => window.LoomBrowser?.toggleSplitView?.(), 0);
-+        break;
-+      case "loom-appmenu-focus":
-+        this.hide();
-+        setTimeout(() => window.LoomBrowser?.toggleFocusMode?.(), 0);
-+        break;
-+      case "loom-appmenu-studio":
-+        this.hide();
-+        setTimeout(() => window.LoomBrowser?.openStudioTab?.("appearance"), 0);
-+        break;
-       case "appMenu-update-banner":
-         this._onBannerItemSelected(aEvent);
-         break;
 diff --git a/browser/components/downloads/content/contentAreaDownloadsView.xhtml b/browser/components/downloads/content/contentAreaDownloadsView.xhtml
 index f930f32ca98b..987f867cfe25 100644
 --- a/browser/components/downloads/content/contentAreaDownloadsView.xhtml

@@ -321,7 +321,9 @@
   transition: background-color 240ms var(--loom-pref-ease);
 }
 
-/* Hide Mozilla marketing promos & unrelated brand noise (keep Account & Sync) */
+/* Hide Firefox's built-in Appearance/Theme clutter & Mozilla promos (Loom Studio owns all theming) */
+#category-appearance,
+#paneAppearance,
 #category-more-from-mozilla,
 #paneMoreFromMozilla,
 #category-experimental,
@@ -374,6 +376,19 @@
   color: var(--loom-pref-muted);
   letter-spacing: 0.02em;
   user-select: none;
+}
+
+.loom-rail-signature-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.loom-rail-mark {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  flex-shrink: 0;
 }
 
 .loom-rail-signature-brand {
@@ -784,11 +799,11 @@
   color: var(--loom-pref-muted);
 }
 
-#loomStudioPane .loom-studio-eyebrow-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background-color: var(--loom-pref-accent);
+#loomStudioPane .loom-studio-eyebrow-mark {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  flex-shrink: 0;
 }
 
 #loomStudioPane .loom-studio-h1 {

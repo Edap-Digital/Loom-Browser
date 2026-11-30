@@ -27,8 +27,8 @@ GECKO_COMMIT="$BASE_COMMIT"
 EOF
 
 # Export clean text-only unified patch for tracked upstream Gecko files
-# (about-logo.svg is overlaid directly and PNG icons are rendered from it during apply.sh)
-git -C "$FIREFOX_DIR" diff -- . ':(exclude)*.png' ':(exclude)browser/branding/unofficial/content/about-logo.svg' > "$PATCH_DIR/loom.patch"
+# (about-logo.svg is overlaid directly and PNG/ICO icons are rendered from it during apply.sh)
+git -C "$FIREFOX_DIR" diff -- . ':(exclude)*.png' ':(exclude)*.ico' ':(exclude)browser/branding/unofficial/content/about-logo.svg' > "$PATCH_DIR/loom.patch"
 
 # Copy all newly created Loom source files into overlay/
 while IFS= read -r relpath; do
