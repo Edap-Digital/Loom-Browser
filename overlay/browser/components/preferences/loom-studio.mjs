@@ -397,6 +397,157 @@ function applyShieldLevel(level) {
   Services.prefs.setBoolPref("privacy.query_stripping.enabled.pbmode", true);
 }
 
+function syncDocumentThemeAttrs() {
+  try {
+    const mood = getPref("loom.ui.mood", "string", "obsidian");
+    const accent = getPref("loom.ui.accent", "string", "mono");
+    document.documentElement.setAttribute("data-loom-mood", mood);
+    document.documentElement.setAttribute("data-loom-accent", accent);
+  } catch {}
+}
+
+function initLoomSettingsShell() {
+  if (document.documentElement.hasAttribute("data-loom-shell-ready")) {
+    return;
+  }
+  document.documentElement.setAttribute("data-loom-shell-ready", "true");
+  syncDocumentThemeAttrs();
+
+  // 1. Enhance sticky #search-container with Ctrl+F hint and global TR/EN pill
+  const searchContainer = document.getElementById("search-container");
+  const searchInput = document.getElementById("searchInput");
+  let topbarLangBtns = [];
+
+  if (searchContainer && searchInput && !document.getElementById("loom-topbar-row")) {
+    const kbdHint = el("kbd", { className: "loom-search-kbd", "aria-hidden": "true" }, "Ctrl+F");
+    const searchWrap = el("div", { className: "loom-topbar-search-wrap" });
+
+    const syncSearchHasVal = () => {
+      searchWrap.classList.toggle("has-value", Boolean(searchInput.value?.trim()));
+    };
+    searchInput.addEventListener("input", syncSearchHasVal);
+
+    const langPill = el("div", {
+      className: "loom-topbar-lang",
+      role: "group",
+      "aria-label": t("lang.rowTitle"),
+    });
+
+    topbarLangBtns = LOOM_LOCALES.map(loc => {
+      const installed = isLocaleInstalled(loc.code);
+      const b = el(
+        "button",
+        {
+          type: "button",
+          disabled: installed ? null : "",
+          title: installed ? loc.nativeName : t("lang.missingPack"),
+          onClick: () => {
+            if (installed && loc.code !== getActiveLocale()) {
+              setBrowserLocale(loc.code);
+            }
+          },
+        },
+        loc.shortLabel
+      );
+      langPill.appendChild(b);
+      return { btn: b, code: loc.code };
+    });
+
+    const topbarRow = el(
+      "div",
+      { id: "loom-topbar-row", className: "loom-topbar-row" },
+      searchWrap,
+      langPill
+    );
+    searchContainer.insertBefore(topbarRow, searchInput);
+    searchWrap.append(searchInput, kbdHint);
+    syncSearchHasVal();
+  }
+
+  const syncTopbarLang = () => {
+    const cur = getActiveLocale();
+    for (const { btn, code } of topbarLangBtns) {
+      const active = code === cur;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    }
+  };
+  syncTopbarLang();
+
+  // 2. Scroll hairline state on .main-content
+  const mainContent = document.querySelector(".main-content");
+  if (mainContent) {
+    const onScroll = () => {
+      mainContent.classList.toggle("is-scrolled", mainContent.scrollTop > 8);
+    };
+    mainContent.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+  }
+
+  // 3. Subtle Edap Digital signature with Aperture Loom emblem at bottom of left rail
+  const categoriesNav = document.getElementById("categories");
+  if (categoriesNav && !document.getElementById("loom-rail-signature")) {
+    const railMark = el("img", {
+      className: "loom-rail-mark",
+      src: "chrome://branding/content/about-logo.svg",
+      alt: "",
+      width: "16",
+      height: "16",
+    });
+    const sig = el(
+      "div",
+      {
+        id: "loom-rail-signature",
+        slot: "secondary-nav",
+        className: "loom-rail-signature",
+      },
+      el(
+        "span",
+        { className: "loom-rail-signature-left" },
+        railMark,
+        el("span", { className: "loom-rail-signature-brand" }, "Loom")
+      ),
+      el("span", { className: "loom-rail-signature-tag" }, "Edap Digital")
+    );
+    categoriesNav.appendChild(sig);
+  }
+
+  // Keep mood, accent & topbar language synced even on native panes
+  const shellPrefObs = {
+    observe() {
+      syncDocumentThemeAttrs();
+    },
+  };
+  const shellLocaleObs = {
+    observe() {
+      syncTopbarLang();
+    },
+  };
+  Services.prefs.addObserver("loom.ui.mood", shellPrefObs);
+  Services.prefs.addObserver("loom.ui.accent", shellPrefObs);
+  Services.obs.addObserver(shellLocaleObs, "intl:app-locales-changed");
+
+  window.addEventListener(
+    "unload",
+    () => {
+      try {
+        Services.prefs.removeObserver("loom.ui.mood", shellPrefObs);
+        Services.prefs.removeObserver("loom.ui.accent", shellPrefObs);
+        Services.obs.removeObserver(shellLocaleObs, "intl:app-locales-changed");
+      } catch {}
+    },
+    { once: true }
+  );
+}
+
+// Apply Loom surface mood/accent immediately, before first paint
+syncDocumentThemeAttrs();
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initLoomSettingsShell, { once: true });
+} else {
+  initLoomSettingsShell();
+}
+
 export const gLoomPane = {
   _initialized: false,
   _container: null,
@@ -640,14 +791,23 @@ export const gLoomPane = {
             "loom.devkit.perfHud",
             "loom.newtab.showClock",
             "loom.newtab.clock24h",
+            "loom.newtab.clockStyle",
+            "loom.newtab.clockSize",
+            "loom.newtab.showSeconds",
             "loom.newtab.showGreeting",
             "loom.newtab.userName",
+            "loom.newtab.customNote",
+            "loom.newtab.layout",
             "loom.newtab.showSearch",
+            "loom.newtab.searchStyle",
+            "loom.newtab.backdrop",
+            "loom.newtab.wallpaperUrl",
             "loom.newtab.showQuickLinks",
             "loom.newtab.quickLinks",
             "loom.newtab.showScratchpad",
             "loom.newtab.showFocusTimer",
             "loom.newtab.showSpaceBadge",
+            "loom.newtab.showBrandFooter",
           ];
           for (const p of prefs) {
             Services.prefs.clearUserPref(p);
@@ -677,6 +837,18 @@ export const gLoomPane = {
       el(
         "div",
         { className: "loom-studio-title-wrap" },
+        el(
+          "div",
+          { className: "loom-studio-eyebrow" },
+          el("img", {
+            className: "loom-studio-eyebrow-mark",
+            src: "chrome://branding/content/about-logo.svg",
+            alt: "",
+            width: "15",
+            height: "15",
+          }),
+          el("span", {}, "LOOM STUDIO · EDAP DIGITAL")
+        ),
         el("h1", { className: "loom-studio-h1" }, t("studio.title")),
         el("p", { className: "loom-studio-subtitle" }, t("studio.subtitle"))
       ),
@@ -803,6 +975,140 @@ export const gLoomPane = {
    * TAB 1: Appearance, Language & Canvas
    * ------------------------------------------------------------------------ */
 
+  _buildLivePreviewCard() {
+    const specsEl = el("span", { className: "loom-preview-specs" }, "");
+    const pvSpaceDot = el("span", { className: "loom-pv-space-dot" });
+    const pvSpaceName = el("span", {}, "Loom");
+
+    const pvSidebar = el(
+      "div",
+      { className: "loom-preview-sidebar" },
+      el(
+        "div",
+        { className: "loom-pv-dock" },
+        el("span", { className: "loom-pv-space" }, pvSpaceDot, pvSpaceName),
+        el(
+          "span",
+          { className: "loom-pv-icons" },
+          el("span", {}),
+          el("span", {})
+        )
+      ),
+      el(
+        "div",
+        { className: "loom-pv-tabs" },
+        el("div", { className: "loom-pv-tab is-active" }),
+        el("div", { className: "loom-pv-tab" }),
+        el("div", { className: "loom-pv-tab is-sleeping" })
+      )
+    );
+
+    const pvCanvas = el(
+      "div",
+      { className: "loom-preview-canvas" },
+      el("div", { className: "loom-pv-line-lg" }),
+      el("div", { className: "loom-pv-line-md" }),
+      el(
+        "div",
+        { className: "loom-pv-cards" },
+        el("div", { className: "loom-pv-mini-card is-accent" }, el("span", {}), el("span", {})),
+        el("div", { className: "loom-pv-mini-card" }, el("span", {}), el("span", {})),
+        el("div", { className: "loom-pv-mini-card" }, el("span", {}), el("span", {}))
+      )
+    );
+
+    const pvBody = el(
+      "div",
+      { className: "loom-preview-body" },
+      pvSidebar,
+      pvCanvas
+    );
+
+    const stage = el(
+      "div",
+      { className: "loom-preview-stage", "aria-hidden": "true" },
+      el(
+        "div",
+        { className: "loom-preview-chrome" },
+        el(
+          "div",
+          { className: "loom-preview-dots" },
+          el("span", {}),
+          el("span", {}),
+          el("span", {})
+        ),
+        el("div", { className: "loom-preview-url" }, "loom.edap.digital")
+      ),
+      pvBody
+    );
+
+    this._syncCallbacks.push(() => {
+      const moodId = getPref("loom.ui.mood", "string", "obsidian");
+      const accentId = getPref("loom.ui.accent", "string", "mono");
+      const floating = getPref("loom.ui.floatingCanvas", "bool", true);
+      const gap = floating ? getPref("loom.ui.canvasGap", "int", 8) : 0;
+      const radius = floating ? getPref("loom.ui.canvasRadius", "int", 12) : 0;
+      const ambient = getPref("loom.ui.ambientTint.enabled", "bool", true);
+      const posStart = getPref("sidebar.position_start", "bool", true);
+      const toolsPos = getPref("loom.sidebar.toolsPosition", "string", "top");
+
+      const spaces = readSpaces();
+      const activeId = getPref("loom.spaces.active", "string", spaces[0]?.id || "general");
+      const activeSpace = spaces.find(s => s.id === activeId) || spaces[0];
+      if (activeSpace) {
+        pvSpaceDot.style.backgroundColor = activeSpace.color;
+        pvSpaceName.textContent = localizeSpaceName(activeSpace);
+      }
+
+      pvBody.style.setProperty("--pv-gap", `${Math.max(0, Math.round(gap * 0.75))}px`);
+      pvBody.style.setProperty("--pv-radius", `${Math.max(0, Math.round(radius * 0.65))}px`);
+      pvBody.setAttribute("data-side", posStart ? "left" : "right");
+      pvBody.setAttribute("data-ambient", String(ambient));
+      pvSidebar.setAttribute("data-tools", toolsPos === "bottom" ? "bottom" : "top");
+
+      const moodObj = MOODS.find(m => m.id === moodId) || MOODS[0];
+      const accentObj = ACCENTS.find(a => a.id === accentId) || ACCENTS[0];
+      const floatTxt = floating
+        ? `${t("preview.floatingOn")} ${gap}px · R${radius}`
+        : t("preview.floatingOff");
+      const ambTxt = ambient ? t("preview.ambientOn") : t("preview.ambientOff");
+      specsEl.textContent = `${moodObj.name} · ${t(accentObj.labelKey)} · ${floatTxt} · ${ambTxt}`;
+    });
+
+    let folded = false;
+    const foldBtn = el(
+      "button",
+      {
+        type: "button",
+        className: "loom-preview-fold-btn",
+        title: t("preview.collapse"),
+        "aria-expanded": "true",
+        onClick: () => {
+          folded = !folded;
+          stage.hidden = folded;
+          foldBtn.textContent = folded ? "▾" : "▴";
+          foldBtn.title = folded ? t("preview.expand") : t("preview.collapse");
+          foldBtn.setAttribute("aria-expanded", String(!folded));
+          card.classList.toggle("is-folded", folded);
+        },
+      },
+      "▴"
+    );
+
+    const card = el(
+      "div",
+      { className: "loom-live-preview-card" },
+      el(
+        "div",
+        { className: "loom-preview-head" },
+        el("span", { className: "loom-preview-title" }, t("preview.label")),
+        el("div", { className: "loom-preview-head-right" }, specsEl, foldBtn)
+      ),
+      stage
+    );
+    return card;
+  },
+
   _buildAppearanceTab() {
     const swatchGrid = el("div", { className: "loom-mood-grid" });
     const moodButtons = [];
@@ -889,6 +1195,7 @@ export const gLoomPane = {
     return el(
       "div",
       { className: "loom-tab-stack" },
+      this._buildLivePreviewCard(),
       el(
         "section",
         { className: "loom-group" },
@@ -1595,8 +1902,206 @@ export const gLoomPane = {
   },
 
   /* ------------------------------------------------------------------------
-   * TAB 4: New Tab & Bespoke Loom Widgets
+   * TAB 4: New Tab / Home Screen Studio & Bespoke Loom Widgets
    * ------------------------------------------------------------------------ */
+
+  _buildNewTabLivePreview() {
+    const specsEl = el("span", { className: "loom-preview-specs" }, "");
+    const pvBadgeDot = el("span", { className: "loom-nt-pv-badge-dot" });
+    const pvBadgeLabel = el("span", {}, "Loom");
+    const pvBadge = el("div", { className: "loom-nt-pv-badge" }, pvBadgeDot, pvBadgeLabel);
+
+    const pvHH = el("span", { className: "loom-nt-pv-hh" }, "22");
+    const pvColon = el("span", { className: "loom-nt-pv-colon" }, ":");
+    const pvMM = el("span", { className: "loom-nt-pv-mm" }, "48");
+    const pvSS = el("span", { className: "loom-nt-pv-ss", hidden: "" }, ":15");
+    const pvAmPm = el("span", { className: "loom-nt-pv-ampm", hidden: "" }, "PM");
+    const pvClock = el(
+      "div",
+      { className: "loom-nt-pv-clock" },
+      pvHH,
+      pvColon,
+      pvMM,
+      pvSS,
+      pvAmPm
+    );
+    const pvWordmark = el("div", { className: "loom-nt-pv-wordmark", hidden: "" }, "Loom");
+    const pvGreeting = el("div", { className: "loom-nt-pv-greeting" }, "");
+    const pvNote = el("div", { className: "loom-nt-pv-note", hidden: "" }, "");
+    const pvSearch = el(
+      "div",
+      { className: "loom-nt-pv-search" },
+      el("span", { className: "loom-nt-pv-search-dot" }),
+      el("span", { className: "loom-nt-pv-search-bar" })
+    );
+    const pvChips = el(
+      "div",
+      { className: "loom-nt-pv-chips" },
+      el("span", {}),
+      el("span", {}),
+      el("span", {}),
+      el("span", {})
+    );
+    const pvBrandFoot = el(
+      "div",
+      { className: "loom-nt-pv-brand-foot" },
+      el("img", {
+        src: "chrome://branding/content/about-logo.svg",
+        alt: "",
+        width: "12",
+        height: "12",
+      }),
+      el("span", {}, "Loom")
+    );
+
+    const pvInner = el(
+      "div",
+      { className: "loom-nt-pv-inner" },
+      pvBadge,
+      pvClock,
+      pvWordmark,
+      pvGreeting,
+      pvNote,
+      pvSearch,
+      pvChips,
+      pvBrandFoot
+    );
+
+    const stage = el(
+      "div",
+      { className: "loom-nt-pv-stage", "aria-hidden": "true" },
+      pvInner
+    );
+
+    this._syncCallbacks.push(() => {
+      const showClock = getPref("loom.newtab.showClock", "bool", true);
+      const clock24h = getPref("loom.newtab.clock24h", "bool", true);
+      const clockStyle = getPref("loom.newtab.clockStyle", "string", "minimal") || "minimal";
+      const clockSize = getPref("loom.newtab.clockSize", "string", "normal") || "normal";
+      const showSeconds = getPref("loom.newtab.showSeconds", "bool", false);
+      const showGreeting = getPref("loom.newtab.showGreeting", "bool", true);
+      const userName = getPref("loom.newtab.userName", "string", "").trim();
+      const customNote = getPref("loom.newtab.customNote", "string", "").trim();
+      const showSpaceBadge = getPref("loom.newtab.showSpaceBadge", "bool", true);
+      const layout = getPref("loom.newtab.layout", "string", "centered") || "centered";
+      const showSearch = getPref("loom.newtab.showSearch", "bool", true);
+      const searchStyle = getPref("loom.newtab.searchStyle", "string", "rounded") || "rounded";
+      const backdrop = getPref("loom.newtab.backdrop", "string", "vignette") || "vignette";
+      const rawWall = getPref("loom.newtab.wallpaperUrl", "string", "").trim();
+      const wallUrl = /^(https?:\/\/|data:image\/)/i.test(rawWall)
+        ? rawWall.replace(/["'()\\\r\n]/g, "")
+        : "";
+      const showLinks = getPref("loom.newtab.showQuickLinks", "bool", true);
+      const showBrandFoot = getPref("loom.newtab.showBrandFooter", "bool", true);
+
+      const now = new Date();
+      const h24 = now.getHours();
+      const mm = String(now.getMinutes()).padStart(2, "0");
+      const ss = String(now.getSeconds()).padStart(2, "0");
+
+      pvClock.hidden = !showClock;
+      pvWordmark.hidden = showClock;
+      pvClock.setAttribute("data-style", clockStyle);
+      pvClock.setAttribute("data-size", clockSize);
+      if (clock24h) {
+        pvHH.textContent = String(h24).padStart(2, "0");
+        pvMM.textContent = mm;
+        pvAmPm.hidden = true;
+      } else {
+        pvHH.textContent = String(h24 % 12 || 12).padStart(2, "0");
+        pvMM.textContent = mm;
+        pvAmPm.textContent = h24 >= 12 ? "PM" : "AM";
+        pvAmPm.hidden = false;
+      }
+      pvSS.hidden = !showSeconds;
+      pvSS.textContent = `:${ss}`;
+
+      const loc = getActiveLocale();
+      const isTr = loc === "tr";
+      let greet = isTr ? "İyi günler" : "Good afternoon";
+      if (h24 >= 5 && h24 < 12) {
+        greet = isTr ? "Günaydın" : "Good morning";
+      } else if (h24 >= 18 && h24 < 22) {
+        greet = isTr ? "İyi akşamlar" : "Good evening";
+      } else if (h24 >= 22 || h24 < 5) {
+        greet = isTr ? "İyi geceler" : "Good night";
+      }
+      const dateStr = now.toLocaleDateString(isTr ? "tr-TR" : "en-US", {
+        day: "numeric",
+        month: "long",
+      });
+      if (showGreeting) {
+        pvGreeting.hidden = false;
+        pvGreeting.textContent = `${userName ? `${greet}, ${userName}` : greet} · ${dateStr}`;
+      } else if (showClock) {
+        pvGreeting.hidden = false;
+        pvGreeting.textContent = dateStr;
+      } else {
+        pvGreeting.hidden = true;
+      }
+
+      pvNote.hidden = !customNote;
+      pvNote.textContent = customNote;
+
+      const spaces = readSpaces();
+      const activeId = getPref("loom.spaces.active", "string", spaces[0]?.id || "general");
+      const activeSpace = spaces.find(s => s.id === activeId) || spaces[0];
+      pvBadge.hidden = !showSpaceBadge || !activeSpace;
+      if (activeSpace) {
+        pvBadgeDot.style.backgroundColor = activeSpace.color;
+        pvBadgeLabel.textContent = localizeSpaceName(activeSpace);
+      }
+
+      pvSearch.hidden = !showSearch;
+      pvSearch.setAttribute("data-style", searchStyle);
+      pvChips.hidden = !showLinks;
+      pvBrandFoot.hidden = !showBrandFoot;
+      pvInner.setAttribute("data-layout", layout);
+
+      const effectiveBackdrop = backdrop === "custom" && !wallUrl ? "vignette" : backdrop;
+      stage.setAttribute("data-backdrop", effectiveBackdrop);
+      if (effectiveBackdrop === "custom" && wallUrl) {
+        stage.style.setProperty("--pv-wall", `url("${wallUrl}")`);
+      } else {
+        stage.style.removeProperty("--pv-wall");
+      }
+
+      specsEl.textContent = `${t(`newtab.clockStyle.${clockStyle}`)} · ${t(`newtab.layout.${layout}`)} · ${t(`newtab.backdrop.${backdrop}`)}`;
+    });
+
+    let folded = false;
+    const foldBtn = el(
+      "button",
+      {
+        type: "button",
+        className: "loom-preview-fold-btn",
+        title: t("preview.collapse"),
+        "aria-expanded": "true",
+        onClick: () => {
+          folded = !folded;
+          stage.hidden = folded;
+          foldBtn.textContent = folded ? "▾" : "▴";
+          foldBtn.title = folded ? t("preview.expand") : t("preview.collapse");
+          foldBtn.setAttribute("aria-expanded", String(!folded));
+          card.classList.toggle("is-folded", folded);
+        },
+      },
+      "▴"
+    );
+
+    const card = el(
+      "div",
+      { className: "loom-live-preview-card" },
+      el(
+        "div",
+        { className: "loom-preview-head" },
+        el("span", { className: "loom-preview-title" }, t("newtab.previewLabel")),
+        el("div", { className: "loom-preview-head-right" }, specsEl, foldBtn)
+      ),
+      stage
+    );
+    return card;
+  },
 
   _buildNewTabTab() {
     const nameInput = el("input", {
@@ -1605,9 +2110,45 @@ export const gLoomPane = {
       placeholder: t("newtab.namePlaceholder"),
       value: getPref("loom.newtab.userName", "string", ""),
     });
-    nameInput.addEventListener("change", () => {
-      setPref("loom.newtab.userName", "string", nameInput.value.trim());
+    nameInput.addEventListener("input", () => {
+      setPref("loom.newtab.userName", "string", nameInput.value);
     });
+
+    const noteInput = el("input", {
+      type: "text",
+      className: "loom-text-input loom-text-input-compact",
+      placeholder: t("newtab.notePlaceholder"),
+      value: getPref("loom.newtab.customNote", "string", ""),
+    });
+    noteInput.addEventListener("input", () => {
+      setPref("loom.newtab.customNote", "string", noteInput.value);
+    });
+
+    const wallpaperInput = el("input", {
+      type: "text",
+      className: "loom-text-input loom-text-input-wide",
+      placeholder: t("newtab.wallpaperPlaceholder"),
+      value: getPref("loom.newtab.wallpaperUrl", "string", ""),
+    });
+    wallpaperInput.addEventListener("change", () => {
+      const cleaned = wallpaperInput.value.trim();
+      setPref("loom.newtab.wallpaperUrl", "string", cleaned);
+      if (cleaned) {
+        setPref("loom.newtab.backdrop", "string", "custom");
+      }
+    });
+
+    const wallpaperRow = el(
+      "div",
+      { className: "loom-row loom-row-wrap" },
+      el(
+        "div",
+        { className: "loom-row-copy" },
+        el("div", { className: "loom-row-title" }, t("newtab.wallpaperTitle")),
+        el("div", { className: "loom-row-desc" }, t("newtab.wallpaperDesc"))
+      ),
+      wallpaperInput
+    );
 
     this._syncCallbacks.push(changedPref => {
       if (!changedPref || changedPref === "loom.newtab.userName") {
@@ -1615,6 +2156,22 @@ export const gLoomPane = {
         if (document.activeElement !== nameInput) {
           nameInput.value = val;
         }
+      }
+      if (!changedPref || changedPref === "loom.newtab.customNote") {
+        const val = getPref("loom.newtab.customNote", "string", "");
+        if (document.activeElement !== noteInput) {
+          noteInput.value = val;
+        }
+      }
+      if (!changedPref || changedPref === "loom.newtab.wallpaperUrl") {
+        const val = getPref("loom.newtab.wallpaperUrl", "string", "");
+        if (document.activeElement !== wallpaperInput) {
+          wallpaperInput.value = val;
+        }
+      }
+      if (!changedPref || changedPref === "loom.newtab.backdrop") {
+        const bd = getPref("loom.newtab.backdrop", "string", "vignette");
+        wallpaperRow.hidden = bd !== "custom";
       }
     });
 
@@ -1630,6 +2187,7 @@ export const gLoomPane = {
     return el(
       "div",
       { className: "loom-tab-stack" },
+      this._buildNewTabLivePreview(),
       el(
         "section",
         { className: "loom-group" },
@@ -1644,6 +2202,31 @@ export const gLoomPane = {
             defaultValue: true,
           }),
           this._makeSegmentedRow({
+            title: t("newtab.clockStyleTitle"),
+            desc: t("newtab.clockStyleDesc"),
+            pref: "loom.newtab.clockStyle",
+            type: "string",
+            defaultValue: "minimal",
+            options: [
+              { value: "minimal", label: t("newtab.clockStyle.minimal") },
+              { value: "editorial", label: t("newtab.clockStyle.editorial") },
+              { value: "mono", label: t("newtab.clockStyle.mono") },
+              { value: "split", label: t("newtab.clockStyle.split") },
+            ],
+          }),
+          this._makeSegmentedRow({
+            title: t("newtab.clockSizeTitle"),
+            desc: t("newtab.clockSizeDesc"),
+            pref: "loom.newtab.clockSize",
+            type: "string",
+            defaultValue: "normal",
+            options: [
+              { value: "compact", label: t("newtab.clockSize.compact") },
+              { value: "normal", label: t("newtab.clockSize.normal") },
+              { value: "large", label: t("newtab.clockSize.large") },
+            ],
+          }),
+          this._makeSegmentedRow({
             title: t("newtab.clockFmtTitle"),
             desc: t("newtab.clockFmtDesc"),
             pref: "loom.newtab.clock24h",
@@ -1653,6 +2236,12 @@ export const gLoomPane = {
               { value: true, label: t("newtab.clock24") },
               { value: false, label: t("newtab.clock12") },
             ],
+          }),
+          this._makeToggleRow({
+            title: t("newtab.secondsTitle"),
+            desc: t("newtab.secondsDesc"),
+            pref: "loom.newtab.showSeconds",
+            defaultValue: false,
           }),
           this._makeToggleRow({
             title: t("newtab.greetingTitle"),
@@ -1671,6 +2260,17 @@ export const gLoomPane = {
             ),
             nameInput
           ),
+          el(
+            "div",
+            { className: "loom-row loom-row-wrap" },
+            el(
+              "div",
+              { className: "loom-row-copy" },
+              el("div", { className: "loom-row-title" }, t("newtab.noteTitle")),
+              el("div", { className: "loom-row-desc" }, t("newtab.noteDesc"))
+            ),
+            noteInput
+          ),
           this._makeToggleRow({
             title: t("newtab.spaceBadgeTitle"),
             desc: t("newtab.spaceBadgeDesc"),
@@ -1678,11 +2278,64 @@ export const gLoomPane = {
             defaultValue: true,
           }),
           this._makeToggleRow({
+            title: t("newtab.brandFooterTitle"),
+            desc: t("newtab.brandFooterDesc"),
+            pref: "loom.newtab.showBrandFooter",
+            defaultValue: true,
+          })
+        )
+      ),
+      el(
+        "section",
+        { className: "loom-group" },
+        el("h2", { className: "loom-group-title" }, t("newtab.layoutGroup")),
+        el(
+          "div",
+          { className: "loom-surface-panel" },
+          this._makeSegmentedRow({
+            title: t("newtab.layoutTitle"),
+            desc: t("newtab.layoutDesc"),
+            pref: "loom.newtab.layout",
+            type: "string",
+            defaultValue: "centered",
+            options: [
+              { value: "centered", label: t("newtab.layout.centered") },
+              { value: "editorial", label: t("newtab.layout.editorial") },
+            ],
+          }),
+          this._makeToggleRow({
             title: t("newtab.searchTitle"),
             desc: t("newtab.searchDesc"),
             pref: "loom.newtab.showSearch",
             defaultValue: true,
-          })
+          }),
+          this._makeSegmentedRow({
+            title: t("newtab.searchStyleTitle"),
+            desc: t("newtab.searchStyleDesc"),
+            pref: "loom.newtab.searchStyle",
+            type: "string",
+            defaultValue: "rounded",
+            options: [
+              { value: "rounded", label: t("newtab.searchStyle.rounded") },
+              { value: "pill", label: t("newtab.searchStyle.pill") },
+              { value: "minimal", label: t("newtab.searchStyle.minimal") },
+            ],
+          }),
+          this._makeSegmentedRow({
+            title: t("newtab.backdropTitle"),
+            desc: t("newtab.backdropDesc"),
+            pref: "loom.newtab.backdrop",
+            type: "string",
+            defaultValue: "vignette",
+            options: [
+              { value: "matte", label: t("newtab.backdrop.matte") },
+              { value: "vignette", label: t("newtab.backdrop.vignette") },
+              { value: "grid", label: t("newtab.backdrop.grid") },
+              { value: "horizon", label: t("newtab.backdrop.horizon") },
+              { value: "custom", label: t("newtab.backdrop.custom") },
+            ],
+          }),
+          wallpaperRow
         )
       ),
       el(
