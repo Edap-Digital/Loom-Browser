@@ -1,26 +1,61 @@
-# Loom Browser — by Edap Digital
+<div align="center">
 
-Mozilla Gecko motoru üzerine inşa edilen; minimalist, düşük RAM tüketimli, stüdyo estetiğine sahip masaüstü web tarayıcısı.
+<img src="overlay/browser/branding/unofficial/content/about-logo.svg" alt="Loom Browser — Aperture Loom" width="84" height="84" />
 
-## Öne Çıkan Özellikler
-- **Dikey Sekme Çubuğu & Yüzen Tuval:** Üst yatay sekme çubuğu gizli, `52px ↔ 220px` daralabilen dikey sekme kenar çubuğu, üst/alt taşınabilir araç ve bellek çubuğu ve isteğe bağlı yüzen web tuvali.
-- **İki Dilli Arayüz (`Türkçe ↔ English`):** Loom Studio, Yeni Sekme, Kenar Çubuğu, Komut Paleti, Loom Kasa, İndirilenler ve tüm yerleşik Gecko ayarları tek dilde uyumlu çalışır; Loom Studio › Görünüm veya `Ctrl+K` üzerinden anında dil değiştirilebilir.
-- **Loom Studio (`about:preferences`):** Yeniden başlatma gerektirmeden anlık çalışan yüzey tonları (*Obsidian, Slate, Warm Noir, Pine, Graphite*), ortam ışığı, kenar boşluğu, RAM uyutma süresi, özelleştirilebilir çalışma alanları ve yeni sekme widget'ları (Mozilla Hesabı & Eşitleme tam uyumlu).
-- **Loom Kasa (`about:logins`):** Edap Digital tasarım dilinde mat obsidian yerel şifre kasası.
-- **Loom Hızlı Menü, Yer İmleri & İndirilenler:** Sağ menüde Komut/Böl/Odak/Studio hızlı şeridi, yenilenmiş yer imi panelleri ve `about:downloads` indirme merkezi.
-- **Akıllı RAM Koruyucu:** Sabitlenmemiş ve ses çalmayan arka plan sekmelerini hareketsizlik sonrasında otomatik uyutur (`discardBrowser`), tek tıkla manuel uyutma sunar.
-- **Özelleştirilebilir Çalışma Alanları (Spaces — `Ctrl+Alt+1..9`):** İsim, ikon, renk ve varsayılan açılış sayfası özelleştirilebilir çalışma alanları.
-- **Loom Komut Paleti (`Ctrl+K`), Weaver Odak Modu (`Alt+Z`), Split Studio (`Ctrl+Shift+S`), Loom Glance (`Alt + Tık`), Edap Digital Dev Kit (`Ctrl+Shift+D`) & Clean Copy (`Ctrl+Shift+C`).**
+# Loom Browser
+
+**Minimalist, düşük RAM tüketimli, stüdyo estetiğine sahip masaüstü web tarayıcısı.**  
+Mozilla Gecko motoru üzerine **Edap Digital** tarafından sıfırdan tasarlanmıştır.
+
+[![Engine](https://img.shields.io/badge/Engine-Mozilla%20Gecko-181b23?style=flat-square&logo=firefox&logoColor=eef0f4)](https://firefox-source-docs.mozilla.org/)
+[![Platform](https://img.shields.io/badge/Platform-Linux%20%7C%20Windows-181b23?style=flat-square)](https://github.com/Edap-Digital/loom-browser)
+[![Languages](https://img.shields.io/badge/Languages-TR%20%7C%20EN-181b23?style=flat-square)](#dil-paketi-yönetimi)
+[![License](https://img.shields.io/badge/License-MPL--2.0-181b23?style=flat-square)](https://www.mozilla.org/en-US/MPL/2.0/)
+
+</div>
+
+---
+
+## Neden Loom?
+
+Loom, modern tarayıcıların görsel kalabalığını, reklam/öneri akışlarını ve gereksiz bellek tüketimini ortadan kaldırarak odağı yalnızca içeriğe ve üretkenliğe veren **mimari bir çalışma alanı** sunar.
+
+### Öne Çıkan Özellikler
+
+| Alan | Özellikler |
+| :--- | :--- |
+| **Aperture Loom Kimliği** | Özel tasarlanmış Aperture Loom logosu, pencere/görev çubuğu simgeleri, özel gizli pencere amblemi ve mat darkroom yüzey dili. |
+| **Yeni Sekme & Ana Ekran** | Ekran boyutuna tam duyarlı (responsive) tek ekran yerleşim; **4 farklı saat stili** (_Minimal, Editorial Serif, Technical Mono, Split Tiles_), saniye/12-24 saat ayarı, **5 atmosferik arka plan** + özel duvar kağıdı, **Hızlı Bağlantılar**, otomatik kaydedilen **Not Defteri**, **Odak Sayacı (Pomodoro)** ve kapatılabilir alt marka çubuğu. |
+| **Loom Studio (`about:preferences`)** | Baştan sona yeniden tasarlanmış ayarlar deneyimi. Canlı **Tarayıcı Kabuğu Önizlemesi** ve **Ana Ekran Önizlemesi** (kaydırırken üstte sabit kalır), anlık yüzey tonları (_Obsidian, Slate, Warm Noir, Pine, Graphite_), vurgu renkleri ve tam Mozilla Hesabı / Eşitleme uyumu. |
+| **İki Dilli Arayüz (`TR ↔ EN`)** | Loom Studio, Yeni Sekme, Kenar Çubuğu, Komut Paleti, Loom Kasa, İndirilenler ve tüm yerleşik Gecko ayarları tek tıkla anında Türkçe veya İngilizce arasında geçiş yapar. |
+| **Dikey Sekmeler & Çalışma Alanları** | `52px ↔ 220px` daralabilen dikey sekme kenar çubuğu, özelleştirilebilir **Çalışma Alanları (Spaces)**, üst/alt taşınabilir araç çubuğu ve isteğe bağlı yüzen web tuvali. |
+| **Akıllı RAM Koruyucu** | Sabitlenmemiş ve ses çalmayan arka plan sekmelerini belirlenen süre sonunda otomatik uyutur (`discardBrowser`), tek tıkla manuel bellek temizliği sunar. |
+| **Yerleşik Üretkenlik Araçları** | **Loom Komut Paleti**, **Weaver Odak Modu**, **Split Studio** (bölünmüş ekran), **Loom Glance**, **Loom Kasa (`about:logins`)**, **Edap Digital Dev Kit** ve **Clean Copy**. |
+
+---
+
+## Kısayollar
+
+| Kısayol | İşlev |
+| :--- | :--- |
+| `Ctrl + K` | Loom Komut Paleti |
+| `Ctrl + Shift + S` | Split Studio (Yan Yana Bölünmüş Görünüm) |
+| `Alt + Z` | Weaver Odak Modu |
+| `Alt + Tık` | Loom Glance (Hızlı Önizleme) |
+| `Ctrl + Alt + 1..9` | Çalışma Alanları (Spaces) Arası Geçiş |
+| `Ctrl + Shift + D` | Edap Digital Dev Kit |
+| `Ctrl + Shift + C` | Clean Copy (Temiz Bağlantı Kopyala) |
 
 ---
 
 ## Ekip Kurulumu (Linux & Windows)
 
-Bu depo **overlay + patch** yapısını kullanır. Windows'ta ve Linux'ta yapılan tüm değişiklikler aynı `overlay/` ve `patches/loom.patch` dosyaları üzerinden iki yönlü eşitlenir.
+Bu depo **overlay + patch** mimarisini kullanır. Tüm Loom dosyaları `overlay/`, Gecko çekirdek değişiklikleri ise `patches/loom.patch` içinde tutulur. Windows ve Linux geliştiricileri aynı repo üzerinden iki yönlü çalışır.
 
 ### Windows Kurulumu (Önerilen Hızlı Yol — Artifact Build, 3–5 dk)
-1. [MozillaBuild](https://ftp.mozilla.org/pub/mozilla/libraries/win32/MozillaBuildSetup-Latest.exe) ve [Git](https://git-scm.com/) kur.
-2. **`C:\mozilla-build\start-shell.bat`** terminalini aç *(PowerShell değil)*:
+
+1. [MozillaBuild](https://ftp.mozilla.org/pub/mozilla/libraries/win32/MozillaBuildSetup-Latest.exe) ve [Git](https://git-scm.com/) kurun.
+2. **`C:\mozilla-build\start-shell.bat`** terminalini açın _(PowerShell değil)_:
    ```bash
    cd /c
    git clone https://github.com/Edap-Digital/loom-browser.git loom
@@ -32,9 +67,10 @@ Bu depo **overlay + patch** yapısını kullanır. Windows'ta ve Linux'ta yapıl
    cd .. && ./scripts/install-locales.sh
    cd firefox && ./mach run
    ```
-*(Tam C++ derlemesi ve `.exe` paketi için `--artifact` olmadan `./scripts/setup.sh` çalıştırıp Visual Studio 2022 C++ Build Tools ile `./mach build && ../scripts/install-locales.sh && ./mach package` kullanabilirsin.)*
+   > Tam C++ derlemesi ve `.exe` paketi için `--artifact` olmadan `./scripts/setup.sh` çalıştırıp Visual Studio 2022 C++ Build Tools ile `./mach build && ../scripts/install-locales.sh && ./mach package` kullanabilirsiniz.
 
 ### Linux Kurulumu
+
 ```bash
 git clone https://github.com/Edap-Digital/loom-browser.git
 cd loom-browser
@@ -43,34 +79,32 @@ cd firefox
 $(uv python find 3.12) ./mach bootstrap --no-interactive --application-choice=browser
 $(uv python find 3.12) ./mach build
 cd .. && ./scripts/install-locales.sh
+cd firefox && $(uv python find 3.12) ./mach run
 ```
-
-### Dil Paketi Yönetimi (Genişletilebilir)
-- Varsayılan kurulum `tr` (Türkçe) ve `en-US` (İngilizce) dillerini kurar:
-  ```bash
-  ./scripts/install-locales.sh
-  ```
-- İleride yeni dil eklemek için (`de`, `fr`, `es` vb.) `LOOM_LOCALES="tr,de,fr" ./scripts/install-locales.sh` çalıştırmak ve `loom-i18n.mjs` sözlüğüne ilgili dili eklemek yeterlidir.
 
 ---
 
-## Karşılıklı Günlük Geliştirme Akışı (Windows ↔ Linux)
+## Günlük Geliştirme Akışı (Windows ↔ Linux)
 
-1. **Ekip arkadaşının yeni değişikliklerini çek ve uygula:**
+1. **Son değişiklikleri çekin ve `firefox/` ağacına uygulayın:**
    ```bash
    git pull
    ./scripts/apply.sh
    ```
-2. **Arayüz (XHTML/CSS/JS) değişikliklerini saniyeler içinde derle ve çalıştır:**
-   - **Windows (MozillaBuild):**
-     ```bash
-     cd firefox && ./mach build faster && ./mach run
-     ```
+2. **Arayüz (XHTML/CSS/JS) değişikliklerini saniyeler içinde derleyin ve Türkçe dil paketini tazeleyin:**
    - **Linux:**
      ```bash
-     cd firefox && $(uv python find 3.12) ./mach build faster && $(uv python find 3.12) ./mach run
+     cd firefox && $(uv python find 3.12) ./mach build faster
+     cd .. && ./scripts/install-locales.sh
+     cd firefox && $(uv python find 3.12) ./mach run
      ```
-3. **Kendi yaptığın değişiklikleri GitHub'a gönder:**
+   - **Windows (MozillaBuild):**
+     ```bash
+     cd firefox && ./mach build faster
+     cd .. && ./scripts/install-locales.sh
+     cd firefox && ./mach run
+     ```
+3. **Kendi değişikliklerinizi depoya aktarıp gönderin:**
    ```bash
    ./scripts/sync-from-firefox.sh
    git add .
@@ -78,11 +112,30 @@ cd .. && ./scripts/install-locales.sh
    git push
    ```
 
-## Linux Dağıtım Paketi
+---
+
+## Dil Paketi Yönetimi
+
+Varsayılan kurulum `tr` (Türkçe) ve `en-US` (İngilizce) dillerini kurar:
+
+```bash
+./scripts/install-locales.sh
+```
+
+Yeni dil eklemek için (`de`, `fr`, `es` vb.) `LOOM_LOCALES="tr,de,fr" ./scripts/install-locales.sh` çalıştırıp `overlay/browser/base/content/loom-i18n.mjs` sözlüğüne ilgili dili eklemek yeterlidir.
+
+---
+
+## Dağıtım Paketi (Linux)
+
 ```bash
 ./scripts/package-linux.sh
 ```
-Çıktı `dist/loom-linux-x86_64.tar.xz` olarak oluşturulur.
+
+Çıktı `dist/loom-linux-x86_64.tar.xz` konumunda oluşturulur.
 
 ---
-*Crafted by **Edap Digital**.*
+
+<div align="center">
+  <sub>Crafted with precision by <strong>Edap Digital</strong>.</sub>
+</div>
