@@ -1815,111 +1815,12 @@
   }
 }
 
-/* Bespoke Loom Studio Quick Header inside Right Hamburger Menu */
-:root[loom-ui="true"] #loom-appmenu-header {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 4px 8px 6px;
-  padding: 10px;
-  border-radius: 10px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.045) 0%, rgba(255, 255, 255, 0.02) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.075);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
-}
-
-:root[loom-ui="true"] .loom-am-brand-row {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 0 2px;
-}
-
-:root[loom-ui="true"] .loom-am-mark {
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  color: #f0f2f6;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-:root[loom-ui="true"] .loom-am-title {
-  font-size: 12.5px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  color: #f2f4f8;
-}
-
-:root[loom-ui="true"] .loom-am-by {
-  margin-inline-start: auto;
-  font-size: 10.5px;
-  color: #777d8c;
-}
-
-:root[loom-ui="true"] .loom-am-quick-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 5px;
-}
-
-:root[loom-ui="true"] .loom-am-pill {
-  appearance: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 28px;
-  min-width: 0;
-  padding: 0 6px;
-  margin: 0;
-  border-radius: 7px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.035);
-  color: #d6dae4;
-  font-size: 11px;
-  font-weight: 500;
-  cursor: pointer;
-  transition:
-    background-color 140ms var(--loom-ease-out),
-    border-color 140ms var(--loom-ease-out),
-    color 140ms var(--loom-ease-out),
-    transform 100ms var(--loom-ease-out);
-
-  > .toolbarbutton-icon {
-    display: none;
-  }
-
-  > .toolbarbutton-text {
-    text-align: center;
-    padding: 0;
-  }
-
-  &:hover {
-    background: rgba(255, 255, 255, 0.095);
-    border-color: rgba(255, 255, 255, 0.16);
-    color: #ffffff;
-  }
-
-  &:active {
-    transform: scale(0.95);
-  }
-}
-
-:root[loom-ui="true"] .loom-am-pill-accent {
-  background: var(--loom-accent);
-  color: var(--loom-accent-ink);
-  border-color: transparent;
-  font-weight: 600;
-
-  &:hover {
-    background: #ffffff;
-    color: #0c0d10;
-    border-color: transparent;
-  }
+/* Hide Firefox's built-in Customize Toolbar / Sidebar Customize entry points (Loom Studio owns layout) */
+:root[loom-ui="true"] #appmenu-moreTools-button,
+:root[loom-ui="true"] #toolbar-context-customize,
+:root[loom-ui="true"] #toolbar-context-customize-sidebar,
+:root[loom-ui="true"] #overflowMenu-customize-button {
+  display: none !important;
 }
 
 /* AppMenu & Subview Rows (Main, Bookmarks, History, More Tools) */

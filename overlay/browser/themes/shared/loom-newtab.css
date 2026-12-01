@@ -3,56 +3,80 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 /* ==========================================================================
- * Loom Minimalist New Tab — Conflict-Free Studio Flow (Nova & Classic Safe)
- * Zero Firefox Widgets, Zero Overlapping Elements, Live Mood & Accent Sync
+ * Loom Studio New Tab — by Edap Digital
+ *
+ * Bespoke Architectural Home Screen:
+ * - Seamless single-surface <moz-urlbar> & handoff search bar (3 styles)
+ * - 4 Handcrafted Clock Personalities (Minimal / Editorial / Mono / Split Tiles)
+ * - 5 Curated Matte Darkroom Atmospheres + Custom Wallpaper URL with readability veil
+ * - Centered & Editorial-Left layouts, live Mood & Accent sync, custom widgets
  * ========================================================================== */
 
 :root {
   color-scheme: dark;
-  --loom-nt-bg: #0c0d10;
-  --loom-nt-bg-top: #101216;
-  --loom-nt-surface: #141519;
-  --loom-nt-surface-hover: #1a1c22;
-  --loom-nt-border: rgba(255, 255, 255, 0.08);
+  --loom-nt-bg: #0b0c0f;
+  --loom-nt-bg-top: #111319;
+  --loom-nt-surface: #13151b;
+  --loom-nt-surface-elevated: #181b23;
+  --loom-nt-surface-hover: #1d212b;
+  --loom-nt-well: #090a0d;
+  --loom-nt-border: rgba(255, 255, 255, 0.085);
+  --loom-nt-border-subtle: rgba(255, 255, 255, 0.055);
   --loom-nt-border-focus: rgba(255, 255, 255, 0.22);
-  --loom-nt-text: #eceef2;
-  --loom-nt-muted: #8a8f9a;
+  --loom-nt-specular: rgba(255, 255, 255, 0.035);
+  --loom-nt-text: #eef0f4;
+  --loom-nt-text-soft: #cfd4de;
+  --loom-nt-muted: #868c98;
   --loom-nt-accent: #e5e7ec;
-  --loom-nt-accent-ink: #0c0d10;
+  --loom-nt-accent-ink: #0b0c0f;
   --loom-nt-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 
   --newtab-background-color: var(--loom-nt-bg) !important;
+  --newtab-background-color-secondary: var(--loom-nt-surface) !important;
   --newtab-text-primary-color: var(--loom-nt-text) !important;
+  --newtab-text-secondary-color: var(--loom-nt-muted) !important;
+  --newtab-primary-action-background: var(--loom-nt-accent) !important;
+  --newtab-primary-action-background-dimmed: color-mix(in srgb, var(--loom-nt-accent) 22%, transparent) !important;
 }
 
+/* ---- Moods ---- */
 :root[data-loom-mood="slate"] {
-  --loom-nt-bg: #0c1015;
-  --loom-nt-bg-top: #111720;
-  --loom-nt-surface: #131922;
-  --loom-nt-surface-hover: #19212c;
+  --loom-nt-bg: #0b0f14;
+  --loom-nt-bg-top: #111822;
+  --loom-nt-surface: #121821;
+  --loom-nt-surface-elevated: #18202c;
+  --loom-nt-surface-hover: #1e2836;
+  --loom-nt-well: #080b0f;
 }
 
 :root[data-loom-mood="noir"] {
-  --loom-nt-bg: #100e0e;
-  --loom-nt-bg-top: #161313;
-  --loom-nt-surface: #181515;
-  --loom-nt-surface-hover: #211d1d;
+  --loom-nt-bg: #100e0d;
+  --loom-nt-bg-top: #181413;
+  --loom-nt-surface: #181514;
+  --loom-nt-surface-elevated: #201c1a;
+  --loom-nt-surface-hover: #282321;
+  --loom-nt-well: #0b0a09;
 }
 
 :root[data-loom-mood="pine"] {
-  --loom-nt-bg: #0b100e;
-  --loom-nt-bg-top: #101815;
-  --loom-nt-surface: #131b18;
-  --loom-nt-surface-hover: #192420;
+  --loom-nt-bg: #0a0f0d;
+  --loom-nt-bg-top: #101915;
+  --loom-nt-surface: #121a16;
+  --loom-nt-surface-elevated: #17221d;
+  --loom-nt-surface-hover: #1d2b24;
+  --loom-nt-well: #070b09;
 }
 
 :root[data-loom-mood="graphite"] {
-  --loom-nt-bg: #09090a;
-  --loom-nt-bg-top: #0d0d0f;
-  --loom-nt-surface: #121214;
-  --loom-nt-surface-hover: #18181b;
+  --loom-nt-bg: #080809;
+  --loom-nt-bg-top: #101013;
+  --loom-nt-surface: #111114;
+  --loom-nt-surface-elevated: #17171b;
+  --loom-nt-surface-hover: #1d1d22;
+  --loom-nt-well: #060607;
 }
 
+/* ---- Accents ---- */
 :root[data-loom-accent="slate"] {
   --loom-nt-accent: #a6bdd8;
 }
@@ -73,6 +97,10 @@
   --loom-nt-accent: #d9b485;
 }
 
+/* ==========================================================================
+ * 0. Canvas, Atmospheres & Layout Alignment
+ * ========================================================================== */
+
 html,
 body.activity-stream {
   min-height: 100vh !important;
@@ -81,22 +109,103 @@ body.activity-stream {
 }
 
 body.activity-stream {
+  position: relative !important;
   display: flex !important;
   flex-direction: column !important;
   align-items: center !important;
   justify-content: flex-start !important;
-  gap: 22px !important;
-  padding: clamp(40px, 9vh, 92px) 24px 22px 24px !important;
+  gap: clamp(14px, 2.6vh, 26px) !important;
+  padding: clamp(20px, 6vh, 84px) clamp(16px, 3vw, 28px) clamp(14px, 2.4vh, 24px) clamp(16px, 3vw, 28px) !important;
   box-sizing: border-box !important;
   background-color: var(--loom-nt-bg) !important;
-  background-image: linear-gradient(
-    180deg,
-    var(--loom-nt-bg-top) 0%,
-    var(--loom-nt-bg) 48%
-  ) !important;
+  background-image: none !important;
   background-attachment: fixed !important;
   color: var(--loom-nt-text) !important;
   font-family: system-ui, -apple-system, "Segoe UI", Inter, sans-serif !important;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Backdrop: Matte (pure uniform surface) */
+:root[data-loom-nt-backdrop="matte"] body.activity-stream {
+  background-image: none !important;
+}
+
+/* Backdrop: Studio Vignette (quiet darkroom top light) */
+:root[data-loom-nt-backdrop="vignette"] body.activity-stream,
+:root:not([data-loom-nt-backdrop]) body.activity-stream {
+  background-image:
+    radial-gradient(
+      900px 520px at 50% 0%,
+      color-mix(in srgb, var(--loom-nt-bg-top) 92%, rgba(255, 255, 255, 0.03)) 0%,
+      transparent 72%
+    ) !important;
+}
+
+/* Backdrop: Technical Drafting Grid (ultra-faint architectural lines) */
+:root[data-loom-nt-backdrop="grid"] body.activity-stream {
+  background-image:
+    radial-gradient(
+      ellipse 78% 68% at 50% 24%,
+      transparent 0%,
+      var(--loom-nt-bg) 82%
+    ),
+    linear-gradient(to right, rgba(255, 255, 255, 0.028) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.028) 1px, transparent 1px) !important;
+  background-size: 100% 100%, 38px 38px, 38px 38px !important;
+  background-position: center, center, center !important;
+}
+
+/* Backdrop: Horizon (calm vertical studio elevation) */
+:root[data-loom-nt-backdrop="horizon"] body.activity-stream {
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--loom-nt-bg-top) 88%, var(--loom-nt-accent) 4%) 0%,
+    var(--loom-nt-bg) 56%
+  ) !important;
+}
+
+/* Backdrop: Custom Wallpaper URL with automatic matte readability veil */
+:root[data-loom-nt-backdrop="custom"] body.activity-stream {
+  background-image:
+    linear-gradient(
+      180deg,
+      rgba(9, 10, 14, 0.56) 0%,
+      rgba(9, 10, 14, 0.68) 100%
+    ),
+    var(--loom-nt-wallpaper) !important;
+  background-size: cover !important;
+  background-position: center !important;
+  background-repeat: no-repeat !important;
+}
+
+/* Editorial-Left Alignment Mode */
+:root[data-loom-nt-layout="editorial"] #loom-nt-hero {
+  align-items: flex-start;
+  text-align: left;
+  max-width: 680px;
+}
+
+:root[data-loom-nt-layout="editorial"] #loom-nt-subline {
+  justify-content: flex-start;
+}
+
+:root[data-loom-nt-layout="editorial"] #root,
+:root[data-loom-nt-layout="editorial"] .nova-outer-wrapper,
+:root[data-loom-nt-layout="editorial"] .container.nova-enabled,
+:root[data-loom-nt-layout="editorial"] .nova-enabled .content-main,
+:root[data-loom-nt-layout="editorial"] .nova-enabled .content,
+:root[data-loom-nt-layout="editorial"] .outer-wrapper,
+:root[data-loom-nt-layout="editorial"] .outer-wrapper main,
+:root[data-loom-nt-layout="editorial"] .search-wrapper .search-inner-wrapper {
+  max-width: 680px !important;
+}
+
+:root[data-loom-nt-layout="editorial"] .loom-nt-links-list {
+  justify-content: flex-start;
+}
+
+:root[data-loom-nt-layout="editorial"] #loom-nt-widgets-grid[data-cols="1"] {
+  justify-content: start;
 }
 
 /* Completely remove Firefox native Nova/Classic logos, widgets, Pocket, & Personalize UI */
@@ -113,8 +222,16 @@ body.activity-stream {
 .top-sites-list,
 .top-sites,
 .personalizeButtonWrapper,
+menu.personalizeButtonWrapper,
+.personalizeButtonWrapper.nova-enabled,
 .personalize-button,
+.open-customization-button,
+moz-button.open-customization-button,
+[data-l10n-id="newtab-customize-panel-label"],
+[data-l10n-id="newtab-customize-panel-icon-button"],
 .customize-menu,
+dialog.customize-menu,
+.customize-menu-content,
 #add-widgets-button,
 .weather-card,
 .weather,
@@ -126,20 +243,31 @@ body.activity-stream {
   display: none !important;
 }
 
-/* Collapse native #root strictly to the centered search pill */
+/* ==========================================================================
+ * 1. Seamless Single-Surface Search Bar (Fixes <moz-urlbar> Double-Box!)
+ * ========================================================================== */
+
 #root {
+  position: relative !important;
+  z-index: 20 !important;
   width: 100% !important;
-  max-width: 580px !important;
-  flex-shrink: 0 !important;
+  max-width: 600px !important;
+  min-height: 0 !important;
+  height: auto !important;
+  flex: 0 0 auto !important;
+  overflow: visible !important;
 }
 
 :root[data-loom-nt-search="false"] #root {
   display: none !important;
 }
 
+.base-content-fallback,
 .nova-outer-wrapper,
 .container.nova-enabled,
+.nova-enabled.container.top-sites-only,
 .outer-wrapper,
+.outer-wrapper.only-search,
 .outer-wrapper main,
 .nova-enabled .content-main,
 .nova-enabled .content,
@@ -149,7 +277,7 @@ body.activity-stream {
   min-height: 0 !important;
   height: auto !important;
   width: 100% !important;
-  max-width: 580px !important;
+  max-width: 600px !important;
   padding: 0 !important;
   margin: 0 auto !important;
   grid-template-columns: none !important;
@@ -171,37 +299,150 @@ body.activity-stream {
 
 .search-wrapper .search-inner-wrapper {
   width: 100% !important;
-  max-width: 580px !important;
-  min-height: 46px !important;
+  max-width: 600px !important;
+  min-height: 50px !important;
+  height: auto !important;
   margin: 0 auto !important;
 }
 
-.search-wrapper .search-handoff-button,
-.search-wrapper input {
-  background-color: var(--loom-nt-surface) !important;
-  border: 1px solid var(--loom-nt-border) !important;
-  border-radius: 13px !important;
-  box-shadow:
-    0 8px 24px rgba(0, 0, 0, 0.3),
-    inset 0 1px 0 rgba(255, 255, 255, 0.04) !important;
-  color: var(--loom-nt-text) !important;
-  transition:
-    background-color 170ms var(--loom-nt-ease),
-    border-color 170ms var(--loom-nt-ease) !important;
+/* ---- Native <moz-urlbar> Single-Surface Styling ---- */
+.search-wrapper moz-urlbar {
+  width: 100% !important;
+  --urlbar-height: 50px !important;
+  --urlbar-min-height: 50px !important;
+  --urlbar-background-color: var(--loom-nt-surface) !important;
+  --urlbar-background-color-focus: var(--loom-nt-surface-elevated) !important;
+  --urlbar-background-border: 1px solid var(--loom-nt-border) !important;
+  --urlbar-background-border-focused: 1px solid color-mix(in srgb, var(--loom-nt-accent) 46%, var(--loom-nt-border)) !important;
+  --urlbar-background-border-open: 1px solid var(--loom-nt-border-focus) !important;
+  --urlbar-background-border-radius: 14px !important;
+  --urlbarview-border-radius: 14px !important;
+  --urlbar-background-outline-focused: none !important;
+  --toolbar-field-background-color: var(--loom-nt-surface) !important;
+  --toolbar-field-background-color-focus: var(--loom-nt-surface-elevated) !important;
+  --toolbar-field-border-color: var(--loom-nt-border) !important;
+  --toolbar-field-border-color-focus: color-mix(in srgb, var(--loom-nt-accent) 50%, transparent) !important;
+  --toolbar-field-color: var(--loom-nt-text) !important;
+  --toolbar-field-focus-color: var(--loom-nt-text) !important;
+  --panel-background-color: var(--loom-nt-surface-elevated) !important;
+  --panel-border-color: var(--loom-nt-border-focus) !important;
+  --panel-color: var(--loom-nt-text) !important;
 }
 
-.search-wrapper .search-handoff-button:hover,
-.search-wrapper input:hover {
-  background-color: var(--loom-nt-surface-hover) !important;
+/* CRITICAL: Keep inner <input> completely transparent so NEVER draws a box inside a box */
+.search-wrapper moz-urlbar input,
+.search-wrapper moz-urlbar .urlbar-input,
+.search-wrapper moz-urlbar .urlbar-input-box {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  outline: none !important;
+  color: var(--loom-nt-text) !important;
+  font-size: 14px !important;
+  font-weight: 400 !important;
+}
+
+.search-wrapper moz-urlbar .urlbar-input::placeholder {
+  color: var(--loom-nt-muted) !important;
+  opacity: 0.85 !important;
+}
+
+.search-wrapper moz-urlbar .urlbar-background {
+  background-color: var(--urlbar-background-color) !important;
+  border: var(--urlbar-background-border) !important;
+  border-radius: var(--urlbar-background-border-radius) !important;
+  box-shadow:
+    0 10px 28px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 var(--loom-nt-specular) !important;
+  transition:
+    background-color 160ms var(--loom-nt-ease),
+    border-color 160ms var(--loom-nt-ease),
+    box-shadow 160ms var(--loom-nt-ease) !important;
+}
+
+.search-wrapper moz-urlbar:hover .urlbar-background {
+  background-color: var(--loom-nt-surface-elevated) !important;
   border-color: var(--loom-nt-border-focus) !important;
 }
 
-.search-wrapper .search-handoff-button .fake-textbox {
-  color: var(--loom-nt-muted) !important;
+.search-wrapper moz-urlbar[focused="true"] .urlbar-background {
+  background-color: var(--loom-nt-surface-elevated) !important;
+  border-color: color-mix(in srgb, var(--loom-nt-accent) 48%, rgba(255, 255, 255, 0.14)) !important;
+  box-shadow:
+    0 12px 34px rgba(0, 0, 0, 0.36),
+    0 0 0 2px color-mix(in srgb, var(--loom-nt-accent) 16%, transparent) !important;
+}
+
+/* Refine engine switcher button inside <moz-urlbar> so it sits cleanly flush */
+.search-wrapper moz-urlbar .searchmode-switcher {
+  background-color: rgba(255, 255, 255, 0.05) !important;
+  border: 1px solid rgba(255, 255, 255, 0.06) !important;
+  border-radius: 9px !important;
+  margin-inline: 6px 4px !important;
+  transition:
+    background-color 140ms var(--loom-nt-ease),
+    border-color 140ms var(--loom-nt-ease) !important;
+}
+
+.search-wrapper moz-urlbar .searchmode-switcher:hover {
+  background-color: rgba(255, 255, 255, 0.1) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+/* Search Bar Style Variants */
+:root[data-loom-nt-search-style="pill"] .search-wrapper moz-urlbar {
+  --urlbar-background-border-radius: 999px !important;
+  --urlbarview-border-radius: 22px !important;
+}
+
+:root[data-loom-nt-search-style="pill"] .search-wrapper moz-urlbar .searchmode-switcher {
+  border-radius: 999px !important;
+}
+
+:root[data-loom-nt-search-style="minimal"] .search-wrapper moz-urlbar .urlbar-background {
+  background-color: transparent !important;
+  border: none !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.16) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+:root[data-loom-nt-search-style="minimal"] .search-wrapper moz-urlbar:hover .urlbar-background {
+  background-color: rgba(255, 255, 255, 0.02) !important;
+  border-bottom-color: rgba(255, 255, 255, 0.28) !important;
+}
+
+:root[data-loom-nt-search-style="minimal"] .search-wrapper moz-urlbar[focused="true"] .urlbar-background {
+  background-color: rgba(255, 255, 255, 0.03) !important;
+  border-bottom: 1.5px solid var(--loom-nt-accent) !important;
+  box-shadow: none !important;
+}
+
+/* Fallback: Classic content-search-handoff-ui (Shadow DOM tokens) */
+.search-wrapper content-search-handoff-ui {
+  width: 100% !important;
+  --content-search-handoff-ui-background-color: var(--loom-nt-surface) !important;
+  --content-search-handoff-ui-color: var(--loom-nt-text) !important;
+  --content-search-handoff-ui-fill: var(--loom-nt-muted) !important;
+  --content-search-handoff-ui-caret-color: var(--loom-nt-accent) !important;
+  --content-search-handoff-ui-unfocused-border-color: var(--loom-nt-border) !important;
+  --content-search-handoff-ui-fakefocus-border-color: var(--loom-nt-accent) !important;
+  --content-search-handoff-ui-border-radius: 14px !important;
+}
+
+:root[data-loom-nt-search-style="pill"] .search-wrapper content-search-handoff-ui {
+  --content-search-handoff-ui-border-radius: 999px !important;
+}
+
+:root[data-loom-nt-search-style="minimal"] .search-wrapper content-search-handoff-ui {
+  --content-search-handoff-ui-background-color: transparent !important;
+  --content-search-handoff-ui-border-radius: 0px !important;
 }
 
 /* ==========================================================================
- * 1. Loom Hero Block (Space Badge + Editorial Clock + Greeting/Date)
+ * 2. Bespoke Loom Hero (Workspace Pill + 4-Personality Clock + Greeting)
  * ========================================================================== */
 
 #loom-nt-hero {
@@ -209,10 +450,10 @@ body.activity-stream {
   flex-direction: column;
   align-items: center;
   text-align: center;
-  gap: 8px;
+  gap: 11px;
   user-select: none;
   width: 100%;
-  max-width: 580px;
+  max-width: 600px;
 }
 
 :is(#loom-nt-hero, #loom-nt-workspace, #loom-nt-footer) button {
@@ -230,13 +471,13 @@ body.activity-stream {
   gap: 7px;
   padding: 5px 12px;
   border-radius: 999px;
-  background-color: rgba(255, 255, 255, 0.045);
+  background-color: rgba(255, 255, 255, 0.04);
   border: 1px solid var(--loom-nt-border);
   color: var(--loom-nt-muted);
   font-family: inherit;
   font-size: 11.5px;
   font-weight: 500;
-  letter-spacing: 0.01em;
+  letter-spacing: 0.02em;
   cursor: pointer;
   transition:
     background-color 150ms var(--loom-nt-ease),
@@ -261,21 +502,138 @@ body.activity-stream {
   background-color: var(--loom-nt-accent);
 }
 
+/* ---- Clock Base & 3 Scales ---- */
 #loom-nt-time {
-  font-size: clamp(42px, 6vw, 56px);
-  font-weight: 500;
-  letter-spacing: -0.04em;
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  font-size: clamp(54px, 7.2vw, 68px);
+  font-weight: 300;
+  letter-spacing: -0.045em;
   font-variant-numeric: tabular-nums;
-  line-height: 1.05;
+  line-height: 1;
   color: var(--loom-nt-text);
+  margin-top: 2px;
 
   &[hidden] {
     display: none !important;
   }
 }
 
+#loom-nt-time[data-size="compact"] {
+  font-size: clamp(38px, 5vw, 46px);
+}
+
+#loom-nt-time[data-size="large"] {
+  font-size: clamp(70px, 9.5vw, 90px);
+}
+
+.loom-nt-time-colon {
+  margin-inline: 0.03em;
+  color: color-mix(in srgb, var(--loom-nt-accent) 62%, var(--loom-nt-muted));
+  transform: translateY(-0.05em);
+}
+
+.loom-nt-time-ss {
+  font-size: 0.34em;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  margin-inline-start: 0.26em;
+  color: var(--loom-nt-muted);
+
+  &[hidden] {
+    display: none !important;
+  }
+}
+
+.loom-nt-time-ampm {
+  font-size: 0.24em;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  margin-inline-start: 0.38em;
+  color: var(--loom-nt-muted);
+  text-transform: uppercase;
+
+  &[hidden] {
+    display: none !important;
+  }
+}
+
+/* Clock Personality 2: Editorial Serif */
+#loom-nt-time[data-style="editorial"] {
+  font-family: "Iowan Old Style", "Palatino Linotype", Georgia, "Times New Roman", serif;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+}
+
+#loom-nt-time[data-style="editorial"] .loom-nt-time-colon {
+  font-style: italic;
+  margin-inline: 0.05em;
+}
+
+/* Clock Personality 3: Technical Mono (Braun / Instrument) */
+#loom-nt-time[data-style="mono"] {
+  font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  font-weight: 400;
+  letter-spacing: -0.03em;
+}
+
+#loom-nt-time[data-style="mono"] .loom-nt-time-ss {
+  padding: 2px 6px;
+  border-radius: 5px;
+  background-color: var(--loom-nt-surface);
+  border: 1px solid var(--loom-nt-border);
+  font-size: 0.24em;
+  vertical-align: middle;
+}
+
+/* Clock Personality 4: Split Instrument Tiles */
+#loom-nt-time[data-style="split"] {
+  align-items: center;
+  gap: 0.14em;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+#loom-nt-time[data-style="split"] .loom-nt-time-hh,
+#loom-nt-time[data-style="split"] .loom-nt-time-mm {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.52em;
+  padding: 0.16em 0.18em;
+  border-radius: 14px;
+  background-color: var(--loom-nt-surface);
+  border: 1px solid var(--loom-nt-border);
+  box-shadow:
+    0 10px 26px rgba(0, 0, 0, 0.34),
+    inset 0 1px 0 var(--loom-nt-specular);
+  overflow: hidden;
+}
+
+#loom-nt-time[data-style="split"] .loom-nt-time-hh::after,
+#loom-nt-time[data-style="split"] .loom-nt-time-mm::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  height: 1px;
+  background-color: rgba(0, 0, 0, 0.36);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+#loom-nt-time[data-style="split"] .loom-nt-time-colon {
+  margin-inline: 0;
+  font-size: 0.65em;
+  transform: none;
+}
+
 #loom-nt-wordmark {
-  font-size: 28px;
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  font-size: 30px;
   font-weight: 600;
   letter-spacing: -0.03em;
   color: var(--loom-nt-text);
@@ -285,11 +643,58 @@ body.activity-stream {
   }
 }
 
+.loom-nt-emblem {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+}
+
+/* Greeting & Date Row */
 #loom-nt-subline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 1.4;
+
+  &[hidden] {
+    display: none !important;
+  }
+}
+
+.loom-nt-greeting {
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--loom-nt-text-soft);
+
+  &[hidden] {
+    display: none !important;
+  }
+}
+
+.loom-nt-sub-sep {
+  color: rgba(134, 140, 152, 0.45);
+
+  &[hidden] {
+    display: none !important;
+  }
+}
+
+.loom-nt-date {
   font-size: 13.5px;
-  font-weight: 450;
+  font-weight: 400;
   color: var(--loom-nt-muted);
-  letter-spacing: 0.005em;
+}
+
+#loom-nt-note {
+  font-size: 12.5px;
+  font-weight: 400;
+  color: rgba(154, 162, 176, 0.72);
+  letter-spacing: 0.01em;
+  max-width: 480px;
 
   &[hidden] {
     display: none !important;
@@ -297,7 +702,7 @@ body.activity-stream {
 }
 
 /* ==========================================================================
- * 2. Loom Bespoke Widgets Workspace (Quick Links + Scratchpad + Focus Timer)
+ * 3. Loom Bespoke Widgets Workspace (Quick Links + Scratchpad + Focus Timer)
  * ========================================================================== */
 
 #loom-nt-workspace {
@@ -341,13 +746,16 @@ body.activity-stream {
   border-radius: 10px;
   background-color: var(--loom-nt-surface);
   border: 1px solid var(--loom-nt-border);
+  box-shadow: inset 0 1px 0 var(--loom-nt-specular);
   transition:
     background-color 150ms var(--loom-nt-ease),
-    border-color 150ms var(--loom-nt-ease);
+    border-color 150ms var(--loom-nt-ease),
+    transform 120ms var(--loom-nt-ease);
 
   &:hover {
     background-color: var(--loom-nt-surface-hover);
     border-color: var(--loom-nt-border-focus);
+    transform: translateY(-1px);
 
     .loom-nt-link-del {
       opacity: 1;
@@ -370,7 +778,7 @@ body.activity-stream {
   width: 20px;
   height: 20px;
   border-radius: 6px;
-  background-color: rgba(255, 255, 255, 0.07);
+  background-color: rgba(255, 255, 255, 0.065);
   color: var(--loom-nt-accent);
   font-size: 11px;
   font-weight: 600;
@@ -447,7 +855,7 @@ body.activity-stream {
   padding: 6px 10px;
   border-radius: 7px;
   border: 1px solid var(--loom-nt-border);
-  background-color: var(--loom-nt-bg);
+  background-color: var(--loom-nt-well);
   color: var(--loom-nt-text);
   font-family: inherit;
   font-size: 12px;
@@ -484,11 +892,12 @@ body.activity-stream {
 
 .loom-nt-card {
   border-radius: 14px;
-  background-color: var(--loom-nt-surface);
+  background-color: color-mix(in srgb, var(--loom-nt-surface) 92%, transparent);
+  backdrop-filter: blur(10px);
   border: 1px solid var(--loom-nt-border);
   box-shadow:
     0 12px 32px rgba(0, 0, 0, 0.28),
-    inset 0 1px 0 rgba(255, 255, 255, 0.035);
+    inset 0 1px 0 var(--loom-nt-specular);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -504,10 +913,10 @@ body.activity-stream {
   justify-content: space-between;
   gap: 8px;
   padding: 10px 14px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid var(--loom-nt-border-subtle);
   font-size: 12px;
   font-weight: 600;
-  color: #cfd4de;
+  color: var(--loom-nt-text-soft);
 }
 
 .loom-nt-card-head-right {
@@ -648,7 +1057,7 @@ body.activity-stream {
   border-radius: 8px;
   border: 1px solid var(--loom-nt-border);
   background: rgba(255, 255, 255, 0.04);
-  color: #cfd4de;
+  color: var(--loom-nt-text-soft);
   font-family: inherit;
   font-size: 12px;
   font-weight: 500;
@@ -677,39 +1086,65 @@ body.activity-stream {
 
   &:hover {
     background-color: #ffffff;
-    color: #0c0d10;
+    color: #0b0c0f;
   }
 }
 
 /* ==========================================================================
- * 3. Clean Non-Overlapping Footer
+ * 4. Clean Non-Overlapping Footer
  * ========================================================================== */
 
 #loom-nt-footer {
   margin-top: auto;
   width: 100%;
-  max-width: 680px;
-  padding-top: 16px;
-  display: flex;
+  max-width: 720px;
+  padding-top: clamp(10px, 2vh, 22px);
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
 }
 
-.loom-nt-brand {
-  font-size: 11.5px;
-  font-weight: 500;
-  letter-spacing: 0.05em;
-  color: rgba(160, 166, 178, 0.48);
+.loom-nt-footer-spacer {
+  display: block;
+}
+
+.loom-nt-brand-center {
+  grid-column: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
   user-select: none;
+  opacity: 0.92;
+
+  &[hidden] {
+    display: none !important;
+  }
+}
+
+.loom-nt-brand-emblem {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.35));
+}
+
+.loom-nt-brand-word {
+  font-size: 16.5px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  color: var(--loom-nt-text);
 }
 
 #loom-nt-customize-btn {
+  grid-column: 3;
+  justify-self: end;
   appearance: none;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 11px;
+  padding: 6px 12px;
   border-radius: 8px;
   border: 1px solid var(--loom-nt-border);
   background-color: var(--loom-nt-surface);
@@ -727,5 +1162,96 @@ body.activity-stream {
     color: var(--loom-nt-text);
     background-color: var(--loom-nt-surface-hover);
     border-color: var(--loom-nt-border-focus);
+  }
+}
+
+/* ==========================================================================
+ * 5. Viewport-Responsive Scaling (Laptops, Compact Windows & Narrow Viewports)
+ * ========================================================================== */
+
+@media (max-height: 780px) {
+  body.activity-stream {
+    gap: clamp(10px, 1.8vh, 16px) !important;
+    padding-top: clamp(14px, 3.5vh, 34px) !important;
+    padding-bottom: 14px !important;
+  }
+
+  #loom-nt-hero {
+    gap: 7px;
+  }
+
+  #loom-nt-time {
+    font-size: clamp(40px, 6vh, 54px);
+  }
+
+  #loom-nt-time[data-size="compact"] {
+    font-size: clamp(32px, 4.6vh, 40px);
+  }
+
+  #loom-nt-time[data-size="large"] {
+    font-size: clamp(50px, 7.2vh, 66px);
+  }
+
+  #loom-nt-workspace {
+    gap: 12px;
+  }
+
+  #loom-nt-notes-area {
+    min-height: 94px;
+    padding: 10px 12px;
+  }
+
+  .loom-nt-timer-body {
+    padding: 12px 14px;
+    gap: 10px;
+  }
+
+  .loom-nt-timer-display {
+    font-size: 28px;
+  }
+
+  #loom-nt-footer {
+    padding-top: 10px;
+  }
+}
+
+@media (max-height: 640px) {
+  body.activity-stream {
+    gap: 10px !important;
+    padding-top: 12px !important;
+    padding-bottom: 10px !important;
+  }
+
+  #loom-nt-time {
+    font-size: clamp(34px, 5.4vh, 44px);
+  }
+
+  #loom-nt-time[data-size="large"] {
+    font-size: clamp(40px, 6.2vh, 52px);
+  }
+
+  #loom-nt-notes-area {
+    min-height: 74px;
+  }
+
+  .loom-nt-timer-body {
+    padding: 9px 12px;
+    gap: 8px;
+  }
+
+  .loom-nt-timer-display {
+    font-size: 24px;
+  }
+}
+
+@media (max-width: 480px) {
+  #loom-nt-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .loom-nt-footer-spacer {
+    display: none;
   }
 }
