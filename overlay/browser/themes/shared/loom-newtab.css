@@ -114,8 +114,8 @@ body.activity-stream {
   flex-direction: column !important;
   align-items: center !important;
   justify-content: flex-start !important;
-  gap: 26px !important;
-  padding: clamp(56px, 11vh, 118px) 28px 26px 28px !important;
+  gap: clamp(14px, 2.6vh, 26px) !important;
+  padding: clamp(20px, 6vh, 84px) clamp(16px, 3vw, 28px) clamp(14px, 2.4vh, 24px) clamp(16px, 3vw, 28px) !important;
   box-sizing: border-box !important;
   background-color: var(--loom-nt-bg) !important;
   background-image: none !important;
@@ -190,6 +190,10 @@ body.activity-stream {
 }
 
 :root[data-loom-nt-layout="editorial"] #root,
+:root[data-loom-nt-layout="editorial"] .nova-outer-wrapper,
+:root[data-loom-nt-layout="editorial"] .container.nova-enabled,
+:root[data-loom-nt-layout="editorial"] .nova-enabled .content-main,
+:root[data-loom-nt-layout="editorial"] .nova-enabled .content,
 :root[data-loom-nt-layout="editorial"] .outer-wrapper,
 :root[data-loom-nt-layout="editorial"] .outer-wrapper main,
 :root[data-loom-nt-layout="editorial"] .search-wrapper .search-inner-wrapper {
@@ -244,18 +248,26 @@ dialog.customize-menu,
  * ========================================================================== */
 
 #root {
+  position: relative !important;
+  z-index: 20 !important;
   width: 100% !important;
   max-width: 600px !important;
-  flex-shrink: 0 !important;
+  min-height: 0 !important;
+  height: auto !important;
+  flex: 0 0 auto !important;
+  overflow: visible !important;
 }
 
 :root[data-loom-nt-search="false"] #root {
   display: none !important;
 }
 
+.base-content-fallback,
 .nova-outer-wrapper,
 .container.nova-enabled,
+.nova-enabled.container.top-sites-only,
 .outer-wrapper,
+.outer-wrapper.only-search,
 .outer-wrapper main,
 .nova-enabled .content-main,
 .nova-enabled .content,
@@ -1086,7 +1098,7 @@ dialog.customize-menu,
   margin-top: auto;
   width: 100%;
   max-width: 720px;
-  padding-top: 22px;
+  padding-top: clamp(10px, 2vh, 22px);
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
@@ -1150,5 +1162,96 @@ dialog.customize-menu,
     color: var(--loom-nt-text);
     background-color: var(--loom-nt-surface-hover);
     border-color: var(--loom-nt-border-focus);
+  }
+}
+
+/* ==========================================================================
+ * 5. Viewport-Responsive Scaling (Laptops, Compact Windows & Narrow Viewports)
+ * ========================================================================== */
+
+@media (max-height: 780px) {
+  body.activity-stream {
+    gap: clamp(10px, 1.8vh, 16px) !important;
+    padding-top: clamp(14px, 3.5vh, 34px) !important;
+    padding-bottom: 14px !important;
+  }
+
+  #loom-nt-hero {
+    gap: 7px;
+  }
+
+  #loom-nt-time {
+    font-size: clamp(40px, 6vh, 54px);
+  }
+
+  #loom-nt-time[data-size="compact"] {
+    font-size: clamp(32px, 4.6vh, 40px);
+  }
+
+  #loom-nt-time[data-size="large"] {
+    font-size: clamp(50px, 7.2vh, 66px);
+  }
+
+  #loom-nt-workspace {
+    gap: 12px;
+  }
+
+  #loom-nt-notes-area {
+    min-height: 94px;
+    padding: 10px 12px;
+  }
+
+  .loom-nt-timer-body {
+    padding: 12px 14px;
+    gap: 10px;
+  }
+
+  .loom-nt-timer-display {
+    font-size: 28px;
+  }
+
+  #loom-nt-footer {
+    padding-top: 10px;
+  }
+}
+
+@media (max-height: 640px) {
+  body.activity-stream {
+    gap: 10px !important;
+    padding-top: 12px !important;
+    padding-bottom: 10px !important;
+  }
+
+  #loom-nt-time {
+    font-size: clamp(34px, 5.4vh, 44px);
+  }
+
+  #loom-nt-time[data-size="large"] {
+    font-size: clamp(40px, 6.2vh, 52px);
+  }
+
+  #loom-nt-notes-area {
+    min-height: 74px;
+  }
+
+  .loom-nt-timer-body {
+    padding: 9px 12px;
+    gap: 8px;
+  }
+
+  .loom-nt-timer-display {
+    font-size: 24px;
+  }
+}
+
+@media (max-width: 480px) {
+  #loom-nt-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .loom-nt-footer-spacer {
+    display: none;
   }
 }
