@@ -23,10 +23,34 @@ index c06993a8f543..97c0f2fc9a6d 100644
      var where = lazy.BrowserUtils.whereToOpenLink(data);
      if (where == "current") {
 diff --git a/browser/app/profile/firefox.js b/browser/app/profile/firefox.js
-index 58b364b49e21..11891bc588b5 100644
+index 58b364b49e21..46873a716ed0 100644
 --- a/browser/app/profile/firefox.js
 +++ b/browser/app/profile/firefox.js
-@@ -2354,22 +2354,120 @@ pref("pdfjs.handleOctetStream", true);
+@@ -82,10 +82,8 @@ pref("extensions.dataCollectionPermissions.enabled", true);
+ // Dictionary download preference
+ pref("browser.dictionaries.download.url", "https://addons.mozilla.org/%LOCALE%/firefox/language-tools/");
+ 
+-// Whether the Nova Themes picker should be enabled in the about:addons page.
+-// (needs also browser.nova.enabled for the Nova Themes picker to be shown
+-// in the about:addons page).
+-pref("browser.aboutaddons.novaThemesPickerEnabled", true);
++// Disable Firefox's built-in Nova Themes picker so Loom Studio stays the single source of truth.
++pref("browser.aboutaddons.novaThemesPickerEnabled", false);
+ 
+ // At startup, should we check to see if the installation
+ // date is older than some threshold
+@@ -338,8 +336,8 @@ pref("browser.shell.setDefaultPDFHandler.attemptWaitTimeMs", 30000);
+ // 0 = blank, 1 = home (browser.startup.homepage), 2 = last visited page, 3 = resume previous browser session
+ // The behavior of option 3 is detailed at: http://wiki.mozilla.org/Session_Restore
+ pref("browser.startup.page",                1);
+-pref("browser.startup.homepage",            "about:home");
+-pref("browser.startup.homepage.abouthome_cache.enabled", true);
++pref("browser.startup.homepage",            "about:newtab");
++pref("browser.startup.homepage.abouthome_cache.enabled", false);
+ pref("browser.startup.homepage.abouthome_cache.loglevel", "Warn");
+ 
+ // Whether we should skip the homepage when opening the first-run page
+@@ -2354,22 +2352,131 @@ pref("pdfjs.handleOctetStream", true);
  pref("sidebar.position_start", true);
  pref("sidebar.revamp", true);
  pref("sidebar.animation.enabled", true);
@@ -106,6 +130,8 @@ index 58b364b49e21..11891bc588b5 100644
 +pref("identity.fxaccounts.toolbar.enabled", false);
 +
 +// Loom Studio UI & Power Features
++pref("intl.locale.requested", "");
++pref("loom.ui.locale", "");
 +pref("loom.ui.mood", "obsidian");
 +pref("loom.ui.accent", "mono");
 +pref("loom.ui.ambientTint.enabled", true);
@@ -138,20 +164,29 @@ index 58b364b49e21..11891bc588b5 100644
 +pref("loom.boosts.rules", "{}");
 +pref("loom.newtab.showClock", true);
 +pref("loom.newtab.clock24h", true);
++pref("loom.newtab.clockStyle", "minimal");
++pref("loom.newtab.clockSize", "normal");
++pref("loom.newtab.showSeconds", false);
 +pref("loom.newtab.showGreeting", true);
 +pref("loom.newtab.userName", "");
++pref("loom.newtab.customNote", "");
++pref("loom.newtab.layout", "centered");
 +pref("loom.newtab.showSearch", true);
++pref("loom.newtab.searchStyle", "rounded");
++pref("loom.newtab.backdrop", "vignette");
++pref("loom.newtab.wallpaperUrl", "");
 +pref("loom.newtab.showQuickLinks", true);
 +pref("loom.newtab.quickLinks", "[{\"title\":\"GitHub\",\"url\":\"https://github.com\"},{\"title\":\"YouTube\",\"url\":\"https://youtube.com\"},{\"title\":\"MDN Docs\",\"url\":\"https://developer.mozilla.org\"},{\"title\":\"Wikipedia\",\"url\":\"https://wikipedia.org\"}]");
 +pref("loom.newtab.showScratchpad", true);
 +pref("loom.newtab.showFocusTimer", true);
 +pref("loom.newtab.showSpaceBadge", true);
++pref("loom.newtab.showBrandFooter", true);
 +pref("privacy.query_stripping.enabled", true);
 +pref("privacy.query_stripping.enabled.pbmode", true);
  // Sidebar UI state is stored per-window via session restore. Use this pref
  // as a backup to restore the sidebar UI state when a user has PPB mode on
  // or has history cleared on browser close.
-@@ -2407,7 +2505,7 @@ pref(
+@@ -2407,7 +2514,7 @@ pref(
    '{"visibilityPref":"browser.resourceMonitor.enabled"}'
  );
  
@@ -160,49 +195,6 @@ index 58b364b49e21..11891bc588b5 100644
  pref("browser.ml.chat.hideLocalhost", true);
  pref("browser.ml.chat.maxLength", 7000);
  pref("browser.ml.chat.menu", true);
-diff --git a/browser/base/content/appmenu-viewcache.inc.xhtml b/browser/base/content/appmenu-viewcache.inc.xhtml
-index 4766fb5ca536..a5e2e6708927 100644
---- a/browser/base/content/appmenu-viewcache.inc.xhtml
-+++ b/browser/base/content/appmenu-viewcache.inc.xhtml
-@@ -6,6 +6,38 @@
-   <panelview id="appMenu-mainView" class="PanelUI-subView"
-              lockpanelvertical="true">
-     <vbox class="panel-subview-body">
-+      <html:div id="loom-appmenu-header">
-+        <html:div class="loom-am-brand-row">
-+          <html:span class="loom-am-mark" aria-hidden="true">
-+            <html:svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-+              <html:rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/>
-+              <html:rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/>
-+              <html:rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/>
-+              <html:rect x="9" y="9" width="4.5" height="4.5" rx="1"/>
-+            </html:svg>
-+          </html:span>
-+          <html:span class="loom-am-title">Loom</html:span>
-+          <html:span class="loom-am-by">by Edap Digital</html:span>
-+        </html:div>
-+        <html:div class="loom-am-quick-grid">
-+          <toolbarbutton id="loom-appmenu-cmd"
-+                         class="loom-am-pill"
-+                         label="Komut"
-+                         tooltiptext="Komut Paleti (Ctrl+K)"/>
-+          <toolbarbutton id="loom-appmenu-split"
-+                         class="loom-am-pill"
-+                         label="Böl"
-+                         tooltiptext="Yan Yana Böl (Ctrl+Shift+S)"/>
-+          <toolbarbutton id="loom-appmenu-focus"
-+                         class="loom-am-pill"
-+                         label="Odak"
-+                         tooltiptext="Odak Modu (Alt+Z)"/>
-+          <toolbarbutton id="loom-appmenu-studio"
-+                         class="loom-am-pill loom-am-pill-accent"
-+                         label="Studio"
-+                         tooltiptext="Loom Studio Ayarları"/>
-+        </html:div>
-+      </html:div>
-       <vbox id="appMenu-addon-banners"/>
-       <toolbarbutton id="appMenu-update-banner" class="panel-banner-item subviewbutton"
-                      wrap="true"
 diff --git a/browser/base/content/browser.xhtml b/browser/base/content/browser.xhtml
 index 3c0ca972d183..75d10631cca7 100644
 --- a/browser/base/content/browser.xhtml
@@ -256,14 +248,15 @@ index 61a4c0694b71..02e3ac0cb533 100644
  
    <!-- Menu -->
 diff --git a/browser/base/jar.mn b/browser/base/jar.mn
-index 769a943bea58..8dba569eba74 100644
+index 769a943bea58..b40a94497d86 100644
 --- a/browser/base/jar.mn
 +++ b/browser/base/jar.mn
-@@ -50,6 +50,8 @@ browser.jar:
+@@ -50,6 +50,9 @@ browser.jar:
          content/browser/browser-gestureSupport.js           (content/browser-gestureSupport.js)
          content/browser/browser-init.js                     (content/browser-init.js)
          content/browser/browser-main.js                     (content/browser-main.js)
 +        content/browser/loom-experience.js                  (content/loom-experience.js)
++        content/browser/loom-i18n.mjs                       (content/loom-i18n.mjs)
 +        content/browser/loom-newtab.js                      (content/loom-newtab.js)
          content/browser/browser-menubar.js                  (content/browser-menubar.js)
          content/browser/browser-pageActions.js              (content/browser-pageActions.js)
@@ -602,7 +595,7 @@ index 24881b6215d0..fe30c3c347de 100644
 +  scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
  }
 diff --git a/browser/components/aboutlogins/content/aboutLogins.html b/browser/components/aboutlogins/content/aboutLogins.html
-index 9bbf5e69b171..b3c26238e7a8 100644
+index 9bbf5e69b171..d104fb103448 100644
 --- a/browser/components/aboutlogins/content/aboutLogins.html
 +++ b/browser/components/aboutlogins/content/aboutLogins.html
 @@ -34,8 +34,27 @@
@@ -620,12 +613,12 @@ index 9bbf5e69b171..b3c26238e7a8 100644
 +          </svg>
 +        </span>
 +        <span class="loom-vault-title-group">
-+          <span class="loom-vault-name">Loom Kasa</span>
++          <span class="loom-vault-name" data-l10n-id="loom-vault-brand-name"></span>
 +          <span class="loom-vault-by">by Edap Digital</span>
 +        </span>
 +        <span class="loom-vault-pill">
 +          <span class="loom-vault-pill-dot" aria-hidden="true"></span>
-+          Şifreli Yerel Kasa
++          <span data-l10n-id="loom-vault-encrypted-pill"></span>
 +        </span>
 +      </div>
 +      <div class="loom-vault-header-actions">
@@ -680,7 +673,7 @@ index 9bbf5e69b171..b3c26238e7a8 100644
 +          </p>
 +        </section>
 +        <div class="loom-intro-signature">
-+          <span>Loom Kasa · Yerel Şifreleme</span>
++          <span data-l10n-id="loom-vault-signature"></span>
 +          <span>by Edap Digital</span>
 +        </div>
 +      </div>
@@ -1915,7 +1908,6 @@ index 65da3c79b84c..87959b6fc460 100644
    -moz-context-properties: fill, fill-opacity;
    fill: currentColor;
 -  fill-opacity: 0.75;
-+  fill-opacity: 0.78;
 +}
  
 -  :host([notificationIcon="breached"]) & {
@@ -2423,35 +2415,8 @@ index 7d6462dfd2eb..8ccac8e89b71 100644
  }
  
  .menuitem-preferences {
-diff --git a/browser/components/customizableui/content/panelUI.js b/browser/components/customizableui/content/panelUI.js
-index 761783934e78..04c5948b9468 100644
---- a/browser/components/customizableui/content/panelUI.js
-+++ b/browser/components/customizableui/content/panelUI.js
-@@ -498,6 +498,22 @@ const PanelUI = {
-   onCommand(aEvent) {
-     let { target } = aEvent;
-     switch (target.id) {
-+      case "loom-appmenu-cmd":
-+        this.hide();
-+        setTimeout(() => window.LoomBrowser?.toggleCommandBar?.(), 0);
-+        break;
-+      case "loom-appmenu-split":
-+        this.hide();
-+        setTimeout(() => window.LoomBrowser?.toggleSplitView?.(), 0);
-+        break;
-+      case "loom-appmenu-focus":
-+        this.hide();
-+        setTimeout(() => window.LoomBrowser?.toggleFocusMode?.(), 0);
-+        break;
-+      case "loom-appmenu-studio":
-+        this.hide();
-+        setTimeout(() => window.LoomBrowser?.openStudioTab?.("appearance"), 0);
-+        break;
-       case "appMenu-update-banner":
-         this._onBannerItemSelected(aEvent);
-         break;
 diff --git a/browser/components/downloads/content/contentAreaDownloadsView.xhtml b/browser/components/downloads/content/contentAreaDownloadsView.xhtml
-index f930f32ca98b..6daee8e0182e 100644
+index f930f32ca98b..987f867cfe25 100644
 --- a/browser/components/downloads/content/contentAreaDownloadsView.xhtml
 +++ b/browser/components/downloads/content/contentAreaDownloadsView.xhtml
 @@ -49,6 +49,22 @@
@@ -2468,8 +2433,8 @@ index f930f32ca98b..6daee8e0182e 100644
 +        </html:svg>
 +      </html:span>
 +      <html:div class="loom-dlp-copy">
-+        <html:h1 class="loom-dlp-title">İndirilenler</html:h1>
-+        <html:span class="loom-dlp-sub">Loom İndirme Merkezi · by Edap Digital</html:span>
++        <html:h1 class="loom-dlp-title" data-l10n-id="loom-downloads-title"/>
++        <html:span class="loom-dlp-sub" data-l10n-id="loom-downloads-subtitle"/>
 +      </html:div>
 +    </html:div>
 +  </html:div>
@@ -2478,7 +2443,7 @@ index f930f32ca98b..6daee8e0182e 100644
                 seltype="multiple"
                 id="downloadsListBox"
 diff --git a/browser/components/downloads/content/downloadsPanel.inc.xhtml b/browser/components/downloads/content/downloadsPanel.inc.xhtml
-index 3b1f6683bdbe..8e8c4b3daaff 100644
+index 3b1f6683bdbe..939221ca29de 100644
 --- a/browser/components/downloads/content/downloadsPanel.inc.xhtml
 +++ b/browser/components/downloads/content/downloadsPanel.inc.xhtml
 @@ -99,6 +99,10 @@
@@ -2486,7 +2451,7 @@ index 3b1f6683bdbe..8e8c4b3daaff 100644
  
      <panelview id="downloadsPanel-mainView">
 +      <html:div class="loom-dl-header">
-+        <html:span class="loom-dl-title">İndirilenler</html:span>
++        <html:span class="loom-dl-title" data-l10n-id="loom-downloads-title"/>
 +        <html:span class="loom-dl-brand">Loom · Edap Digital</html:span>
 +      </html:div>
        <vbox class="panel-view-body-unscrollable">
@@ -3122,10 +3087,10 @@ index 7e1cbee72d7e..1bda0bab0c0f 100644
        async
        type="module"
 diff --git a/browser/extensions/newtab/prerendered/activity-stream-noscripts.html b/browser/extensions/newtab/prerendered/activity-stream-noscripts.html
-index bf97c368573b..315b759dd5d9 100644
+index bf97c368573b..743fc52eb8e4 100644
 --- a/browser/extensions/newtab/prerendered/activity-stream-noscripts.html
 +++ b/browser/extensions/newtab/prerendered/activity-stream-noscripts.html
-@@ -33,6 +33,10 @@
+@@ -33,9 +33,14 @@
        rel="stylesheet"
        href="chrome://newtab/content/css/activity-stream.css"
      />
@@ -3136,6 +3101,10 @@ index bf97c368573b..315b759dd5d9 100644
    </head>
    <body class="activity-stream">
      <div id="root"></div>
++    <script defer="defer" src="chrome://browser/content/loom-newtab.js"></script>
+     <script
+       async
+       type="module"
 diff --git a/browser/extensions/newtab/prerendered/activity-stream.html b/browser/extensions/newtab/prerendered/activity-stream.html
 index 7e1cbee72d7e..1bda0bab0c0f 100644
 --- a/browser/extensions/newtab/prerendered/activity-stream.html
@@ -3160,58 +3129,55 @@ index 7e1cbee72d7e..1bda0bab0c0f 100644
        async
        type="module"
 diff --git a/browser/locales/en-US/browser/aboutLogins.ftl b/browser/locales/en-US/browser/aboutLogins.ftl
-index b2e58faedb5d..e5f762fba7d3 100644
+index b2e58faedb5d..6faca9193ce5 100644
 --- a/browser/locales/en-US/browser/aboutLogins.ftl
 +++ b/browser/locales/en-US/browser/aboutLogins.ftl
-@@ -3,19 +3,19 @@
+@@ -3,17 +3,21 @@
  # file, You can obtain one at http://mozilla.org/MPL/2.0/.
  # NOTE: New strings should use the about-logins- prefix.
  
 -about-logins-page-title-name = Passwords
-+about-logins-page-title-name = Loom Kasa — Şifreler
++about-logins-page-title-name = Loom Vault — Passwords
++
++loom-vault-brand-name = Loom Vault
++loom-vault-encrypted-pill = Encrypted Local Vault
++loom-vault-signature = Loom Vault · Local Encryption
  
  about-logins-login-filter2 =
 -  .placeholder = Search Passwords
-+  .placeholder = Kasada şifre ara…
++  .placeholder = Search Vault…
    .key = F
  
  create-login-button =
 -  .title = Add password
-+  .title = Yeni şifre ekle
++  .title = Add new password
  
 -fxaccounts-sign-in-text = Get your passwords on your other devices
 -fxaccounts-sign-in-sync-button = Sign in to sync
-+fxaccounts-sign-in-text = Şifrelerinizi cihazlarınız arasında eşitleyin
-+fxaccounts-sign-in-sync-button = Hesap ile Eşitle
++fxaccounts-sign-in-text = Sync your passwords across your devices
++fxaccounts-sign-in-sync-button = Sync with Account
  fxaccounts-avatar-button =
--  .title = Manage account
-+  .title = Hesabı yönet
+   .title = Manage account
  
- ## The ⋯ menu that is in the top corner of the page
- 
-@@ -64,15 +64,15 @@ about-logins-login-list-alerts-option = Alerts
+@@ -64,13 +68,13 @@ about-logins-login-list-alerts-option = Alerts
  login-list-last-changed-option = Last Modified
  login-list-last-used-option = Last Used
  
 -login-list-intro-title2 = No passwords saved
 -login-list-intro-description = When you save a password in { -brand-product-name }, it will show up here.
-+login-list-intro-title2 = Kayıtlı şifre yok
-+login-list-intro-description = Loom içinde bir şifre kaydettiğinizde burada güvenle listelenir.
++login-list-intro-title2 = No saved passwords
++login-list-intro-description = Passwords you save in Loom are securely listed here.
  
 -about-logins-login-list-empty-search-title2 = No passwords found
--about-logins-login-list-empty-search-description = There are no results matching your search.
-+about-logins-login-list-empty-search-title2 = Eşleşen şifre bulunamadı
-+about-logins-login-list-empty-search-description = Aramanızla eşleşen bir kayıt yok.
++about-logins-login-list-empty-search-title2 = No matching passwords found
+ about-logins-login-list-empty-search-description = There are no results matching your search.
  
 -login-list-item-title-new-login2 = Add password
-+login-list-item-title-new-login2 = Yeni şifre ekle
++login-list-item-title-new-login2 = Add new password
  
--login-list-item-subtitle-missing-username = (no username)
-+login-list-item-subtitle-missing-username = (kullanıcı adı yok)
+ login-list-item-subtitle-missing-username = (no username)
  about-logins-list-item-breach-icon =
-   .title = Breached website
- about-logins-list-item-vulnerable-password-icon =
-@@ -86,12 +86,12 @@ about-logins-list-section-week = Last 7 days
+@@ -86,12 +90,12 @@ about-logins-list-section-week = Last 7 days
  
  ## Introduction screen
  
@@ -3221,15 +3187,26 @@ index b2e58faedb5d..e5f762fba7d3 100644
 -login-intro-instructions-fxa-settings = Go to Settings > Sync > Turn on syncing… Select the Logins and passwords checkbox.
 -login-intro-instructions-fxa-passwords-help = Visit <a data-l10n-name="passwords-help-link">passwords support</a> for more help.
 -about-logins-intro-import3 = Select the plus sign button above to add a password now. You can also <a data-l10n-name="import-browser-link">import passwords from another browser</a> or <a data-l10n-name="import-file-link">from a file</a>.
-+about-logins-login-intro-heading-message = Şifreleriniz Loom Kasa’da güvende
-+login-intro-description2 = Loom Kasa’ya kaydettiğiniz tüm şifreler cihazınızda şifrelenerek saklanır; veri ihlallerine karşı proaktif uyarılar alırsınız. <a data-l10n-name="breach-alert-link">Detaylar</a>
-+login-intro-instructions-fxa2 = Yeni şifre eklemek için sol üstteki + butonunu kullanın veya web sitelerinde otomatik kaydetmeyi onaylayın.
-+login-intro-instructions-fxa-settings = İsterseniz Ayarlar › Eşitleme bölümünden Mozilla Hesabı bağlayarak şifrelerinizi diğer cihazlarınızla eşitleyebilirsiniz.
-+login-intro-instructions-fxa-passwords-help = <a data-l10n-name="passwords-help-link">Yardım</a>
-+about-logins-intro-import3 = Başka bir tarayıcıdan geçiş yapıyorsanız <a data-l10n-name="import-browser-link">tarayıcıdan içe aktarabilir</a> veya <a data-l10n-name="import-file-link">CSV dosyasından yükleyebilirsiniz</a>.
++about-logins-login-intro-heading-message = Your passwords are safe in Loom Vault
++login-intro-description2 = Every password saved in Loom Vault is encrypted locally on your device, with proactive breach alerts. <a data-l10n-name="breach-alert-link">Learn more</a>
++login-intro-instructions-fxa2 = Use the + button in the top-left corner to add a password, or allow saving when signing in to websites.
++login-intro-instructions-fxa-settings = Optionally connect an account in Settings › Sync to keep your passwords synced across your devices.
++login-intro-instructions-fxa-passwords-help = <a data-l10n-name="passwords-help-link">Help</a>
++about-logins-intro-import3 = Switching from another browser? <a data-l10n-name="import-browser-link">Import from another browser</a> or <a data-l10n-name="import-file-link">import from a CSV file</a>.
  
  ## Login
  
+diff --git a/browser/locales/en-US/browser/downloads.ftl b/browser/locales/en-US/browser/downloads.ftl
+index 84b92701acb2..956cf761f015 100644
+--- a/browser/locales/en-US/browser/downloads.ftl
++++ b/browser/locales/en-US/browser/downloads.ftl
+@@ -350,3 +350,6 @@ downloads-size-unknown = Unknown size
+ 
+ downloads-status-separator = { $start } — { $end }
+ downloads-status-separator-before-number = { $start } —  { $end }
++
++loom-downloads-title = Downloads
++loom-downloads-subtitle = Loom Download Hub · by Edap Digital
 diff --git a/browser/locales/en-US/browser/preferences/preferences.ftl b/browser/locales/en-US/browser/preferences/preferences.ftl
 index 85fb0f487647..53ff08febdb9 100644
 --- a/browser/locales/en-US/browser/preferences/preferences.ftl
@@ -4168,27 +4145,37 @@ index f5bd0ad0277e..2458771fd107 100644
  
  /**
 diff --git a/toolkit/modules/RemotePageAccessManager.sys.mjs b/toolkit/modules/RemotePageAccessManager.sys.mjs
-index ceb8c7a6864c..8c9f7914edbf 100644
+index ceb8c7a6864c..5e5cf276becf 100644
 --- a/toolkit/modules/RemotePageAccessManager.sys.mjs
 +++ b/toolkit/modules/RemotePageAccessManager.sys.mjs
-@@ -73,6 +73,25 @@ export let RemotePageAccessManager = {
+@@ -73,6 +73,35 @@ export let RemotePageAccessManager = {
        RPMSendAsyncMessage: ["ActivityStream:ContentToMain"],
        RPMAddMessageListener: ["ActivityStream:MainToContent"],
        RPMGetFormatURLPref: ["app.support.baseURL"],
 +      RPMGetBoolPref: [
 +        "loom.newtab.showClock",
 +        "loom.newtab.clock24h",
++        "loom.newtab.showSeconds",
 +        "loom.newtab.showGreeting",
 +        "loom.newtab.showSearch",
 +        "loom.newtab.showQuickLinks",
 +        "loom.newtab.showScratchpad",
 +        "loom.newtab.showFocusTimer",
 +        "loom.newtab.showSpaceBadge",
++        "loom.newtab.showBrandFooter",
 +      ],
 +      RPMGetStringPref: [
++        "loom.ui.locale",
 +        "loom.ui.mood",
 +        "loom.ui.accent",
++        "loom.newtab.clockStyle",
++        "loom.newtab.clockSize",
 +        "loom.newtab.userName",
++        "loom.newtab.customNote",
++        "loom.newtab.layout",
++        "loom.newtab.searchStyle",
++        "loom.newtab.backdrop",
++        "loom.newtab.wallpaperUrl",
 +        "loom.newtab.quickLinks",
 +        "loom.spaces.active",
 +        "loom.spaces.list",
@@ -4197,24 +4184,34 @@ index ceb8c7a6864c..8c9f7914edbf 100644
      },
      "about:httpsonlyerror": {
        RPMGetFormatURLPref: ["app.support.baseURL"],
-@@ -166,6 +185,25 @@ export let RemotePageAccessManager = {
+@@ -166,6 +195,35 @@ export let RemotePageAccessManager = {
        RPMSendAsyncMessage: ["ActivityStream:ContentToMain"],
        RPMAddMessageListener: ["ActivityStream:MainToContent"],
        RPMGetFormatURLPref: ["app.support.baseURL"],
 +      RPMGetBoolPref: [
 +        "loom.newtab.showClock",
 +        "loom.newtab.clock24h",
++        "loom.newtab.showSeconds",
 +        "loom.newtab.showGreeting",
 +        "loom.newtab.showSearch",
 +        "loom.newtab.showQuickLinks",
 +        "loom.newtab.showScratchpad",
 +        "loom.newtab.showFocusTimer",
 +        "loom.newtab.showSpaceBadge",
++        "loom.newtab.showBrandFooter",
 +      ],
 +      RPMGetStringPref: [
++        "loom.ui.locale",
 +        "loom.ui.mood",
 +        "loom.ui.accent",
++        "loom.newtab.clockStyle",
++        "loom.newtab.clockSize",
 +        "loom.newtab.userName",
++        "loom.newtab.customNote",
++        "loom.newtab.layout",
++        "loom.newtab.searchStyle",
++        "loom.newtab.backdrop",
++        "loom.newtab.wallpaperUrl",
 +        "loom.newtab.quickLinks",
 +        "loom.spaces.active",
 +        "loom.spaces.list",
