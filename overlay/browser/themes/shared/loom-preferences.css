@@ -888,11 +888,20 @@
   opacity: 1;
 }
 
+@keyframes loomPaneFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 #loomStudioPane .loom-tab-panel {
   display: flex;
   flex-direction: column;
   gap: 22px;
-  animation: loomPaneEnter 180ms var(--loom-pref-ease);
+  animation: loomPaneFade 160ms var(--loom-pref-ease);
 }
 
 #loomStudioPane .loom-tab-panel[hidden] {
@@ -958,14 +967,25 @@
  * ========================================================================== */
 
 #loomStudioPane .loom-live-preview-card {
+  position: sticky;
+  top: 68px;
+  z-index: 9;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 16px 18px 14px 18px;
+  gap: 11px;
+  padding: 13px 16px;
   border-radius: 12px;
-  background-color: var(--loom-pref-surface);
-  border: 1px solid var(--loom-pref-border);
-  box-shadow: inset 0 1px 0 var(--loom-pref-specular);
+  background-color: color-mix(in srgb, var(--loom-pref-surface) 94%, transparent);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--loom-pref-border-strong);
+  box-shadow:
+    0 12px 28px rgba(0, 0, 0, 0.36),
+    inset 0 1px 0 var(--loom-pref-specular);
+  transition: padding 150ms var(--loom-pref-ease);
+}
+
+#loomStudioPane .loom-live-preview-card.is-folded {
+  padding: 10px 16px;
 }
 
 #loomStudioPane .loom-preview-head {
@@ -974,6 +994,41 @@
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
+}
+
+#loomStudioPane .loom-preview-head-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+#loomStudioPane .loom-preview-fold-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid var(--loom-pref-border);
+  background-color: rgba(255, 255, 255, 0.035);
+  color: var(--loom-pref-muted);
+  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition:
+    background-color 140ms var(--loom-pref-ease),
+    color 140ms var(--loom-pref-ease),
+    border-color 140ms var(--loom-pref-ease);
+}
+
+#loomStudioPane .loom-preview-fold-btn:enabled:hover {
+  color: #ffffff;
+  background-color: rgba(255, 255, 255, 0.09);
+  border-color: var(--loom-pref-border-strong);
+}
+
+#loomStudioPane .loom-preview-stage[hidden],
+#loomStudioPane .loom-nt-pv-stage[hidden] {
+  display: none !important;
 }
 
 #loomStudioPane .loom-preview-title {
@@ -1454,6 +1509,21 @@
   border-radius: 5px;
   background-color: var(--loom-pref-surface);
   border: 1px solid var(--loom-pref-border);
+}
+
+#loomStudioPane .loom-nt-pv-brand-foot {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--loom-pref-text-secondary);
+  opacity: 0.82;
+}
+
+#loomStudioPane .loom-nt-pv-brand-foot[hidden] {
+  display: none !important;
 }
 
 /* ==========================================================================

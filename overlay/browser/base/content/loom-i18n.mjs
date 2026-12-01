@@ -58,6 +58,8 @@ const MESSAGES = {
     "preview.floatingOff": "Edge-to-Edge",
     "preview.ambientOn": "Ambient On",
     "preview.ambientOff": "Ambient Off",
+    "preview.collapse": "Fold preview",
+    "preview.expand": "Expand preview",
 
     // Metrics strip
     "metrics.active": "Active",
@@ -233,6 +235,9 @@ const MESSAGES = {
     "newtab.spaceBadgeTitle": "Active Workspace Badge",
     "newtab.spaceBadgeDesc":
       "Shows a subtle badge for your active workspace at the top of New Tab.",
+    "newtab.brandFooterTitle": "Bottom Loom Logo & Wordmark",
+    "newtab.brandFooterDesc":
+      "Displays the Aperture Loom emblem and Loom title centered at the bottom of the home screen.",
     "newtab.layoutGroup": "Layout, Search & Atmosphere",
     "newtab.layoutTitle": "Home Alignment",
     "newtab.layoutDesc": "Classic centered focus or editorial left-aligned composition.",
@@ -471,6 +476,8 @@ const MESSAGES = {
     "preview.floatingOff": "Tam Kenar",
     "preview.ambientOn": "Ortam Tonu Açık",
     "preview.ambientOff": "Ortam Tonu Kapalı",
+    "preview.collapse": "Önizlemeyi küçült",
+    "preview.expand": "Önizlemeyi genişlet",
 
     // Metrics strip
     "metrics.active": "Aktif",
@@ -645,6 +652,9 @@ const MESSAGES = {
     "newtab.spaceBadgeTitle": "Aktif Çalışma Alanı Rozeti",
     "newtab.spaceBadgeDesc":
       "Ana ekranın üstünde bulunduğun çalışma alanını ince bir rozetle gösterir.",
+    "newtab.brandFooterTitle": "Alt Loom Logosu ve Yazısı",
+    "newtab.brandFooterDesc":
+      "Ana ekranın en alt ortasında Aperture Loom logosunu ve Loom yazısını gösterir.",
     "newtab.layoutGroup": "Yerleşim, Arama ve Arka Plan",
     "newtab.layoutTitle": "Ana Ekran Hizalaması",
     "newtab.layoutDesc": "Ortalanmış klasik odak veya sola hizalı editoryal düzen.",

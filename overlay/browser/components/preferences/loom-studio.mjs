@@ -807,6 +807,7 @@ export const gLoomPane = {
             "loom.newtab.showScratchpad",
             "loom.newtab.showFocusTimer",
             "loom.newtab.showSpaceBadge",
+            "loom.newtab.showBrandFooter",
           ];
           for (const p of prefs) {
             Services.prefs.clearUserPref(p);
@@ -1074,17 +1075,38 @@ export const gLoomPane = {
       specsEl.textContent = `${moodObj.name} · ${t(accentObj.labelKey)} · ${floatTxt} · ${ambTxt}`;
     });
 
-    return el(
+    let folded = false;
+    const foldBtn = el(
+      "button",
+      {
+        type: "button",
+        className: "loom-preview-fold-btn",
+        title: t("preview.collapse"),
+        "aria-expanded": "true",
+        onClick: () => {
+          folded = !folded;
+          stage.hidden = folded;
+          foldBtn.textContent = folded ? "▾" : "▴";
+          foldBtn.title = folded ? t("preview.expand") : t("preview.collapse");
+          foldBtn.setAttribute("aria-expanded", String(!folded));
+          card.classList.toggle("is-folded", folded);
+        },
+      },
+      "▴"
+    );
+
+    const card = el(
       "div",
       { className: "loom-live-preview-card" },
       el(
         "div",
         { className: "loom-preview-head" },
         el("span", { className: "loom-preview-title" }, t("preview.label")),
-        specsEl
+        el("div", { className: "loom-preview-head-right" }, specsEl, foldBtn)
       ),
       stage
     );
+    return card;
   },
 
   _buildAppearanceTab() {
@@ -1920,6 +1942,17 @@ export const gLoomPane = {
       el("span", {}),
       el("span", {})
     );
+    const pvBrandFoot = el(
+      "div",
+      { className: "loom-nt-pv-brand-foot" },
+      el("img", {
+        src: "chrome://branding/content/about-logo.svg",
+        alt: "",
+        width: "12",
+        height: "12",
+      }),
+      el("span", {}, "Loom")
+    );
 
     const pvInner = el(
       "div",
@@ -1930,7 +1963,8 @@ export const gLoomPane = {
       pvGreeting,
       pvNote,
       pvSearch,
-      pvChips
+      pvChips,
+      pvBrandFoot
     );
 
     const stage = el(
@@ -1958,6 +1992,7 @@ export const gLoomPane = {
         ? rawWall.replace(/["'()\\\r\n]/g, "")
         : "";
       const showLinks = getPref("loom.newtab.showQuickLinks", "bool", true);
+      const showBrandFoot = getPref("loom.newtab.showBrandFooter", "bool", true);
 
       const now = new Date();
       const h24 = now.getHours();
@@ -2020,6 +2055,7 @@ export const gLoomPane = {
       pvSearch.hidden = !showSearch;
       pvSearch.setAttribute("data-style", searchStyle);
       pvChips.hidden = !showLinks;
+      pvBrandFoot.hidden = !showBrandFoot;
       pvInner.setAttribute("data-layout", layout);
 
       const effectiveBackdrop = backdrop === "custom" && !wallUrl ? "vignette" : backdrop;
@@ -2033,17 +2069,38 @@ export const gLoomPane = {
       specsEl.textContent = `${t(`newtab.clockStyle.${clockStyle}`)} · ${t(`newtab.layout.${layout}`)} · ${t(`newtab.backdrop.${backdrop}`)}`;
     });
 
-    return el(
+    let folded = false;
+    const foldBtn = el(
+      "button",
+      {
+        type: "button",
+        className: "loom-preview-fold-btn",
+        title: t("preview.collapse"),
+        "aria-expanded": "true",
+        onClick: () => {
+          folded = !folded;
+          stage.hidden = folded;
+          foldBtn.textContent = folded ? "▾" : "▴";
+          foldBtn.title = folded ? t("preview.expand") : t("preview.collapse");
+          foldBtn.setAttribute("aria-expanded", String(!folded));
+          card.classList.toggle("is-folded", folded);
+        },
+      },
+      "▴"
+    );
+
+    const card = el(
       "div",
       { className: "loom-live-preview-card" },
       el(
         "div",
         { className: "loom-preview-head" },
         el("span", { className: "loom-preview-title" }, t("newtab.previewLabel")),
-        specsEl
+        el("div", { className: "loom-preview-head-right" }, specsEl, foldBtn)
       ),
       stage
     );
+    return card;
   },
 
   _buildNewTabTab() {
@@ -2218,6 +2275,12 @@ export const gLoomPane = {
             title: t("newtab.spaceBadgeTitle"),
             desc: t("newtab.spaceBadgeDesc"),
             pref: "loom.newtab.showSpaceBadge",
+            defaultValue: true,
+          }),
+          this._makeToggleRow({
+            title: t("newtab.brandFooterTitle"),
+            desc: t("newtab.brandFooterDesc"),
+            pref: "loom.newtab.showBrandFooter",
             defaultValue: true,
           })
         )

@@ -23,7 +23,7 @@ index c06993a8f543..97c0f2fc9a6d 100644
      var where = lazy.BrowserUtils.whereToOpenLink(data);
      if (where == "current") {
 diff --git a/browser/app/profile/firefox.js b/browser/app/profile/firefox.js
-index 58b364b49e21..155302aa28c1 100644
+index 58b364b49e21..46873a716ed0 100644
 --- a/browser/app/profile/firefox.js
 +++ b/browser/app/profile/firefox.js
 @@ -82,10 +82,8 @@ pref("extensions.dataCollectionPermissions.enabled", true);
@@ -39,7 +39,18 @@ index 58b364b49e21..155302aa28c1 100644
  
  // At startup, should we check to see if the installation
  // date is older than some threshold
-@@ -2354,22 +2352,130 @@ pref("pdfjs.handleOctetStream", true);
+@@ -338,8 +336,8 @@ pref("browser.shell.setDefaultPDFHandler.attemptWaitTimeMs", 30000);
+ // 0 = blank, 1 = home (browser.startup.homepage), 2 = last visited page, 3 = resume previous browser session
+ // The behavior of option 3 is detailed at: http://wiki.mozilla.org/Session_Restore
+ pref("browser.startup.page",                1);
+-pref("browser.startup.homepage",            "about:home");
+-pref("browser.startup.homepage.abouthome_cache.enabled", true);
++pref("browser.startup.homepage",            "about:newtab");
++pref("browser.startup.homepage.abouthome_cache.enabled", false);
+ pref("browser.startup.homepage.abouthome_cache.loglevel", "Warn");
+ 
+ // Whether we should skip the homepage when opening the first-run page
+@@ -2354,22 +2352,131 @@ pref("pdfjs.handleOctetStream", true);
  pref("sidebar.position_start", true);
  pref("sidebar.revamp", true);
  pref("sidebar.animation.enabled", true);
@@ -169,12 +180,13 @@ index 58b364b49e21..155302aa28c1 100644
 +pref("loom.newtab.showScratchpad", true);
 +pref("loom.newtab.showFocusTimer", true);
 +pref("loom.newtab.showSpaceBadge", true);
++pref("loom.newtab.showBrandFooter", true);
 +pref("privacy.query_stripping.enabled", true);
 +pref("privacy.query_stripping.enabled.pbmode", true);
  // Sidebar UI state is stored per-window via session restore. Use this pref
  // as a backup to restore the sidebar UI state when a user has PPB mode on
  // or has history cleared on browser close.
-@@ -2407,7 +2513,7 @@ pref(
+@@ -2407,7 +2514,7 @@ pref(
    '{"visibilityPref":"browser.resourceMonitor.enabled"}'
  );
  
@@ -3076,10 +3088,10 @@ index 7e1cbee72d7e..1bda0bab0c0f 100644
        async
        type="module"
 diff --git a/browser/extensions/newtab/prerendered/activity-stream-noscripts.html b/browser/extensions/newtab/prerendered/activity-stream-noscripts.html
-index bf97c368573b..315b759dd5d9 100644
+index bf97c368573b..743fc52eb8e4 100644
 --- a/browser/extensions/newtab/prerendered/activity-stream-noscripts.html
 +++ b/browser/extensions/newtab/prerendered/activity-stream-noscripts.html
-@@ -33,6 +33,10 @@
+@@ -33,9 +33,14 @@
        rel="stylesheet"
        href="chrome://newtab/content/css/activity-stream.css"
      />
@@ -3090,6 +3102,10 @@ index bf97c368573b..315b759dd5d9 100644
    </head>
    <body class="activity-stream">
      <div id="root"></div>
++    <script defer="defer" src="chrome://browser/content/loom-newtab.js"></script>
+     <script
+       async
+       type="module"
 diff --git a/browser/extensions/newtab/prerendered/activity-stream.html b/browser/extensions/newtab/prerendered/activity-stream.html
 index 7e1cbee72d7e..1bda0bab0c0f 100644
 --- a/browser/extensions/newtab/prerendered/activity-stream.html
@@ -4130,10 +4146,10 @@ index f5bd0ad0277e..2458771fd107 100644
  
  /**
 diff --git a/toolkit/modules/RemotePageAccessManager.sys.mjs b/toolkit/modules/RemotePageAccessManager.sys.mjs
-index ceb8c7a6864c..834c94f544f0 100644
+index ceb8c7a6864c..5e5cf276becf 100644
 --- a/toolkit/modules/RemotePageAccessManager.sys.mjs
 +++ b/toolkit/modules/RemotePageAccessManager.sys.mjs
-@@ -73,6 +73,34 @@ export let RemotePageAccessManager = {
+@@ -73,6 +73,35 @@ export let RemotePageAccessManager = {
        RPMSendAsyncMessage: ["ActivityStream:ContentToMain"],
        RPMAddMessageListener: ["ActivityStream:MainToContent"],
        RPMGetFormatURLPref: ["app.support.baseURL"],
@@ -4147,6 +4163,7 @@ index ceb8c7a6864c..834c94f544f0 100644
 +        "loom.newtab.showScratchpad",
 +        "loom.newtab.showFocusTimer",
 +        "loom.newtab.showSpaceBadge",
++        "loom.newtab.showBrandFooter",
 +      ],
 +      RPMGetStringPref: [
 +        "loom.ui.locale",
@@ -4168,7 +4185,7 @@ index ceb8c7a6864c..834c94f544f0 100644
      },
      "about:httpsonlyerror": {
        RPMGetFormatURLPref: ["app.support.baseURL"],
-@@ -166,6 +194,34 @@ export let RemotePageAccessManager = {
+@@ -166,6 +195,35 @@ export let RemotePageAccessManager = {
        RPMSendAsyncMessage: ["ActivityStream:ContentToMain"],
        RPMAddMessageListener: ["ActivityStream:MainToContent"],
        RPMGetFormatURLPref: ["app.support.baseURL"],
@@ -4182,6 +4199,7 @@ index ceb8c7a6864c..834c94f544f0 100644
 +        "loom.newtab.showScratchpad",
 +        "loom.newtab.showFocusTimer",
 +        "loom.newtab.showSpaceBadge",
++        "loom.newtab.showBrandFooter",
 +      ],
 +      RPMGetStringPref: [
 +        "loom.ui.locale",
