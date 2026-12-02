@@ -24,11 +24,14 @@ const DEFAULT_SPACE_NAMES = {
   research: { tr: "Araştırma", "en-US": "Research" },
 };
 
-const KNOWN_DEFAULT_NAME_SETS = Object.fromEntries(
-  Object.entries(DEFAULT_SPACE_NAMES).map(([id, map]) => [
-    id,
-    new Set(Object.values(map)),
-  ])
+const KNOWN_DEFAULT_NAME_SETS = Object.assign(
+  Object.create(null),
+  Object.fromEntries(
+    Object.entries(DEFAULT_SPACE_NAMES).map(([id, map]) => [
+      id,
+      new Set(Object.values(map)),
+    ])
+  )
 );
 
 const MESSAGES = {
@@ -39,7 +42,7 @@ const MESSAGES = {
     "lang.rowDesc":
       "Applies uniformly to Loom Studio, menus, New Tab, and all native browser settings.",
     "lang.missingPack":
-      "Turkish pack is not staged yet — run ./scripts/install-locales.sh and restart.",
+      "{lang} language pack is not staged yet — run ./scripts/install-locales.sh and restart.",
     "lang.switchedToast": "Language · {lang}",
 
     "studio.title": "Loom Studio",
@@ -52,8 +55,12 @@ const MESSAGES = {
     "studio.tab.sidebar": "Sidebar",
     "studio.tab.newtab": "New Tab",
     "studio.tab.system": "Memory & Tools",
-    "settings.railEyebrow": "Settings",
     "preview.label": "Live Shell Preview",
+    "shield.custom": "Custom",
+    "validation.invalidUrl": "Enter a valid http:// or https:// URL.",
+    "validation.invalidWallpaper": "Enter a valid https:// image URL.",
+    "validation.invalidHomeUrl": "Enter a valid http(s):// or about:newtab URL.",
+    "validation.invalidCss": "CSS has unbalanced braces or unsupported directives.",
     "preview.floatingOn": "Floating",
     "preview.floatingOff": "Edge-to-Edge",
     "preview.ambientOn": "Ambient On",
@@ -386,16 +393,6 @@ const MESSAGES = {
     "chrome.focusOn": "Focus Mode on · Alt+Z to exit",
     "chrome.focusOff": "Focus Mode off",
 
-    // AppMenu Quick Strip
-    "appmenu.cmd": "Command",
-    "appmenu.cmdTip": "Command Bar (Ctrl+K)",
-    "appmenu.split": "Split",
-    "appmenu.splitTip": "Split View (Ctrl+Shift+S)",
-    "appmenu.focus": "Focus",
-    "appmenu.focusTip": "Focus Mode (Alt+Z)",
-    "appmenu.studio": "Studio",
-    "appmenu.studioTip": "Loom Studio Settings",
-
     // Command Bar
     "cmd.placeholder": "Search tabs, > run command, or type a URL…",
     "cmd.footerHint": "↑↓ Navigate · Enter Select · > Commands · Esc Close",
@@ -457,7 +454,7 @@ const MESSAGES = {
     "lang.rowDesc":
       "Loom Studio, menüler, Yeni Sekme ve tüm yerleşik tarayıcı ayarlarına tek seferde uygulanır.",
     "lang.missingPack":
-      "Türkçe dil paketi henüz kurulmamış — ./scripts/install-locales.sh çalıştırıp yeniden başlatın.",
+      "{lang} dil paketi henüz kurulmamış — ./scripts/install-locales.sh çalıştırıp yeniden başlatın.",
     "lang.switchedToast": "Dil · {lang}",
 
     "studio.title": "Loom Studio",
@@ -470,8 +467,12 @@ const MESSAGES = {
     "studio.tab.sidebar": "Kenar Çubuğu",
     "studio.tab.newtab": "Yeni Sekme",
     "studio.tab.system": "Bellek & Araçlar",
-    "settings.railEyebrow": "Ayarlar",
     "preview.label": "Canlı Kabuk Önizlemesi",
+    "shield.custom": "Özel",
+    "validation.invalidUrl": "Geçerli bir http:// veya https:// adresi girin.",
+    "validation.invalidWallpaper": "Geçerli bir https:// görsel adresi girin.",
+    "validation.invalidHomeUrl": "Geçerli bir http(s):// veya about:newtab adresi girin.",
+    "validation.invalidCss": "CSS süslü parantezleri dengesiz veya desteklenmeyen direktif içeriyor.",
     "preview.floatingOn": "Yüzen Tuval",
     "preview.floatingOff": "Tam Kenar",
     "preview.ambientOn": "Ortam Tonu Açık",
@@ -803,16 +804,6 @@ const MESSAGES = {
     "chrome.focusOn": "Odak Modu açık · Çıkmak için Alt+Z",
     "chrome.focusOff": "Odak Modu kapatıldı",
 
-    // AppMenu Quick Strip
-    "appmenu.cmd": "Komut",
-    "appmenu.cmdTip": "Komut Paleti (Ctrl+K)",
-    "appmenu.split": "Böl",
-    "appmenu.splitTip": "Yan Yana Böl (Ctrl+Shift+S)",
-    "appmenu.focus": "Odak",
-    "appmenu.focusTip": "Odak Modu (Alt+Z)",
-    "appmenu.studio": "Studio",
-    "appmenu.studioTip": "Loom Studio Ayarları",
-
     // Command Bar
     "cmd.placeholder": "Sekme ara, > komut çalıştır veya adres yaz…",
     "cmd.footerHint": "↑↓ Gezin · Enter Seç · > Komutlar · Esc Kapat",
@@ -868,10 +859,51 @@ const MESSAGES = {
   },
 };
 
+let _cachedLocale = null;
+let _localeObserverInstalled = false;
+
+function ensureLocaleCacheObserver() {
+  if (_localeObserverInstalled) {
+    return;
+  }
+  _localeObserverInstalled = true;
+  try {
+    Services.obs.addObserver(
+      () => {
+        _cachedLocale = null;
+      },
+      "intl:app-locales-changed"
+    );
+  } catch {}
+}
+
+export function isMacOS() {
+  try {
+    return Services.appinfo.OS === "Darwin";
+  } catch {
+    return false;
+  }
+}
+
+export function formatShortcut(combo) {
+  const s = String(combo || "");
+  if (!isMacOS()) {
+    return s;
+  }
+  return s.replace(/\bCtrl\b/g, "⌘").replace(/\bAlt\b/g, "⌥");
+}
+
 export function normalizeLocale(raw) {
   const s = String(raw || "").trim().toLowerCase();
-  if (s === "tr" || s.startsWith("tr-")) {
-    return "tr";
+  if (!s) {
+    return "en-US";
+  }
+  for (const entry of LOOM_LOCALES) {
+    const codeLower = entry.code.toLowerCase();
+    const base = codeLower.split("-")[0];
+    if (s === codeLower || s === base || s.startsWith(`${base}-`)) {
+      return entry.code;
+    }
   }
   return "en-US";
 }
@@ -885,6 +917,9 @@ export function getAvailableGeckoLocales() {
 }
 
 export function isLocaleInstalled(code) {
+  if (typeof code !== "string" || !code.trim()) {
+    return false;
+  }
   const avail = getAvailableGeckoLocales();
   if (avail.has(code)) {
     return true;
@@ -903,19 +938,26 @@ export function isLocaleInstalled(code) {
  * browser Settings/Menus NEVER show mixed languages.
  */
 export function getActiveLocale() {
+  ensureLocaleCacheObserver();
+  if (_cachedLocale) {
+    return _cachedLocale;
+  }
   try {
     const appLoc = Services.locale.appLocaleAsBCP47;
     if (appLoc) {
-      return normalizeLocale(appLoc);
+      _cachedLocale = normalizeLocale(appLoc);
+      return _cachedLocale;
     }
   } catch {}
   try {
     const pref = Services.prefs.getStringPref("loom.ui.locale", "");
     if (pref) {
-      return normalizeLocale(pref);
+      _cachedLocale = normalizeLocale(pref);
+      return _cachedLocale;
     }
   } catch {}
-  return "en-US";
+  _cachedLocale = "en-US";
+  return _cachedLocale;
 }
 
 export function setBrowserLocale(code) {
@@ -924,6 +966,7 @@ export function setBrowserLocale(code) {
     return false;
   }
   try {
+    _cachedLocale = null;
     Services.locale.requestedLocales = [target];
     Services.prefs.setStringPref("loom.ui.locale", target);
     return true;
@@ -934,25 +977,33 @@ export function setBrowserLocale(code) {
 }
 
 export function t(key, vars = {}, localeOverride = "") {
+  const safeKey = String(key ?? "");
   const loc = localeOverride ? normalizeLocale(localeOverride) : getActiveLocale();
-  const table = MESSAGES[loc] || MESSAGES["en-US"];
-  let str = table[key] ?? MESSAGES["en-US"][key] ?? key;
+  const table = Object.hasOwn(MESSAGES, loc) ? MESSAGES[loc] : MESSAGES["en-US"];
+  let str = Object.hasOwn(table, safeKey)
+    ? table[safeKey]
+    : Object.hasOwn(MESSAGES["en-US"], safeKey)
+      ? MESSAGES["en-US"][safeKey]
+      : safeKey;
   if (vars && typeof vars === "object") {
-    for (const [k, v] of Object.entries(vars)) {
-      str = str.replaceAll(`{${k}}`, String(v));
-    }
+    str = String(str).replace(/\{([a-zA-Z0-9_]+)\}/g, (match, k) =>
+      Object.hasOwn(vars, k) ? String(vars[k]) : match
+    );
   }
   return str;
 }
 
 export function localizeSpaceName(space, localeOverride = "") {
-  if (!space) {
+  if (!space || typeof space !== "object") {
     return "";
   }
   const loc = localeOverride ? normalizeLocale(localeOverride) : getActiveLocale();
-  const known = KNOWN_DEFAULT_NAME_SETS[space.id];
+  const id = String(space.id ?? "");
+  const known = Object.hasOwn(KNOWN_DEFAULT_NAME_SETS, id)
+    ? KNOWN_DEFAULT_NAME_SETS[id]
+    : null;
   if (known && known.has(space.name)) {
-    return DEFAULT_SPACE_NAMES[space.id]?.[loc] || space.name;
+    return DEFAULT_SPACE_NAMES[id]?.[loc] || space.name;
   }
   return space.name;
 }

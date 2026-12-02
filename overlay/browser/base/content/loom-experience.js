@@ -30,15 +30,16 @@
     setBrowserLocale,
     localizeSpaceName,
     getDefaultSpacesForLocale,
+    formatShortcut,
   } = ChromeUtils.importESModule("chrome://browser/content/loom-i18n.mjs");
 
-  const MOOD_ACCENTS = {
+  const MOOD_ACCENTS = Object.assign(Object.create(null), {
     obsidian: "184, 192, 210",
     slate: "154, 178, 206",
     noir: "203, 187, 168",
     pine: "151, 189, 169",
     graphite: "160, 164, 172",
-  };
+  });
 
   const CURATED_PALETTE = [
     "156, 172, 204",
@@ -51,6 +52,7 @@
     "170, 178, 204",
   ];
 
+  // Unambiguous cross-site tracking parameters stripped globally
   const TRACKING_PARAMS = new Set([
     "fbclid",
     "gclid",
@@ -61,8 +63,6 @@
     "mc_cid",
     "mc_eid",
     "igshid",
-    "si",
-    "ref",
     "ref_src",
     "ref_url",
     "spm",
@@ -75,69 +75,154 @@
     "wickedid",
     "twclid",
     "msclkid",
-    "s",
-    "t",
   ]);
 
-  const ICON_PATHS = {
-    grid: '<rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/>',
-    briefcase:
-      '<rect x="2" y="5" width="12" height="8.5" rx="1.5"/><path d="M5.5 5V3.5A1.5 1.5 0 0 1 7 2h2a1.5 1.5 0 0 1 1.5 1.5V5"/><path d="M2 8.5h12"/>',
-    code: '<path d="M5.5 4.5 2 8l3.5 3.5"/><path d="M10.5 4.5 14 8l-3.5 3.5"/><path d="M9 3 7 13"/>',
-    book: '<path d="M2.5 3.5h4.2A2.3 2.3 0 0 1 9 5.8V13a1.8 1.8 0 0 0-1.8-1.5H2.5z"/><path d="M13.5 3.5H9.3A2.3 2.3 0 0 0 7 5.8V13a1.8 1.8 0 0 1 1.8-1.5h4.7z"/>',
-    compass:
-      '<circle cx="8" cy="8" r="5.5"/><path d="m10.4 5.6-1.4 3.4-3.4 1.4 1.4-3.4z"/>',
-    globe:
-      '<circle cx="8" cy="8" r="5.5"/><path d="M2.5 8h11M8 2.5c1.7 1.6 2.5 3.4 2.5 5.5S9.7 11.9 8 13.5C6.3 11.9 5.5 10.1 5.5 8S6.3 4.1 8 2.5z"/>',
-    layers:
-      '<path d="M8 2.5 13.5 5.5 8 8.5 2.5 5.5z"/><path d="M2.5 8.5 8 11.5l5.5-3"/><path d="M2.5 11.2 8 14.2l5.5-3"/>',
-    terminal:
-      '<rect x="2" y="2.5" width="12" height="11" rx="1.8"/><path d="M4.8 6.5 7 8.5l-2.2 2"/><path d="M8.5 10.5h2.8"/>',
-    pen: '<path d="M11.3 2.7a1.7 1.7 0 0 1 2.4 2.4L6.2 12.6 2.8 13.5l.9-3.4z"/>',
-    music:
-      '<path d="M6.5 11.8V4.2l7-1.4v7.6"/><circle cx="4.8" cy="11.8" r="1.7"/><circle cx="11.8" cy="10.4" r="1.7"/>',
-    film: '<rect x="2" y="3" width="12" height="10" rx="1.6"/><path d="M5 3v10M11 3v10M2 6.5h3M11 6.5h3M2 9.5h3M11 9.5h3"/>',
-    cart: '<path d="M2.2 3h1.8l1.4 6.8h6.8l1.3-4.8H4.6"/><circle cx="6.2" cy="12.5" r="1"/><circle cx="11.4" cy="12.5" r="1"/>',
-    star: '<path d="m8 2.4 1.7 3.5 3.8.6-2.8 2.7.7 3.8L8 11.2 4.6 13l.7-3.8-2.8-2.7 3.8-.6z"/>',
-    folder:
-      '<path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h2.8l1.4 1.6h4.8A1.5 1.5 0 0 1 14 6.1v5.9a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12z"/>',
-    mail: '<rect x="2" y="3.5" width="12" height="9" rx="1.5"/><path d="m2.5 4.5 5.5 4 5.5-4"/>',
-    home: '<path d="M2.5 7.5 8 2.8l5.5 4.7"/><path d="M4 6.5v6.5h8V6.5"/>',
-    settings:
-      '<circle cx="8" cy="8" r="2.2"/><path d="M8 2.2v1.4M8 12.4v1.4M2.2 8h1.4M12.4 8h1.4M3.9 3.9l1 1M11.1 11.1l1 1M12.1 3.9l-1 1M4.9 11.1l-1 1"/>',
-    command:
-      '<path d="M5.5 5.5V4a1.5 1.5 0 1 0-1.5 1.5h8A1.5 1.5 0 1 0 10.5 4v8a1.5 1.5 0 1 0 1.5-1.5H4A1.5 1.5 0 1 0 5.5 12z"/>',
-    sleep:
-      '<path d="M12.5 9.8A5.5 5.5 0 1 1 6.2 3.5a4.5 4.5 0 0 0 6.3 6.3z"/>',
-    focus:
-      '<path d="M2.5 6V3.5A1 1 0 0 1 3.5 2.5H6M10 2.5h2.5a1 1 0 0 1 1 1V6M13.5 10v2.5a1 1 0 0 1-1 1H10M6 13.5H3.5a1 1 0 0 1-1-1V10"/>',
-    split:
-      '<rect x="2" y="2.5" width="12" height="11" rx="1.8"/><path d="M8 2.5v11"/>',
-    sliders:
-      '<path d="M3 4.5h10M3 8h10M3 11.5h10"/><circle cx="6" cy="4.5" r="1.3" fill="currentColor"/><circle cx="10.5" cy="8" r="1.3" fill="currentColor"/><circle cx="7" cy="11.5" r="1.3" fill="currentColor"/>',
-    user: '<circle cx="8" cy="5.5" r="2.7"/><path d="M3 13.5c.8-2.6 2.8-3.8 5-3.8s4.2 1.2 5 3.8"/>',
-    pin: '<path d="M9.8 2.5 13.5 6.2l-2.3 2.3.5 2.5-1.5 1.5-2.7-2.7-3.5 3.5-.7-.7 3.5-3.5-2.7-2.7L5.6 5l2.5.5z"/>',
-    plus: '<path d="M8 3v10M3 8h10"/>',
-    shield:
-      '<path d="M8 2 13 4v4c0 3.2-2.1 5.1-5 6-2.9-.9-5-2.8-5-6V4z"/>',
-    link: '<path d="M6.5 9.5 9.5 6.5"/><path d="M5.2 10.8a2.5 2.5 0 0 1 0-3.5l1.5-1.5a2.5 2.5 0 0 1 3.5 0"/><path d="M10.8 5.2a2.5 2.5 0 0 1 0 3.5l-1.5 1.5a2.5 2.5 0 0 1-3.5 0"/>',
-    search:
-      '<circle cx="7.2" cy="7.2" r="4.5"/><path d="m10.7 10.7 3 3"/>',
-    arrowUpRight: '<path d="M4.5 11.5 11.5 4.5M6 4.5h5.5V10"/>',
-    volumeOn:
-      '<path d="M2.5 6.3h2.6l3.4-2.8v9L5.1 9.7H2.5z"/><path d="M11 5.8a3.2 3.2 0 0 1 0 4.4M12.8 4a5.6 5.6 0 0 1 0 8"/>',
-    volumeOff:
-      '<path d="M2.5 6.3h2.6l3.4-2.8v9L5.1 9.7H2.5z"/><path d="m11 6.2 3 3.6M14 6.2l-3 3.6"/>',
-    close: '<path d="m4 4 8 8M12 4l-8 8"/>',
-    eye: '<path d="M1.8 8s2.4-4 6.2-4 6.2 4 6.2 4-2.4 4-6.2 4-6.2-4-6.2-4z"/><circle cx="8" cy="8" r="1.7"/>',
-    refresh:
-      '<path d="M13 8a5 5 0 1 1-1.3-3.4"/><path d="M13 2.8v2.6h-2.6"/>',
-    trash:
-      '<path d="M3 4.5h10M6 4.5V3h4v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/>',
-    swatch: '<circle cx="8" cy="8" r="5.2"/><path d="M8 2.8v10.4"/>',
-    flipDock:
-      '<path d="M8 2.6v10.8"/><path d="m5.2 5.4 2.8-2.8 2.8 2.8"/><path d="m5.2 10.6 2.8 2.8 2.8-2.8"/>',
-  };
+  // Ambiguous params (s, t, si, ref) scoped strictly to domains where they are trackers
+  const DOMAIN_TRACKING_PARAMS = [
+    { hosts: ["x.com", "twitter.com"], params: new Set(["s", "t"]) },
+    {
+      hosts: ["youtube.com", "youtu.be", "open.spotify.com"],
+      params: new Set(["si"]),
+    },
+    { hosts: ["producthunt.com"], params: new Set(["ref"]) },
+  ];
+
+  const ICON_SHAPES = Object.assign(Object.create(null), {
+    grid: [
+      ["rect", { x: 2.5, y: 2.5, width: 4.5, height: 4.5, rx: 1 }],
+      ["rect", { x: 9, y: 2.5, width: 4.5, height: 4.5, rx: 1 }],
+      ["rect", { x: 2.5, y: 9, width: 4.5, height: 4.5, rx: 1 }],
+      ["rect", { x: 9, y: 9, width: 4.5, height: 4.5, rx: 1 }],
+    ],
+    briefcase: [
+      ["rect", { x: 2, y: 5, width: 12, height: 8.5, rx: 1.5 }],
+      ["path", { d: "M5.5 5V3.5A1.5 1.5 0 0 1 7 2h2a1.5 1.5 0 0 1 1.5 1.5V5" }],
+      ["path", { d: "M2 8.5h12" }],
+    ],
+    code: [
+      ["path", { d: "M5.5 4.5 2 8l3.5 3.5" }],
+      ["path", { d: "M10.5 4.5 14 8l-3.5 3.5" }],
+      ["path", { d: "M9 3 7 13" }],
+    ],
+    book: [
+      ["path", { d: "M2.5 3.5h4.2A2.3 2.3 0 0 1 9 5.8V13a1.8 1.8 0 0 0-1.8-1.5H2.5z" }],
+      ["path", { d: "M13.5 3.5H9.3A2.3 2.3 0 0 0 7 5.8V13a1.8 1.8 0 0 1 1.8-1.5h4.7z" }],
+    ],
+    compass: [
+      ["circle", { cx: 8, cy: 8, r: 5.5 }],
+      ["path", { d: "m10.4 5.6-1.4 3.4-3.4 1.4 1.4-3.4z" }],
+    ],
+    globe: [
+      ["circle", { cx: 8, cy: 8, r: 5.5 }],
+      ["path", { d: "M2.5 8h11M8 2.5c1.7 1.6 2.5 3.4 2.5 5.5S9.7 11.9 8 13.5C6.3 11.9 5.5 10.1 5.5 8S6.3 4.1 8 2.5z" }],
+    ],
+    layers: [
+      ["path", { d: "M8 2.5 13.5 5.5 8 8.5 2.5 5.5z" }],
+      ["path", { d: "M2.5 8.5 8 11.5l5.5-3" }],
+      ["path", { d: "M2.5 11.2 8 14.2l5.5-3" }],
+    ],
+    terminal: [
+      ["rect", { x: 2, y: 2.5, width: 12, height: 11, rx: 1.8 }],
+      ["path", { d: "M4.8 6.5 7 8.5l-2.2 2" }],
+      ["path", { d: "M8.5 10.5h2.8" }],
+    ],
+    pen: [["path", { d: "M11.3 2.7a1.7 1.7 0 0 1 2.4 2.4L6.2 12.6 2.8 13.5l.9-3.4z" }]],
+    music: [
+      ["path", { d: "M6.5 11.8V4.2l7-1.4v7.6" }],
+      ["circle", { cx: 4.8, cy: 11.8, r: 1.7 }],
+      ["circle", { cx: 11.8, cy: 10.4, r: 1.7 }],
+    ],
+    film: [
+      ["rect", { x: 2, y: 3, width: 12, height: 10, rx: 1.6 }],
+      ["path", { d: "M5 3v10M11 3v10M2 6.5h3M11 6.5h3M2 9.5h3M11 9.5h3" }],
+    ],
+    cart: [
+      ["path", { d: "M2.2 3h1.8l1.4 6.8h6.8l1.3-4.8H4.6" }],
+      ["circle", { cx: 6.2, cy: 12.5, r: 1 }],
+      ["circle", { cx: 11.4, cy: 12.5, r: 1 }],
+    ],
+    star: [["path", { d: "m8 2.4 1.7 3.5 3.8.6-2.8 2.7.7 3.8L8 11.2 4.6 13l.7-3.8-2.8-2.7 3.8-.6z" }]],
+    folder: [["path", { d: "M2 4.5A1.5 1.5 0 0 1 3.5 3h2.8l1.4 1.6h4.8A1.5 1.5 0 0 1 14 6.1v5.9a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12z" }]],
+    mail: [
+      ["rect", { x: 2, y: 3.5, width: 12, height: 9, rx: 1.5 }],
+      ["path", { d: "m2.5 4.5 5.5 4 5.5-4" }],
+    ],
+    home: [
+      ["path", { d: "M2.5 7.5 8 2.8l5.5 4.7" }],
+      ["path", { d: "M4 6.5v6.5h8V6.5" }],
+    ],
+    settings: [
+      ["circle", { cx: 8, cy: 8, r: 2.2 }],
+      ["path", { d: "M8 2.2v1.4M8 12.4v1.4M2.2 8h1.4M12.4 8h1.4M3.9 3.9l1 1M11.1 11.1l1 1M12.1 3.9l-1 1M4.9 11.1l-1 1" }],
+    ],
+    command: [["path", { d: "M5.5 5.5V4a1.5 1.5 0 1 0-1.5 1.5h8A1.5 1.5 0 1 0 10.5 4v8a1.5 1.5 0 1 0 1.5-1.5H4A1.5 1.5 0 1 0 5.5 12z" }]],
+    sleep: [["path", { d: "M12.5 9.8A5.5 5.5 0 1 1 6.2 3.5a4.5 4.5 0 0 0 6.3 6.3z" }]],
+    focus: [["path", { d: "M2.5 6V3.5A1 1 0 0 1 3.5 2.5H6M10 2.5h2.5a1 1 0 0 1 1 1V6M13.5 10v2.5a1 1 0 0 1-1 1H10M6 13.5H3.5a1 1 0 0 1-1-1V10" }]],
+    split: [
+      ["rect", { x: 2, y: 2.5, width: 12, height: 11, rx: 1.8 }],
+      ["path", { d: "M8 2.5v11" }],
+    ],
+    sliders: [
+      ["path", { d: "M3 4.5h10M3 8h10M3 11.5h10" }],
+      ["circle", { cx: 6, cy: 4.5, r: 1.3, fill: "currentColor" }],
+      ["circle", { cx: 10.5, cy: 8, r: 1.3, fill: "currentColor" }],
+      ["circle", { cx: 7, cy: 11.5, r: 1.3, fill: "currentColor" }],
+    ],
+    user: [
+      ["circle", { cx: 8, cy: 5.5, r: 2.7 }],
+      ["path", { d: "M3 13.5c.8-2.6 2.8-3.8 5-3.8s4.2 1.2 5 3.8" }],
+    ],
+    pin: [["path", { d: "M9.8 2.5 13.5 6.2l-2.3 2.3.5 2.5-1.5 1.5-2.7-2.7-3.5 3.5-.7-.7 3.5-3.5-2.7-2.7L5.6 5l2.5.5z" }]],
+    plus: [["path", { d: "M8 3v10M3 8h10" }]],
+    shield: [["path", { d: "M8 2 13 4v4c0 3.2-2.1 5.1-5 6-2.9-.9-5-2.8-5-6V4z" }]],
+    link: [
+      ["path", { d: "M6.5 9.5 9.5 6.5" }],
+      ["path", { d: "M5.2 10.8a2.5 2.5 0 0 1 0-3.5l1.5-1.5a2.5 2.5 0 0 1 3.5 0" }],
+      ["path", { d: "M10.8 5.2a2.5 2.5 0 0 1 0 3.5l-1.5 1.5a2.5 2.5 0 0 1-3.5 0" }],
+    ],
+    search: [
+      ["circle", { cx: 7.2, cy: 7.2, r: 4.5 }],
+      ["path", { d: "m10.7 10.7 3 3" }],
+    ],
+    arrowUpRight: [["path", { d: "M4.5 11.5 11.5 4.5M6 4.5h5.5V10" }]],
+    volumeOn: [
+      ["path", { d: "M2.5 6.3h2.6l3.4-2.8v9L5.1 9.7H2.5z" }],
+      ["path", { d: "M11 5.8a3.2 3.2 0 0 1 0 4.4M12.8 4a5.6 5.6 0 0 1 0 8" }],
+    ],
+    volumeOff: [
+      ["path", { d: "M2.5 6.3h2.6l3.4-2.8v9L5.1 9.7H2.5z" }],
+      ["path", { d: "m11 6.2 3 3.6M14 6.2l-3 3.6" }],
+    ],
+    close: [["path", { d: "m4 4 8 8M12 4l-8 8" }]],
+    eye: [
+      ["path", { d: "M1.8 8s2.4-4 6.2-4 6.2 4 6.2 4-2.4 4-6.2 4-6.2-4-6.2-4z" }],
+      ["circle", { cx: 8, cy: 8, r: 1.7 }],
+    ],
+    refresh: [
+      ["path", { d: "M13 8a5 5 0 1 1-1.3-3.4" }],
+      ["path", { d: "M13 2.8v2.6h-2.6" }],
+    ],
+    trash: [["path", { d: "M3 4.5h10M6 4.5V3h4v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5" }]],
+    swatch: [
+      ["circle", { cx: 8, cy: 8, r: 5.2 }],
+      ["path", { d: "M8 2.8v10.4" }],
+    ],
+    flipDock: [
+      ["path", { d: "M8 2.6v10.8" }],
+      ["path", { d: "m5.2 5.4 2.8-2.8 2.8 2.8" }],
+      ["path", { d: "m5.2 10.6 2.8 2.8 2.8-2.8" }],
+    ],
+  });
+
+  const HEX_COLOR_RE =
+    /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
+  const ALLOWED_SPACE_ABOUT_URLS = new Set([
+    "about:newtab",
+    "about:home",
+    "about:blank",
+  ]);
+  const SAFE_FAVICON_RE =
+    /^(?:page-icon:|chrome:\/\/|data:image\/(?:png|jpeg|jpg|gif|webp|x-icon|vnd\.microsoft\.icon);base64,)/i;
 
   const colorCache = new Map();
   const MAX_CACHE_SIZE = 100;
@@ -147,6 +232,9 @@
   let spacesList = getDefaultSpacesForLocale();
   let activeSpaceId = "general";
   let isSyncingSpaces = false;
+  let isApplyingPrefs = false;
+  let isSleepingTabs = false;
+  const lifecycleAC = new AbortController();
 
   let sidebarTopEl = null;
   let utilityRowEl = null;
@@ -166,42 +254,186 @@
   let ramLabelEl = null;
   let ramCompactEl = null;
   let pendingStatsFrame = 0;
+  let ramResetTimer = null;
 
   let mediaDockEl = null;
   let mediaTitleEl = null;
   let mediaIconEl = null;
   let mediaMuteBtn = null;
   let trackedMediaTab = null;
+  let mediaDockRaf = 0;
+  let lastMediaTitle = "";
+  let lastMediaIcon = "";
+  let lastMediaMuted = null;
 
   let commandOverlayEl = null;
   let commandInputEl = null;
   let commandListEl = null;
   let commandItems = [];
   let commandSelectedIdx = 0;
+  let commandFocusRaf = 0;
   let previousFocusEl = null;
 
   let glanceOverlayEl = null;
   let glanceUrlEl = null;
   let glanceFrameWrapEl = null;
   let glanceBrowserEl = null;
+  let glanceProgressListener = null;
+  let glanceOpenRaf = 0;
   let glanceCurrentUrl = "";
+  let glanceUserContextId = 0;
+  let glanceTriggeringPrincipal = null;
 
   let devkitDrawerEl = null;
   let devkitHostEl = null;
   let devkitCssAreaEl = null;
   let devkitPerfBtn = null;
+  let devkitLastHost = null;
 
   let perfHudEl = null;
   let perfHudRaf = 0;
+  let perfHudEnabledState = false;
   let perfFrames = 0;
   let perfLastSample = 0;
-
-  let registeredBoostUri = null;
 
   let toastEl = null;
   let toastTimer = null;
   let focusRevealTopTimer = null;
   let focusRevealSidebarTimer = null;
+
+  function getSharedBoostState() {
+    try {
+      const globalObj = Cu.getGlobalForObject(Services);
+      if (!globalObj.__loomBoostState) {
+        globalObj.__loomBoostState = { uri: null, cssKey: "" };
+      }
+      return globalObj.__loomBoostState;
+    } catch {
+      if (!window.__loomBoostStateFallback) {
+        window.__loomBoostStateFallback = { uri: null, cssKey: "" };
+      }
+      return window.__loomBoostStateFallback;
+    }
+  }
+
+  function isSafeFaviconUrl(url) {
+    return typeof url === "string" && SAFE_FAVICON_RE.test(url);
+  }
+
+  function normalizeSearchText(str) {
+    try {
+      return String(str || "")
+        .toLocaleLowerCase(getActiveLocale())
+        .normalize("NFC");
+    } catch {
+      return String(str || "").toLowerCase();
+    }
+  }
+
+  function sanitizeSpaceHomeUrl(raw) {
+    const trimmed = String(raw || "").trim();
+    if (!trimmed) {
+      return "";
+    }
+    const lower = trimmed.toLowerCase();
+    if (ALLOWED_SPACE_ABOUT_URLS.has(lower)) {
+      return lower;
+    }
+    try {
+      const candidate = /^https?:\/\//i.test(trimmed)
+        ? trimmed
+        : /^[a-z][a-z0-9+.-]*:/i.test(trimmed)
+          ? ""
+          : `https://${trimmed}`;
+      if (!candidate) {
+        return "";
+      }
+      const parsed = new URL(candidate);
+      if (
+        (parsed.protocol === "http:" || parsed.protocol === "https:") &&
+        parsed.hostname
+      ) {
+        return parsed.href;
+      }
+    } catch {}
+    return "";
+  }
+
+  function isBalancedSafeCss(css) {
+    if (typeof css !== "string" || css.length > 65536) {
+      return false;
+    }
+    // Disallow breaking out via nested @-moz-document or remote @import
+    if (/@-moz-document\b|@import\b/i.test(css)) {
+      return false;
+    }
+    let depth = 0;
+    let inSingle = false;
+    let inDouble = false;
+    let inComment = false;
+    for (let i = 0; i < css.length; i++) {
+      const ch = css[i];
+      const next = css[i + 1];
+      if (inComment) {
+        if (ch === "*" && next === "/") {
+          inComment = false;
+          i++;
+        }
+        continue;
+      }
+      if (inSingle) {
+        if (ch === "\\") {
+          i++;
+        } else if (ch === "'") {
+          inSingle = false;
+        }
+        continue;
+      }
+      if (inDouble) {
+        if (ch === "\\") {
+          i++;
+        } else if (ch === '"') {
+          inDouble = false;
+        }
+        continue;
+      }
+      if (ch === "/" && next === "*") {
+        inComment = true;
+        i++;
+      } else if (ch === "'") {
+        inSingle = true;
+      } else if (ch === '"') {
+        inDouble = true;
+      } else if (ch === "{") {
+        depth++;
+      } else if (ch === "}") {
+        depth--;
+        if (depth < 0) {
+          return false;
+        }
+      }
+    }
+    return depth === 0 && !inSingle && !inDouble && !inComment;
+  }
+
+  function isPopupOrChromelessWindow() {
+    const root = document.documentElement;
+    if (!root) {
+      return true;
+    }
+    if (
+      !window.toolbar?.visible ||
+      root.hasAttribute("popup-window") ||
+      root.hasAttribute("mini-window") ||
+      root.hasAttribute("chromeless-window") ||
+      root.hasAttribute("web-extension-popup-window") ||
+      root.hasAttribute("taskbartab")
+    ) {
+      return true;
+    }
+    const ch = root.getAttribute("chromehidden") || "";
+    return ch.split(/\s+/).includes("toolbar");
+  }
 
   function getPref(name, type, fallback) {
     try {
@@ -242,13 +474,12 @@
         cleaned.push({
           id,
           name,
-          icon: ICON_PATHS[item.icon] ? item.icon : "grid",
+          icon: Object.hasOwn(ICON_SHAPES, item.icon) ? item.icon : "grid",
           color:
-            typeof item.color === "string" &&
-            /^#[0-9a-fA-F]{3,8}$/.test(item.color)
+            typeof item.color === "string" && HEX_COLOR_RE.test(item.color)
               ? item.color
               : "#d4d7df",
-          homeUrl: typeof item.homeUrl === "string" ? item.homeUrl.trim() : "",
+          homeUrl: sanitizeSpaceHomeUrl(item.homeUrl),
         });
       }
       return cleaned.length ? cleaned : getDefaultSpacesForLocale();
@@ -261,9 +492,16 @@
     return spacesList.find(s => s.id === activeSpaceId) || spacesList[0];
   }
 
+  function getActiveSpaceHomeUrl() {
+    const space = getActiveSpace();
+    return sanitizeSpaceHomeUrl(space?.homeUrl);
+  }
+
   function getMoodAccentRgb() {
     const mood = getPref("loom.ui.mood", "string", "obsidian");
-    return MOOD_ACCENTS[mood] || MOOD_ACCENTS.obsidian;
+    return Object.hasOwn(MOOD_ACCENTS, mood)
+      ? MOOD_ACCENTS[mood]
+      : MOOD_ACCENTS.obsidian;
   }
 
   function el(tag, attrs = {}, ...children) {
@@ -302,7 +540,16 @@
     svg.setAttribute("stroke-linecap", "round");
     svg.setAttribute("stroke-linejoin", "round");
     svg.setAttribute("aria-hidden", "true");
-    svg.innerHTML = ICON_PATHS[name] || ICON_PATHS.grid;
+    const shapes = Object.hasOwn(ICON_SHAPES, name)
+      ? ICON_SHAPES[name]
+      : ICON_SHAPES.grid;
+    for (const [tag, attrs] of shapes) {
+      const shape = document.createElementNS(SVG_NS, tag);
+      for (const [k, v] of Object.entries(attrs)) {
+        shape.setAttribute(k, String(v));
+      }
+      svg.appendChild(shape);
+    }
     return svg;
   }
 
@@ -364,162 +611,223 @@
     }
   }
 
-  function applyAllPrefs() {
-    ensureVerticalSidebarIntegrity();
+  function applyMinimalThemePrefs() {
     const root = document.documentElement;
-    const verticalTabsEnabled = getPref("sidebar.verticalTabs", "bool", true);
-    root.toggleAttribute("loom-horizontal-tabs", !verticalTabsEnabled);
+    if (!root) {
+      return;
+    }
     const mood = getPref("loom.ui.mood", "string", "obsidian");
     const accent = getPref("loom.ui.accent", "string", "mono");
     const density = getPref("loom.ui.density", "string", "normal");
-    const ambientEnabled = getPref("loom.ui.ambientTint.enabled", "bool", true);
-    const ambientIntensity = getPref(
-      "loom.ui.ambientTint.intensity",
-      "string",
-      "subtle"
-    );
-    const floatingCanvas = getPref("loom.ui.floatingCanvas", "bool", true);
-    const canvasGap = Math.max(
-      0,
-      Math.min(20, getPref("loom.ui.canvasGap", "int", 8))
-    );
-    const canvasRadius = Math.max(
-      0,
-      Math.min(20, getPref("loom.ui.canvasRadius", "int", 12))
-    );
-    const sidebarWidth = Math.max(
-      180,
-      Math.min(340, getPref("loom.ui.sidebarWidth", "int", 220))
-    );
-    const dimDiscarded = getPref("loom.ui.dimDiscardedTabs", "bool", true);
-    const showRamPill = getPref("loom.ui.showRamPill", "bool", true);
-    const toolsPosition = getPref("loom.sidebar.toolsPosition", "string", "top");
-    const statusPosition = getPref(
-      "loom.sidebar.statusPosition",
-      "string",
-      "bottom"
-    );
-    const showSettingsBtn = getPref("loom.sidebar.showSettingsBtn", "bool", true);
-    const showCommandBtn = getPref("loom.sidebar.showCommandBtn", "bool", true);
-    const showDevKitBtn = getPref("loom.sidebar.showDevKitBtn", "bool", false);
-    const spacesEnabled = getPref("loom.features.spaces.enabled", "bool", true);
-    const showSpaceName = getPref("loom.spaces.showNameInSidebar", "bool", true);
-    const focusEnabled = getPref(
-      "loom.features.focusMode.enabled",
-      "bool",
-      true
-    );
-    const perfHudEnabled = getPref("loom.devkit.perfHud", "bool", false);
-    const positionStart = getPref("sidebar.position_start", "bool", true);
-
     root.setAttribute("data-loom-mood", mood);
     root.setAttribute("data-loom-accent", accent);
     root.setAttribute("data-loom-density", density);
-    root.setAttribute(
-      "data-loom-ambient",
-      ambientEnabled ? ambientIntensity : "off"
-    );
-    root.setAttribute("data-loom-floating", String(floatingCanvas));
-    root.setAttribute("data-loom-dim-discarded", String(dimDiscarded));
-    root.setAttribute(
-      "data-loom-tools-pos",
-      toolsPosition === "bottom" ? "bottom" : "top"
-    );
-    root.setAttribute(
-      "data-loom-status-pos",
-      statusPosition === "top" ? "top" : "bottom"
-    );
-    root.setAttribute("data-loom-sidebar-pos", positionStart ? "start" : "end");
-    if (flipDockBtn) {
-      const isBottom = toolsPosition === "bottom";
-      flipDockBtn.setAttribute(
-        "title",
-        isBottom ? t("chrome.moveDockTop") : t("chrome.moveDockBottom")
+  }
+
+  function applyAllPrefs(changedPref = "") {
+    if (isApplyingPrefs) {
+      return;
+    }
+    // Ignore prefs that belong purely to New Tab, Studio UI, or Locale (handled separately)
+    if (
+      changedPref &&
+      (changedPref.startsWith("loom.newtab.") ||
+        changedPref.startsWith("loom.studio.") ||
+        changedPref === "loom.ui.locale" ||
+        changedPref === "loom.spaces.active")
+    ) {
+      return;
+    }
+    // Fast-path: boost CSS rules only need boost stylesheet sync
+    if (changedPref === "loom.boosts.rules") {
+      syncBoostStylesheet();
+      refreshDevKitContext(true);
+      return;
+    }
+    // Fast-path: Perf HUD toggle only needs HUD sync
+    if (changedPref === "loom.devkit.perfHud") {
+      setPerfHudActive(getPref("loom.devkit.perfHud", "bool", false));
+      refreshDevKitContext();
+      return;
+    }
+
+    isApplyingPrefs = true;
+    try {
+      ensureVerticalSidebarIntegrity();
+      const root = document.documentElement;
+      const verticalTabsEnabled = getPref("sidebar.verticalTabs", "bool", true);
+      root.toggleAttribute("loom-horizontal-tabs", !verticalTabsEnabled);
+      const mood = getPref("loom.ui.mood", "string", "obsidian");
+      const accent = getPref("loom.ui.accent", "string", "mono");
+      const density = getPref("loom.ui.density", "string", "normal");
+      const ambientEnabled = getPref("loom.ui.ambientTint.enabled", "bool", true);
+      const ambientIntensity = getPref(
+        "loom.ui.ambientTint.intensity",
+        "string",
+        "subtle"
       );
-      flipDockBtn.setAttribute(
-        "aria-label",
-        isBottom ? t("chrome.moveTopAria") : t("chrome.moveBottomAria")
+      const floatingCanvas = getPref("loom.ui.floatingCanvas", "bool", true);
+      const canvasGap = Math.max(
+        0,
+        Math.min(20, getPref("loom.ui.canvasGap", "int", 8))
       );
-    }
-    root.style.setProperty("--loom-canvas-gap", `${canvasGap}px`);
-    root.style.setProperty("--loom-canvas-radius", `${canvasRadius}px`);
-    root.style.setProperty("--loom-sidebar-expanded-width", `${sidebarWidth}px`);
-    root.style.setProperty(
-      "--sidebar-expanded-launcher-width",
-      `${sidebarWidth}px`
-    );
+      const canvasRadius = Math.max(
+        0,
+        Math.min(20, getPref("loom.ui.canvasRadius", "int", 12))
+      );
+      const sidebarWidth = Math.max(
+        180,
+        Math.min(340, getPref("loom.ui.sidebarWidth", "int", 220))
+      );
+      const dimDiscarded = getPref("loom.ui.dimDiscardedTabs", "bool", true);
+      const showRamPill = getPref("loom.ui.showRamPill", "bool", true);
+      const toolsPosition = getPref("loom.sidebar.toolsPosition", "string", "top");
+      const statusPosition = getPref(
+        "loom.sidebar.statusPosition",
+        "string",
+        "bottom"
+      );
+      const showSettingsBtn = getPref("loom.sidebar.showSettingsBtn", "bool", true);
+      const showCommandBtn = getPref("loom.sidebar.showCommandBtn", "bool", true);
+      const showDevKitBtn = getPref("loom.sidebar.showDevKitBtn", "bool", false);
+      const commandBarEnabled = getPref(
+        "loom.features.commandBar.enabled",
+        "bool",
+        true
+      );
+      const devkitEnabled = getPref("loom.features.devkit.enabled", "bool", true);
+      const glanceEnabled = getPref("loom.features.glance.enabled", "bool", true);
+      const spacesEnabled = getPref("loom.features.spaces.enabled", "bool", true);
+      const showSpaceName = getPref("loom.spaces.showNameInSidebar", "bool", true);
+      const focusEnabled = getPref(
+        "loom.features.focusMode.enabled",
+        "bool",
+        true
+      );
+      const perfHudEnabled =
+        devkitEnabled && getPref("loom.devkit.perfHud", "bool", false);
+      const positionStart = getPref("sidebar.position_start", "bool", true);
 
-    // Reload dynamic spaces & migrate any orphaned tabs cleanly
-    spacesList = readSpacesList();
-    const prefActive = getPref("loom.spaces.active", "string", spacesList[0].id);
-    if (spacesList.some(s => s.id === prefActive)) {
-      activeSpaceId = prefActive;
-    } else if (!spacesList.some(s => s.id === activeSpaceId)) {
-      activeSpaceId = spacesList[0].id;
-    }
-    migrateOrphanedSpaceTabs();
-
-    if (settingsQuickBtn) {
-      settingsQuickBtn.hidden = !showSettingsBtn;
-    }
-    if (commandQuickBtn) {
-      commandQuickBtn.hidden =
-        !showCommandBtn ||
-        !getPref("loom.features.commandBar.enabled", "bool", true);
-    }
-    if (devkitQuickBtn) {
-      devkitQuickBtn.hidden =
-        !showDevKitBtn ||
-        !getPref("loom.features.devkit.enabled", "bool", true);
-    }
-
-    if (utilityRowEl) {
-      const anyQuickBtn = showSettingsBtn || showCommandBtn || showDevKitBtn;
-      utilityRowEl.hidden = !anyQuickBtn && (!spacesEnabled || !showSpaceName);
-      utilityRowEl.setAttribute("data-has-collapsed", String(showSettingsBtn));
-    }
-
-    if (spacesBarEl) {
-      spacesBarEl.hidden = !spacesEnabled;
-      renderSpacesUI();
-      if (!spacesEnabled) {
-        revealAllSpaceTabs();
-      } else {
-        syncSpaceTabsVisibility();
+      root.setAttribute("data-loom-mood", mood);
+      root.setAttribute("data-loom-accent", accent);
+      root.setAttribute("data-loom-density", density);
+      root.setAttribute(
+        "data-loom-ambient",
+        ambientEnabled ? ambientIntensity : "off"
+      );
+      root.setAttribute("data-loom-floating", String(floatingCanvas));
+      root.setAttribute("data-loom-dim-discarded", String(dimDiscarded));
+      root.setAttribute(
+        "data-loom-tools-pos",
+        toolsPosition === "bottom" ? "bottom" : "top"
+      );
+      root.setAttribute(
+        "data-loom-status-pos",
+        statusPosition === "top" ? "top" : "bottom"
+      );
+      root.setAttribute("data-loom-sidebar-pos", positionStart ? "start" : "end");
+      if (flipDockBtn) {
+        const isBottom = toolsPosition === "bottom";
+        flipDockBtn.setAttribute(
+          "title",
+          isBottom ? t("chrome.moveDockTop") : t("chrome.moveDockBottom")
+        );
+        flipDockBtn.setAttribute(
+          "aria-label",
+          isBottom ? t("chrome.moveTopAria") : t("chrome.moveBottomAria")
+        );
       }
-    }
+      root.style.setProperty("--loom-canvas-gap", `${canvasGap}px`);
+      root.style.setProperty("--loom-canvas-radius", `${canvasRadius}px`);
+      root.style.setProperty("--loom-sidebar-expanded-width", `${sidebarWidth}px`);
+      root.style.setProperty(
+        "--sidebar-expanded-launcher-width",
+        `${sidebarWidth}px`
+      );
 
-    if (spaceHeaderDotEl && spaceHeaderLabelEl) {
-      const curSpace = getActiveSpace();
-      if (spacesEnabled && showSpaceName && curSpace) {
-        spaceHeaderDotEl.hidden = false;
-        spaceHeaderDotEl.style.backgroundColor = curSpace.color;
-        spaceHeaderLabelEl.textContent = localizeSpaceName(curSpace);
-      } else {
-        spaceHeaderDotEl.hidden = true;
-        spaceHeaderLabelEl.textContent = "Loom";
+      // Reload dynamic spaces list & keep per-window activeSpaceId intact unless deleted
+      spacesList = readSpacesList();
+      if (!spacesList.some(s => s.id === activeSpaceId)) {
+        const prefActive = getPref("loom.spaces.active", "string", spacesList[0].id);
+        activeSpaceId = spacesList.some(s => s.id === prefActive)
+          ? prefActive
+          : spacesList[0].id;
       }
-    }
+      migrateOrphanedSpaceTabs();
 
-    if (sidebarTopEl) {
-      const hideAll =
-        (!utilityRowEl || utilityRowEl.hidden) &&
-        (!spacesBarEl || spacesBarEl.hidden);
-      sidebarTopEl.hidden = hideAll;
-    }
+      if (settingsQuickBtn) {
+        settingsQuickBtn.hidden = !showSettingsBtn;
+      }
+      const commandVisible = showCommandBtn && commandBarEnabled;
+      const devkitVisible = showDevKitBtn && devkitEnabled;
+      if (commandQuickBtn) {
+        commandQuickBtn.hidden = !commandVisible;
+      }
+      if (devkitQuickBtn) {
+        devkitQuickBtn.hidden = !devkitVisible;
+      }
 
-    if (ramPillEl) {
-      ramPillEl.hidden = !showRamPill;
-    }
+      if (utilityRowEl) {
+        const anyQuickBtn = showSettingsBtn || commandVisible || devkitVisible;
+        utilityRowEl.hidden = !anyQuickBtn && (!spacesEnabled || !showSpaceName);
+        utilityRowEl.setAttribute("data-has-collapsed", String(showSettingsBtn));
+      }
 
-    if (!focusEnabled && root.hasAttribute("loom-focus-mode")) {
-      setFocusMode(false, false);
-    }
+      if (spacesBarEl) {
+        spacesBarEl.hidden = !spacesEnabled;
+        renderSpacesUI();
+        if (!spacesEnabled) {
+          revealAllSpaceTabs();
+        } else {
+          syncSpaceTabsVisibility();
+        }
+      }
 
-    setPerfHudActive(perfHudEnabled);
-    syncBoostStylesheet();
-    updateAmbientForActiveTab();
-    updateMediaDock();
+      if (spaceHeaderDotEl && spaceHeaderLabelEl) {
+        const curSpace = getActiveSpace();
+        if (spacesEnabled && showSpaceName && curSpace) {
+          spaceHeaderDotEl.hidden = false;
+          spaceHeaderDotEl.style.backgroundColor = curSpace.color;
+          spaceHeaderLabelEl.textContent = localizeSpaceName(curSpace);
+        } else {
+          spaceHeaderDotEl.hidden = true;
+          spaceHeaderLabelEl.textContent = "Loom";
+        }
+      }
+
+      if (sidebarTopEl) {
+        const hideAll =
+          (!utilityRowEl || utilityRowEl.hidden) &&
+          (!spacesBarEl || spacesBarEl.hidden);
+        sidebarTopEl.hidden = hideAll;
+      }
+
+      if (ramPillEl) {
+        ramPillEl.hidden = !showRamPill;
+      }
+
+      if (!focusEnabled && root.hasAttribute("loom-focus-mode")) {
+        setFocusMode(false, false);
+      }
+      if (!commandBarEnabled && commandOverlayEl && !commandOverlayEl.hidden) {
+        closeCommandBar();
+      }
+      if (!glanceEnabled && glanceOverlayEl && !glanceOverlayEl.hidden) {
+        closeGlance();
+      }
+      if (!devkitEnabled && devkitDrawerEl && !devkitDrawerEl.hidden) {
+        devkitDrawerEl.hidden = true;
+      }
+
+      setPerfHudActive(perfHudEnabled);
+      if (!changedPref) {
+        syncBoostStylesheet();
+      }
+      updateAmbientForActiveTab();
+      updateMediaDock();
+    } finally {
+      isApplyingPrefs = false;
+    }
   }
 
   /* ------------------------------------------------------------------------
@@ -597,19 +905,23 @@
   }
 
   function sampleFaviconColor(iconUrl, fallbackUrl, onResolved) {
-    if (!iconUrl) {
+    if (!iconUrl || !isSafeFaviconUrl(iconUrl)) {
       onResolved(hashHostnameToRgb(fallbackUrl));
       return;
     }
 
     if (colorCache.has(iconUrl)) {
-      onResolved(colorCache.get(iconUrl));
+      const cached = colorCache.get(iconUrl);
+      onResolved(cached || hashHostnameToRgb(fallbackUrl));
       return;
     }
 
     const img = new Image();
     img.decoding = "async";
     img.onload = () => {
+      if (window.closed) {
+        return;
+      }
       try {
         if (!sampleCanvas) {
           sampleCanvas = document.createElementNS(XHTML_NS, "canvas");
@@ -655,12 +967,12 @@
             bSum / weightSum
           );
         }
-        const finalRgb = resolved || hashHostnameToRgb(fallbackUrl);
         if (colorCache.size >= MAX_CACHE_SIZE) {
           colorCache.delete(colorCache.keys().next().value);
         }
-        colorCache.set(iconUrl, finalRgb);
-        onResolved(finalRgb);
+        // Store null for monochrome icons so each host keeps its own fallback hash color
+        colorCache.set(iconUrl, resolved);
+        onResolved(resolved || hashHostnameToRgb(fallbackUrl));
       } catch {
         onResolved(hashHostnameToRgb(fallbackUrl));
       }
@@ -725,6 +1037,32 @@
    * 4. Customizable Loom Spaces + Top Sidebar Dock (Zero Hover Jump)
    * ------------------------------------------------------------------------ */
 
+  function persistTabSpace(tab, spaceId) {
+    if (!tab || !spaceId) {
+      return;
+    }
+    tab.setAttribute("loom-space", spaceId);
+    try {
+      window.SessionStore?.setCustomTabValue?.(tab, "loom-space", spaceId);
+    } catch {}
+  }
+
+  function restoreTabSpaceFromSession(tab) {
+    if (!tab) {
+      return;
+    }
+    try {
+      const saved = window.SessionStore?.getCustomTabValue?.(tab, "loom-space");
+      if (saved && spacesList.some(s => s.id === saved)) {
+        tab.setAttribute("loom-space", saved);
+        return;
+      }
+    } catch {}
+    if (!tab.hasAttribute("loom-space")) {
+      persistTabSpace(tab, activeSpaceId);
+    }
+  }
+
   function getTabSpace(tab) {
     const fallback = spacesList[0]?.id || "general";
     const id = tab?.getAttribute("loom-space");
@@ -744,7 +1082,7 @@
     for (const tab of gBrowser.tabs) {
       const current = tab.getAttribute("loom-space");
       if (current && !validIds.has(current)) {
-        tab.setAttribute("loom-space", fallbackId);
+        persistTabSpace(tab, fallbackId);
       }
     }
   }
@@ -768,7 +1106,7 @@
       return;
     }
     for (const member of getSplitGroupTabs(tab)) {
-      member.setAttribute("loom-space", space.id);
+      persistTabSpace(member, space.id);
     }
     syncSpaceTabsVisibility();
     scheduleTabStatsUpdate();
@@ -783,11 +1121,13 @@
       return;
     }
     for (const tab of gBrowser.tabs) {
+      tab.removeAttribute("loom-space-hidden");
       if (tab.hidden) {
         try {
           gBrowser.showTab(tab);
         } catch {
           tab.hidden = false;
+          gBrowser.tabContainer._invalidateCachedVisibleTabs?.();
         }
       }
     }
@@ -799,19 +1139,20 @@
       return null;
     }
     const space = spacesList.find(s => s.id === spaceId);
-    let url = "about:newtab";
-    if (space?.homeUrl) {
-      url = /^https?:\/\/|^about:/i.test(space.homeUrl)
-        ? space.homeUrl
-        : `https://${space.homeUrl}`;
-    }
+    const safeUrl = sanitizeSpaceHomeUrl(space?.homeUrl) || "about:newtab";
     let created = null;
     try {
-      created = gBrowser.addTrustedTab(url);
+      if (/^https?:\/\//i.test(safeUrl)) {
+        created = gBrowser.addWebTab(safeUrl);
+      } else {
+        created = gBrowser.addTrustedTab(safeUrl);
+      }
     } catch {
       created = gBrowser.addTrustedTab("about:newtab");
     }
-    created.setAttribute("loom-space", spaceId);
+    if (created) {
+      persistTabSpace(created, spaceId);
+    }
     return created;
   }
 
@@ -829,7 +1170,7 @@
     try {
       for (const tab of gBrowser.tabs) {
         if (!tab.hasAttribute("loom-space")) {
-          tab.setAttribute("loom-space", activeSpaceId);
+          restoreTabSpaceFromSession(tab);
         }
       }
 
@@ -839,17 +1180,25 @@
         !isTabGlobalPinned(selected) &&
         getTabSpace(selected) !== activeSpaceId
       ) {
-        const targetTab = [...gBrowser.tabs].find(
-          t =>
-            !t.closing &&
-            (isTabGlobalPinned(t) || getTabSpace(t) === activeSpaceId)
+        // Prefer tabs actually owned by the target space before falling back to global pinned tabs
+        const ownTab = [...gBrowser.tabs].find(
+          t => !t.closing && getTabSpace(t) === activeSpaceId
         );
+        const targetSpace = spacesList.find(s => s.id === activeSpaceId);
+        const fallbackGlobalPinned =
+          !ownTab && !targetSpace?.homeUrl
+            ? [...gBrowser.tabs].find(t => !t.closing && isTabGlobalPinned(t))
+            : null;
+        const targetTab = ownTab || fallbackGlobalPinned;
+
         if (targetTab) {
+          targetTab.removeAttribute("loom-space-hidden");
           if (targetTab.hidden) {
             try {
               gBrowser.showTab(targetTab);
             } catch {
               targetTab.hidden = false;
+              gBrowser.tabContainer._invalidateCachedVisibleTabs?.();
             }
           }
           gBrowser.selectedTab = targetTab;
@@ -875,14 +1224,22 @@
           tab.selected ||
           selectedGroup.has(tab) ||
           getTabSpace(tab) === activeSpaceId;
-        try {
-          if (visible && tab.hidden) {
-            gBrowser.showTab(tab);
-          } else if (!visible && !tab.hidden) {
-            gBrowser.hideTab(tab);
+
+        if (tab.pinned) {
+          // Tabbrowser.hideTab() is a no-op on pinned tabs, so enforce per-space pinned visibility via attribute
+          tab.toggleAttribute("loom-space-hidden", !visible);
+        } else {
+          tab.removeAttribute("loom-space-hidden");
+          try {
+            if (visible && tab.hidden) {
+              gBrowser.showTab(tab);
+            } else if (!visible && !tab.hidden) {
+              gBrowser.hideTab(tab);
+            }
+          } catch {
+            tab.hidden = !visible;
+            gBrowser.tabContainer._invalidateCachedVisibleTabs?.();
           }
-        } catch {
-          tab.hidden = !visible;
         }
       }
 
@@ -987,6 +1344,11 @@
     }
     activeSpaceId = space.id;
     try {
+      window.SessionStore?.setCustomWindowValue?.(
+        window,
+        "loom-active-space",
+        space.id
+      );
       Services.prefs.setStringPref("loom.spaces.active", space.id);
     } catch {}
     syncSpaceTabsVisibility();
@@ -1016,7 +1378,16 @@
     }
 
     spacesList = readSpacesList();
-    const prefActive = getPref("loom.spaces.active", "string", spacesList[0].id);
+    let initialSpace = "";
+    try {
+      initialSpace =
+        window.SessionStore?.getCustomWindowValue?.(
+          window,
+          "loom-active-space"
+        ) || "";
+    } catch {}
+    const prefActive =
+      initialSpace || getPref("loom.spaces.active", "string", spacesList[0].id);
     activeSpaceId = spacesList.some(s => s.id === prefActive)
       ? prefActive
       : spacesList[0].id;
@@ -1183,40 +1554,54 @@
       tabContextMenu.appendChild(menu);
     }
 
-    tabContextMenu.addEventListener("popupshowing", e => {
-      if (e.target !== tabContextMenu) {
-        return;
-      }
-      menu.setAttribute("label", t("chrome.ctxMoveToSpace"));
-      const spacesEnabled = getPref("loom.features.spaces.enabled", "bool", true);
-      const targetTab = window.TabContextMenu?.contextTab;
-      if (!spacesEnabled || !targetTab || spacesList.length < 2) {
-        menu.hidden = true;
-        return;
-      }
-      menu.hidden = false;
-      popup.textContent = "";
-      const currentTabSpace = getTabSpace(targetTab);
-
-      for (const space of spacesList) {
-        const item = document.createXULElement("menuitem");
-        item.setAttribute("label", localizeSpaceName(space));
-        item.setAttribute("type", "radio");
-        if (space.id === currentTabSpace) {
-          item.setAttribute("checked", "true");
+    tabContextMenu.addEventListener(
+      "popupshowing",
+      e => {
+        if (e.target !== tabContextMenu) {
+          return;
         }
-        item.addEventListener("command", () => {
-          setTabSpace(targetTab, space.id, true);
-        });
-        popup.appendChild(item);
-      }
+        menu.setAttribute("label", t("chrome.ctxMoveToSpace"));
+        const spacesEnabled = getPref(
+          "loom.features.spaces.enabled",
+          "bool",
+          true
+        );
+        const targetTab = window.TabContextMenu?.contextTab;
+        if (!spacesEnabled || !targetTab || spacesList.length < 2) {
+          menu.hidden = true;
+          return;
+        }
+        menu.hidden = false;
+        popup.textContent = "";
+        const currentTabSpace = getTabSpace(targetTab);
 
-      const sep = document.createXULElement("menuseparator");
-      const manageItem = document.createXULElement("menuitem");
-      manageItem.setAttribute("label", t("chrome.ctxCustomizeSpaces"));
-      manageItem.addEventListener("command", () => openStudioTab("spaces"));
-      popup.append(sep, manageItem);
-    });
+        for (const space of spacesList) {
+          const item = document.createXULElement("menuitem");
+          item.setAttribute("label", localizeSpaceName(space));
+          item.setAttribute("type", "radio");
+          if (space.id === currentTabSpace) {
+            item.setAttribute("checked", "true");
+          }
+          item.addEventListener("command", () => {
+            const targets =
+              targetTab.multiselected && window.gBrowser?.selectedTabs?.length
+                ? [...window.gBrowser.selectedTabs]
+                : [targetTab];
+            for (let i = 0; i < targets.length; i++) {
+              setTabSpace(targets[i], space.id, i === targets.length - 1);
+            }
+          });
+          popup.appendChild(item);
+        }
+
+        const sep = document.createXULElement("menuseparator");
+        const manageItem = document.createXULElement("menuitem");
+        manageItem.setAttribute("label", t("chrome.ctxCustomizeSpaces"));
+        manageItem.addEventListener("command", () => openStudioTab("spaces"));
+        popup.append(sep, manageItem);
+      },
+      { signal: lifecycleAC.signal }
+    );
   }
 
   /* ------------------------------------------------------------------------
@@ -1225,11 +1610,12 @@
 
   function toggleSplitView() {
     const gBrowser = window.gBrowser;
-    if (!gBrowser) {
+    if (!gBrowser || typeof gBrowser.addTabSplitView !== "function") {
+      showToast(t("chrome.splitUnsupported"));
       return;
     }
     const current = gBrowser.selectedTab;
-    if (!current) {
+    if (!current || current.closing) {
       return;
     }
 
@@ -1243,22 +1629,48 @@
       return;
     }
 
+    if (current.pinned) {
+      showToast(t("chrome.splitUnsupported"));
+      return;
+    }
+
     const visibleTabs = [...gBrowser.tabs].filter(
       t => !t.closing && !t.hidden && !t.pinned && !t.splitview
     );
     const idx = visibleTabs.indexOf(current);
     let partner =
       idx >= 0 ? visibleTabs[idx + 1] || visibleTabs[idx - 1] : null;
+    let createdPartner = false;
 
     if (!partner) {
       partner = openNewTabInSpace(activeSpaceId);
+      createdPartner = Boolean(partner);
+    }
+
+    if (!partner) {
+      showToast(t("chrome.splitUnsupported"));
+      return;
     }
 
     try {
-      gBrowser.addTabSplitView([current, partner], { insertBefore: current });
+      const splitView = gBrowser.addTabSplitView([current, partner], {
+        insertBefore: current,
+      });
+      if (!splitView) {
+        if (createdPartner && partner.isConnected && !partner.closing) {
+          gBrowser.removeTab(partner);
+        }
+        showToast(t("chrome.splitUnsupported"));
+        return;
+      }
       showToast(t("chrome.splitOpened"));
     } catch (e) {
       console.error(e);
+      if (createdPartner && partner.isConnected && !partner.closing) {
+        try {
+          gBrowser.removeTab(partner);
+        } catch {}
+      }
       showToast(t("chrome.splitUnsupported"));
     }
   }
@@ -1270,19 +1682,37 @@
   function stripTrackingFromUrl(rawUrl) {
     try {
       const url = new URL(rawUrl);
-      let removed = 0;
+      if (url.protocol !== "http:" && url.protocol !== "https:") {
+        return { cleanUrl: rawUrl, removed: 0 };
+      }
+      const host = url.hostname.toLowerCase();
+      const domainParams = new Set();
+      for (const rule of DOMAIN_TRACKING_PARAMS) {
+        if (rule.hosts.some(h => host === h || host.endsWith(`.${h}`))) {
+          for (const p of rule.params) {
+            domainParams.add(p);
+          }
+        }
+      }
       const toDelete = [];
       for (const key of url.searchParams.keys()) {
         const lower = key.toLowerCase();
-        if (lower.startsWith("utm_") || TRACKING_PARAMS.has(lower)) {
+        if (
+          lower.startsWith("utm_") ||
+          TRACKING_PARAMS.has(lower) ||
+          domainParams.has(lower)
+        ) {
           toDelete.push(key);
         }
       }
+      if (!toDelete.length) {
+        // Return original URL verbatim so presigned/encoded URLs are never altered
+        return { cleanUrl: rawUrl, removed: 0 };
+      }
       for (const k of toDelete) {
         url.searchParams.delete(k);
-        removed++;
       }
-      return { cleanUrl: url.toString(), removed };
+      return { cleanUrl: url.toString(), removed: toDelete.length };
     } catch {
       return { cleanUrl: rawUrl, removed: 0 };
     }
@@ -1313,25 +1743,72 @@
    * 7. Loom Glance (Alt+Click Floating Link Preview Modal)
    * ------------------------------------------------------------------------ */
 
-  function closeGlance() {
-    if (!glanceOverlayEl || glanceOverlayEl.hidden) {
-      return;
+  function formatGlanceUrlDisplay(rawUrl) {
+    try {
+      const parsed = new URL(rawUrl);
+      const path = parsed.pathname === "/" ? "" : parsed.pathname;
+      return `${parsed.protocol}//${parsed.host}${path}`;
+    } catch {
+      return String(rawUrl || "");
     }
-    glanceOverlayEl.classList.remove("is-open");
-    glanceOverlayEl.hidden = true;
+  }
+
+  function closeGlance() {
+    if (glanceOpenRaf) {
+      window.cancelAnimationFrame(glanceOpenRaf);
+      glanceOpenRaf = 0;
+    }
+    if (glanceBrowserEl && glanceProgressListener) {
+      try {
+        glanceBrowserEl.removeProgressListener(glanceProgressListener);
+      } catch {}
+    }
+    glanceProgressListener = null;
     if (glanceBrowserEl) {
       try {
         glanceBrowserEl.remove();
       } catch {}
       glanceBrowserEl = null;
     }
+    if (glanceOverlayEl && !glanceOverlayEl.hidden) {
+      glanceOverlayEl.classList.remove("is-open");
+      glanceOverlayEl.hidden = true;
+    }
     glanceCurrentUrl = "";
+    glanceUserContextId = 0;
+    glanceTriggeringPrincipal = null;
   }
 
-  function openGlance(url) {
+  function openGlance(url, opts = {}) {
     if (!url || !getPref("loom.features.glance.enabled", "bool", true)) {
       return;
     }
+
+    // Strict security allowlist: Glance only previews http/https web URLs
+    let targetUri = null;
+    try {
+      targetUri = Services.io.newURI(String(url));
+    } catch {
+      return;
+    }
+    if (targetUri.scheme !== "http" && targetUri.scheme !== "https") {
+      return;
+    }
+    const safeUrl = targetUri.spec;
+
+    const originatingTab = window.gBrowser?.selectedTab;
+    const userContextId = Number.isInteger(opts.userContextId)
+      ? opts.userContextId
+      : Number(originatingTab?.getAttribute("usercontextid") || 0) || 0;
+    const isPrivate =
+      Boolean(opts.isPrivate) ||
+      Boolean(window.PrivateBrowsingUtils?.isWindowPrivate?.(window));
+    const principal =
+      opts.triggeringPrincipal ||
+      Services.scriptSecurityManager.createNullPrincipal({
+        userContextId,
+        privateBrowsingId: isPrivate ? 1 : 0,
+      });
 
     if (!glanceOverlayEl) {
       const urlLabel = el("span", { className: "loom-glance-url" }, "");
@@ -1360,9 +1837,29 @@
       );
       expandBtn.addEventListener("click", () => {
         const target = glanceCurrentUrl;
+        const ctxId = glanceUserContextId;
+        const trigPrincipal = glanceTriggeringPrincipal;
         closeGlance();
-        if (target && typeof window.openTrustedLinkIn === "function") {
-          window.openTrustedLinkIn(target, "tab");
+        if (!target || !/^https?:\/\//i.test(target)) {
+          return;
+        }
+        try {
+          if (typeof window.openLinkIn === "function") {
+            window.openLinkIn(target, "tab", {
+              triggeringPrincipal:
+                trigPrincipal ||
+                Services.scriptSecurityManager.createNullPrincipal({
+                  userContextId: ctxId,
+                }),
+              userContextId: ctxId,
+            });
+          } else if (window.gBrowser) {
+            window.gBrowser.selectedTab = window.gBrowser.addWebTab(target, {
+              userContextId: ctxId,
+            });
+          }
+        } catch (e) {
+          console.error("Loom Glance open in tab failed:", e);
         }
       });
 
@@ -1425,6 +1922,16 @@
       glanceFrameWrapEl = frameWrap;
     }
 
+    if (glanceOpenRaf) {
+      window.cancelAnimationFrame(glanceOpenRaf);
+      glanceOpenRaf = 0;
+    }
+    if (glanceBrowserEl && glanceProgressListener) {
+      try {
+        glanceBrowserEl.removeProgressListener(glanceProgressListener);
+      } catch {}
+    }
+    glanceProgressListener = null;
     if (glanceBrowserEl) {
       try {
         glanceBrowserEl.remove();
@@ -1432,35 +1939,72 @@
       glanceBrowserEl = null;
     }
 
-    glanceCurrentUrl = url;
-    try {
-      const parsed = new URL(url);
-      glanceUrlEl.textContent = `${parsed.hostname}${parsed.pathname}`;
-    } catch {
-      glanceUrlEl.textContent = url;
-    }
+    glanceCurrentUrl = safeUrl;
+    glanceUserContextId = userContextId;
+    glanceTriggeringPrincipal = principal;
+    glanceUrlEl.textContent = formatGlanceUrlDisplay(safeUrl);
 
     const browser = document.createXULElement("browser");
     browser.setAttribute("type", "content");
     browser.setAttribute("remote", "true");
-    browser.setAttribute("maychangeremoteness", "true");
     browser.setAttribute("disableglobalhistory", "true");
     browser.setAttribute("flex", "1");
+    if (userContextId > 0) {
+      browser.setAttribute("usercontextid", String(userContextId));
+    }
     browser.className = "loom-glance-browser";
 
     glanceFrameWrapEl.appendChild(browser);
     glanceBrowserEl = browser;
 
+    const progressListener = {
+      QueryInterface: ChromeUtils.generateQI([
+        "nsIWebProgressListener",
+        "nsISupportsWeakReference",
+      ]),
+      onLocationChange(aWebProgress, aRequest, aLocation) {
+        if (!aWebProgress?.isTopLevel || !aLocation) {
+          return;
+        }
+        if (glanceBrowserEl !== browser || glanceOverlayEl?.hidden) {
+          return;
+        }
+        if (aLocation.scheme === "http" || aLocation.scheme === "https") {
+          glanceCurrentUrl = aLocation.spec;
+          if (glanceUrlEl) {
+            glanceUrlEl.textContent = formatGlanceUrlDisplay(aLocation.spec);
+          }
+        }
+      },
+    };
+    glanceProgressListener = progressListener;
+    try {
+      browser.addProgressListener(
+        progressListener,
+        Ci.nsIWebProgress.NOTIFY_LOCATION
+      );
+    } catch {}
+
     glanceOverlayEl.hidden = false;
-    window.requestAnimationFrame(() => {
+    glanceOpenRaf = window.requestAnimationFrame(() => {
+      glanceOpenRaf = 0;
+      if (glanceBrowserEl !== browser || !glanceOverlayEl || glanceOverlayEl.hidden) {
+        return;
+      }
       glanceOverlayEl.classList.add("is-open");
       try {
-        browser.loadURI(Services.io.newURI(url), {
-          triggeringPrincipal:
-            Services.scriptSecurityManager.getSystemPrincipal(),
-        });
+        const loadOpts = {
+          triggeringPrincipal: principal,
+        };
+        if (opts.referrerInfo) {
+          loadOpts.referrerInfo = opts.referrerInfo;
+        }
+        if (opts.policyContainer) {
+          loadOpts.policyContainer = opts.policyContainer;
+        }
+        browser.loadURI(targetUri, loadOpts);
       } catch (e) {
-        console.error(e);
+        console.error("Loom Glance loadURI failed:", e);
       }
     });
   }
@@ -1472,7 +2016,9 @@
   function readBoostRules() {
     try {
       const parsed = JSON.parse(getPref("loom.boosts.rules", "string", "{}"));
-      return parsed && typeof parsed === "object" ? parsed : {};
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+        ? parsed
+        : {};
     } catch {
       return {};
     }
@@ -1488,35 +2034,51 @@
       const sss = Cc["@mozilla.org/content/style-sheet-service;1"].getService(
         Ci.nsIStyleSheetService
       );
-      if (registeredBoostUri) {
-        try {
-          if (sss.sheetRegistered(registeredBoostUri, sss.USER_SHEET)) {
-            sss.unregisterSheet(registeredBoostUri, sss.USER_SHEET);
-          }
-        } catch {}
-        registeredBoostUri = null;
-      }
-
+      const shared = getSharedBoostState();
       const rules = readBoostRules();
       const blocks = [];
       for (const [host, css] of Object.entries(rules)) {
-        if (!host || !css || !css.trim()) {
+        if (!host || typeof css !== "string" || !css.trim()) {
           continue;
         }
         const safeHost = host.replace(/[^a-zA-Z0-9.-]/g, "");
-        if (!safeHost) {
+        if (!safeHost || !/^[a-zA-Z0-9.-]+$/.test(safeHost)) {
+          continue;
+        }
+        // Prevent CSS breakout from @-moz-document into browser chrome or other sites
+        if (!isBalancedSafeCss(css)) {
           continue;
         }
         blocks.push(`@-moz-document domain("${safeHost}") {\n${css}\n}`);
       }
-      if (!blocks.length) {
+
+      const cssPayload = blocks.join("\n");
+      if (
+        shared.cssKey === cssPayload &&
+        (!cssPayload ||
+          (shared.uri && sss.sheetRegistered(shared.uri, sss.USER_SHEET)))
+      ) {
         return;
       }
 
-      const cssData = `data:text/css;charset=utf-8,${encodeURIComponent(blocks.join("\n"))}`;
+      if (shared.uri) {
+        try {
+          if (sss.sheetRegistered(shared.uri, sss.USER_SHEET)) {
+            sss.unregisterSheet(shared.uri, sss.USER_SHEET);
+          }
+        } catch {}
+        shared.uri = null;
+      }
+
+      shared.cssKey = cssPayload;
+      if (!cssPayload) {
+        return;
+      }
+
+      const cssData = `data:text/css;charset=utf-8,${encodeURIComponent(cssPayload)}`;
       const uri = Services.io.newURI(cssData);
       sss.loadAndRegisterSheet(uri, sss.USER_SHEET);
-      registeredBoostUri = uri;
+      shared.uri = uri;
     } catch (e) {
       console.error("Loom Boosts sync failed:", e);
     }
@@ -1524,11 +2086,15 @@
 
   function toggleResponsiveMode() {
     try {
+      const selectedTab = window.gBrowser?.selectedTab;
+      if (!selectedTab) {
+        return;
+      }
       const { require } = ChromeUtils.importESModule(
         "resource://devtools/shared/loader/Loader.sys.mjs"
       );
       const ResponsiveUIManager = require("devtools/client/responsive/manager");
-      ResponsiveUIManager.toggle(window, window.gBrowser.selectedTab);
+      ResponsiveUIManager.toggle(window, selectedTab);
     } catch (e) {
       console.error(e);
       showToast(t("chrome.rdmFailed"));
@@ -1537,7 +2103,8 @@
 
   function clearActiveDomainData() {
     const host = getActiveHostname();
-    if (!host) {
+    const targetBrowser = window.gBrowser?.selectedBrowser;
+    if (!host || !targetBrowser) {
       showToast(t("chrome.webOnly"));
       return;
     }
@@ -1547,11 +2114,16 @@
         Ci.nsIClearDataService.CLEAR_DOM_STORAGES |
         Ci.nsIClearDataService.CLEAR_NETWORK_CACHE;
       Services.clearData.deleteDataFromHost(host, true, flags, () => {
+        if (window.closed) {
+          return;
+        }
         showToast(t("chrome.domainCleared", { host }));
         try {
-          window.gBrowser?.selectedBrowser?.reloadWithFlags(
-            Ci.nsIWebNavigation.LOAD_FLAGS_BYPASS_CACHE
-          );
+          if (targetBrowser.isConnected) {
+            targetBrowser.reloadWithFlags(
+              Ci.nsIWebNavigation.LOAD_FLAGS_BYPASS_CACHE
+            );
+          }
         } catch {}
       });
     } catch (e) {
@@ -1559,8 +2131,41 @@
     }
   }
 
+  function startPerfHudLoop() {
+    if (!perfHudEnabledState || document.hidden || perfHudRaf || window.closed) {
+      return;
+    }
+    perfFrames = 0;
+    perfLastSample = performance.now();
+    const tick = now => {
+      if (!perfHudEnabledState || document.hidden || window.closed) {
+        perfHudRaf = 0;
+        return;
+      }
+      perfFrames++;
+      const delta = now - perfLastSample;
+      if (delta >= 650) {
+        const fps = Math.round((perfFrames * 1000) / delta);
+        const frameMs = (delta / perfFrames).toFixed(1);
+        const tabCount = window.gBrowser?.tabs?.length || 0;
+        if (perfHudEl) {
+          perfHudEl.textContent = t("chrome.perfHudText", {
+            fps,
+            ms: frameMs,
+            tabs: tabCount,
+          });
+        }
+        perfFrames = 0;
+        perfLastSample = now;
+      }
+      perfHudRaf = window.requestAnimationFrame(tick);
+    };
+    perfHudRaf = window.requestAnimationFrame(tick);
+  }
+
   function setPerfHudActive(enabled) {
-    if (!enabled) {
+    perfHudEnabledState = Boolean(enabled);
+    if (!perfHudEnabledState) {
       if (perfHudRaf) {
         window.cancelAnimationFrame(perfHudRaf);
         perfHudRaf = 0;
@@ -1582,39 +2187,21 @@
     if (devkitPerfBtn) {
       devkitPerfBtn.classList.add("is-active");
     }
-
-    if (!perfHudRaf) {
-      perfFrames = 0;
-      perfLastSample = performance.now();
-      const tick = now => {
-        perfFrames++;
-        const delta = now - perfLastSample;
-        if (delta >= 650) {
-          const fps = Math.round((perfFrames * 1000) / delta);
-          const frameMs = (delta / perfFrames).toFixed(1);
-          const tabCount = window.gBrowser?.tabs?.length || 0;
-          perfHudEl.textContent = t("chrome.perfHudText", {
-            fps,
-            ms: frameMs,
-            tabs: tabCount,
-          });
-          perfFrames = 0;
-          perfLastSample = now;
-        }
-        perfHudRaf = window.requestAnimationFrame(tick);
-      };
-      perfHudRaf = window.requestAnimationFrame(tick);
-    }
+    startPerfHudLoop();
   }
 
-  function refreshDevKitContext() {
+  function refreshDevKitContext(forceReloadCss = false) {
     if (!devkitDrawerEl || devkitDrawerEl.hidden) {
       return;
     }
     const host = getActiveHostname();
     devkitHostEl.textContent = host || t("chrome.localPage");
-    const rules = readBoostRules();
-    devkitCssAreaEl.value = host ? rules[host] || "" : "";
+    // Only reset textarea when navigating to a different host (avoid wiping edits on SPA pushState)
+    if (forceReloadCss || host !== devkitLastHost) {
+      devkitLastHost = host;
+      const rules = readBoostRules();
+      devkitCssAreaEl.value = host && typeof rules[host] === "string" ? rules[host] : "";
+    }
     devkitCssAreaEl.disabled = !host;
     if (devkitPerfBtn) {
       devkitPerfBtn.classList.toggle(
@@ -1733,8 +2320,13 @@
           return;
         }
         const rules = readBoostRules();
-        if (cssArea.value.trim()) {
-          rules[host] = cssArea.value;
+        const rawCss = cssArea.value;
+        if (rawCss.trim()) {
+          if (!isBalancedSafeCss(rawCss)) {
+            showToast(t("validation.invalidCss"));
+            return;
+          }
+          rules[host] = rawCss;
           writeBoostRules(rules);
           showToast(t("chrome.dkBoostApplied", { host }));
         } else {
@@ -1864,67 +2456,99 @@
     }
   }
 
+  function isTabEligibleForSleep(tab) {
+    if (
+      !tab ||
+      !tab.isConnected ||
+      tab.selected ||
+      tab.pinned ||
+      tab.closing ||
+      tab.multiselected ||
+      !tab.linkedPanel ||
+      tab.hasAttribute("pending") ||
+      tab.hasAttribute("discarded") ||
+      tab.hasAttribute("crashed") ||
+      tab.soundPlaying ||
+      tab.hasAttribute("soundplaying") ||
+      tab.hasAttribute("pictureinpicture") ||
+      tab.hasAttribute("sharing") ||
+      tab.linkedBrowser?._sharingState?.webRTC?.sharing ||
+      tab.hasAttribute("busy") ||
+      tab.undiscardable ||
+      tab.splitview?.tabs.some(t => t.selected)
+    ) {
+      return false;
+    }
+    try {
+      const scheme = tab.linkedBrowser?.currentURI?.scheme;
+      if (scheme === "about" || scheme === "chrome") {
+        return false;
+      }
+    } catch {}
+    return true;
+  }
+
   async function sleepBackgroundTabsNow() {
     const gBrowser = window.gBrowser;
-    if (!gBrowser) {
+    if (!gBrowser || isSleepingTabs || window.closed) {
       return 0;
     }
 
+    isSleepingTabs = true;
     let discardedCount = 0;
-    for (const tab of [...gBrowser.tabs]) {
-      if (
-        !tab ||
-        tab.selected ||
-        tab.pinned ||
-        tab.closing ||
-        !tab.linkedPanel ||
-        tab.hasAttribute("pending") ||
-        tab.hasAttribute("discarded") ||
-        tab.soundPlaying ||
-        tab.hasAttribute("soundplaying") ||
-        tab.hasAttribute("pictureinpicture") ||
-        tab.hasAttribute("sharing") ||
-        tab.hasAttribute("busy") ||
-        tab.undiscardable
-      ) {
-        continue;
-      }
+    try {
+      for (const tab of [...gBrowser.tabs]) {
+        if (window.closed) {
+          break;
+        }
+        if (!isTabEligibleForSleep(tab)) {
+          continue;
+        }
 
-      await gBrowser.prepareDiscardBrowser(tab);
-      if (
-        tab.isConnected &&
-        !tab.selected &&
-        !tab.pinned &&
-        !tab.closing &&
-        tab.linkedPanel &&
-        !tab.soundPlaying
-      ) {
-        if (
-          gBrowser.discardBrowser(tab, {
-            forceDiscard: false,
-            renderDiscarded: true,
-            skipOnClose: false,
-          })
-        ) {
-          discardedCount++;
+        try {
+          await gBrowser.prepareDiscardBrowser(tab);
+          if (window.closed || !isTabEligibleForSleep(tab)) {
+            continue;
+          }
+          if (
+            gBrowser.discardBrowser(tab, {
+              forceDiscard: false,
+              renderDiscarded: true,
+              skipOnClose: false,
+            })
+          ) {
+            discardedCount++;
+          }
+        } catch (ex) {
+          console.error("Loom manual tab sleep failed:", ex);
         }
       }
-    }
 
-    if (ramPillEl && discardedCount > 0 && ramLabelEl) {
-      ramLabelEl.textContent = t("chrome.ramSleptLabel", {
-        count: discardedCount,
-      });
-      window.setTimeout(scheduleTabStatsUpdate, 1800);
-    } else {
-      scheduleTabStatsUpdate();
-    }
+      if (!window.closed) {
+        if (ramPillEl && discardedCount > 0 && ramLabelEl) {
+          ramLabelEl.textContent = t("chrome.ramSleptLabel", {
+            count: discardedCount,
+          });
+          if (ramResetTimer) {
+            window.clearTimeout(ramResetTimer);
+          }
+          ramResetTimer = window.setTimeout(() => {
+            ramResetTimer = null;
+            scheduleTabStatsUpdate();
+          }, 1800);
+        } else {
+          scheduleTabStatsUpdate();
+        }
 
-    showToast(
-      discardedCount > 0
-        ? t("chrome.ramSleptToast", { count: discardedCount })
-        : t("chrome.ramNoneToast")
-    );
+        showToast(
+          discardedCount > 0
+            ? t("chrome.ramSleptToast", { count: discardedCount })
+            : t("chrome.ramNoneToast")
+        );
+      }
+    } finally {
+      isSleepingTabs = false;
+    }
     return discardedCount;
   }
 
@@ -1988,8 +2612,12 @@
       title
     );
     jumpBtn.addEventListener("click", () => {
-      if (trackedMediaTab?.isConnected && window.gBrowser) {
-        if (trackedMediaTab.hidden) {
+      if (
+        trackedMediaTab?.isConnected &&
+        !trackedMediaTab.closing &&
+        window.gBrowser
+      ) {
+        if (trackedMediaTab.hidden || trackedMediaTab.hasAttribute("loom-space-hidden")) {
           switchSpace(getTabSpace(trackedMediaTab), false);
         }
         window.gBrowser.selectedTab = trackedMediaTab;
@@ -2007,9 +2635,9 @@
     );
     muteBtn.addEventListener("click", e => {
       e.stopPropagation();
-      if (trackedMediaTab?.isConnected) {
+      if (trackedMediaTab?.isConnected && !trackedMediaTab.closing) {
         trackedMediaTab.toggleMuteAudio();
-        window.requestAnimationFrame(updateMediaDock);
+        scheduleMediaDockUpdate();
       }
     });
 
@@ -2033,8 +2661,30 @@
     mediaMuteBtn = muteBtn;
   }
 
+  function scheduleMediaDockUpdate() {
+    if (!mediaDockRaf && !window.closed) {
+      mediaDockRaf = window.requestAnimationFrame(() => {
+        mediaDockRaf = 0;
+        updateMediaDock();
+      });
+    }
+  }
+
+  function isTabMediaActiveWhenMuted(tab) {
+    if (!tab?.isConnected || tab.closing || !tab.muted) {
+      return false;
+    }
+    try {
+      const controller = tab.linkedBrowser?.browsingContext?.mediaController;
+      if (controller && typeof controller.isActive === "boolean") {
+        return controller.isActive;
+      }
+    } catch {}
+    return tab.hasAttribute("soundplaying") || tab.hasAttribute("activemedia-blocked");
+  }
+
   function updateMediaDock() {
-    if (!mediaDockEl || !window.gBrowser) {
+    if (!mediaDockEl || !window.gBrowser || window.closed) {
       return;
     }
     if (!getPref("loom.features.mediaBar.enabled", "bool", true)) {
@@ -2052,12 +2702,7 @@
       tabs.find(t => t.soundPlaying || t.hasAttribute("soundplaying"));
 
     let target = anyAudioTab;
-    if (
-      !target &&
-      trackedMediaTab?.isConnected &&
-      !trackedMediaTab.closing &&
-      trackedMediaTab.muted
-    ) {
+    if (!target && isTabMediaActiveWhenMuted(trackedMediaTab)) {
       target = trackedMediaTab;
     }
 
@@ -2071,23 +2716,49 @@
     mediaDockEl.hidden = false;
     const isMuted = Boolean(trackedMediaTab.muted);
     mediaDockEl.classList.toggle("is-muted", isMuted);
-    mediaTitleEl.textContent = trackedMediaTab.label || t("chrome.mediaPlaying");
-    if (trackedMediaTab.image) {
-      mediaIconEl.src = trackedMediaTab.image;
-      mediaIconEl.hidden = false;
-    } else {
-      mediaIconEl.hidden = true;
+
+    const nextTitle = trackedMediaTab.label || t("chrome.mediaPlaying");
+    if (nextTitle !== lastMediaTitle) {
+      lastMediaTitle = nextTitle;
+      mediaTitleEl.textContent = nextTitle;
     }
-    mediaMuteBtn.replaceChildren(svgIcon(isMuted ? "volumeOff" : "volumeOn", 13));
-    mediaMuteBtn.setAttribute(
-      "title",
-      isMuted ? t("chrome.mediaUnmute") : t("chrome.mediaMute")
-    );
+
+    const rawIcon = trackedMediaTab.image || "";
+    const safeIcon = isSafeFaviconUrl(rawIcon) ? rawIcon : "";
+    if (safeIcon !== lastMediaIcon) {
+      lastMediaIcon = safeIcon;
+      if (safeIcon) {
+        mediaIconEl.src = safeIcon;
+        mediaIconEl.hidden = false;
+      } else {
+        mediaIconEl.removeAttribute("src");
+        mediaIconEl.hidden = true;
+      }
+    }
+
+    if (isMuted !== lastMediaMuted) {
+      lastMediaMuted = isMuted;
+      mediaMuteBtn.replaceChildren(
+        svgIcon(isMuted ? "volumeOff" : "volumeOn", 13)
+      );
+      mediaMuteBtn.setAttribute(
+        "title",
+        isMuted ? t("chrome.mediaUnmute") : t("chrome.mediaMute")
+      );
+    }
   }
 
   /* ------------------------------------------------------------------------
    * 11. Loom Weaver Focus Mode (Alt+Z)
    * ------------------------------------------------------------------------ */
+
+  function hasOpenChromePopup() {
+    return Boolean(
+      document.querySelector(
+        "menupopup[open], panel[panelopen], #urlbar[open]"
+      )
+    );
+  }
 
   function setFocusMode(enabled, notify = true) {
     const root = document.documentElement;
@@ -2097,6 +2768,14 @@
         showToast(t("chrome.focusOn"));
       }
     } else {
+      if (focusRevealTopTimer) {
+        window.clearTimeout(focusRevealTopTimer);
+        focusRevealTopTimer = null;
+      }
+      if (focusRevealSidebarTimer) {
+        window.clearTimeout(focusRevealSidebarTimer);
+        focusRevealSidebarTimer = null;
+      }
       root.removeAttribute("loom-focus-mode");
       root.removeAttribute("loom-focus-reveal-top");
       root.removeAttribute("loom-focus-reveal-sidebar");
@@ -2123,6 +2802,7 @@
     const sideEdge = el("div", { id: "loom-focus-edge-left" });
     const toolbox = document.getElementById("navigator-toolbox");
     const sidebar = document.getElementById("sidebar-container");
+    const sig = { signal: lifecycleAC.signal };
 
     const revealTop = () => {
       if (!root.hasAttribute("loom-focus-mode")) {
@@ -2140,7 +2820,12 @@
         window.clearTimeout(focusRevealTopTimer);
       }
       focusRevealTopTimer = window.setTimeout(() => {
-        if (toolbox && !toolbox.matches(":hover, :focus-within")) {
+        focusRevealTopTimer = null;
+        if (
+          toolbox &&
+          !toolbox.matches(":hover, :focus-within") &&
+          !hasOpenChromePopup()
+        ) {
           root.removeAttribute("loom-focus-reveal-top");
         }
       }, 280);
@@ -2162,21 +2847,28 @@
         window.clearTimeout(focusRevealSidebarTimer);
       }
       focusRevealSidebarTimer = window.setTimeout(() => {
-        if (sidebar && !sidebar.matches(":hover, :focus-within")) {
+        focusRevealSidebarTimer = null;
+        if (
+          sidebar &&
+          !sidebar.matches(":hover, :focus-within") &&
+          !hasOpenChromePopup()
+        ) {
           root.removeAttribute("loom-focus-reveal-sidebar");
         }
       }, 280);
     };
 
-    topEdge.addEventListener("mouseenter", revealTop);
-    toolbox?.addEventListener("mouseenter", revealTop);
-    toolbox?.addEventListener("mouseleave", scheduleHideTop);
-    toolbox?.addEventListener("focusin", revealTop);
-    toolbox?.addEventListener("focusout", scheduleHideTop);
+    topEdge.addEventListener("mouseenter", revealTop, sig);
+    toolbox?.addEventListener("mouseenter", revealTop, sig);
+    toolbox?.addEventListener("mouseleave", scheduleHideTop, sig);
+    toolbox?.addEventListener("focusin", revealTop, sig);
+    toolbox?.addEventListener("focusout", scheduleHideTop, sig);
 
-    sideEdge.addEventListener("mouseenter", revealSidebar);
-    sidebar?.addEventListener("mouseenter", revealSidebar);
-    sidebar?.addEventListener("mouseleave", scheduleHideSidebar);
+    sideEdge.addEventListener("mouseenter", revealSidebar, sig);
+    sidebar?.addEventListener("mouseenter", revealSidebar, sig);
+    sidebar?.addEventListener("mouseleave", scheduleHideSidebar, sig);
+    sidebar?.addEventListener("focusin", revealSidebar, sig);
+    sidebar?.addEventListener("focusout", scheduleHideSidebar, sig);
 
     document.body.append(topEdge, sideEdge);
   }
@@ -2189,13 +2881,22 @@
     if (/\s/.test(input)) {
       return false;
     }
-    if (/^(https?|about|chrome|file|moz-extension):\/\//i.test(input)) {
+    if (/^(https?|about):\/\//i.test(input)) {
       return true;
     }
     if (/^about:[a-z0-9-]+/i.test(input)) {
       return true;
     }
-    return /^[a-z0-9-]+(\.[a-z0-9-]+)+([/?#].*)?$/i.test(input);
+    if (/^localhost(:\d{1,5})?([/?#].*)?$/i.test(input)) {
+      return true;
+    }
+    if (/^\d{1,3}(\.\d{1,3}){3}(:\d{1,5})?([/?#].*)?$/.test(input)) {
+      return true;
+    }
+    if (/^\[[0-9a-f:]+\](:\d{1,5})?([/?#].*)?$/i.test(input)) {
+      return true;
+    }
+    return /^[a-z0-9-]+(\.[a-z0-9-]+)+(:\d{1,5})?([/?#].*)?$/i.test(input);
   }
 
   async function navigateFromCommandBar(query) {
@@ -2204,28 +2905,46 @@
       return;
     }
     let targetUrl = trimmed;
+    let postData = null;
+    let isTrustedAbout = false;
+
     if (!isLikelyUrl(trimmed)) {
       try {
         const engine = await Services.search.getDefault();
         const submission = engine?.getSubmission(trimmed);
         if (submission?.uri?.spec) {
           targetUrl = submission.uri.spec;
+          postData = submission.postData || null;
         } else {
           targetUrl = `https://duckduckgo.com/?q=${encodeURIComponent(trimmed)}`;
         }
       } catch {
         targetUrl = `https://duckduckgo.com/?q=${encodeURIComponent(trimmed)}`;
       }
+    } else if (/^about:/i.test(trimmed)) {
+      isTrustedAbout = true;
     } else if (!/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) {
-      targetUrl = `https://${trimmed}`;
+      const scheme = /^(localhost|127\.|10\.|192\.168\.|\[::1\])/i.test(trimmed)
+        ? "http"
+        : "https";
+      targetUrl = `${scheme}://${trimmed}`;
     }
 
-    if (typeof window.openTrustedLinkIn === "function") {
-      window.openTrustedLinkIn(targetUrl, "tab");
-    } else if (window.gBrowser) {
-      window.gBrowser.selectedTab = window.gBrowser.addWebTab(targetUrl, {
-        triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
-      });
+    try {
+      if (isTrustedAbout && typeof window.openTrustedLinkIn === "function") {
+        window.openTrustedLinkIn(targetUrl, "tab");
+      } else if (typeof window.openWebLinkIn === "function" && !postData) {
+        window.openWebLinkIn(targetUrl, "tab");
+      } else if (typeof window.openTrustedLinkIn === "function") {
+        window.openTrustedLinkIn(targetUrl, "tab", { postData });
+      } else if (window.gBrowser) {
+        window.gBrowser.selectedTab = window.gBrowser.addWebTab(targetUrl, {
+          postData,
+          triggeringPrincipal: Services.scriptSecurityManager.createNullPrincipal({}),
+        });
+      }
+    } catch (e) {
+      console.error("Loom Command Bar navigation failed:", e);
     }
   }
 
@@ -2335,7 +3054,7 @@
         keywords: "sabitle pin unpin",
         badge: t("cmd.badgeTab"),
         run: () => {
-          if (selectedTab && gBrowser) {
+          if (selectedTab?.isConnected && !selectedTab.closing && gBrowser) {
             if (selectedTab.pinned) {
               gBrowser.unpinTab(selectedTab);
             } else {
@@ -2352,7 +3071,7 @@
           title: t("cmd.spaceSwitch", { name: displayName }),
           subtitle: t("cmd.spaceSwitchSub", { name: displayName }),
           keywords: `space alan calisma workspace ${displayName} ${space.name} ${space.id}`,
-          badge: i < 9 ? `Ctrl+Alt+${i + 1}` : t("cmd.badgeSpace"),
+          badge: i < 9 ? formatShortcut(`Alt+Shift+${i + 1}`) : t("cmd.badgeSpace"),
           run: () => switchSpace(space.id, true),
         };
       }),
@@ -2368,7 +3087,11 @@
                 subtitle: t("cmd.moveTabSub"),
                 keywords: `tasi move space alan workspace ${displayName} ${space.name}`,
                 badge: t("cmd.badgeMove"),
-                run: () => setTabSpace(selectedTab, space.id, true),
+                run: () => {
+                  if (selectedTab?.isConnected && !selectedTab.closing) {
+                    setTabSpace(selectedTab, space.id, true);
+                  }
+                },
               };
             })
         : []),
@@ -2460,11 +3183,13 @@
   }
 
   function buildCommandResults(rawQuery) {
-    const q = rawQuery.trim().toLowerCase();
+    const trimmed = rawQuery.trim();
+    const q = normalizeSearchText(trimmed);
     const gBrowser = window.gBrowser;
-    const results = [];
+    const isCommandOnly = q.startsWith(">");
+    const tabMatches = [];
 
-    if (gBrowser && !q.startsWith(">")) {
+    if (gBrowser && !isCommandOnly) {
       for (const tab of gBrowser.tabs) {
         if (tab.closing) {
           continue;
@@ -2473,7 +3198,7 @@
         const spec = tab.linkedBrowser?.currentURI?.spec || "";
         const tabSpaceObj = spacesList.find(s => s.id === getTabSpace(tab));
         const spaceName = tabSpaceObj ? localizeSpaceName(tabSpaceObj) : "";
-        const haystack = `${label} ${spec} ${spaceName}`.toLowerCase();
+        const haystack = normalizeSearchText(`${label} ${spec} ${spaceName}`);
         if (!q || haystack.includes(q)) {
           const isSleeping =
             !tab.linkedPanel ||
@@ -2497,15 +3222,19 @@
             host = u.protocol === "about:" ? spec : u.hostname || spec;
           } catch {}
 
-          results.push({
+          const safeIcon = isSafeFaviconUrl(tab.image) ? tab.image : "";
+          tabMatches.push({
             kind: "tab",
-            iconSrc: tab.image || "",
+            iconSrc: safeIcon,
             title: label,
             subtitle: host,
             badge,
             sleeping: isSleeping,
             run: () => {
-              if (tab.hidden) {
+              if (!tab.isConnected || tab.closing) {
+                return;
+              }
+              if (tab.hidden || tab.hasAttribute("loom-space-hidden")) {
                 switchSpace(getTabSpace(tab), false);
               }
               gBrowser.selectedTab = tab;
@@ -2515,21 +3244,20 @@
       }
     }
 
-    const cmdQuery = q.startsWith(">") ? q.slice(1).trim() : q;
+    const cmdQuery = isCommandOnly ? q.slice(1).trim() : q;
     const commands = getBuiltinCommands().filter(cmd => {
       if (!cmdQuery) {
         return true;
       }
-      return `${cmd.title} ${cmd.subtitle} ${cmd.keywords}`
-        .toLowerCase()
-        .includes(cmdQuery);
+      return normalizeSearchText(
+        `${cmd.title} ${cmd.subtitle} ${cmd.keywords}`
+      ).includes(cmdQuery);
     });
-    results.push(...commands);
 
-    if (rawQuery.trim() && !q.startsWith(">")) {
-      const trimmed = rawQuery.trim();
+    let webAction = null;
+    if (trimmed && !isCommandOnly) {
       const urlMode = isLikelyUrl(trimmed);
-      results.push({
+      webAction = {
         kind: "web",
         iconName: urlMode ? "arrowUpRight" : "search",
         title: urlMode
@@ -2538,10 +3266,29 @@
         subtitle: urlMode ? t("cmd.openNewTab") : t("cmd.searchDefault"),
         badge: "Enter",
         run: () => navigateFromCommandBar(trimmed).catch(console.error),
-      });
+      };
     }
 
-    return results.slice(0, 12);
+    // Reserve balanced slots so commands and Go-to-URL/Search are never cut off by many open tabs
+    const maxTotal = 12;
+    const reservedForWeb = webAction ? 1 : 0;
+    const maxTabs = isCommandOnly ? 0 : Math.min(tabMatches.length, 6);
+    const maxCommands = Math.max(0, maxTotal - reservedForWeb - maxTabs);
+    const results = [
+      ...tabMatches.slice(0, maxTabs),
+      ...commands.slice(0, maxCommands),
+    ];
+    if (results.length < maxTotal - reservedForWeb && tabMatches.length > maxTabs) {
+      const extraTabs = tabMatches.slice(
+        maxTabs,
+        maxTabs + (maxTotal - reservedForWeb - results.length)
+      );
+      results.splice(maxTabs, 0, ...extraTabs);
+    }
+    if (webAction) {
+      results.push(webAction);
+    }
+    return results;
   }
 
   function renderCommandList() {
@@ -2619,7 +3366,7 @@
       return;
     }
     mountCommandBar();
-    if (!commandOverlayEl) {
+    if (!commandOverlayEl || !commandInputEl) {
       return;
     }
     previousFocusEl = document.activeElement;
@@ -2629,15 +3376,32 @@
     commandSelectedIdx = 0;
     commandItems = buildCommandResults("");
     renderCommandList();
-    window.requestAnimationFrame(() => commandInputEl.focus());
+    if (commandFocusRaf) {
+      window.cancelAnimationFrame(commandFocusRaf);
+    }
+    commandFocusRaf = window.requestAnimationFrame(() => {
+      commandFocusRaf = 0;
+      if (commandOverlayEl && !commandOverlayEl.hidden && commandInputEl) {
+        commandInputEl.focus();
+      }
+    });
   }
 
   function closeCommandBar() {
+    if (commandFocusRaf) {
+      window.cancelAnimationFrame(commandFocusRaf);
+      commandFocusRaf = 0;
+    }
     if (!commandOverlayEl || commandOverlayEl.hidden) {
+      commandItems = [];
       return;
     }
     commandOverlayEl.classList.remove("is-open");
     commandOverlayEl.hidden = true;
+    commandItems = [];
+    if (commandListEl) {
+      commandListEl.textContent = "";
+    }
     if (previousFocusEl && typeof previousFocusEl.focus === "function") {
       try {
         previousFocusEl.focus();
@@ -2712,7 +3476,7 @@
       renderCommandList();
     });
 
-    input.addEventListener("keydown", e => {
+    dialog.addEventListener("keydown", e => {
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
@@ -2801,26 +3565,32 @@
     }
 
     // Re-build lazy floating overlays cleanly so their labels match the new locale
-    if (commandOverlayEl && commandOverlayEl.hidden) {
+    if (commandOverlayEl) {
+      closeCommandBar();
       commandOverlayEl.remove();
       commandOverlayEl = null;
       commandInputEl = null;
       commandListEl = null;
     }
-    if (glanceOverlayEl && glanceOverlayEl.hidden) {
+    if (glanceOverlayEl) {
+      closeGlance();
       glanceOverlayEl.remove();
       glanceOverlayEl = null;
       glanceUrlEl = null;
       glanceFrameWrapEl = null;
     }
-    if (devkitDrawerEl && devkitDrawerEl.hidden) {
+    if (devkitDrawerEl) {
+      devkitDrawerEl.hidden = true;
       devkitDrawerEl.remove();
       devkitDrawerEl = null;
       devkitHostEl = null;
       devkitCssAreaEl = null;
       devkitPerfBtn = null;
+      devkitLastHost = null;
     }
 
+    lastMediaTitle = "";
+    lastMediaMuted = null;
     applyAllPrefs();
     scheduleTabStatsUpdate();
     updateMediaDock();
@@ -2830,25 +3600,64 @@
    * 13. Public Window API & Lifecycle
    * ------------------------------------------------------------------------ */
 
-  window.LoomBrowser = {
-    openGlance,
-    closeGlance,
-    toggleSplitView,
-    toggleDevKit,
-    toggleCommandBar,
-    toggleFocusMode,
-    switchSpace,
-    setTabSpace,
-    openStudioTab,
-    cleanCopyUrl,
-    sleepBackgroundTabsNow,
-  };
+  function isEditableChromeElement(el) {
+    if (!el) {
+      return false;
+    }
+    const tag = el.localName;
+    if (tag === "input" || tag === "textarea" || tag === "select") {
+      return true;
+    }
+    return Boolean(el.isContentEditable);
+  }
 
   function setup() {
     const gBrowser = window.gBrowser;
     if (!gBrowser?.tabContainer) {
       return;
     }
+
+    // Popup, OAuth, mini, chromeless, and WebExtension popup windows receive minimal theme sync only
+    if (isPopupOrChromelessWindow()) {
+      applyMinimalThemePrefs();
+      const popupPrefObs = {
+        observe(_s, _t, data) {
+          if (
+            data === "loom.ui.mood" ||
+            data === "loom.ui.accent" ||
+            data === "loom.ui.density"
+          ) {
+            applyMinimalThemePrefs();
+          }
+        },
+      };
+      Services.prefs.addObserver("loom.ui.", popupPrefObs);
+      window.addEventListener(
+        "unload",
+        () => {
+          try {
+            Services.prefs.removeObserver("loom.ui.", popupPrefObs);
+          } catch {}
+        },
+        { once: true }
+      );
+      return;
+    }
+
+    window.LoomBrowser = {
+      openGlance,
+      closeGlance,
+      toggleSplitView,
+      toggleDevKit,
+      toggleCommandBar,
+      toggleFocusMode,
+      switchSpace,
+      setTabSpace,
+      getActiveSpaceHomeUrl,
+      openStudioTab,
+      cleanCopyUrl,
+      sleepBackgroundTabsNow,
+    };
 
     syncLoomLocalePref();
     ensureCleanLoomTheme();
@@ -2860,19 +3669,27 @@
     applyAllPrefs();
 
     const tc = gBrowser.tabContainer;
+    const sig = { signal: lifecycleAC.signal };
 
     const onTabOpen = event => {
       const tab = event.target;
       if (tab && !tab.hasAttribute("loom-space")) {
-        tab.setAttribute("loom-space", activeSpaceId);
+        restoreTabSpaceFromSession(tab);
       }
       scheduleTabStatsUpdate();
-      updateMediaDock();
+      scheduleMediaDockUpdate();
+    };
+
+    const onTabRestored = event => {
+      const tab = event.target;
+      if (tab) {
+        restoreTabSpaceFromSession(tab);
+        syncSpaceTabsVisibility();
+      }
+      scheduleTabStatsUpdate();
     };
 
     const onTabSelect = () => {
-      // If selection moved onto a tab from another space (e.g. external link / Ctrl+Tab),
-      // sync activeSpaceId cleanly so no hidden tab is ever stuck selected.
       const selected = gBrowser.selectedTab;
       if (
         !isSyncingSpaces &&
@@ -2884,6 +3701,11 @@
         if (targetSpace !== activeSpaceId) {
           activeSpaceId = targetSpace;
           try {
+            window.SessionStore?.setCustomWindowValue?.(
+              window,
+              "loom-active-space",
+              activeSpaceId
+            );
             Services.prefs.setStringPref("loom.spaces.active", activeSpaceId);
           } catch {}
           syncSpaceTabsVisibility();
@@ -2892,7 +3714,7 @@
 
       updateAmbientForActiveTab();
       scheduleTabStatsUpdate();
-      updateMediaDock();
+      scheduleMediaDockUpdate();
       refreshDevKitContext();
     };
 
@@ -2913,7 +3735,6 @@
         const totalRemaining = [...gBrowser.tabs].filter(
           t => t !== closedTab && !t.closing
         ).length;
-        // Keep user anchored in current space if other spaces still have tabs
         if (!remainingInSpace && totalRemaining > 0) {
           window.queueMicrotask(() => {
             if (!window.closed && window.gBrowser) {
@@ -2934,7 +3755,7 @@
         }
       }
       scheduleTabStatsUpdate();
-      updateMediaDock();
+      scheduleMediaDockUpdate();
     };
 
     const onTabAttrModified = event => {
@@ -2942,10 +3763,7 @@
       if (!changed) {
         return;
       }
-      if (
-        event.target === gBrowser.selectedTab &&
-        (changed.includes("image") || changed.includes("label"))
-      ) {
+      if (event.target === gBrowser.selectedTab && changed.includes("image")) {
         updateAmbientForActiveTab();
       }
       if (
@@ -2958,21 +3776,38 @@
       if (
         changed.includes("soundplaying") ||
         changed.includes("muted") ||
-        changed.includes("label") ||
-        changed.includes("image")
+        (event.target === trackedMediaTab &&
+          (changed.includes("label") || changed.includes("image")))
       ) {
-        updateMediaDock();
+        scheduleMediaDockUpdate();
       }
     };
 
     const onTabChange = () => {
       scheduleTabStatsUpdate();
-      updateMediaDock();
+      scheduleMediaDockUpdate();
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        if (perfHudRaf) {
+          window.cancelAnimationFrame(perfHudRaf);
+          perfHudRaf = 0;
+        }
+      } else if (perfHudEnabledState) {
+        startPerfHudLoop();
+      }
     };
 
     const onKeyDown = e => {
+      if (e.defaultPrevented) {
+        return;
+      }
       const key = e.key?.toLowerCase();
       const accel = e.ctrlKey || e.metaKey;
+      const isAltGraph =
+        typeof e.getModifierState === "function" &&
+        e.getModifierState("AltGraph");
 
       if (key === "escape") {
         if (glanceOverlayEl && !glanceOverlayEl.hidden) {
@@ -2995,6 +3830,8 @@
         }
       }
 
+      const inEditableChrome = isEditableChromeElement(document.activeElement);
+
       if (
         accel &&
         !e.altKey &&
@@ -3009,13 +3846,21 @@
         e.altKey &&
         !accel &&
         !e.shiftKey &&
-        key === "z" &&
+        !isAltGraph &&
+        !inEditableChrome &&
+        (key === "z" || e.code === "KeyZ") &&
         getPref("loom.features.focusMode.enabled", "bool", true)
       ) {
         e.preventDefault();
         e.stopPropagation();
         toggleFocusMode();
-      } else if (accel && e.shiftKey && !e.altKey && key === "s") {
+      } else if (
+        accel &&
+        e.shiftKey &&
+        !e.altKey &&
+        key === "s" &&
+        getPref("browser.tabs.splitView.enabled", "bool", true)
+      ) {
         e.preventDefault();
         e.stopPropagation();
         toggleSplitView();
@@ -3024,14 +3869,12 @@
         e.shiftKey &&
         !e.altKey &&
         key === "c" &&
+        !inEditableChrome &&
         getPref("loom.features.cleanCopy.enabled", "bool", true)
       ) {
-        const activeTag = document.activeElement?.localName;
-        if (activeTag !== "input" && activeTag !== "textarea") {
-          e.preventDefault();
-          e.stopPropagation();
-          cleanCopyUrl();
-        }
+        e.preventDefault();
+        e.stopPropagation();
+        cleanCopyUrl();
       } else if (
         accel &&
         e.shiftKey &&
@@ -3043,24 +3886,28 @@
         e.stopPropagation();
         toggleDevKit();
       } else if (
-        accel &&
-        e.altKey &&
-        !e.shiftKey &&
-        /^[1-9]$/.test(e.key) &&
-        getPref("loom.features.spaces.enabled", "bool", true)
+        !isAltGraph &&
+        getPref("loom.features.spaces.enabled", "bool", true) &&
+        ((accel && e.altKey && !e.shiftKey) ||
+          (e.altKey && e.shiftKey && !accel))
       ) {
-        const idx = Number(e.key) - 1;
-        if (spacesList[idx]) {
-          e.preventDefault();
-          e.stopPropagation();
-          switchSpace(spacesList[idx].id, true);
+        // Match physical Digit1..Digit9 so Turkish Q (AltGr) & macOS Option layouts work reliably
+        const digitMatch = /^Digit([1-9])$/.exec(e.code || "");
+        const digitStr = digitMatch ? digitMatch[1] : /^[1-9]$/.test(e.key) ? e.key : "";
+        if (digitStr) {
+          const idx = Number(digitStr) - 1;
+          if (spacesList[idx]) {
+            e.preventDefault();
+            e.stopPropagation();
+            switchSpace(spacesList[idx].id, true);
+          }
         }
       }
     };
 
     const prefObserver = {
-      observe() {
-        applyAllPrefs();
+      observe(_subject, _topic, data) {
+        applyAllPrefs(data || "");
       },
     };
     const localeObserver = {
@@ -3074,15 +3921,21 @@
     Services.prefs.addObserver("sidebar.verticalTabs", prefObserver);
     Services.obs.addObserver(localeObserver, "intl:app-locales-changed");
 
-    window.addEventListener("keydown", onKeyDown, true);
-    tc.addEventListener("TabOpen", onTabOpen);
-    tc.addEventListener("TabSelect", onTabSelect);
-    tc.addEventListener("TabClose", onTabClose);
-    tc.addEventListener("TabPinned", syncSpaceTabsVisibility);
-    tc.addEventListener("TabUnpinned", syncSpaceTabsVisibility);
-    tc.addEventListener("TabBrowserDiscarded", onTabChange);
-    tc.addEventListener("TabBrowserInserted", onTabChange);
-    tc.addEventListener("TabAttrModified", onTabAttrModified);
+    window.addEventListener("keydown", onKeyDown, {
+      capture: true,
+      signal: lifecycleAC.signal,
+    });
+    document.addEventListener("visibilitychange", onVisibilityChange, sig);
+    tc.addEventListener("TabOpen", onTabOpen, sig);
+    tc.addEventListener("SSTabRestoring", onTabRestored, sig);
+    tc.addEventListener("SSTabRestored", onTabRestored, sig);
+    tc.addEventListener("TabSelect", onTabSelect, sig);
+    tc.addEventListener("TabClose", onTabClose, sig);
+    tc.addEventListener("TabPinned", syncSpaceTabsVisibility, sig);
+    tc.addEventListener("TabUnpinned", syncSpaceTabsVisibility, sig);
+    tc.addEventListener("TabBrowserDiscarded", onTabChange, sig);
+    tc.addEventListener("TabBrowserInserted", onTabChange, sig);
+    tc.addEventListener("TabAttrModified", onTabAttrModified, sig);
 
     const progressListener = {
       onLocationChange() {
@@ -3095,25 +3948,63 @@
     window.addEventListener(
       "unload",
       () => {
-        Services.prefs.removeObserver("loom.", prefObserver);
-        Services.prefs.removeObserver("sidebar.position_start", prefObserver);
-        Services.prefs.removeObserver("sidebar.visibility", prefObserver);
-        Services.prefs.removeObserver("sidebar.verticalTabs", prefObserver);
+        lifecycleAC.abort();
+        try {
+          Services.prefs.removeObserver("loom.", prefObserver);
+        } catch {}
+        try {
+          Services.prefs.removeObserver("sidebar.position_start", prefObserver);
+        } catch {}
+        try {
+          Services.prefs.removeObserver("sidebar.visibility", prefObserver);
+        } catch {}
+        try {
+          Services.prefs.removeObserver("sidebar.verticalTabs", prefObserver);
+        } catch {}
         try {
           Services.obs.removeObserver(localeObserver, "intl:app-locales-changed");
         } catch {}
-        window.removeEventListener("keydown", onKeyDown, true);
-        tc.removeEventListener("TabOpen", onTabOpen);
-        tc.removeEventListener("TabSelect", onTabSelect);
-        tc.removeEventListener("TabClose", onTabClose);
-        tc.removeEventListener("TabPinned", syncSpaceTabsVisibility);
-        tc.removeEventListener("TabUnpinned", syncSpaceTabsVisibility);
-        tc.removeEventListener("TabBrowserDiscarded", onTabChange);
-        tc.removeEventListener("TabBrowserInserted", onTabChange);
-        tc.removeEventListener("TabAttrModified", onTabAttrModified);
-        setPerfHudActive(false);
         try {
           gBrowser.removeProgressListener(progressListener);
+        } catch {}
+
+        if (toastTimer) {
+          window.clearTimeout(toastTimer);
+          toastTimer = null;
+        }
+        if (ramResetTimer) {
+          window.clearTimeout(ramResetTimer);
+          ramResetTimer = null;
+        }
+        if (focusRevealTopTimer) {
+          window.clearTimeout(focusRevealTopTimer);
+          focusRevealTopTimer = null;
+        }
+        if (focusRevealSidebarTimer) {
+          window.clearTimeout(focusRevealSidebarTimer);
+          focusRevealSidebarTimer = null;
+        }
+        if (pendingStatsFrame) {
+          window.cancelAnimationFrame(pendingStatsFrame);
+          pendingStatsFrame = 0;
+        }
+        if (mediaDockRaf) {
+          window.cancelAnimationFrame(mediaDockRaf);
+          mediaDockRaf = 0;
+        }
+
+        setPerfHudActive(false);
+        closeGlance();
+        closeCommandBar();
+
+        trackedMediaTab = null;
+        previousFocusEl = null;
+        commandItems = [];
+        colorCache.clear();
+        sampleCanvas = null;
+        sampleCtx = null;
+        try {
+          delete window.LoomBrowser;
         } catch {}
       },
       { once: true }

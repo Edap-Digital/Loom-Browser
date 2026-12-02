@@ -26,7 +26,7 @@
   --loom-nt-specular: rgba(255, 255, 255, 0.035);
   --loom-nt-text: #eef0f4;
   --loom-nt-text-soft: #cfd4de;
-  --loom-nt-muted: #868c98;
+  --loom-nt-muted: #8f95a3;
   --loom-nt-accent: #e5e7ec;
   --loom-nt-accent-ink: #0b0c0f;
   --loom-nt-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -119,7 +119,6 @@ body.activity-stream {
   box-sizing: border-box !important;
   background-color: var(--loom-nt-bg) !important;
   background-image: none !important;
-  background-attachment: fixed !important;
   color: var(--loom-nt-text) !important;
   font-family: system-ui, -apple-system, "Segoe UI", Inter, sans-serif !important;
   -moz-osx-font-smoothing: grayscale;
@@ -172,7 +171,7 @@ body.activity-stream {
       rgba(9, 10, 14, 0.56) 0%,
       rgba(9, 10, 14, 0.68) 100%
     ),
-    var(--loom-nt-wallpaper) !important;
+    var(--loom-nt-wallpaper, none) !important;
   background-size: cover !important;
   background-position: center !important;
   background-repeat: no-repeat !important;
@@ -206,6 +205,10 @@ body.activity-stream {
 
 :root[data-loom-nt-layout="editorial"] #loom-nt-widgets-grid[data-cols="1"] {
   justify-content: start;
+}
+
+:root[data-loom-nt-layout="editorial"] #loom-nt-footer {
+  max-width: 680px;
 }
 
 /* Completely remove Firefox native Nova/Classic logos, widgets, Pocket, & Personalize UI */
@@ -309,7 +312,6 @@ dialog.customize-menu,
 .search-wrapper moz-urlbar {
   width: 100% !important;
   --urlbar-height: 50px !important;
-  --urlbar-min-height: 50px !important;
   --urlbar-background-color: var(--loom-nt-surface) !important;
   --urlbar-background-color-focus: var(--loom-nt-surface-elevated) !important;
   --urlbar-background-border: 1px solid var(--loom-nt-border) !important;
@@ -322,11 +324,11 @@ dialog.customize-menu,
   --toolbar-field-background-color-focus: var(--loom-nt-surface-elevated) !important;
   --toolbar-field-border-color: var(--loom-nt-border) !important;
   --toolbar-field-border-color-focus: color-mix(in srgb, var(--loom-nt-accent) 50%, transparent) !important;
-  --toolbar-field-color: var(--loom-nt-text) !important;
-  --toolbar-field-focus-color: var(--loom-nt-text) !important;
+  --toolbar-field-text-color: var(--loom-nt-text) !important;
+  --toolbar-field-text-color-focus: var(--loom-nt-text) !important;
   --panel-background-color: var(--loom-nt-surface-elevated) !important;
   --panel-border-color: var(--loom-nt-border-focus) !important;
-  --panel-color: var(--loom-nt-text) !important;
+  --panel-text-color: var(--loom-nt-text) !important;
 }
 
 /* CRITICAL: Keep inner <input> completely transparent so NEVER draws a box inside a box */
@@ -346,13 +348,13 @@ dialog.customize-menu,
 
 .search-wrapper moz-urlbar .urlbar-input::placeholder {
   color: var(--loom-nt-muted) !important;
-  opacity: 0.85 !important;
+  opacity: 0.9 !important;
 }
 
 .search-wrapper moz-urlbar .urlbar-background {
   background-color: var(--urlbar-background-color) !important;
   border: var(--urlbar-background-border) !important;
-  border-radius: var(--urlbar-background-border-radius) !important;
+  border-radius: var(--urlbar-background-border-radius);
   box-shadow:
     0 10px 28px rgba(0, 0, 0, 0.28),
     inset 0 1px 0 var(--loom-nt-specular) !important;
@@ -362,17 +364,21 @@ dialog.customize-menu,
     box-shadow 160ms var(--loom-nt-ease) !important;
 }
 
+.search-wrapper moz-urlbar:is([open], [popover-open]) .urlbar-background {
+  border-radius: var(--urlbarview-border-radius) !important;
+}
+
 .search-wrapper moz-urlbar:hover .urlbar-background {
   background-color: var(--loom-nt-surface-elevated) !important;
   border-color: var(--loom-nt-border-focus) !important;
 }
 
-.search-wrapper moz-urlbar[focused="true"] .urlbar-background {
+.search-wrapper moz-urlbar:is([focused], :focus-within) .urlbar-background {
   background-color: var(--loom-nt-surface-elevated) !important;
   border-color: color-mix(in srgb, var(--loom-nt-accent) 48%, rgba(255, 255, 255, 0.14)) !important;
   box-shadow:
     0 12px 34px rgba(0, 0, 0, 0.36),
-    0 0 0 2px color-mix(in srgb, var(--loom-nt-accent) 16%, transparent) !important;
+    0 0 0 2px color-mix(in srgb, var(--loom-nt-accent) 24%, transparent) !important;
 }
 
 /* Refine engine switcher button inside <moz-urlbar> so it sits cleanly flush */
@@ -404,17 +410,17 @@ dialog.customize-menu,
 :root[data-loom-nt-search-style="minimal"] .search-wrapper moz-urlbar .urlbar-background {
   background-color: transparent !important;
   border: none !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.16) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.18) !important;
   border-radius: 0 !important;
   box-shadow: none !important;
 }
 
 :root[data-loom-nt-search-style="minimal"] .search-wrapper moz-urlbar:hover .urlbar-background {
   background-color: rgba(255, 255, 255, 0.02) !important;
-  border-bottom-color: rgba(255, 255, 255, 0.28) !important;
+  border-bottom-color: rgba(255, 255, 255, 0.3) !important;
 }
 
-:root[data-loom-nt-search-style="minimal"] .search-wrapper moz-urlbar[focused="true"] .urlbar-background {
+:root[data-loom-nt-search-style="minimal"] .search-wrapper moz-urlbar:is([focused], :focus-within) .urlbar-background {
   background-color: rgba(255, 255, 255, 0.03) !important;
   border-bottom: 1.5px solid var(--loom-nt-accent) !important;
   box-shadow: none !important;
@@ -752,7 +758,7 @@ dialog.customize-menu,
     border-color 150ms var(--loom-nt-ease),
     transform 120ms var(--loom-nt-ease);
 
-  &:hover {
+  &:is(:hover, :focus-within) {
     background-color: var(--loom-nt-surface-hover);
     border-color: var(--loom-nt-border-focus);
     transform: translateY(-1px);
@@ -885,15 +891,15 @@ dialog.customize-menu,
 }
 
 @media (max-width: 680px) {
-  #loom-nt-widgets-grid {
+  #loom-nt-widgets-grid,
+  #loom-nt-widgets-grid[data-cols] {
     grid-template-columns: 1fr;
   }
 }
 
 .loom-nt-card {
   border-radius: 14px;
-  background-color: color-mix(in srgb, var(--loom-nt-surface) 92%, transparent);
-  backdrop-filter: blur(10px);
+  background-color: color-mix(in srgb, var(--loom-nt-surface) 95%, transparent);
   border: 1px solid var(--loom-nt-border);
   box-shadow:
     0 12px 32px rgba(0, 0, 0, 0.28),
@@ -928,7 +934,7 @@ dialog.customize-menu,
 .loom-nt-card-meta {
   font-size: 11px;
   font-weight: 450;
-  color: rgba(138, 143, 154, 0.72);
+  color: #8f95a3;
 }
 
 .loom-nt-mini-ghost {
@@ -966,15 +972,24 @@ dialog.customize-menu,
   box-sizing: border-box;
   padding: 12px 14px;
   border: none;
-  outline: none;
   background: transparent;
   color: var(--loom-nt-text);
   font-family: inherit;
   font-size: 13px;
   line-height: 1.55;
 
+  &:focus {
+    outline: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--loom-nt-accent);
+    outline-offset: -2px;
+    border-radius: 0 0 12px 12px;
+  }
+
   &::placeholder {
-    color: rgba(138, 143, 154, 0.55);
+    color: #848a98;
   }
 }
 
@@ -1034,11 +1049,13 @@ dialog.customize-menu,
 }
 
 .loom-nt-timer-progress-fill {
-  width: 0%;
+  width: 100%;
   height: 100%;
   border-radius: 999px;
   background-color: var(--loom-nt-accent);
-  transition: width 300ms var(--loom-nt-ease);
+  transform-origin: left center;
+  transform: scaleX(0);
+  transition: transform 300ms var(--loom-nt-ease);
 }
 
 .loom-nt-timer-controls {
@@ -1253,5 +1270,66 @@ dialog.customize-menu,
 
   .loom-nt-footer-spacer {
     display: none;
+  }
+}
+
+/* ==========================================================================
+ * 6. Accessibility (:focus-visible, Forced Colors, Reduced Motion)
+ * ========================================================================== */
+
+#loom-nt-space-pill:focus-visible,
+.loom-nt-link-a:focus-visible,
+.loom-nt-link-del:focus-visible,
+.loom-nt-link-add:focus-visible,
+.loom-nt-mini-ghost:focus-visible,
+.loom-nt-preset:focus-visible,
+.loom-nt-btn:focus-visible,
+.loom-nt-input:focus-visible,
+#loom-nt-customize-btn:focus-visible,
+.search-wrapper moz-urlbar .searchmode-switcher:focus-visible {
+  outline: 2px solid var(--loom-nt-accent) !important;
+  outline-offset: 2px !important;
+}
+
+.loom-nt-link-del:focus-visible {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+@media (forced-colors: active) {
+  :root {
+    color-scheme: light dark;
+  }
+
+  body.activity-stream {
+    background-color: Canvas !important;
+    background-image: none !important;
+    color: CanvasText !important;
+  }
+
+  .loom-nt-card,
+  .loom-nt-link-chip,
+  #loom-nt-space-pill,
+  #loom-nt-customize-btn,
+  .loom-nt-btn,
+  .loom-nt-input {
+    background-color: Canvas !important;
+    color: CanvasText !important;
+    border-color: ButtonBorder !important;
+    box-shadow: none !important;
+  }
+
+  .loom-nt-btn-primary {
+    background-color: Highlight !important;
+    color: HighlightText !important;
+    border-color: Highlight !important;
   }
 }

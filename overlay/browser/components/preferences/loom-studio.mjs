@@ -10,10 +10,23 @@ const {
   t,
   localizeSpaceName,
   getDefaultSpacesForLocale,
+  formatShortcut,
 } = ChromeUtils.importESModule("chrome://browser/content/loom-i18n.mjs");
 
 const XHTML_NS = "http://www.w3.org/1999/xhtml";
 const SVG_NS = "http://www.w3.org/2000/svg";
+const HEX_COLOR_RE =
+  /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
+const ALLOWED_SPACE_ABOUT_URLS = new Set([
+  "about:newtab",
+  "about:home",
+  "about:blank",
+]);
+const VALID_CLOCK_STYLES = new Set(["minimal", "editorial", "mono", "split"]);
+const VALID_CLOCK_SIZES = new Set(["compact", "normal", "large"]);
+const VALID_LAYOUTS = new Set(["centered", "editorial"]);
+const VALID_SEARCH_STYLES = new Set(["rounded", "pill", "minimal"]);
+const VALID_BACKDROPS = new Set(["vignette", "matte", "grid", "horizon", "custom"]);
 
 const STUDIO_TABS = [
   { id: "appearance", labelKey: "studio.tab.appearance", icon: "swatch" },
@@ -86,41 +99,92 @@ const SPACE_COLORS = [
   "#d9b485",
 ];
 
-const SPACE_ICONS = {
-  grid: '<rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/>',
-  briefcase:
-    '<rect x="2" y="5" width="12" height="8.5" rx="1.5"/><path d="M5.5 5V3.5A1.5 1.5 0 0 1 7 2h2a1.5 1.5 0 0 1 1.5 1.5V5"/><path d="M2 8.5h12"/>',
-  code: '<path d="M5.5 4.5 2 8l3.5 3.5"/><path d="M10.5 4.5 14 8l-3.5 3.5"/><path d="M9 3 7 13"/>',
-  book: '<path d="M2.5 3.5h4.2A2.3 2.3 0 0 1 9 5.8V13a1.8 1.8 0 0 0-1.8-1.5H2.5z"/><path d="M13.5 3.5H9.3A2.3 2.3 0 0 0 7 5.8V13a1.8 1.8 0 0 1 1.8-1.5h4.7z"/>',
-  compass:
-    '<circle cx="8" cy="8" r="5.5"/><path d="m10.4 5.6-1.4 3.4-3.4 1.4 1.4-3.4z"/>',
-  globe:
-    '<circle cx="8" cy="8" r="5.5"/><path d="M2.5 8h11M8 2.5c1.7 1.6 2.5 3.4 2.5 5.5S9.7 11.9 8 13.5C6.3 11.9 5.5 10.1 5.5 8S6.3 4.1 8 2.5z"/>',
-  layers:
-    '<path d="M8 2.5 13.5 5.5 8 8.5 2.5 5.5z"/><path d="M2.5 8.5 8 11.5l5.5-3"/><path d="M2.5 11.2 8 14.2l5.5-3"/>',
-  terminal:
-    '<rect x="2" y="2.5" width="12" height="11" rx="1.8"/><path d="M4.8 6.5 7 8.5l-2.2 2"/><path d="M8.5 10.5h2.8"/>',
-  pen: '<path d="M11.3 2.7a1.7 1.7 0 0 1 2.4 2.4L6.2 12.6 2.8 13.5l.9-3.4z"/>',
-  music:
-    '<path d="M6.5 11.8V4.2l7-1.4v7.6"/><circle cx="4.8" cy="11.8" r="1.7"/><circle cx="11.8" cy="10.4" r="1.7"/>',
-  film: '<rect x="2" y="3" width="12" height="10" rx="1.6"/><path d="M5 3v10M11 3v10M2 6.5h3M11 6.5h3M2 9.5h3M11 9.5h3"/>',
-  cart: '<path d="M2.2 3h1.8l1.4 6.8h6.8l1.3-4.8H4.6"/><circle cx="6.2" cy="12.5" r="1"/><circle cx="11.4" cy="12.5" r="1"/>',
-  star: '<path d="m8 2.4 1.7 3.5 3.8.6-2.8 2.7.7 3.8L8 11.2 4.6 13l.7-3.8-2.8-2.7 3.8-.6z"/>',
-  folder:
-    '<path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h2.8l1.4 1.6h4.8A1.5 1.5 0 0 1 14 6.1v5.9a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12z"/>',
-  mail: '<rect x="2" y="3.5" width="12" height="9" rx="1.5"/><path d="m2.5 4.5 5.5 4 5.5-4"/>',
-  home: '<path d="M2.5 7.5 8 2.8l5.5 4.7"/><path d="M4 6.5v6.5h8V6.5"/>',
-};
+const SPACE_ICONS = Object.assign(Object.create(null), {
+  grid: [
+    ["rect", { x: 2.5, y: 2.5, width: 4.5, height: 4.5, rx: 1 }],
+    ["rect", { x: 9, y: 2.5, width: 4.5, height: 4.5, rx: 1 }],
+    ["rect", { x: 2.5, y: 9, width: 4.5, height: 4.5, rx: 1 }],
+    ["rect", { x: 9, y: 9, width: 4.5, height: 4.5, rx: 1 }],
+  ],
+  briefcase: [
+    ["rect", { x: 2, y: 5, width: 12, height: 8.5, rx: 1.5 }],
+    ["path", { d: "M5.5 5V3.5A1.5 1.5 0 0 1 7 2h2a1.5 1.5 0 0 1 1.5 1.5V5" }],
+    ["path", { d: "M2 8.5h12" }],
+  ],
+  code: [
+    ["path", { d: "M5.5 4.5 2 8l3.5 3.5" }],
+    ["path", { d: "M10.5 4.5 14 8l-3.5 3.5" }],
+    ["path", { d: "M9 3 7 13" }],
+  ],
+  book: [
+    ["path", { d: "M2.5 3.5h4.2A2.3 2.3 0 0 1 9 5.8V13a1.8 1.8 0 0 0-1.8-1.5H2.5z" }],
+    ["path", { d: "M13.5 3.5H9.3A2.3 2.3 0 0 0 7 5.8V13a1.8 1.8 0 0 1 1.8-1.5h4.7z" }],
+  ],
+  compass: [
+    ["circle", { cx: 8, cy: 8, r: 5.5 }],
+    ["path", { d: "m10.4 5.6-1.4 3.4-3.4 1.4 1.4-3.4z" }],
+  ],
+  globe: [
+    ["circle", { cx: 8, cy: 8, r: 5.5 }],
+    ["path", { d: "M2.5 8h11M8 2.5c1.7 1.6 2.5 3.4 2.5 5.5S9.7 11.9 8 13.5C6.3 11.9 5.5 10.1 5.5 8S6.3 4.1 8 2.5z" }],
+  ],
+  layers: [
+    ["path", { d: "M8 2.5 13.5 5.5 8 8.5 2.5 5.5z" }],
+    ["path", { d: "M2.5 8.5 8 11.5l5.5-3" }],
+    ["path", { d: "M2.5 11.2 8 14.2l5.5-3" }],
+  ],
+  terminal: [
+    ["rect", { x: 2, y: 2.5, width: 12, height: 11, rx: 1.8 }],
+    ["path", { d: "M4.8 6.5 7 8.5l-2.2 2" }],
+    ["path", { d: "M8.5 10.5h2.8" }],
+  ],
+  pen: [["path", { d: "M11.3 2.7a1.7 1.7 0 0 1 2.4 2.4L6.2 12.6 2.8 13.5l.9-3.4z" }]],
+  music: [
+    ["path", { d: "M6.5 11.8V4.2l7-1.4v7.6" }],
+    ["circle", { cx: 4.8, cy: 11.8, r: 1.7 }],
+    ["circle", { cx: 11.8, cy: 10.4, r: 1.7 }],
+  ],
+  film: [
+    ["rect", { x: 2, y: 3, width: 12, height: 10, rx: 1.6 }],
+    ["path", { d: "M5 3v10M11 3v10M2 6.5h3M11 6.5h3M2 9.5h3M11 9.5h3" }],
+  ],
+  cart: [
+    ["path", { d: "M2.2 3h1.8l1.4 6.8h6.8l1.3-4.8H4.6" }],
+    ["circle", { cx: 6.2, cy: 12.5, r: 1 }],
+    ["circle", { cx: 11.4, cy: 12.5, r: 1 }],
+  ],
+  star: [["path", { d: "m8 2.4 1.7 3.5 3.8.6-2.8 2.7.7 3.8L8 11.2 4.6 13l.7-3.8-2.8-2.7 3.8-.6z" }]],
+  folder: [["path", { d: "M2 4.5A1.5 1.5 0 0 1 3.5 3h2.8l1.4 1.6h4.8A1.5 1.5 0 0 1 14 6.1v5.9a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12z" }]],
+  mail: [
+    ["rect", { x: 2, y: 3.5, width: 12, height: 9, rx: 1.5 }],
+    ["path", { d: "m2.5 4.5 5.5 4 5.5-4" }],
+  ],
+  home: [
+    ["path", { d: "M2.5 7.5 8 2.8l5.5 4.7" }],
+    ["path", { d: "M4 6.5v6.5h8V6.5" }],
+  ],
+});
 
-const UI_ICONS = {
-  ...SPACE_ICONS,
-  swatch: '<circle cx="8" cy="8" r="5.3"/><path d="M8 2.7v10.6"/>',
-  sidebar:
-    '<rect x="2" y="2.5" width="12" height="11" rx="1.8"/><path d="M6 2.5v11"/>',
-  clock: '<circle cx="8" cy="8" r="5.5"/><path d="M8 4.8V8l2.2 1.4"/>',
-  sliders:
-    '<path d="M3 4.5h10M3 8h10M3 11.5h10"/><circle cx="6" cy="4.5" r="1.2" fill="currentColor"/><circle cx="10.2" cy="8" r="1.2" fill="currentColor"/><circle cx="7" cy="11.5" r="1.2" fill="currentColor"/>',
-};
+const UI_ICONS = Object.assign(Object.create(null), SPACE_ICONS, {
+  swatch: [
+    ["circle", { cx: 8, cy: 8, r: 5.3 }],
+    ["path", { d: "M8 2.7v10.6" }],
+  ],
+  sidebar: [
+    ["rect", { x: 2, y: 2.5, width: 12, height: 11, rx: 1.8 }],
+    ["path", { d: "M6 2.5v11" }],
+  ],
+  clock: [
+    ["circle", { cx: 8, cy: 8, r: 5.5 }],
+    ["path", { d: "M8 4.8V8l2.2 1.4" }],
+  ],
+  sliders: [
+    ["path", { d: "M3 4.5h10M3 8h10M3 11.5h10" }],
+    ["circle", { cx: 6, cy: 4.5, r: 1.2, fill: "currentColor" }],
+    ["circle", { cx: 10.2, cy: 8, r: 1.2, fill: "currentColor" }],
+    ["circle", { cx: 7, cy: 11.5, r: 1.2, fill: "currentColor" }],
+  ],
+});
 
 const DEFAULT_QUICK_LINKS = [
   { title: "GitHub", url: "https://github.com" },
@@ -192,8 +256,77 @@ function svgIcon(name, size = 14) {
   svg.setAttribute("stroke-linecap", "round");
   svg.setAttribute("stroke-linejoin", "round");
   svg.setAttribute("aria-hidden", "true");
-  svg.innerHTML = UI_ICONS[name] || UI_ICONS.grid;
+  const shapes = Object.hasOwn(UI_ICONS, name) ? UI_ICONS[name] : UI_ICONS.grid;
+  for (const [tag, attrs] of shapes) {
+    const shape = document.createElementNS(SVG_NS, tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      shape.setAttribute(k, String(v));
+    }
+    svg.appendChild(shape);
+  }
   return svg;
+}
+
+function validateQuickLinkUrl(raw) {
+  const trimmed = String(raw || "").trim();
+  if (!trimmed || /\s/.test(trimmed)) {
+    return "";
+  }
+  let candidate = trimmed;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) {
+    if (!/^https?:\/\//i.test(trimmed)) {
+      return "";
+    }
+  } else {
+    candidate = `https://${trimmed}`;
+  }
+  try {
+    const parsed = new URL(candidate);
+    if (
+      (parsed.protocol === "http:" || parsed.protocol === "https:") &&
+      parsed.hostname &&
+      (parsed.hostname === "localhost" || parsed.hostname.includes("."))
+    ) {
+      return parsed.href;
+    }
+  } catch {}
+  return "";
+}
+
+function validateWallpaperUrl(raw) {
+  const trimmed = String(raw || "").trim();
+  if (!trimmed || /[\x00-\x1f\x7f]/.test(trimmed)) {
+    return "";
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "https:" || !parsed.hostname) {
+      return "";
+    }
+    if (parsed.href.length > 2048) {
+      return "";
+    }
+    return parsed.href
+      .replace(/\\/g, "%5C")
+      .replace(/"/g, "%22")
+      .replace(/'/g, "%27")
+      .replace(/\(/g, "%28")
+      .replace(/\)/g, "%29");
+  } catch {
+    return "";
+  }
+}
+
+function validateSpaceHomeUrl(raw) {
+  const trimmed = String(raw || "").trim();
+  if (!trimmed) {
+    return "";
+  }
+  const lower = trimmed.toLowerCase();
+  if (ALLOWED_SPACE_ABOUT_URLS.has(lower)) {
+    return lower;
+  }
+  return validateQuickLinkUrl(trimmed);
 }
 
 function countTabsBySpace(fallbackId) {
@@ -228,30 +361,75 @@ function getPref(name, type, fallback) {
 }
 
 function setPref(name, type, value) {
-  if (type === "bool") {
-    Services.prefs.setBoolPref(name, Boolean(value));
-  } else if (type === "int") {
-    Services.prefs.setIntPref(name, Number(value));
-  } else {
-    Services.prefs.setStringPref(name, String(value));
+  try {
+    if (type === "bool") {
+      Services.prefs.setBoolPref(name, Boolean(value));
+    } else if (type === "int") {
+      const n = Math.trunc(Number(value));
+      if (!Number.isFinite(n)) {
+        return false;
+      }
+      Services.prefs.setIntPref(name, n);
+    } else {
+      const s = String(value ?? "");
+      if (s.length > 32768) {
+        return false;
+      }
+      Services.prefs.setStringPref(name, s);
+    }
+    return true;
+  } catch (e) {
+    console.error(`Loom setPref failed for ${name}:`, e);
+    return false;
   }
+}
+
+function generateSpaceId(existingIds) {
+  let candidate = "";
+  try {
+    candidate = `space_${crypto.randomUUID().slice(0, 8)}`;
+  } catch {
+    candidate = `space_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+  }
+  while (existingIds.has(candidate)) {
+    candidate = `space_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+  }
+  return candidate;
 }
 
 function readSpaces() {
   try {
     const parsed = JSON.parse(getPref("loom.spaces.list", "string", "[]"));
     if (Array.isArray(parsed) && parsed.length) {
-      return parsed.map(item => ({
-        id: String(item.id || `space_${Date.now()}`),
-        name: String(item.name || t("cmd.badgeSpace")),
-        icon: SPACE_ICONS[item.icon] ? item.icon : "grid",
-        color:
-          typeof item.color === "string" &&
-          /^#[0-9a-fA-F]{3,8}$/.test(item.color)
-            ? item.color
-            : "#d4d7df",
-        homeUrl: typeof item.homeUrl === "string" ? item.homeUrl : "",
-      }));
+      const seen = new Set();
+      const cleaned = [];
+      for (const item of parsed) {
+        if (!item || typeof item !== "object") {
+          continue;
+        }
+        let id = typeof item.id === "string" ? item.id.trim() : "";
+        if (!id || seen.has(id)) {
+          id = generateSpaceId(seen);
+        }
+        seen.add(id);
+        const name =
+          typeof item.name === "string" && item.name.trim()
+            ? item.name.trim()
+            : t("cmd.badgeSpace");
+        cleaned.push({
+          id,
+          name,
+          icon: Object.hasOwn(SPACE_ICONS, item.icon) ? item.icon : "grid",
+          color:
+            typeof item.color === "string" && HEX_COLOR_RE.test(item.color)
+              ? item.color
+              : "#d4d7df",
+          homeUrl: validateSpaceHomeUrl(item.homeUrl),
+        });
+      }
+      if (cleaned.length) {
+        return cleaned;
+      }
     }
   } catch {}
   return getDefaultSpacesForLocale();
@@ -265,9 +443,19 @@ function readQuickLinks() {
   try {
     const parsed = JSON.parse(getPref("loom.newtab.quickLinks", "string", "[]"));
     if (Array.isArray(parsed)) {
-      return parsed.filter(
-        item => item && typeof item.title === "string" && typeof item.url === "string"
-      );
+      return parsed
+        .filter(
+          item =>
+            item &&
+            typeof item.title === "string" &&
+            typeof item.url === "string" &&
+            item.title.trim() &&
+            validateQuickLinkUrl(item.url)
+        )
+        .map(item => ({
+          title: item.title.trim(),
+          url: validateQuickLinkUrl(item.url),
+        }));
     }
   } catch {}
   return DEFAULT_QUICK_LINKS.map(l => ({ ...l }));
@@ -328,6 +516,38 @@ function collectBrowserStats() {
   };
 }
 
+function isTabEligibleForManualSleep(tab) {
+  if (
+    !tab ||
+    !tab.isConnected ||
+    tab.selected ||
+    tab.pinned ||
+    tab.closing ||
+    tab.multiselected ||
+    !tab.linkedPanel ||
+    tab.hasAttribute("pending") ||
+    tab.hasAttribute("discarded") ||
+    tab.hasAttribute("crashed") ||
+    tab.soundPlaying ||
+    tab.hasAttribute("soundplaying") ||
+    tab.hasAttribute("pictureinpicture") ||
+    tab.hasAttribute("sharing") ||
+    tab.linkedBrowser?._sharingState?.webRTC?.sharing ||
+    tab.hasAttribute("busy") ||
+    tab.undiscardable ||
+    tab.splitview?.tabs.some(t => t.selected)
+  ) {
+    return false;
+  }
+  try {
+    const scheme = tab.linkedBrowser?.currentURI?.scheme;
+    if (scheme === "about" || scheme === "chrome") {
+      return false;
+    }
+  } catch {}
+  return true;
+}
+
 async function sleepAllBackgroundTabs() {
   let count = 0;
   for (const win of Services.wm.getEnumerator("navigator:browser")) {
@@ -336,33 +556,17 @@ async function sleepAllBackgroundTabs() {
     }
     const gBrowser = win.gBrowser;
     for (const tab of [...gBrowser.tabs]) {
-      if (
-        !tab ||
-        tab.selected ||
-        tab.pinned ||
-        tab.closing ||
-        !tab.linkedPanel ||
-        tab.hasAttribute("pending") ||
-        tab.hasAttribute("discarded") ||
-        tab.soundPlaying ||
-        tab.hasAttribute("soundplaying") ||
-        tab.hasAttribute("pictureinpicture") ||
-        tab.hasAttribute("sharing") ||
-        tab.hasAttribute("busy") ||
-        tab.undiscardable
-      ) {
+      if (win.closed) {
+        break;
+      }
+      if (!isTabEligibleForManualSleep(tab)) {
         continue;
       }
-
-      await gBrowser.prepareDiscardBrowser(tab);
-      if (
-        tab.isConnected &&
-        !tab.selected &&
-        !tab.pinned &&
-        !tab.closing &&
-        tab.linkedPanel &&
-        !tab.soundPlaying
-      ) {
+      try {
+        await gBrowser.prepareDiscardBrowser(tab);
+        if (win.closed || !isTabEligibleForManualSleep(tab)) {
+          continue;
+        }
         if (
           gBrowser.discardBrowser(tab, {
             forceDiscard: false,
@@ -372,6 +576,8 @@ async function sleepAllBackgroundTabs() {
         ) {
           count++;
         }
+      } catch (e) {
+        console.error("Loom Studio sleep tab failed:", e);
       }
     }
   }
@@ -379,22 +585,10 @@ async function sleepAllBackgroundTabs() {
 }
 
 function applyShieldLevel(level) {
-  const strict = level === "strict";
-  Services.prefs.setStringPref(
-    "browser.contentblocking.category",
-    strict ? "strict" : "standard"
-  );
-  Services.prefs.setBoolPref("privacy.trackingprotection.enabled", strict);
-  Services.prefs.setBoolPref(
-    "privacy.trackingprotection.cryptomining.enabled",
-    true
-  );
-  Services.prefs.setBoolPref(
-    "privacy.trackingprotection.fingerprinting.enabled",
-    true
-  );
-  Services.prefs.setBoolPref("privacy.query_stripping.enabled", true);
-  Services.prefs.setBoolPref("privacy.query_stripping.enabled.pbmode", true);
+  const target = level === "strict" ? "strict" : "standard";
+  // Delegate exclusively to browser.contentblocking.category so Gecko's
+  // ContentBlockingPrefs.sys.mjs atomically manages all 23 ETP prefs cleanly.
+  setPref("browser.contentblocking.category", "string", target);
 }
 
 function syncDocumentThemeAttrs() {
@@ -413,25 +607,34 @@ function initLoomSettingsShell() {
   document.documentElement.setAttribute("data-loom-shell-ready", "true");
   syncDocumentThemeAttrs();
 
-  // 1. Enhance sticky #search-container with Ctrl+F hint and global TR/EN pill
+  // 1. Enhance sticky #search-container with shortcut hint and global TR/EN pill
   const searchContainer = document.getElementById("search-container");
   const searchInput = document.getElementById("searchInput");
   let topbarLangBtns = [];
+  let topbarLangPill = null;
+  let syncSearchHasVal = null;
 
   if (searchContainer && searchInput && !document.getElementById("loom-topbar-row")) {
-    const kbdHint = el("kbd", { className: "loom-search-kbd", "aria-hidden": "true" }, "Ctrl+F");
+    const kbdHint = el(
+      "kbd",
+      { className: "loom-search-kbd", "aria-hidden": "true" },
+      formatShortcut("Ctrl+F")
+    );
     const searchWrap = el("div", { className: "loom-topbar-search-wrap" });
 
-    const syncSearchHasVal = () => {
+    syncSearchHasVal = () => {
       searchWrap.classList.toggle("has-value", Boolean(searchInput.value?.trim()));
     };
     searchInput.addEventListener("input", syncSearchHasVal);
+    document.addEventListener("paneshown", syncSearchHasVal);
+    document.addEventListener("PreferencesSearchCompleted", syncSearchHasVal);
 
     const langPill = el("div", {
       className: "loom-topbar-lang",
       role: "group",
       "aria-label": t("lang.rowTitle"),
     });
+    topbarLangPill = langPill;
 
     topbarLangBtns = LOOM_LOCALES.map(loc => {
       const installed = isLocaleInstalled(loc.code);
@@ -440,7 +643,9 @@ function initLoomSettingsShell() {
         {
           type: "button",
           disabled: installed ? null : "",
-          title: installed ? loc.nativeName : t("lang.missingPack"),
+          title: installed
+            ? loc.nativeName
+            : t("lang.missingPack", { lang: loc.nativeName }),
           onClick: () => {
             if (installed && loc.code !== getActiveLocale()) {
               setBrowserLocale(loc.code);
@@ -450,7 +655,7 @@ function initLoomSettingsShell() {
         loc.shortLabel
       );
       langPill.appendChild(b);
-      return { btn: b, code: loc.code };
+      return { btn: b, code: loc.code, nativeName: loc.nativeName, installed };
     });
 
     const topbarRow = el(
@@ -464,12 +669,33 @@ function initLoomSettingsShell() {
     syncSearchHasVal();
   }
 
+  // Keep sticky preview card offset dynamically synced with #search-container height (handles notices)
+  let stickyResizeObserver = null;
+  if (searchContainer && typeof ResizeObserver === "function") {
+    const updateStickyTop = () => {
+      const h = Math.ceil(searchContainer.getBoundingClientRect().height);
+      if (h > 0) {
+        document.documentElement.style.setProperty("--loom-sticky-top", `${h + 4}px`);
+      }
+    };
+    stickyResizeObserver = new ResizeObserver(updateStickyTop);
+    stickyResizeObserver.observe(searchContainer);
+    updateStickyTop();
+  }
+
   const syncTopbarLang = () => {
     const cur = getActiveLocale();
-    for (const { btn, code } of topbarLangBtns) {
+    if (topbarLangPill) {
+      topbarLangPill.setAttribute("aria-label", t("lang.rowTitle"));
+    }
+    for (const { btn, code, nativeName, installed } of topbarLangBtns) {
       const active = code === cur;
       btn.classList.toggle("is-active", active);
       btn.setAttribute("aria-pressed", String(active));
+      btn.setAttribute(
+        "title",
+        installed ? nativeName : t("lang.missingPack", { lang: nativeName })
+      );
     }
   };
   syncTopbarLang();
@@ -532,8 +758,15 @@ function initLoomSettingsShell() {
     () => {
       try {
         Services.prefs.removeObserver("loom.ui.mood", shellPrefObs);
+      } catch {}
+      try {
         Services.prefs.removeObserver("loom.ui.accent", shellPrefObs);
+      } catch {}
+      try {
         Services.obs.removeObserver(shellLocaleObs, "intl:app-locales-changed");
+      } catch {}
+      try {
+        stickyResizeObserver?.disconnect();
       } catch {}
     },
     { once: true }
@@ -553,13 +786,19 @@ export const gLoomPane = {
   _container: null,
   _syncCallbacks: [],
   _statsTimer: null,
+  _previewClockTimer: null,
+  _resetBtnTimer: null,
+  _sleepBtnTimer: null,
   _statEls: null,
   _activeTab: "appearance",
   _tabButtons: new Map(),
   _tabPanels: new Map(),
   _editingSpaceId: null,
+  _suppressSpacesRerender: false,
+  _batching: false,
   _spacesEditorWrap: null,
   _linksEditorWrap: null,
+  _updateNewTabPreviewClock: null,
 
   init() {
     if (this._initialized) {
@@ -567,17 +806,19 @@ export const gLoomPane = {
       this._refreshAll();
       return;
     }
-    this._initialized = true;
 
     const mainPrefPane = document.getElementById("mainPrefPane");
     if (!mainPrefPane) {
       return;
     }
+    this._initialized = true;
 
+    // Start hidden so findInPage idle initialization never leaks Studio onto other panes!
     const section = el("section", {
       id: "loomStudioPane",
       className: "loom-studio-pane",
       "data-category": "paneLoom",
+      hidden: "",
     });
 
     mainPrefPane.prepend(section);
@@ -588,6 +829,9 @@ export const gLoomPane = {
 
     const prefObserver = {
       observe: (_subject, _topic, data) => {
+        if (this._batching) {
+          return;
+        }
         if (data === "loom.studio.pendingTab") {
           this._consumePendingTab();
           return;
@@ -617,42 +861,176 @@ export const gLoomPane = {
     Services.obs.addObserver(localeObserver, "intl:app-locales-changed");
 
     this._statsTimer = window.setInterval(() => {
-      if (this._container && !this._container.hidden) {
+      if (
+        document.visibilityState === "visible" &&
+        this._container &&
+        !this._container.hidden
+      ) {
         this._refreshStats();
       }
     }, 3000);
 
-    document.addEventListener("paneshown", e => {
-      if (e.detail?.category === "paneLoom") {
-        this._consumePendingTab();
-        this._refreshAll();
+    const onVisibilityChange = () => {
+      this._syncPreviewClockTicker();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
+    const syncSearchVisibility = () => {
+      if (!this._container) {
+        return;
       }
-    });
+      const searchInput = document.getElementById("searchInput");
+      const query = (searchInput?.value || "")
+        .trim()
+        .toLocaleLowerCase(getActiveLocale());
+      const inSearch = Boolean(query);
+
+      this._container.classList.toggle("is-search-mode", inSearch);
+      if (!inSearch) {
+        this._container.classList.remove("visually-hidden");
+        for (const group of this._container.querySelectorAll(".loom-group")) {
+          group.hidden = false;
+        }
+        this._selectTab(this._activeTab);
+        return;
+      }
+
+      // Make all 5 Loom Studio tabs searchable by unhiding only groups that match the query
+      let anyMatch = false;
+      for (const [, panel] of this._tabPanels.entries()) {
+        let panelMatched = false;
+        for (const group of panel.querySelectorAll(".loom-group")) {
+          const text = (group.textContent || "").toLocaleLowerCase(
+            getActiveLocale()
+          );
+          const matched = text.includes(query);
+          group.hidden = !matched;
+          if (matched) {
+            panelMatched = true;
+            anyMatch = true;
+          }
+        }
+        panel.hidden = !panelMatched;
+      }
+      this._container.hidden = !anyMatch;
+      this._container.classList.toggle("visually-hidden", !anyMatch);
+      if (anyMatch) {
+        const noResults = document.getElementById("no-results-message");
+        if (noResults) {
+          noResults.hidden = true;
+        }
+      }
+    };
+
+    const onPaneShown = e => {
+      if (e.detail?.category === "paneLoom") {
+        this._container.classList.remove("is-search-mode", "visually-hidden");
+        for (const group of this._container.querySelectorAll(".loom-group")) {
+          group.hidden = false;
+        }
+        this._consumePendingTab();
+        this._selectTab(this._activeTab);
+        this._refreshAll();
+        this._syncPreviewClockTicker();
+      } else if (e.detail?.category === "paneSearchResults") {
+        syncSearchVisibility();
+      } else {
+        this._stopPreviewClockTicker();
+      }
+    };
+
+    window.addEventListener("PreferencesSearchCompleted", syncSearchVisibility);
+    document.addEventListener("paneshown", onPaneShown);
 
     window.addEventListener(
       "unload",
       () => {
-        Services.prefs.removeObserver("loom.", prefObserver);
-        Services.prefs.removeObserver("sidebar.visibility", prefObserver);
-        Services.prefs.removeObserver("sidebar.position_start", prefObserver);
-        Services.prefs.removeObserver("sidebar.main.tools", prefObserver);
-        Services.prefs.removeObserver(
-          "browser.contentblocking.category",
-          prefObserver
+        window.removeEventListener(
+          "PreferencesSearchCompleted",
+          syncSearchVisibility
         );
+        document.removeEventListener("paneshown", onPaneShown);
+        try {
+          Services.prefs.removeObserver("loom.", prefObserver);
+        } catch {}
+        try {
+          Services.prefs.removeObserver("sidebar.visibility", prefObserver);
+        } catch {}
+        try {
+          Services.prefs.removeObserver("sidebar.position_start", prefObserver);
+        } catch {}
+        try {
+          Services.prefs.removeObserver("sidebar.main.tools", prefObserver);
+        } catch {}
+        try {
+          Services.prefs.removeObserver(
+            "browser.contentblocking.category",
+            prefObserver
+          );
+        } catch {}
         try {
           Services.obs.removeObserver(
             tabTopicObserver,
             "loom-studio-select-tab"
           );
+        } catch {}
+        try {
           Services.obs.removeObserver(localeObserver, "intl:app-locales-changed");
         } catch {}
+        document.removeEventListener("visibilitychange", onVisibilityChange);
         if (this._statsTimer) {
           window.clearInterval(this._statsTimer);
           this._statsTimer = null;
         }
+        this._stopPreviewClockTicker();
+        if (this._resetBtnTimer) {
+          window.clearTimeout(this._resetBtnTimer);
+          this._resetBtnTimer = null;
+        }
+        if (this._sleepBtnTimer) {
+          window.clearTimeout(this._sleepBtnTimer);
+          this._sleepBtnTimer = null;
+        }
       },
       { once: true }
+    );
+  },
+
+  _stopPreviewClockTicker() {
+    if (this._previewClockTimer) {
+      window.clearInterval(this._previewClockTimer);
+      this._previewClockTimer = null;
+    }
+  },
+
+  _syncPreviewClockTicker() {
+    this._stopPreviewClockTicker();
+    if (
+      document.visibilityState !== "visible" ||
+      !this._container ||
+      this._container.hidden ||
+      this._activeTab !== "newtab" ||
+      typeof this._updateNewTabPreviewClock !== "function"
+    ) {
+      return;
+    }
+    const showClock = getPref("loom.newtab.showClock", "bool", true);
+    if (!showClock) {
+      return;
+    }
+    const showSeconds = getPref("loom.newtab.showSeconds", "bool", false);
+    this._previewClockTimer = window.setInterval(
+      () => {
+        if (
+          document.visibilityState === "visible" &&
+          this._container &&
+          !this._container.hidden &&
+          this._activeTab === "newtab"
+        ) {
+          this._updateNewTabPreviewClock?.();
+        }
+      },
+      showSeconds ? 1000 : 15000
     );
   },
 
@@ -676,6 +1054,9 @@ export const gLoomPane = {
     };
 
     for (const [id, panel] of Object.entries(panels)) {
+      panel.id = `loom-tabpanel-${id}`;
+      panel.setAttribute("role", "tabpanel");
+      panel.setAttribute("aria-labelledby", `loom-tab-${id}`);
       panel.classList.add("loom-tab-panel");
       this._tabPanels.set(id, panel);
     }
@@ -694,6 +1075,7 @@ export const gLoomPane = {
 
     this._selectTab(this._activeTab);
     this._refreshAll();
+    this._syncPreviewClockTicker();
   },
 
   _consumePendingTab() {
@@ -702,9 +1084,11 @@ export const gLoomPane = {
         "loom.studio.pendingTab",
         ""
       );
-      if (pending && this._tabPanels.has(pending)) {
+      if (pending && STUDIO_TABS.some(tab => tab.id === pending)) {
         this._activeTab = pending;
-        this._selectTab(pending);
+        if (this._tabPanels.has(pending)) {
+          this._selectTab(pending);
+        }
         Services.prefs.clearUserPref("loom.studio.pendingTab");
       }
     } catch {}
@@ -719,10 +1103,12 @@ export const gLoomPane = {
       const active = id === tabId;
       btn.classList.toggle("is-active", active);
       btn.setAttribute("aria-selected", String(active));
+      btn.setAttribute("tabindex", active ? "0" : "-1");
     }
     for (const [id, panel] of this._tabPanels.entries()) {
       panel.hidden = id !== tabId;
     }
+    this._syncPreviewClockTicker();
   },
 
   _buildTabBar() {
@@ -732,14 +1118,36 @@ export const gLoomPane = {
       "aria-label": t("studio.title"),
     });
 
+    const tabIds = STUDIO_TABS.map(tab => tab.id);
     for (const tab of STUDIO_TABS) {
       const btn = el(
         "button",
         {
+          id: `loom-tab-${tab.id}`,
           type: "button",
           role: "tab",
+          "aria-controls": `loom-tabpanel-${tab.id}`,
           className: "loom-studio-tab",
           onClick: () => this._selectTab(tab.id),
+          onKeydown: e => {
+            const idx = tabIds.indexOf(tab.id);
+            let nextIdx = -1;
+            if (e.key === "ArrowRight") {
+              nextIdx = (idx + 1) % tabIds.length;
+            } else if (e.key === "ArrowLeft") {
+              nextIdx = (idx - 1 + tabIds.length) % tabIds.length;
+            } else if (e.key === "Home") {
+              nextIdx = 0;
+            } else if (e.key === "End") {
+              nextIdx = tabIds.length - 1;
+            }
+            if (nextIdx >= 0) {
+              e.preventDefault();
+              const nextId = tabIds[nextIdx];
+              this._selectTab(nextId);
+              this._tabButtons.get(nextId)?.focus();
+            }
+          },
         },
         svgIcon(tab.icon, 13),
         el("span", {}, t(tab.labelKey))
@@ -785,6 +1193,7 @@ export const gLoomPane = {
             "loom.features.glance.enabled",
             "loom.features.devkit.enabled",
             "loom.features.cleanCopy.enabled",
+            "loom.spaces.active",
             "loom.spaces.list",
             "loom.spaces.pinnedGlobal",
             "loom.spaces.showNameInSidebar",
@@ -808,23 +1217,38 @@ export const gLoomPane = {
             "loom.newtab.showFocusTimer",
             "loom.newtab.showSpaceBadge",
             "loom.newtab.showBrandFooter",
+            "browser.contentblocking.category",
           ];
-          for (const p of prefs) {
-            Services.prefs.clearUserPref(p);
+          this._batching = true;
+          try {
+            for (const p of prefs) {
+              try {
+                Services.prefs.clearUserPref(p);
+              } catch {}
+            }
+            setPref("sidebar.visibility", "string", "expand-on-hover");
+            setPref("sidebar.position_start", "bool", true);
+            setPref(
+              "sidebar.main.tools",
+              "string",
+              "history,bookmarks,syncedtabs"
+            );
+          } finally {
+            this._batching = false;
           }
-          Services.prefs.setStringPref("sidebar.visibility", "expand-on-hover");
-          Services.prefs.setBoolPref("sidebar.position_start", true);
-          Services.prefs.setStringPref(
-            "sidebar.main.tools",
-            "history,bookmarks,syncedtabs"
-          );
           this._editingSpaceId = null;
           this._refreshAll();
           resetBtn.textContent = t("studio.resetDone");
           resetBtn.disabled = true;
-          window.setTimeout(() => {
-            resetBtn.textContent = t("studio.resetAll");
-            resetBtn.disabled = false;
+          if (this._resetBtnTimer) {
+            window.clearTimeout(this._resetBtnTimer);
+          }
+          this._resetBtnTimer = window.setTimeout(() => {
+            this._resetBtnTimer = null;
+            if (resetBtn.isConnected) {
+              resetBtn.textContent = t("studio.resetAll");
+              resetBtn.disabled = false;
+            }
           }, 1600);
         },
       },
@@ -870,16 +1294,30 @@ export const gLoomPane = {
         className: "loom-btn-primary",
         onClick: async () => {
           sleepBtn.disabled = true;
-          const slept = await sleepAllBackgroundTabs();
-          sleepBtn.textContent =
-            slept > 0
-              ? t("metrics.sleptCount", { count: slept })
-              : t("metrics.noneToSleep");
-          this._refreshStats();
-          window.setTimeout(() => {
-            sleepBtn.textContent = t("metrics.sleepBtn");
-            sleepBtn.disabled = false;
-          }, 1800);
+          let slept = 0;
+          try {
+            slept = await sleepAllBackgroundTabs();
+            if (sleepBtn.isConnected) {
+              sleepBtn.textContent =
+                slept > 0
+                  ? t("metrics.sleptCount", { count: slept })
+                  : t("metrics.noneToSleep");
+            }
+            this._refreshStats();
+          } catch (e) {
+            console.error("Loom Studio sleepAllBackgroundTabs failed:", e);
+          } finally {
+            if (this._sleepBtnTimer) {
+              window.clearTimeout(this._sleepBtnTimer);
+            }
+            this._sleepBtnTimer = window.setTimeout(() => {
+              this._sleepBtnTimer = null;
+              if (sleepBtn.isConnected) {
+                sleepBtn.textContent = t("metrics.sleepBtn");
+                sleepBtn.disabled = false;
+              }
+            }, 1800);
+          }
         },
       },
       t("metrics.sleepBtn")
@@ -932,7 +1370,9 @@ export const gLoomPane = {
           type: "button",
           className: "loom-seg-btn",
           disabled: installed ? null : "",
-          title: installed ? loc.nativeName : t("lang.missingPack"),
+          title: installed
+            ? loc.nativeName
+            : t("lang.missingPack", { lang: loc.nativeName }),
           onClick: () => {
             if (installed && loc.code !== getActiveLocale()) {
               setBrowserLocale(loc.code);
@@ -954,6 +1394,7 @@ export const gLoomPane = {
       }
     });
 
+    const missingLoc = LOOM_LOCALES.find(l => !isLocaleInstalled(l.code));
     return el(
       "div",
       { className: "loom-row loom-row-wrap" },
@@ -964,7 +1405,9 @@ export const gLoomPane = {
         el(
           "div",
           { className: "loom-row-desc" },
-          hasMissing ? t("lang.missingPack") : t("lang.rowDesc")
+          hasMissing && missingLoc
+            ? t("lang.missingPack", { lang: missingLoc.nativeName })
+            : t("lang.rowDesc")
         )
       ),
       pillGroup
@@ -1045,25 +1488,49 @@ export const gLoomPane = {
     this._syncCallbacks.push(() => {
       const moodId = getPref("loom.ui.mood", "string", "obsidian");
       const accentId = getPref("loom.ui.accent", "string", "mono");
+      const density = getPref("loom.ui.density", "string", "normal");
       const floating = getPref("loom.ui.floatingCanvas", "bool", true);
-      const gap = floating ? getPref("loom.ui.canvasGap", "int", 8) : 0;
-      const radius = floating ? getPref("loom.ui.canvasRadius", "int", 12) : 0;
+      const gap = floating
+        ? Math.max(0, Math.min(20, getPref("loom.ui.canvasGap", "int", 8)))
+        : 0;
+      const radius = floating
+        ? Math.max(0, Math.min(20, getPref("loom.ui.canvasRadius", "int", 12)))
+        : 0;
       const ambient = getPref("loom.ui.ambientTint.enabled", "bool", true);
+      const ambientIntensity = getPref(
+        "loom.ui.ambientTint.intensity",
+        "string",
+        "subtle"
+      );
+      const dimDiscarded = getPref("loom.ui.dimDiscardedTabs", "bool", true);
+      const sidebarWidth = Math.max(
+        180,
+        Math.min(340, getPref("loom.ui.sidebarWidth", "int", 220))
+      );
       const posStart = getPref("sidebar.position_start", "bool", true);
       const toolsPos = getPref("loom.sidebar.toolsPosition", "string", "top");
+      const spacesEnabled = getPref("loom.features.spaces.enabled", "bool", true);
+      const showSpaceName = getPref("loom.spaces.showNameInSidebar", "bool", true);
 
       const spaces = readSpaces();
       const activeId = getPref("loom.spaces.active", "string", spaces[0]?.id || "general");
       const activeSpace = spaces.find(s => s.id === activeId) || spaces[0];
-      if (activeSpace) {
+      if (spacesEnabled && showSpaceName && activeSpace) {
+        pvSpaceDot.hidden = false;
         pvSpaceDot.style.backgroundColor = activeSpace.color;
         pvSpaceName.textContent = localizeSpaceName(activeSpace);
+      } else {
+        pvSpaceDot.hidden = true;
+        pvSpaceName.textContent = "Loom";
       }
 
       pvBody.style.setProperty("--pv-gap", `${Math.max(0, Math.round(gap * 0.75))}px`);
       pvBody.style.setProperty("--pv-radius", `${Math.max(0, Math.round(radius * 0.65))}px`);
+      pvBody.style.setProperty("--pv-sidebar-w", `${Math.round(sidebarWidth * 0.56)}px`);
       pvBody.setAttribute("data-side", posStart ? "left" : "right");
-      pvBody.setAttribute("data-ambient", String(ambient));
+      pvBody.setAttribute("data-ambient", ambient ? ambientIntensity : "off");
+      pvBody.setAttribute("data-density", density);
+      pvBody.setAttribute("data-dim", String(dimDiscarded));
       pvSidebar.setAttribute("data-tools", toolsPos === "bottom" ? "bottom" : "top");
 
       const moodObj = MOODS.find(m => m.id === moodId) || MOODS[0];
@@ -1303,7 +1770,7 @@ export const gLoomPane = {
         onClick: () => {
           const list = readSpaces();
           const nextNum = list.length + 1;
-          const id = `space_${Date.now().toString(36)}`;
+          const id = generateSpaceId(new Set(list.map(s => s.id)));
           const color = SPACE_COLORS[list.length % SPACE_COLORS.length];
           const iconKeys = Object.keys(SPACE_ICONS);
           const icon = iconKeys[list.length % iconKeys.length];
@@ -1317,7 +1784,6 @@ export const gLoomPane = {
           this._editingSpaceId = id;
           this._focusSpaceNameId = id;
           writeSpaces(list);
-          this._renderSpacesEditor();
         },
       },
       t("spaces.addBtn")
@@ -1330,9 +1796,14 @@ export const gLoomPane = {
         className: "loom-btn-secondary",
         onClick: () => {
           this._editingSpaceId = null;
-          writeSpaces(getDefaultSpacesForLocale());
-          setPref("loom.spaces.active", "string", "general");
-          this._renderSpacesEditor();
+          this._batching = true;
+          try {
+            writeSpaces(getDefaultSpacesForLocale());
+            setPref("loom.spaces.active", "string", "general");
+          } finally {
+            this._batching = false;
+          }
+          this._refreshAll("loom.spaces.list");
         },
       },
       t("spaces.defaultsBtn")
@@ -1340,9 +1811,10 @@ export const gLoomPane = {
 
     this._syncCallbacks.push(changedPref => {
       if (
-        !changedPref ||
-        changedPref === "loom.spaces.list" ||
-        changedPref === "loom.spaces.active"
+        !this._suppressSpacesRerender &&
+        (!changedPref ||
+          changedPref === "loom.spaces.list" ||
+          changedPref === "loom.spaces.active")
       ) {
         this._renderSpacesEditor();
       }
@@ -1413,13 +1885,17 @@ export const gLoomPane = {
       const count = tabCounts.get(space.id) || 0;
       const displayName = localizeSpaceName(space);
 
-      const badgeShortcut = idx < 9 ? `Ctrl+Alt+${idx + 1}` : `#${idx + 1}`;
+      const badgeShortcut =
+        idx < 9 ? formatShortcut(`Alt+Shift+${idx + 1}`) : `#${idx + 1}`;
       const subParts = [t("spaces.tabsCount", { count })];
       if (space.homeUrl) {
         subParts.push(t("spaces.homePrefix", { url: space.homeUrl }));
       } else if (!isActive) {
         subParts.push(t("spaces.clickToEdit"));
       }
+
+      const rowNameEl = el("span", { className: "loom-space-row-name" }, displayName);
+      const rowSubEl = el("span", { className: "loom-space-row-sub" }, subParts.join(" · "));
 
       const activateBtn = el(
         "button",
@@ -1446,7 +1922,7 @@ export const gLoomPane = {
           el(
             "span",
             { className: "loom-space-name-line" },
-            el("span", { className: "loom-space-row-name" }, displayName),
+            rowNameEl,
             isActive
               ? el(
                   "span",
@@ -1455,7 +1931,7 @@ export const gLoomPane = {
                 )
               : null
           ),
-          el("span", { className: "loom-space-row-sub" }, subParts.join(" · "))
+          rowSubEl
         ),
         el("kbd", { className: "loom-kbd" }, badgeShortcut)
       );
@@ -1487,7 +1963,6 @@ export const gLoomPane = {
             const next = readSpaces();
             [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
             writeSpaces(next);
-            this._renderSpacesEditor();
           },
         },
         "↑"
@@ -1507,7 +1982,6 @@ export const gLoomPane = {
             const next = readSpaces();
             [next[idx + 1], next[idx]] = [next[idx], next[idx + 1]];
             writeSpaces(next);
-            this._renderSpacesEditor();
           },
         },
         "↓"
@@ -1544,11 +2018,16 @@ export const gLoomPane = {
             if (this._editingSpaceId === space.id) {
               this._editingSpaceId = null;
             }
-            if (activeId === space.id && next[0]) {
-              setPref("loom.spaces.active", "string", next[0].id);
+            this._batching = true;
+            try {
+              if (activeId === space.id && next[0]) {
+                setPref("loom.spaces.active", "string", next[0].id);
+              }
+              writeSpaces(next);
+            } finally {
+              this._batching = false;
             }
-            writeSpaces(next);
-            this._renderSpacesEditor();
+            this._refreshAll("loom.spaces.list");
           },
         },
         t("spaces.deleteBtn")
@@ -1575,6 +2054,7 @@ export const gLoomPane = {
         const nameInput = el("input", {
           type: "text",
           className: "loom-text-input",
+          maxlength: "40",
           value: displayName,
           placeholder: t("spaces.namePlaceholder"),
         });
@@ -1582,30 +2062,56 @@ export const gLoomPane = {
         const urlInput = el("input", {
           type: "text",
           className: "loom-text-input",
+          maxlength: "512",
           value: space.homeUrl || "",
           placeholder: t("spaces.homePlaceholder"),
         });
+        urlInput.addEventListener("input", () => urlInput.setCustomValidity(""));
 
         const saveFieldChanges = () => {
           const cleanName = nameInput.value.trim();
           if (!cleanName) {
-            return;
+            return false;
           }
+          const rawHome = urlInput.value.trim();
+          const validHome = validateSpaceHomeUrl(rawHome);
+          if (rawHome && !validHome) {
+            urlInput.setCustomValidity(t("validation.invalidHomeUrl"));
+            urlInput.reportValidity();
+            return false;
+          }
+          urlInput.setCustomValidity("");
           const next = readSpaces();
           const target = next.find(s => s.id === space.id);
           if (target) {
             target.name = cleanName;
-            target.homeUrl = urlInput.value.trim();
-            writeSpaces(next);
+            target.homeUrl = validHome;
+            // Suppress full editor DOM teardown during inline edits so blur/Tab/Save clicks never get swallowed
+            this._suppressSpacesRerender = true;
+            try {
+              writeSpaces(next);
+            } finally {
+              this._suppressSpacesRerender = false;
+            }
+            rowNameEl.textContent = cleanName;
+            const updatedParts = [t("spaces.tabsCount", { count })];
+            if (validHome) {
+              updatedParts.push(t("spaces.homePrefix", { url: validHome }));
+            } else if (!isActive) {
+              updatedParts.push(t("spaces.clickToEdit"));
+            }
+            rowSubEl.textContent = updatedParts.join(" · ");
           }
+          return true;
         };
 
         const onKeyEnter = e => {
           if (e.key === "Enter") {
             e.preventDefault();
-            saveFieldChanges();
-            this._editingSpaceId = null;
-            this._renderSpacesEditor();
+            if (saveFieldChanges()) {
+              this._editingSpaceId = null;
+              this._renderSpacesEditor();
+            }
           }
         };
 
@@ -1636,7 +2142,6 @@ export const gLoomPane = {
                 if (target) {
                   target.icon = iconKey;
                   writeSpaces(next);
-                  this._renderSpacesEditor();
                 }
               },
             },
@@ -1658,7 +2163,6 @@ export const gLoomPane = {
               if (target) {
                 target.color = hex;
                 writeSpaces(next);
-                this._renderSpacesEditor();
               }
             },
           });
@@ -1684,9 +2188,10 @@ export const gLoomPane = {
             type: "button",
             className: "loom-btn-primary loom-btn-xs",
             onClick: () => {
-              saveFieldChanges();
-              this._editingSpaceId = null;
-              this._renderSpacesEditor();
+              if (saveFieldChanges()) {
+                this._editingSpaceId = null;
+                this._renderSpacesEditor();
+              }
             },
           },
           t("spaces.saveBtn")
@@ -1925,7 +2430,17 @@ export const gLoomPane = {
       pvSS,
       pvAmPm
     );
-    const pvWordmark = el("div", { className: "loom-nt-pv-wordmark", hidden: "" }, "Loom");
+    const pvWordmark = el(
+      "div",
+      { className: "loom-nt-pv-wordmark", hidden: "" },
+      el("img", {
+        src: "chrome://branding/content/about-logo.svg",
+        alt: "",
+        width: "16",
+        height: "16",
+      }),
+      el("span", {}, "Loom")
+    );
     const pvGreeting = el("div", { className: "loom-nt-pv-greeting" }, "");
     const pvNote = el("div", { className: "loom-nt-pv-note", hidden: "" }, "");
     const pvSearch = el(
@@ -1934,13 +2449,23 @@ export const gLoomPane = {
       el("span", { className: "loom-nt-pv-search-dot" }),
       el("span", { className: "loom-nt-pv-search-bar" })
     );
-    const pvChips = el(
+    const pvChips = el("div", { className: "loom-nt-pv-chips" });
+    const pvScratchMini = el(
       "div",
-      { className: "loom-nt-pv-chips" },
-      el("span", {}),
-      el("span", {}),
-      el("span", {}),
-      el("span", {})
+      { className: "loom-nt-pv-widget" },
+      el("span", { className: "loom-nt-pv-widget-bar" }),
+      el("span", { className: "loom-nt-pv-widget-line" })
+    );
+    const pvTimerMini = el(
+      "div",
+      { className: "loom-nt-pv-widget" },
+      el("span", { className: "loom-nt-pv-widget-num" }, "25:00")
+    );
+    const pvWidgets = el(
+      "div",
+      { className: "loom-nt-pv-widgets" },
+      pvScratchMini,
+      pvTimerMini
     );
     const pvBrandFoot = el(
       "div",
@@ -1964,6 +2489,7 @@ export const gLoomPane = {
       pvNote,
       pvSearch,
       pvChips,
+      pvWidgets,
       pvBrandFoot
     );
 
@@ -1973,36 +2499,13 @@ export const gLoomPane = {
       pvInner
     );
 
-    this._syncCallbacks.push(() => {
-      const showClock = getPref("loom.newtab.showClock", "bool", true);
+    const updateClockDigits = () => {
       const clock24h = getPref("loom.newtab.clock24h", "bool", true);
-      const clockStyle = getPref("loom.newtab.clockStyle", "string", "minimal") || "minimal";
-      const clockSize = getPref("loom.newtab.clockSize", "string", "normal") || "normal";
       const showSeconds = getPref("loom.newtab.showSeconds", "bool", false);
-      const showGreeting = getPref("loom.newtab.showGreeting", "bool", true);
-      const userName = getPref("loom.newtab.userName", "string", "").trim();
-      const customNote = getPref("loom.newtab.customNote", "string", "").trim();
-      const showSpaceBadge = getPref("loom.newtab.showSpaceBadge", "bool", true);
-      const layout = getPref("loom.newtab.layout", "string", "centered") || "centered";
-      const showSearch = getPref("loom.newtab.showSearch", "bool", true);
-      const searchStyle = getPref("loom.newtab.searchStyle", "string", "rounded") || "rounded";
-      const backdrop = getPref("loom.newtab.backdrop", "string", "vignette") || "vignette";
-      const rawWall = getPref("loom.newtab.wallpaperUrl", "string", "").trim();
-      const wallUrl = /^(https?:\/\/|data:image\/)/i.test(rawWall)
-        ? rawWall.replace(/["'()\\\r\n]/g, "")
-        : "";
-      const showLinks = getPref("loom.newtab.showQuickLinks", "bool", true);
-      const showBrandFoot = getPref("loom.newtab.showBrandFooter", "bool", true);
-
       const now = new Date();
       const h24 = now.getHours();
       const mm = String(now.getMinutes()).padStart(2, "0");
       const ss = String(now.getSeconds()).padStart(2, "0");
-
-      pvClock.hidden = !showClock;
-      pvWordmark.hidden = showClock;
-      pvClock.setAttribute("data-style", clockStyle);
-      pvClock.setAttribute("data-size", clockSize);
       if (clock24h) {
         pvHH.textContent = String(h24).padStart(2, "0");
         pvMM.textContent = mm;
@@ -2015,6 +2518,58 @@ export const gLoomPane = {
       }
       pvSS.hidden = !showSeconds;
       pvSS.textContent = `:${ss}`;
+      return now;
+    };
+    this._updateNewTabPreviewClock = updateClockDigits;
+
+    this._syncCallbacks.push(changedPref => {
+      const showClock = getPref("loom.newtab.showClock", "bool", true);
+      const rawClockStyle = getPref("loom.newtab.clockStyle", "string", "minimal");
+      const rawClockSize = getPref("loom.newtab.clockSize", "string", "normal");
+      const clockStyle = VALID_CLOCK_STYLES.has(rawClockStyle)
+        ? rawClockStyle
+        : "minimal";
+      const clockSize = VALID_CLOCK_SIZES.has(rawClockSize)
+        ? rawClockSize
+        : "normal";
+      const showGreeting = getPref("loom.newtab.showGreeting", "bool", true);
+      const userName = getPref("loom.newtab.userName", "string", "").trim();
+      const customNote = getPref("loom.newtab.customNote", "string", "").trim();
+      const spacesEnabled = getPref("loom.features.spaces.enabled", "bool", true);
+      const showSpaceBadge = getPref("loom.newtab.showSpaceBadge", "bool", true);
+      const rawLayout = getPref("loom.newtab.layout", "string", "centered");
+      const layout = VALID_LAYOUTS.has(rawLayout) ? rawLayout : "centered";
+      const showSearch = getPref("loom.newtab.showSearch", "bool", true);
+      const rawSearchStyle = getPref("loom.newtab.searchStyle", "string", "rounded");
+      const searchStyle = VALID_SEARCH_STYLES.has(rawSearchStyle)
+        ? rawSearchStyle
+        : "rounded";
+      const rawBackdrop = getPref("loom.newtab.backdrop", "string", "vignette");
+      const backdrop = VALID_BACKDROPS.has(rawBackdrop)
+        ? rawBackdrop
+        : "vignette";
+      const wallUrl = validateWallpaperUrl(
+        getPref("loom.newtab.wallpaperUrl", "string", "")
+      );
+      const showLinks = getPref("loom.newtab.showQuickLinks", "bool", true);
+      const showScratchpad = getPref("loom.newtab.showScratchpad", "bool", true);
+      const showFocusTimer = getPref("loom.newtab.showFocusTimer", "bool", true);
+      const showBrandFoot = getPref("loom.newtab.showBrandFooter", "bool", true);
+
+      const now = updateClockDigits();
+      const h24 = now.getHours();
+
+      pvClock.hidden = !showClock;
+      pvWordmark.hidden = showClock;
+      pvClock.setAttribute("data-style", clockStyle);
+      pvClock.setAttribute("data-size", clockSize);
+
+      if (
+        changedPref === "loom.newtab.showClock" ||
+        changedPref === "loom.newtab.showSeconds"
+      ) {
+        this._syncPreviewClockTicker();
+      }
 
       const loc = getActiveLocale();
       const isTr = loc === "tr";
@@ -2046,7 +2601,7 @@ export const gLoomPane = {
       const spaces = readSpaces();
       const activeId = getPref("loom.spaces.active", "string", spaces[0]?.id || "general");
       const activeSpace = spaces.find(s => s.id === activeId) || spaces[0];
-      pvBadge.hidden = !showSpaceBadge || !activeSpace;
+      pvBadge.hidden = !spacesEnabled || !showSpaceBadge || !activeSpace;
       if (activeSpace) {
         pvBadgeDot.style.backgroundColor = activeSpace.color;
         pvBadgeLabel.textContent = localizeSpaceName(activeSpace);
@@ -2054,7 +2609,21 @@ export const gLoomPane = {
 
       pvSearch.hidden = !showSearch;
       pvSearch.setAttribute("data-style", searchStyle);
+
       pvChips.hidden = !showLinks;
+      if (showLinks) {
+        const chipCount = Math.max(1, Math.min(5, readQuickLinks().length));
+        if (pvChips.childElementCount !== chipCount) {
+          pvChips.textContent = "";
+          for (let i = 0; i < chipCount; i++) {
+            pvChips.appendChild(el("span", {}));
+          }
+        }
+      }
+
+      pvScratchMini.hidden = !showScratchpad;
+      pvTimerMini.hidden = !showFocusTimer;
+      pvWidgets.hidden = !showScratchpad && !showFocusTimer;
       pvBrandFoot.hidden = !showBrandFoot;
       pvInner.setAttribute("data-layout", layout);
 
@@ -2066,7 +2635,7 @@ export const gLoomPane = {
         stage.style.removeProperty("--pv-wall");
       }
 
-      specsEl.textContent = `${t(`newtab.clockStyle.${clockStyle}`)} · ${t(`newtab.layout.${layout}`)} · ${t(`newtab.backdrop.${backdrop}`)}`;
+      specsEl.textContent = `${t(`newtab.clockStyle.${clockStyle}`)} · ${t(`newtab.layout.${layout}`)} · ${t(`newtab.backdrop.${effectiveBackdrop}`)}`;
     });
 
     let folded = false;
@@ -2107,6 +2676,7 @@ export const gLoomPane = {
     const nameInput = el("input", {
       type: "text",
       className: "loom-text-input loom-text-input-compact",
+      maxlength: "60",
       placeholder: t("newtab.namePlaceholder"),
       value: getPref("loom.newtab.userName", "string", ""),
     });
@@ -2117,6 +2687,7 @@ export const gLoomPane = {
     const noteInput = el("input", {
       type: "text",
       className: "loom-text-input loom-text-input-compact",
+      maxlength: "160",
       placeholder: t("newtab.notePlaceholder"),
       value: getPref("loom.newtab.customNote", "string", ""),
     });
@@ -2127,15 +2698,29 @@ export const gLoomPane = {
     const wallpaperInput = el("input", {
       type: "text",
       className: "loom-text-input loom-text-input-wide",
+      maxlength: "2048",
       placeholder: t("newtab.wallpaperPlaceholder"),
       value: getPref("loom.newtab.wallpaperUrl", "string", ""),
     });
+    wallpaperInput.addEventListener("input", () =>
+      wallpaperInput.setCustomValidity("")
+    );
     wallpaperInput.addEventListener("change", () => {
       const cleaned = wallpaperInput.value.trim();
-      setPref("loom.newtab.wallpaperUrl", "string", cleaned);
-      if (cleaned) {
-        setPref("loom.newtab.backdrop", "string", "custom");
+      if (!cleaned) {
+        wallpaperInput.setCustomValidity("");
+        setPref("loom.newtab.wallpaperUrl", "string", "");
+        return;
       }
+      const valid = validateWallpaperUrl(cleaned);
+      if (!valid) {
+        wallpaperInput.setCustomValidity(t("validation.invalidWallpaper"));
+        wallpaperInput.reportValidity();
+        return;
+      }
+      wallpaperInput.setCustomValidity("");
+      setPref("loom.newtab.wallpaperUrl", "string", valid);
+      setPref("loom.newtab.backdrop", "string", "custom");
     });
 
     const wallpaperRow = el(
@@ -2456,7 +3041,6 @@ export const gLoomPane = {
             onClick: () => {
               const next = readQuickLinks().filter((_, i) => i !== idx);
               writeQuickLinks(next);
-              this._renderQuickLinksEditor();
             },
           },
           t("newtab.removeBtn")
@@ -2487,26 +3071,32 @@ export const gLoomPane = {
     const titleIn = el("input", {
       type: "text",
       className: "loom-text-input",
+      maxlength: "60",
       placeholder: t("newtab.linkTitlePh"),
     });
     const urlIn = el("input", {
       type: "text",
       className: "loom-text-input",
+      maxlength: "512",
       placeholder: t("newtab.linkUrlPh"),
     });
+    urlIn.addEventListener("input", () => urlIn.setCustomValidity(""));
 
     const submitQuickLink = () => {
       const title = titleIn.value.trim();
-      let url = urlIn.value.trim();
-      if (!title || !url) {
+      const rawUrl = urlIn.value.trim();
+      if (!title || !rawUrl) {
         return;
       }
-      if (!/^https?:\/\//i.test(url)) {
-        url = `https://${url}`;
+      const validUrl = validateQuickLinkUrl(rawUrl);
+      if (!validUrl) {
+        urlIn.setCustomValidity(t("validation.invalidUrl"));
+        urlIn.reportValidity();
+        return;
       }
-      const next = [...readQuickLinks(), { title, url }];
+      urlIn.setCustomValidity("");
+      const next = [...readQuickLinks(), { title, url: validUrl }];
       writeQuickLinks(next);
-      this._renderQuickLinksEditor();
     };
 
     const onEnterAdd = e => {
@@ -2564,9 +3154,8 @@ export const gLoomPane = {
 
     this._syncCallbacks.push(() => {
       const cat = getPref("browser.contentblocking.category", "string", "standard");
-      const current = cat === "strict" ? "strict" : "standard";
       for (const { btn, value } of shieldBtns) {
-        const active = value === current;
+        const active = cat === value;
         btn.classList.toggle("is-active", active);
         btn.setAttribute("aria-pressed", String(active));
       }
@@ -2587,14 +3176,14 @@ export const gLoomPane = {
     const shortcuts = el(
       "div",
       { className: "loom-shortcuts-grid" },
-      this._makeShortcutRow("Ctrl + K", t("shortcut.cmdBar")),
-      this._makeShortcutRow("Alt + Z", t("shortcut.focus")),
-      this._makeShortcutRow("Ctrl + Shift + S", t("shortcut.split")),
-      this._makeShortcutRow(t("shortcut.altClick"), t("shortcut.glance")),
-      this._makeShortcutRow("Ctrl + Shift + C", t("shortcut.cleanCopy")),
-      this._makeShortcutRow("Ctrl + Shift + D", t("shortcut.devKit")),
-      this._makeShortcutRow("Ctrl + Alt + 1..9", t("shortcut.spaces")),
-      this._makeShortcutRow("Ctrl + L", t("shortcut.urlbar"))
+      this._makeShortcutRow(formatShortcut("Ctrl + K"), t("shortcut.cmdBar")),
+      this._makeShortcutRow(formatShortcut("Alt + Z"), t("shortcut.focus")),
+      this._makeShortcutRow(formatShortcut("Ctrl + Shift + S"), t("shortcut.split")),
+      this._makeShortcutRow(formatShortcut(t("shortcut.altClick")), t("shortcut.glance")),
+      this._makeShortcutRow(formatShortcut("Ctrl + Shift + C"), t("shortcut.cleanCopy")),
+      this._makeShortcutRow(formatShortcut("Ctrl + Shift + D"), t("shortcut.devKit")),
+      this._makeShortcutRow(formatShortcut("Alt + Shift + 1..9"), t("shortcut.spaces")),
+      this._makeShortcutRow(formatShortcut("Ctrl + L"), t("shortcut.urlbar"))
     );
 
     return el(
@@ -2790,6 +3379,9 @@ export const gLoomPane = {
   },
 
   _refreshAll(changedPref = "") {
+    if (this._batching) {
+      return;
+    }
     for (const fn of this._syncCallbacks) {
       try {
         fn(changedPref);
@@ -2797,6 +3389,12 @@ export const gLoomPane = {
         console.error(e);
       }
     }
-    this._refreshStats();
+    if (
+      !changedPref ||
+      changedPref.startsWith("loom.tabs.") ||
+      changedPref.startsWith("loom.spaces.")
+    ) {
+      this._refreshStats();
+    }
   },
 };

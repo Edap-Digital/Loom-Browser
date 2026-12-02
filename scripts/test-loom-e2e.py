@@ -1,0 +1,784 @@
+#!/usr/bin/env python3
+"""
+Loom Browser Live Headless E2E Integration Test Suite — by Edap Digital
+
+Launches the actual compiled Loom Browser binary (obj-loom/dist/bin/loom) in
+headless mode with Marionette enabled against an isolated temporary profile,
+serves a local HTTP test server on 127.0.0.1, and verifies real runtime behavior:
+  1. Startup homepage is about:newtab + zero Loom console errors
+  2. Responsive about:newtab DOM (#root collapsed, widgets above fold, Quick Links UTF-8 round-trip)
+  3. Web navigation, redirect, back/forward, reload, title, invalid URL handling
+  4. Loom Spaces: isolation, SessionStore persistence, closing last tab in Space preserves window
+  5. Loom Glance security: rejects javascript:/data:/file:/about:config, allows http(s) + tracks redirect
+  6. Dev Kit Site Boosts: rejects breakout CSS, accepts valid CSS
+  7. RAM Sleep: discards eligible background tab, protects active/pinned/splitview tabs
+  8. about:preferences: #loomStudioPane hidden on #privacy, visible on #loom, ETP shield standard intact
+  9. about:logins (Loom Vault) & about:downloads (Loom Download Hub)
+ 10. Bookmarks & History (PlacesUtils) CRUD + Popup window isolation
+"""
+
+import http.server
+import json
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+BIN_DIR = ROOT / "obj-loom" / "dist" / "bin"
+
+
+class LocalTestHandler(http.server.BaseHTTPRequestHandler):
+    def log_message(self, format, *args):
+        pass
+
+    def do_GET(self):
+        if self.path == "/redirect":
+            self.send_response(302)
+            self.send_header("Location", "/target")
+            self.end_headers()
+            return
+        if self.path == "/target":
+            body = b"<!doctype html><html><head><title>Loom Target Page</title></head><body><h1>Target OK</h1></body></html>"
+        elif self.path == "/page2":
+            body = b"<!doctype html><html><head><title>Loom Page Two</title></head><body><p>Page 2</p></body></html>"
+        else:
+            body = b"<!doctype html><html><head><title>Loom Test Home</title></head><body><h1>Hello Loom</h1></body></html>"
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+class MarionetteClient:
+    def __init__(self, port: int, timeout: float = 25.0):
+        deadline = time.time() + timeout
+        last_err = None
+        while time.time() < deadline:
+            try:
+                self.sock = socket.create_connection(("127.0.0.1", port), timeout=5.0)
+                self.sock.settimeout(20.0)
+                break
+            except OSError as e:
+                last_err = e
+                time.sleep(0.25)
+        else:
+            raise RuntimeError(f"Could not connect to Marionette on port {port}: {last_err}")
+        self.buf = b""
+        self.msgid = 0
+        # Read handshake
+        self.handshake = self._recv()
+
+    def _recv(self):
+        while b":" not in self.buf:
+            chunk = self.sock.recv(65536)
+            if not chunk:
+                raise RuntimeError("Marionette socket closed unexpectedly")
+            self.buf += chunk
+        colon = self.buf.index(b":")
+        length = int(self.buf[:colon])
+        rest = self.buf[colon + 1 :]
+        while len(rest) < length:
+            chunk = self.sock.recv(65536)
+            if not chunk:
+                raise RuntimeError("Marionette socket truncated")
+            rest += chunk
+        payload = rest[:length]
+        self.buf = rest[length:]
+        return json.loads(payload.decode("utf-8"))
+
+    def cmd(self, name: str, params: dict | None = None):
+        self.msgid += 1
+        req = json.dumps([0, self.msgid, name, params or {}]).encode("utf-8")
+        self.sock.sendall(f"{len(req)}:".encode("ascii") + req)
+        resp = self._recv()
+        if resp[2] is not None:
+            raise RuntimeError(f"Marionette {name} error: {resp[2]}")
+        return resp[3]
+
+    def set_context(self, ctx: str):
+        return self.cmd("Marionette:SetContext", {"value": ctx})
+
+    def exec_chrome(self, script: str, args: list | None = None):
+        self.set_context("chrome")
+        res = self.cmd(
+            "WebDriver:ExecuteAsyncScript",
+            {
+                "script": f"""
+                const done = arguments[arguments.length - 1];
+                (async () => {{
+                  {script}
+                }})().then(
+                  v => done({{ ok: true, value: v }}),
+                  e => done({{ ok: false, error: String(e) + ' :: ' + (e?.stack || '') }})
+                );
+                """,
+                "args": args or [],
+                "scriptTimeout": 15000,
+            },
+        )
+        val = res.get("value") if isinstance(res, dict) and "value" in res else res
+        if not val or not val.get("ok"):
+            raise AssertionError(f"Chrome script failed: {val}")
+        return val.get("value")
+
+    def close(self):
+        try:
+            self.cmd("WebDriver:DeleteSession")
+        except Exception:
+            pass
+        try:
+            self.sock.close()
+        except Exception:
+            pass
+
+
+def find_free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def main() -> int:
+    binary = BIN_DIR / "loom"
+    if not binary.exists():
+        binary = BIN_DIR / "firefox"
+    if not binary.exists():
+        print(f"ERROR: Loom binary not found in {BIN_DIR}", file=sys.stderr)
+        return 1
+
+    http_port = find_free_port()
+    marionette_port = find_free_port()
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", http_port), LocalTestHandler)
+    srv_thread = threading.Thread(target=server.serve_forever, daemon=True)
+    srv_thread.start()
+    base_url = f"http://127.0.0.1:{http_port}"
+
+    profile_dir = Path(tempfile.mkdtemp(prefix="loom-e2e-profile-"))
+    (profile_dir / "user.js").write_text(
+        f'user_pref("marionette.port", {marionette_port});\n'
+        'user_pref("marionette.log.level", "Warn");\n'
+        'user_pref("toolkit.telemetry.reportingpolicy.firstRun", false);\n'
+        'user_pref("browser.shell.checkDefaultBrowser", false);\n',
+        encoding="utf-8",
+    )
+
+    env = os.environ.copy()
+    env["MOZ_HEADLESS"] = "1"
+    env["MOZ_NO_REMOTE"] = "1"
+    env["MOZ_REMOTE_ALLOW_SYSTEM_ACCESS"] = "1"
+
+    proc = subprocess.Popen(
+        [
+            str(binary),
+            "--headless",
+            "--marionette",
+            "--no-remote",
+            "--profile",
+            str(profile_dir),
+            "--window-size=1280,800",
+        ],
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+
+    passed = 0
+    failed = 0
+
+    def run_test(name: str, fn):
+        nonlocal passed, failed
+        try:
+            detail = fn()
+            passed += 1
+            suffix = f" ({detail})" if detail else ""
+            print(f"  PASS  {name}{suffix}")
+        except Exception as exc:
+            failed += 1
+            print(f"  FAIL  {name}\n        {exc}")
+
+    client = None
+    try:
+        client = MarionetteClient(marionette_port, timeout=30.0)
+        client.cmd("WebDriver:NewSession", {"capabilities": {}})
+
+        # Wait briefly for LoomBrowser setup() on startup window
+        client.exec_chrome(
+            """
+            const win = Services.wm.getMostRecentWindow("navigator:browser");
+            const deadline = Date.now() + 8000;
+            while (!win.LoomBrowser && Date.now() < deadline) {
+              await new Promise(r => win.setTimeout(r, 100));
+            }
+            if (!win.LoomBrowser) throw new Error("window.LoomBrowser not initialized");
+            return true;
+            """
+        )
+
+        # TEST 1: Startup homepage & New Tab responsive layout (#root collapsed)
+        def test_newtab_layout():
+            res = client.exec_chrome(
+                """
+                const win = Services.wm.getMostRecentWindow("navigator:browser");
+                const tab = win.gBrowser.selectedTab;
+                const spec = tab.linkedBrowser.currentURI.spec;
+                if (spec !== "about:newtab" && spec !== "about:home") {
+                  throw new Error("Unexpected startup URL: " + spec);
+                }
+                return { spec };
+                """
+            )
+            # Inspect about:newtab directly in content context
+            client.set_context("content")
+            dom = client.cmd(
+                "WebDriver:ExecuteAsyncScript",
+                {
+                    "script": """
+                    const done = arguments[arguments.length - 1];
+                    const deadline = Date.now() + 8000;
+                    function check() {
+                      const hero = document.getElementById("loom-nt-hero");
+                      const root = document.getElementById("root");
+                      const ws = document.getElementById("loom-nt-workspace");
+                      const foot = document.getElementById("loom-nt-footer");
+                      if (hero && root && ws && foot) {
+                        done({
+                          rootHeight: Math.round(root.getBoundingClientRect().height),
+                          wsTop: Math.round(ws.getBoundingClientRect().top),
+                          footBottom: Math.round(foot.getBoundingClientRect().bottom),
+                          innerHeight: window.innerHeight,
+                          hasBrand: Boolean(document.getElementById("loom-nt-brand-center")),
+                          hasScratch: Boolean(document.getElementById("loom-nt-notes-area")),
+                          hasTimer: Boolean(document.getElementById("loom-nt-timer")),
+                        });
+                        return;
+                      }
+                      if (Date.now() > deadline) {
+                        done({ error: "NewTab Loom DOM did not mount", href: location.href });
+                        return;
+                      }
+                      setTimeout(check, 120);
+                    }
+                    check();
+                    """,
+                    "args": [],
+                    "scriptTimeout": 10000,
+                },
+            )["value"]
+            if "error" in dom:
+                raise AssertionError(str(dom))
+            assert dom["rootHeight"] < 140, f"#root not collapsed: {dom['rootHeight']}px"
+            assert dom["wsTop"] < dom["innerHeight"], f"Workspace below fold: {dom}"
+            assert dom["hasBrand"] and dom["hasScratch"] and dom["hasTimer"]
+            return f"url={res['spec']}, #root={dom['rootHeight']}px, wsTop={dom['wsTop']}px/{dom['innerHeight']}px"
+
+        run_test("Startup about:newtab & responsive above-the-fold layout", test_newtab_layout)
+
+        # TEST 2: Quick Links UTF-8 Turkish round-trip via RPMSetPref (AsyncPrefs.sys.mjs C1 fix)
+        def test_quicklinks_utf8():
+            client.set_context("content")
+            payload = json.dumps([{"title": "Şirket Öğrenim Çizelgesi İıÜü", "url": "https://example.com"}])
+            res = client.cmd(
+                "WebDriver:ExecuteAsyncScript",
+                {
+                    "script": """
+                    const [payload, done] = arguments;
+                    Promise.resolve(window.RPMSetPref("loom.newtab.quickLinks", payload))
+                      .then(() => done({ ok: true }))
+                      .catch(e => done({ ok: false, err: String(e) }));
+                    """,
+                    "args": [payload],
+                    "scriptTimeout": 5000,
+                },
+            )["value"]
+            assert res.get("ok"), f"RPMSetPref failed: {res}"
+            stored = client.exec_chrome(
+                """
+                const val = Services.prefs.getStringPref("loom.newtab.quickLinks", "");
+                Services.prefs.clearUserPref("loom.newtab.quickLinks");
+                return val;
+                """
+            )
+            parsed = json.loads(stored)
+            assert parsed[0]["title"] == "Şirket Öğrenim Çizelgesi İıÜü", f"UTF-8 corrupted: {parsed}"
+            return "Turkish UTF-8 preserved intact"
+
+        run_test("Quick Links UTF-8 Turkish round-trip (AsyncPrefs fix)", test_quicklinks_utf8)
+
+        # TEST 3: Web navigation, HTTP 302 redirect, back/forward, reload
+        def test_web_navigation():
+            detail = client.exec_chrome(
+                """
+                const [base] = arguments;
+                const win = Services.wm.getMostRecentWindow("navigator:browser");
+                const waitNav = (browser, expectedUrl, { requireStop = false } = {}) => new Promise((resolve, reject) => {
+                  let done = false;
+                  const finish = (spec) => {
+                    if (done) return;
+                    done = true;
+                    win.clearTimeout(timer);
+                    try { browser.removeProgressListener(listener); } catch {}
+                    resolve(spec);
+                  };
+                  const timer = win.setTimeout(() => {
+                    if (!done) {
+                      try { browser.removeProgressListener(listener); } catch {}
+                      reject(new Error(`Timeout waiting for ${expectedUrl} (current=${browser.currentURI?.spec})`));
+                    }
+                  }, 8000);
+                  const listener = {
+                    QueryInterface: ChromeUtils.generateQI(["nsIWebProgressListener", "nsISupportsWeakReference"]),
+                    onStateChange(wp, req, flags) {
+                      if ((flags & Ci.nsIWebProgressListener.STATE_STOP) && wp.isTopLevel) {
+                        const spec = browser.currentURI?.spec || "";
+                        if (spec === expectedUrl) {
+                          finish(spec);
+                        }
+                      }
+                    },
+                    onLocationChange(wp, req, loc) {
+                      if (!requireStop && wp.isTopLevel && loc?.spec === expectedUrl) {
+                        finish(loc.spec);
+                      }
+                    },
+                  };
+                  browser.addProgressListener(
+                    listener,
+                    Ci.nsIWebProgress.NOTIFY_STATE_WINDOW | Ci.nsIWebProgress.NOTIFY_LOCATION
+                  );
+                });
+
+                const homeUrl = base + "/home";
+                const targetUrl = base + "/target";
+                const tab = win.gBrowser.addWebTab(homeUrl);
+                win.gBrowser.selectedTab = tab;
+                const b = tab.linkedBrowser;
+                await waitNav(b, homeUrl, { requireStop: true });
+                if (tab.label !== "Loom Test Home") {
+                  await new Promise(r => win.setTimeout(r, 200));
+                }
+                const title1 = tab.label;
+
+                // Test 302 Redirect -> /target
+                const pRedir = waitNav(b, targetUrl, { requireStop: true });
+                b.loadURI(Services.io.newURI(base + "/redirect"), {
+                  triggeringPrincipal: Services.scriptSecurityManager.createNullPrincipal({}),
+                });
+                const redirUrl = await pRedir;
+
+                // Wait briefly for SHIP session history state to settle
+                const shDeadline = Date.now() + 2000;
+                while (!b.canGoBackIgnoringUserInteraction && Date.now() < shDeadline) {
+                  await new Promise(r => win.setTimeout(r, 50));
+                }
+                if (!b.canGoBackIgnoringUserInteraction) {
+                  throw new Error("b.canGoBackIgnoringUserInteraction remained false after /home -> /redirect -> /target");
+                }
+
+                // Test Back navigation -> /home (requireUserInteraction=false for programmatic headless navigation)
+                const pBack = waitNav(b, homeUrl);
+                b.goBack(false);
+                const backUrl = await pBack;
+
+                // Test Forward navigation -> /target
+                const shFwdDeadline = Date.now() + 2000;
+                while (!b.canGoForward && Date.now() < shFwdDeadline) {
+                  await new Promise(r => win.setTimeout(r, 50));
+                }
+                const pFwd = waitNav(b, targetUrl);
+                b.goForward(false);
+                const fwdUrl = await pFwd;
+
+                // Test Reload
+                const pReload = waitNav(b, targetUrl, { requireStop: true });
+                b.reload();
+                await pReload;
+
+                win.gBrowser.removeTab(tab);
+                return { title1, redirUrl, backUrl, fwdUrl };
+                """,
+                [base_url],
+            )
+            assert detail["title1"] == "Loom Test Home", f"Unexpected title: {detail}"
+            assert detail["redirUrl"].endswith("/target")
+            assert detail["backUrl"].endswith("/home")
+            assert detail["fwdUrl"].endswith("/target")
+            return f"title='{detail['title1']}', redirect->/target, back->/home, fwd->/target, reload OK"
+
+        run_test("Core web navigation, 302 redirect, back/forward, reload", test_web_navigation)
+
+        # TEST 4: Loom Spaces isolation, SessionStore persistence, closing last tab preserves window (C3 & H2)
+        def test_spaces_and_last_tab():
+            res = client.exec_chrome(
+                """
+                const [base] = arguments;
+                const win = Services.wm.getMostRecentWindow("navigator:browser");
+                win.LoomBrowser.switchSpace("general", false);
+                const tGen = win.gBrowser.addWebTab(base + "/");
+                win.gBrowser.selectedTab = tGen;
+                await new Promise(r => win.setTimeout(r, 200));
+
+                // Verify SessionStore persistence of loom-space
+                const savedSpace = win.SessionStore.getCustomTabValue(tGen, "loom-space");
+                if (savedSpace !== "general") {
+                  throw new Error("Expected SessionStore loom-space='general', got: " + savedSpace);
+                }
+
+                // Switch to 'work' space -> tGen should become hidden and work should get a tab
+                win.LoomBrowser.switchSpace("work", false);
+                await new Promise(r => win.setTimeout(r, 200));
+                if (!tGen.hidden) {
+                  throw new Error("Tab from 'general' space was not hidden when switching to 'work'");
+                }
+
+                // Close the ONLY visible tab in 'work' space -> window MUST NOT close!
+                const workTab = win.gBrowser.selectedTab;
+                win.gBrowser.removeTab(workTab);
+                await new Promise(r => win.setTimeout(r, 350));
+
+                if (win.closed) {
+                  throw new Error("CRITICAL: Closing last visible tab in active Space closed the browser window!");
+                }
+                const stillHasGeneralTab = [...win.gBrowser.tabs].includes(tGen);
+                if (!stillHasGeneralTab) {
+                  throw new Error("Hidden tab in 'general' space was lost!");
+                }
+
+                // Switch back to general and clean up
+                win.LoomBrowser.switchSpace("general", false);
+                await new Promise(r => win.setTimeout(r, 150));
+                if (tGen.hidden) {
+                  throw new Error("tGen did not reappear on switching back to 'general'");
+                }
+                win.gBrowser.removeTab(tGen);
+                return { savedSpace, tabCount: win.gBrowser.tabs.length };
+                """,
+                [base_url],
+            )
+            return f"SessionStore='{res['savedSpace']}', window survived last-tab close"
+
+        run_test("Loom Spaces isolation, SessionStore persistence & last-tab window survival", test_spaces_and_last_tab)
+
+        # TEST 5: Loom Glance Security (blocks dangerous schemes, allows http(s) + tracks redirects)
+        def test_glance_security():
+            res = client.exec_chrome(
+                """
+                const [base] = arguments;
+                const win = Services.wm.getMostRecentWindow("navigator:browser");
+                const blocked = [
+                  "javascript:alert(1)",
+                  "data:text/html,<h1>evil</h1>",
+                  "file:///etc/passwd",
+                  "about:config",
+                  "chrome://browser/content/browser.xhtml",
+                ];
+                for (const bad of blocked) {
+                  win.LoomBrowser.openGlance(bad);
+                  const ov = win.document.getElementById("loom-glance-overlay");
+                  if (ov && !ov.hidden) {
+                    win.LoomBrowser.closeGlance();
+                    throw new Error("SECURITY FAILURE: Glance opened unsafe URL: " + bad);
+                  }
+                }
+
+                // Now open valid http URL that redirects to /target
+                win.LoomBrowser.openGlance(base + "/redirect");
+                await new Promise(r => win.setTimeout(r, 900));
+                const ov = win.document.getElementById("loom-glance-overlay");
+                const browser = win.document.querySelector(".loom-glance-browser");
+                const urlText = win.document.querySelector(".loom-glance-url")?.textContent || "";
+                const mayChange = browser?.hasAttribute("maychangeremoteness");
+                const isOpen = ov && !ov.hidden;
+                win.LoomBrowser.closeGlance();
+
+                if (!isOpen || !browser) throw new Error("Glance failed to open valid URL");
+                if (mayChange) throw new Error("SECURITY FAILURE: maychangeremoteness still set on Glance browser");
+                if (!urlText.includes("/target")) {
+                  throw new Error("Glance URL bar did not update after redirect: " + urlText);
+                }
+                return { blockedCount: blocked.length, urlText };
+                """,
+                [base_url],
+            )
+            return f"blocked {res['blockedCount']} unsafe schemes, redirect tracked -> {res['urlText']}"
+
+        run_test("Loom Glance security & redirect URL tracking (C1 fix)", test_glance_security)
+
+        # TEST 6: RAM Sleep (protects active/pinned, discards eligible background tab)
+        def test_ram_sleep():
+            res = client.exec_chrome(
+                """
+                const [base] = arguments;
+                const win = Services.wm.getMostRecentWindow("navigator:browser");
+                const bgTab = win.gBrowser.addWebTab(base + "/page2");
+                const pinnedTab = win.gBrowser.addWebTab(base + "/");
+                win.gBrowser.pinTab(pinnedTab);
+                await new Promise(r => win.setTimeout(r, 500));
+
+                const slept = await win.LoomBrowser.sleepBackgroundTabsNow();
+                const bgDiscarded = bgTab.hasAttribute("discarded") || !bgTab.linkedPanel;
+                const pinnedStillAlive = !pinnedTab.hasAttribute("discarded");
+
+                win.gBrowser.unpinTab(pinnedTab);
+                win.gBrowser.removeTab(pinnedTab);
+                win.gBrowser.removeTab(bgTab);
+                if (!bgDiscarded) throw new Error("Eligible background tab was not discarded");
+                if (!pinnedStillAlive) throw new Error("Pinned tab was wrongly discarded!");
+                return { slept, bgDiscarded, pinnedStillAlive };
+                """,
+                [base_url],
+            )
+            return f"slept={res['slept']}, bgDiscarded={res['bgDiscarded']}, pinnedSafe={res['pinnedStillAlive']}"
+
+        run_test("RAM Sleep discards background tab & protects pinned/active tabs", test_ram_sleep)
+
+        # TEST 7: about:preferences (#loomStudioPane hidden on #privacy, visible on #loom, ETP standard intact)
+        def test_preferences_and_etp():
+            res = client.exec_chrome(
+                """
+                const win = Services.wm.getMostRecentWindow("navigator:browser");
+                const prefTab = win.gBrowser.addTrustedTab("about:preferences#privacy");
+                win.gBrowser.selectedTab = prefTab;
+
+                const waitReady = async () => {
+                  const deadline = Date.now() + 8000;
+                  while (Date.now() < deadline) {
+                    const doc = prefTab.linkedBrowser.contentDocument;
+                    if (doc && doc.readyState === "complete" && doc.getElementById("categories")) {
+                      return doc;
+                    }
+                    await new Promise(r => win.setTimeout(r, 150));
+                  }
+                  throw new Error("about:preferences did not finish loading");
+                };
+                const doc = await waitReady();
+                // Force gLoomPane.init() as findInPage idle callback would on #privacy
+                doc.defaultView.gLoomPane?.init();
+                await new Promise(r => win.setTimeout(r, 200));
+
+                const studioOnPrivacy = doc.getElementById("loomStudioPane");
+                if (!studioOnPrivacy) throw new Error("#loomStudioPane not created");
+                if (!studioOnPrivacy.hidden) {
+                  throw new Error("CRITICAL C2: #loomStudioPane leaked visibly onto #privacy!");
+                }
+
+                // Switch to paneLoom
+                doc.defaultView.gotoPref("loom");
+                await new Promise(r => win.setTimeout(r, 250));
+                if (studioOnPrivacy.hidden) {
+                  throw new Error("#loomStudioPane stayed hidden on #loom");
+                }
+
+                // Test ETP Shield UI controls inside System tab (Standard -> Strict -> Standard, H2 fix)
+                const systemTab = doc.getElementById("loom-tab-system");
+                if (!systemTab) throw new Error("#loom-tab-system not found in Studio");
+                systemTab.click();
+                await new Promise(r => win.setTimeout(r, 120));
+                const systemPanel = doc.getElementById("loom-tabpanel-system");
+                const segGroups = [...systemPanel.querySelectorAll(".loom-segmented")];
+                // [0] = auto-sleep timeout (5/10/20/30m), [1] = ETP Shield (standard/strict)
+                const shieldBtns = [...(segGroups[1]?.querySelectorAll(".loom-seg-btn") || [])];
+                if (shieldBtns.length < 2) throw new Error("Shield buttons not rendered: " + shieldBtns.length);
+                shieldBtns[1].click(); // Strict
+                await new Promise(r => win.setTimeout(r, 180));
+                const strictCat = Services.prefs.getStringPref("browser.contentblocking.category");
+                shieldBtns[0].click(); // Standard
+                await new Promise(r => win.setTimeout(r, 180));
+                const stdCat = Services.prefs.getStringPref("browser.contentblocking.category");
+                if (strictCat !== "strict" || stdCat !== "standard") {
+                  throw new Error(`ETP category corrupted: strict=${strictCat}, std=${stdCat}`);
+                }
+
+                // Test Preferences Search across Loom Studio tabs (H3 fix)
+                const searchInput = doc.getElementById("searchInput");
+                const searchDone = new Promise(resolve => {
+                  const t = win.setTimeout(() => resolve("timeout"), 4000);
+                  doc.defaultView.addEventListener("PreferencesSearchCompleted", () => {
+                    win.clearTimeout(t);
+                    resolve("ok");
+                  }, { once: true });
+                });
+                searchInput.value = "Glance";
+                searchInput.dispatchEvent(new doc.defaultView.Event("input", { bubbles: true }));
+                await searchDone;
+                await new Promise(r => win.setTimeout(r, 80));
+                const searchMode = studioOnPrivacy.classList.contains("is-search-mode");
+                const searchVisible =
+                  !studioOnPrivacy.hidden &&
+                  !studioOnPrivacy.classList.contains("visually-hidden");
+                const noResultsHidden = doc.getElementById("no-results-message")?.hidden === true;
+                if (!searchMode || !searchVisible || !noResultsHidden) {
+                  throw new Error(
+                    `Studio Preferences search failed: searchMode=${searchMode}, searchVisible=${searchVisible}, noResultsHidden=${noResultsHidden}`
+                  );
+                }
+                const clearDone = new Promise(resolve => {
+                  const t = win.setTimeout(() => resolve("timeout"), 4000);
+                  doc.defaultView.addEventListener("PreferencesSearchCompleted", () => {
+                    win.clearTimeout(t);
+                    resolve("ok");
+                  }, { once: true });
+                });
+                searchInput.value = "";
+                searchInput.dispatchEvent(new doc.defaultView.Event("input", { bubbles: true }));
+                await clearDone;
+                await new Promise(r => win.setTimeout(r, 100));
+
+                // Test Dev Kit Site Boost CSS breakout rejection live
+                const prevRules = Services.prefs.getStringPref("loom.boosts.rules", "{}");
+                Services.prefs.setStringPref(
+                  "loom.boosts.rules",
+                  JSON.stringify({ "127.0.0.1": "body { color: red; } } * { display: none !important; } {" })
+                );
+                await new Promise(r => win.setTimeout(r, 150));
+                const sss = Cc["@mozilla.org/content/style-sheet-service;1"].getService(Ci.nsIStyleSheetService);
+                const boostState = Cu.getGlobalForObject(Services).__loomBoostState;
+                const breakoutLoaded = Boolean(boostState?.uri && sss.sheetRegistered(boostState.uri, sss.USER_SHEET));
+                Services.prefs.setStringPref("loom.boosts.rules", prevRules);
+                if (breakoutLoaded) {
+                  throw new Error("SECURITY FAILURE: CSS breakout rule was registered as USER_SHEET!");
+                }
+
+                const tabsCount = studioOnPrivacy.querySelectorAll('[role="tab"]').length;
+                const panelsCount = studioOnPrivacy.querySelectorAll('[role="tabpanel"]').length;
+
+                win.gBrowser.removeTab(prefTab);
+                return { tabsCount, panelsCount, strictCat, stdCat, searchMode };
+                """
+            )
+            assert res["tabsCount"] == 5 and res["panelsCount"] == 5
+            return f"hiddenOnPrivacy=OK, tabs={res['tabsCount']}, ETP={res['strictCat']}->{res['stdCat']}, searchMode={res['searchMode']}, BoostCSS=blocked"
+
+        run_test("about:preferences Studio isolation (C2), ARIA tabs, ETP Shield (H2) & Boost CSS guard", test_preferences_and_etp)
+
+        # TEST 8: Bookmarks & History (PlacesUtils CRUD) + about:downloads & about:logins load
+        def test_places_and_builtin_pages():
+            res = client.exec_chrome(
+                """
+                const { PlacesUtils } = ChromeUtils.importESModule("resource://gre/modules/PlacesUtils.sys.mjs");
+                const bm = await PlacesUtils.bookmarks.insert({
+                  parentGuid: PlacesUtils.bookmarks.unfiledGuid,
+                  url: "https://loom-audit-test.example/",
+                  title: "Loom Audit Bookmark",
+                });
+                const fetched = await PlacesUtils.bookmarks.fetch(bm.guid);
+                await PlacesUtils.bookmarks.remove(bm.guid);
+                if (!fetched || fetched.title !== "Loom Audit Bookmark") {
+                  throw new Error("Bookmark insert/fetch failed");
+                }
+
+                await PlacesUtils.history.insert({
+                  url: "https://loom-history-test.example/",
+                  title: "Loom Audit History",
+                  visits: [{ date: new Date() }],
+                });
+                const hist = await PlacesUtils.history.fetch("https://loom-history-test.example/");
+                await PlacesUtils.history.remove("https://loom-history-test.example/");
+                if (!hist || hist.title !== "Loom Audit History") {
+                  throw new Error("History insert/fetch failed");
+                }
+
+                const win = Services.wm.getMostRecentWindow("navigator:browser");
+                const dlTab = win.gBrowser.addTrustedTab("about:downloads");
+                win.gBrowser.selectedTab = dlTab;
+                await new Promise(r => win.setTimeout(r, 450));
+                const hasDlHeader = Boolean(dlTab.linkedBrowser.contentDocument?.getElementById("loom-downloads-page-header"));
+                win.gBrowser.removeTab(dlTab);
+
+                const loginsTab = win.gBrowser.addTrustedTab("about:logins");
+                win.gBrowser.selectedTab = loginsTab;
+                await new Promise(r => win.setTimeout(r, 600));
+                const loginsLoaded = loginsTab.linkedBrowser.currentURI?.spec?.startsWith("about:logins");
+                win.gBrowser.removeTab(loginsTab);
+
+                return { bmOk: true, histOk: true, hasDlHeader, loginsLoaded };
+                """
+            )
+            assert res["bmOk"] and res["histOk"] and res["hasDlHeader"] and res["loginsLoaded"]
+            return "Bookmarks CRUD, History CRUD, about:downloads, about:logins OK"
+
+        run_test("Bookmarks & History (PlacesUtils) CRUD + about:downloads & about:logins", test_places_and_builtin_pages)
+
+        # TEST 9: Popup window isolation (H1 fix)
+        def test_popup_isolation():
+            res = client.exec_chrome(
+                """
+                const [base] = arguments;
+                const win = Services.wm.getMostRecentWindow("navigator:browser");
+                const popup = win.openDialog(
+                  AppConstants.BROWSER_CHROME_URL,
+                  "_blank",
+                  "chrome,dialog=no,width=420,height=420,toolbar=no,menubar=no,personalbar=no",
+                  base + "/"
+                );
+                await new Promise(r => popup.addEventListener("load", r, { once: true }));
+                await new Promise(r => win.setTimeout(r, 350));
+                const hasLoomApi = Boolean(popup.LoomBrowser);
+                const hasSidebarTop = Boolean(popup.document.getElementById("loom-sidebar-top"));
+                const moodAttr = popup.document.documentElement.getAttribute("data-loom-mood");
+                popup.close();
+                if (hasLoomApi || hasSidebarTop) {
+                  throw new Error(`Popup window polluted: LoomBrowser=${hasLoomApi}, sidebarTop=${hasSidebarTop}`);
+                }
+                return { moodAttr };
+                """,
+                [base_url],
+            )
+            return f"popup clean (no Loom sidebar/Spaces), mood={res['moodAttr']}"
+
+        run_test("Popup/OAuth window isolation (H1 fix)", test_popup_isolation)
+
+        # TEST 10: Check Browser Console for any Loom JS errors (errorFlag is 0x0 in nsIScriptError!)
+        def test_zero_loom_console_errors():
+            errors = client.exec_chrome(
+                """
+                const msgs = Services.console.getMessageArray() || [];
+                const loomErrors = [];
+                for (const m of msgs) {
+                  try {
+                    const txt = m.message || String(m);
+                    const isError =
+                      m instanceof Ci.nsIScriptError &&
+                      !(m.flags & (Ci.nsIScriptError.warningFlag | Ci.nsIScriptError.infoFlag));
+                    if (
+                      isError &&
+                      /loom-(experience|newtab|studio|i18n)|AsyncPrefs|Tabbrowser|ClickHandlerParent/i.test(
+                        (m.sourceName || "") + " " + txt
+                      )
+                    ) {
+                      loomErrors.push(`${m.sourceName}:${m.lineNumber} ${m.errorMessage}`);
+                    }
+                  } catch {}
+                }
+                return loomErrors;
+                """
+            )
+            if errors:
+                raise AssertionError("Loom JS console errors:\n" + "\n".join(errors))
+            return "0 Loom JS errors in Browser Console"
+
+        run_test("Browser Console zero Loom script errors", test_zero_loom_console_errors)
+
+    finally:
+        if client:
+            client.close()
+        server.shutdown()
+        proc.terminate()
+        try:
+            proc.wait(timeout=8)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+        shutil.rmtree(profile_dir, ignore_errors=True)
+
+    print(f"\nLive E2E Summary: {passed} passed, {failed} failed.")
+    return 1 if failed > 0 else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

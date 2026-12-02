@@ -1,22 +1,50 @@
 diff --git a/browser/actors/ClickHandlerParent.sys.mjs b/browser/actors/ClickHandlerParent.sys.mjs
-index c06993a8f543..97c0f2fc9a6d 100644
+index c06993a8f543..7aedee9d1b83 100644
 --- a/browser/actors/ClickHandlerParent.sys.mjs
 +++ b/browser/actors/ClickHandlerParent.sys.mjs
-@@ -98,6 +98,19 @@ export class ClickHandlerParent extends JSWindowActorParent {
+@@ -98,6 +98,47 @@ export class ClickHandlerParent extends JSWindowActorParent {
        /* Skip invalid URIs. */
      }
  
-+    // Loom Glance: Alt+Click opens links in an instant floating preview modal.
++    // Loom Glance: Alt+Left-Click opens safe http(s) links in an instant floating preview modal.
 +    if (
++      data.button === 0 &&
 +      data.altKey &&
 +      !data.ctrlKey &&
 +      !data.metaKey &&
++      !data.shiftKey &&
 +      data.href &&
 +      Services.prefs.getBoolPref("loom.features.glance.enabled", true) &&
 +      window.LoomBrowser?.openGlance
 +    ) {
-+      window.LoomBrowser.openGlance(data.href);
-+      return;
++      try {
++        let uri = Services.io.newURI(data.href);
++        if (uri.scheme === "http" || uri.scheme === "https") {
++          if (data.triggeringPrincipal) {
++            Services.scriptSecurityManager.checkLoadURIWithPrincipal(
++              data.triggeringPrincipal,
++              uri,
++              Services.scriptSecurityManager.STANDARD
++            );
++          }
++          window.LoomBrowser.openGlance(uri.spec, {
++            triggeringPrincipal: data.triggeringPrincipal || null,
++            referrerInfo: data.referrerInfo
++              ? lazy.E10SUtils.deserializeReferrerInfo(data.referrerInfo)
++              : null,
++            policyContainer: data.policyContainer
++              ? lazy.E10SUtils.deserializePolicyContainer(data.policyContainer)
++              : null,
++            userContextId: data.originAttributes?.userContextId || 0,
++            isPrivate:
++              Boolean(data.isContentWindowPrivate) ||
++              lazy.PrivateBrowsingUtils.isWindowPrivate(window),
++          });
++          return;
++        }
++      } catch (ex) {
++        /* Reject unsafe or invalid Glance URIs and fall through or abort. */
++      }
 +    }
 +
      // This part is based on handleLinkClick.
@@ -2580,10 +2608,10 @@ index 37bb6e01c214..c0bee976c10e 100644
  ChromeUtils.defineESModuleGetters(lazy, {
    BrowserWindowTracker: "resource:///modules/BrowserWindowTracker.sys.mjs",
 diff --git a/browser/components/sidebar/sidebar-main.css b/browser/components/sidebar/sidebar-main.css
-index 5affb442464e..bccd78a79042 100644
+index 5affb442464e..2cd7dd8cde17 100644
 --- a/browser/components/sidebar/sidebar-main.css
 +++ b/browser/components/sidebar/sidebar-main.css
-@@ -219,3 +219,93 @@
+@@ -219,3 +219,99 @@
  .bottom-actions {
    align-self: end;
  }
@@ -2621,13 +2649,15 @@ index 5affb442464e..bccd78a79042 100644
 +  margin-inline: 6px;
 +  padding-inline: 0;
 +  box-sizing: border-box;
-+  transition:
-+    border-color 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
-+    opacity 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
++
++  @media (prefers-reduced-motion: no-preference) {
++    transition:
++      border-color 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
++      opacity 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
++  }
 +
 +  :host([expanded]) & {
 +    align-items: center;
-+    height: auto !important;
 +  }
 +
 +  :host(:not([expanded])) & {
@@ -2635,7 +2665,7 @@ index 5affb442464e..bccd78a79042 100644
 +    justify-content: center;
 +  }
 +
-+  .tools-and-extensions[orientation="horizontal"] {
++  .tools-and-extensions[orientation="horizontal"]:not([overflowing="true"]) {
 +    :host([expanded]) & {
 +      flex-wrap: wrap;
 +      padding-inline: 2px;
@@ -2660,8 +2690,12 @@ index 5affb442464e..bccd78a79042 100644
 +
 +.buttons-wrapper.loom-tools-top {
 +  padding-block: 4px 5px;
-+  border-bottom: 1px solid rgba(255, 255, 255, 0.065);
++  border-bottom: 1px solid var(--sidebar-border-color, var(--border-color-deemphasized, rgba(255, 255, 255, 0.08)));
 +  margin-bottom: 4px;
++
++  :host([expanded]) & {
++    height: auto;
++  }
 +
 +  :host(:not([expanded])) & {
 +    padding-block: 4px 5px;
@@ -2670,7 +2704,7 @@ index 5affb442464e..bccd78a79042 100644
 +
 +.buttons-wrapper.loom-tools-bottom {
 +  padding-block: 5px 4px;
-+  border-top: 1px solid rgba(255, 255, 255, 0.065);
++  border-top: 1px solid var(--sidebar-border-color, var(--border-color-deemphasized, rgba(255, 255, 255, 0.08)));
 +  margin-top: 4px;
 +
 +  :host(:not([expanded])) & {
@@ -2678,13 +2712,16 @@ index 5affb442464e..bccd78a79042 100644
 +  }
 +}
 diff --git a/browser/components/sidebar/sidebar-main.mjs b/browser/components/sidebar/sidebar-main.mjs
-index 94e3a232cd31..a18cc28b51f1 100644
+index 94e3a232cd31..2b1885d87fe4 100644
 --- a/browser/components/sidebar/sidebar-main.mjs
 +++ b/browser/components/sidebar/sidebar-main.mjs
-@@ -147,6 +147,19 @@ export default class SidebarMain extends MozLitElement {
+@@ -147,6 +147,22 @@ export default class SidebarMain extends MozLitElement {
      window.addEventListener("SidebarItemChanged", this);
      window.addEventListener("SidebarItemRemoved", this);
  
++    if (this._loomPrefObserver) {
++      Services.prefs.removeObserver("loom.sidebar.", this._loomPrefObserver);
++    }
 +    this._loomPrefObserver = {
 +      observe: () => {
 +        this.requestUpdate();
@@ -2701,7 +2738,7 @@ index 94e3a232cd31..a18cc28b51f1 100644
      this.setCustomize();
      this.createTabsObservers();
      this.createSplitter();
-@@ -155,6 +168,10 @@ export default class SidebarMain extends MozLitElement {
+@@ -155,6 +171,10 @@ export default class SidebarMain extends MozLitElement {
  
    disconnectedCallback() {
      super.disconnectedCallback();
@@ -2712,7 +2749,7 @@ index 94e3a232cd31..a18cc28b51f1 100644
      this._sidebarBox.removeEventListener("sidebar-show", this);
      this._sidebarBox.removeEventListener("sidebar-hide", this);
      this._sidebarContainer.removeEventListener("contextmenu", this);
-@@ -546,6 +563,13 @@ export default class SidebarMain extends MozLitElement {
+@@ -546,6 +566,13 @@ export default class SidebarMain extends MozLitElement {
      if (!window.SidebarController.sidebarVerticalTabsEnabled) {
        return actions;
      }
@@ -2726,7 +2763,7 @@ index 94e3a232cd31..a18cc28b51f1 100644
      const settingsFirst =
        this.expanded && !window.SidebarController._positionStart;
      actions.splice(
-@@ -912,9 +936,14 @@ export default class SidebarMain extends MozLitElement {
+@@ -912,9 +939,14 @@ export default class SidebarMain extends MozLitElement {
    }
  
    render() {
@@ -2743,13 +2780,16 @@ index 94e3a232cd31..a18cc28b51f1 100644
      let messages = this.fluentStrings.formatMessagesSync([
        "sidebar-menu-more-tools-label",
      ]);
-@@ -922,6 +951,74 @@ export default class SidebarMain extends MozLitElement {
+@@ -922,6 +954,77 @@ export default class SidebarMain extends MozLitElement {
      let moreToolsTooltip = attributes?.find(
        attr => attr.name === "label"
      )?.value;
++    const verticalTabsEnabled =
++      window.SidebarController.sidebarVerticalTabsEnabled;
 +    const toolsAtTop =
++      verticalTabsEnabled &&
 +      Services.prefs.getStringPref("loom.sidebar.toolsPosition", "top") ===
-+      "top";
++        "top";
 +    const splitterEl = when(
 +      hasAnyTools &&
 +        !toolsAtTop &&
@@ -2818,7 +2858,7 @@ index 94e3a232cd31..a18cc28b51f1 100644
      return html`
        <link
          rel="stylesheet"
-@@ -931,62 +1028,14 @@ export default class SidebarMain extends MozLitElement {
+@@ -931,62 +1034,14 @@ export default class SidebarMain extends MozLitElement {
          rel="stylesheet"
          href="chrome://browser/content/sidebar/sidebar-main.css"
        />
@@ -2889,7 +2929,7 @@ index 94e3a232cd31..a18cc28b51f1 100644
      `;
    }
 diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/components/tabbrowser/Tabbrowser.sys.mjs
-index c9438c1d7d1c..e0107bf74840 100644
+index c9438c1d7d1c..fe4d43396d6d 100644
 --- a/browser/components/tabbrowser/Tabbrowser.sys.mjs
 +++ b/browser/components/tabbrowser/Tabbrowser.sys.mjs
 @@ -12,6 +12,18 @@ const lazy = XPCOMUtils.declareLazy({
@@ -2911,24 +2951,106 @@ index c9438c1d7d1c..e0107bf74840 100644
    ASRouter: "resource:///modules/asrouter/ASRouter.sys.mjs",
    AsyncTabSwitcher:
      "moz-src:///browser/components/tabbrowser/AsyncTabSwitcher.sys.mjs",
-@@ -295,6 +307,7 @@ export class Tabbrowser {
+@@ -295,6 +307,8 @@ export class Tabbrowser {
      this.document.querySelector("title").removeAttribute("data-l10n-id");
  
      this.#setupEventListeners();
++    this.#initAutoDiscardObserver();
 +    this.#startAutoDiscardTimer();
      this._initialized = true;
    }
  
-@@ -9864,7 +9877,117 @@ export class Tabbrowser {
+@@ -6791,8 +6805,15 @@ export class Tabbrowser {
+     var closeWindow = false;
+     var newTab = false;
+     if (this.#isLastTabInWindow(aTab)) {
+-      closeWindow =
+-        closeWindowWithLastTab ?? this.#shouldCloseWindowWithLastTab;
++      // Loom Spaces: do not close the whole browser window when other Spaces still have open tabs.
++      const hasHiddenLoomSpaceTabs =
++        !adoptedByTab &&
++        this.tabs.some(
++          t => t != aTab && t.isOpen && t.hidden && t.hasAttribute("loom-space")
++        );
++      closeWindow = hasHiddenLoomSpaceTabs
++        ? false
++        : (closeWindowWithLastTab ?? this.#shouldCloseWindowWithLastTab);
+ 
+       if (closeWindow) {
+         // We've already called beforeunload on all the relevant tabs if we get here,
+@@ -6862,13 +6883,25 @@ export class Tabbrowser {
+     }
+ 
+     if (newTab) {
+-      this.addTrustedTab(this.documentGlobal.BROWSER_NEW_TAB_URL, {
+-        skipAnimation: true,
+-        // In the event that insertAfterCurrent is set and the current tab is
+-        // inside a group that is being closed we want to avoid creating the
+-        // new tab inside that group.
+-        tabIndex: 0,
+-      });
++      const spaceHomeUrl =
++        this.documentGlobal.LoomBrowser?.getActiveSpaceHomeUrl?.() || "";
++      if (/^https?:\/\//i.test(spaceHomeUrl)) {
++        this.addWebTab(spaceHomeUrl, {
++          skipAnimation: true,
++          tabIndex: 0,
++        });
++      } else {
++        this.addTrustedTab(
++          spaceHomeUrl || this.documentGlobal.BROWSER_NEW_TAB_URL,
++          {
++            skipAnimation: true,
++            // In the event that insertAfterCurrent is set and the current tab is
++            // inside a group that is being closed we want to avoid creating the
++            // new tab inside that group.
++            tabIndex: 0,
++          }
++        );
++      }
+     } else {
+       this.documentGlobal.TabBarVisibility.update();
+     }
+@@ -9864,7 +9897,161 @@ export class Tabbrowser {
      return "tabpanel-" + ++Tabbrowser.#uniquePanelIDCounter;
    }
  
 +  #autoDiscardTimer = null;
 +  #autoDiscardRunning = false;
++  #autoDiscardPrefObserver = null;
++
++  #initAutoDiscardObserver() {
++    if (this.#autoDiscardPrefObserver) {
++      return;
++    }
++    this.#autoDiscardPrefObserver = {
++      observe: () => {
++        if (!this.#windowIsClosing) {
++          this.#startAutoDiscardTimer();
++        }
++      },
++    };
++    Services.prefs.addObserver(
++      "loom.tabs.autoDiscard.",
++      this.#autoDiscardPrefObserver
++    );
++  }
++
++  #removeAutoDiscardObserver() {
++    if (this.#autoDiscardPrefObserver) {
++      try {
++        Services.prefs.removeObserver(
++          "loom.tabs.autoDiscard.",
++          this.#autoDiscardPrefObserver
++        );
++      } catch {}
++      this.#autoDiscardPrefObserver = null;
++    }
++  }
 +
 +  #startAutoDiscardTimer() {
 +    this.#stopAutoDiscardTimer();
-+    if (!lazy.autoDiscardEnabled) {
++    if (!lazy.autoDiscardEnabled || this.#windowIsClosing) {
 +      return;
 +    }
 +
@@ -2943,6 +3065,38 @@ index c9438c1d7d1c..e0107bf74840 100644
 +      this.documentGlobal.clearInterval(this.#autoDiscardTimer);
 +      this.#autoDiscardTimer = null;
 +    }
++  }
++
++  #isTabEligibleForAutoDiscard(tab) {
++    if (
++      !tab ||
++      !tab.isConnected ||
++      tab.selected ||
++      tab.pinned ||
++      tab.closing ||
++      tab.multiselected ||
++      !tab.linkedPanel ||
++      tab.hasAttribute("pending") ||
++      tab.hasAttribute("discarded") ||
++      tab.hasAttribute("crashed") ||
++      tab.soundPlaying ||
++      tab.hasAttribute("soundplaying") ||
++      tab.hasAttribute("pictureinpicture") ||
++      tab.hasAttribute("sharing") ||
++      tab.linkedBrowser?._sharingState?.webRTC?.sharing ||
++      tab.hasAttribute("busy") ||
++      tab.undiscardable ||
++      tab.splitview?.tabs.some(t => t.selected)
++    ) {
++      return false;
++    }
++    try {
++      const scheme = tab.linkedBrowser?.currentURI?.scheme;
++      if (scheme === "about" || scheme === "chrome") {
++        return false;
++      }
++    } catch {}
++    return true;
 +  }
 +
 +  /**
@@ -2970,22 +3124,7 @@ index c9438c1d7d1c..e0107bf74840 100644
 +      const candidates = [];
 +
 +      for (const tab of this.tabs) {
-+        if (
-+          !tab ||
-+          tab.selected ||
-+          tab.pinned ||
-+          tab.closing ||
-+          !tab.linkedPanel ||
-+          tab.hasAttribute("pending") ||
-+          tab.hasAttribute("discarded") ||
-+          tab.soundPlaying ||
-+          tab.hasAttribute("soundplaying") ||
-+          tab.hasAttribute("pictureinpicture") ||
-+          tab.hasAttribute("sharing") ||
-+          tab.hasAttribute("busy") ||
-+          tab.undiscardable ||
-+          tab.splitview?.tabs.some(t => t.selected)
-+        ) {
++        if (!this.#isTabEligibleForAutoDiscard(tab)) {
 +          continue;
 +        }
 +
@@ -3004,28 +3143,24 @@ index c9438c1d7d1c..e0107bf74840 100644
 +          break;
 +        }
 +
-+        await this.prepareDiscardBrowser(tab);
++        try {
++          await this.prepareDiscardBrowser(tab);
 +
-+        if (
-+          this.#windowIsClosing ||
-+          !tab.isConnected ||
-+          tab.selected ||
-+          tab.pinned ||
-+          tab.closing ||
-+          !tab.linkedPanel ||
-+          tab.soundPlaying ||
-+          tab.hasAttribute("soundplaying") ||
-+          tab.hasAttribute("pictureinpicture") ||
-+          tab.hasAttribute("sharing")
-+        ) {
-+          continue;
++          if (
++            this.#windowIsClosing ||
++            !this.#isTabEligibleForAutoDiscard(tab)
++          ) {
++            continue;
++          }
++
++          this.discardBrowser(tab, {
++            forceDiscard: false,
++            renderDiscarded: true,
++            skipOnClose: false,
++          });
++        } catch (ex) {
++          console.error("Loom auto-discard failed for tab:", ex);
 +        }
-+
-+        this.discardBrowser(tab, {
-+          forceDiscard: false,
-+          renderDiscarded: true,
-+          skipOnClose: false,
-+        });
 +      }
 +    } finally {
 +      this.#autoDiscardRunning = false;
@@ -3033,37 +3168,44 @@ index c9438c1d7d1c..e0107bf74840 100644
 +  }
 +
    destroy() {
++    this.#removeAutoDiscardObserver();
 +    this.#stopAutoDiscardTimer();
      this.tabContainer.destroy();
      Services.obs.removeObserver(this, "contextual-identity-updated");
      Services.obs.removeObserver(this, "intl:app-locales-changed");
 diff --git a/browser/extensions/newtab/lib/AboutPreferences.sys.mjs b/browser/extensions/newtab/lib/AboutPreferences.sys.mjs
-index 7f040d461158..b71fbcc963f1 100644
+index 7f040d461158..cd161f4f0e88 100644
 --- a/browser/extensions/newtab/lib/AboutPreferences.sys.mjs
 +++ b/browser/extensions/newtab/lib/AboutPreferences.sys.mjs
-@@ -43,7 +43,21 @@ export class AboutPreferences {
+@@ -43,8 +43,27 @@ export class AboutPreferences {
          this.uninit();
          break;
        case at.SETTINGS_OPEN:
 -        action._target.window.openPreferences("paneHome");
 +        action._target.window.openPreferences("loom");
-+        break;
-+      case "LOOM_OPEN_STUDIO":
-+        if (action.data?.tab) {
-+          Services.prefs.setStringPref(
-+            "loom.studio.pendingTab",
-+            String(action.data.tab)
-+          );
-+        }
-+        action._target.window.openPreferences("loom");
-+        Services.obs.notifyObservers(
-+          null,
-+          "loom-studio-select-tab",
-+          String(action.data?.tab || "newtab")
-+        );
          break;
++      case "LOOM_OPEN_STUDIO": {
++        const VALID_STUDIO_TABS = new Set([
++          "appearance",
++          "workspace",
++          "performance",
++          "spaces",
++          "newtab",
++          "features",
++        ]);
++        const targetTab = VALID_STUDIO_TABS.has(String(action.data?.tab || ""))
++          ? String(action.data.tab)
++          : "newtab";
++        try {
++          Services.prefs.setStringPref("loom.studio.pendingTab", targetTab);
++        } catch {}
++        action._target?.window?.openPreferences?.("loom");
++        Services.obs.notifyObservers(null, "loom-studio-select-tab", targetTab);
++        break;
++      }
        // This is used to open the web extension settings page for an extension
        case at.OPEN_WEBEXT_SETTINGS:
+         action._target.window.BrowserAddonUI.openAddonsMgr(
 diff --git a/browser/extensions/newtab/prerendered/activity-stream-debug.html b/browser/extensions/newtab/prerendered/activity-stream-debug.html
 index 7e1cbee72d7e..1bda0bab0c0f 100644
 --- a/browser/extensions/newtab/prerendered/activity-stream-debug.html
@@ -3241,10 +3383,10 @@ index c9da6610fc32..38e2506e5dc7 100644
  :root,
  body {
 diff --git a/browser/themes/shared/downloads/contentAreaDownloadsView.css b/browser/themes/shared/downloads/contentAreaDownloadsView.css
-index 57d8b74cbbac..4a06cae36c56 100644
+index 57d8b74cbbac..494cb26b0f26 100644
 --- a/browser/themes/shared/downloads/contentAreaDownloadsView.css
 +++ b/browser/themes/shared/downloads/contentAreaDownloadsView.css
-@@ -2,10 +2,83 @@
+@@ -2,10 +2,91 @@
   * License, v. 2.0. If a copy of the MPL was not distributed with this
   * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
  
@@ -3254,10 +3396,16 @@ index 57d8b74cbbac..4a06cae36c56 100644
 +:root,
  #contentAreaDownloadsView {
 -  padding: var(--space-xlarge);
-+  color-scheme: dark;
-+  background-color: #0c0d10;
-+  color: #f0f2f6;
 +  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
++}
++
++@media not (forced-colors: active) {
++  :root,
++  #contentAreaDownloadsView {
++    color-scheme: dark;
++    background-color: #0c0d10;
++    color: #f0f2f6;
++  }
 +}
 +
 +#contentAreaDownloadsView {
@@ -3315,12 +3463,14 @@ index 57d8b74cbbac..4a06cae36c56 100644
 +
 +.loom-dlp-sub {
 +  font-size: 12px;
-+  color: #7d8392;
++  color: #8b91a0;
 +}
 +
-+#downloadsListBox {
++#downloadsListBox,
++#downloadsListBox.allDownloadsListBox {
 +  width: min(820px, 100%);
-+  margin: 0 auto;
++  margin-block: 0;
++  margin-inline: auto;
 +  background-color: transparent;
 +  border: none;
 +  color: #f0f2f6;
@@ -3329,7 +3479,7 @@ index 57d8b74cbbac..4a06cae36c56 100644
  }
  
  #downloadsListBox:empty {
-@@ -13,14 +86,75 @@
+@@ -13,14 +94,114 @@
    background-color: transparent;
  }
  
@@ -3339,23 +3489,36 @@ index 57d8b74cbbac..4a06cae36c56 100644
 +  padding: 6px 10px;
 +  border-radius: 12px;
 +  background-color: #13151a;
-+  border: 1px solid rgba(255, 255, 255, 0.07);
++  background-image: none;
++  border: 1px solid rgba(255, 255, 255, 0.08);
 +  color: #f0f2f6;
-+  transition:
-+    background-color 140ms cubic-bezier(0.2, 0.8, 0.2, 1),
-+    border-color 140ms cubic-bezier(0.2, 0.8, 0.2, 1),
-+    transform 110ms cubic-bezier(0.2, 0.8, 0.2, 1);
++}
++
++@media (prefers-reduced-motion: no-preference) {
++  #downloadsListBox.allDownloadsListBox > richlistitem {
++    transition:
++      background-color 140ms cubic-bezier(0.2, 0.8, 0.2, 1),
++      border-color 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
++  }
 +}
 +
 +#downloadsListBox.allDownloadsListBox > richlistitem:hover {
 +  background-color: #181b22;
-+  border-color: rgba(255, 255, 255, 0.13);
++  border-color: rgba(255, 255, 255, 0.14);
 +}
 +
-+#downloadsListBox.allDownloadsListBox > richlistitem[selected] {
++#downloadsListBox.allDownloadsListBox:is(:focus, :not(:focus)) > richlistitem[selected] {
 +  background-color: #1c2029;
-+  border-color: rgba(229, 231, 236, 0.26);
++  background-image: none;
++  border-color: rgba(229, 231, 236, 0.28);
 +  color: #ffffff;
++  outline: none;
++}
++
++#downloadsListBox.allDownloadsListBox:focus-visible > richlistitem[selected],
++#downloadsListBox.allDownloadsListBox > richlistitem:focus-visible {
++  outline: 2px solid #e5e7ec;
++  outline-offset: 2px;
 +}
 +
 +#downloadsListBox.allDownloadsListBox .downloadTarget {
@@ -3366,7 +3529,7 @@ index 57d8b74cbbac..4a06cae36c56 100644
 +
 +#downloadsListBox.allDownloadsListBox .downloadDetails {
 +  font-size: 12px;
-+  color: #8b919f;
++  color: #8f95a3;
 +  opacity: 1;
 +  font-variant-numeric: tabular-nums;
 +}
@@ -3380,9 +3543,19 @@ index 57d8b74cbbac..4a06cae36c56 100644
 +#downloadsListBox.allDownloadsListBox .downloadButton > .button-box {
 +  padding: 7px;
 +  border-radius: 8px;
-+  transition:
-+    background-color 130ms cubic-bezier(0.2, 0.8, 0.2, 1),
-+    transform 100ms cubic-bezier(0.2, 0.8, 0.2, 1);
++}
++
++@media (prefers-reduced-motion: no-preference) {
++  #downloadsListBox.allDownloadsListBox .downloadButton > .button-box {
++    transition:
++      background-color 130ms cubic-bezier(0.2, 0.8, 0.2, 1),
++      transform 100ms cubic-bezier(0.2, 0.8, 0.2, 1);
++  }
++}
++
++#downloadsListBox.allDownloadsListBox .downloadButton:focus-visible > .button-box {
++  outline: 2px solid #e5e7ec;
++  outline-offset: 1px;
 +}
 +
 +#downloadsListBox.allDownloadsListBox .downloadButton:hover > .button-box {
@@ -3401,11 +3574,27 @@ index 57d8b74cbbac..4a06cae36c56 100644
 +  padding: 36px 24px;
 +  border-radius: 14px;
 +  background-color: #13151a;
-+  border: 1px solid rgba(255, 255, 255, 0.07);
++  border: 1px solid rgba(255, 255, 255, 0.08);
    text-align: center;
 -  color: var(--text-color-deemphasized);
 +  font-size: 13px;
-+  color: #848a98;
++  color: #8c92a0;
++}
++
++@media (forced-colors: active) {
++  #downloadsListBox.allDownloadsListBox > richlistitem,
++  #downloadsListEmptyDescription,
++  .loom-dlp-mark {
++    background-color: Canvas;
++    color: CanvasText;
++    border-color: ButtonBorder;
++  }
++
++  #downloadsListBox.allDownloadsListBox:is(:focus, :not(:focus)) > richlistitem[selected] {
++    background-color: Highlight;
++    color: HighlightText;
++    border-color: Highlight;
++  }
  }
 diff --git a/browser/themes/shared/downloads/progressmeter.css b/browser/themes/shared/downloads/progressmeter.css
 index ae77294313f5..9483a78adc08 100644
@@ -3517,78 +3706,90 @@ index bef8f508d7af..5c7832e58a94 100644
    skin/classic/browser/identity-credential-notification.css    (../shared/identity-credential-notification.css)
    skin/classic/browser/menupanel.css                           (../shared/menupanel.css)
 diff --git a/browser/themes/shared/places/sidebar.css b/browser/themes/shared/places/sidebar.css
-index b954e4bd333f..0c0982d3287f 100644
+index b954e4bd333f..88596a2d82d9 100644
 --- a/browser/themes/shared/places/sidebar.css
 +++ b/browser/themes/shared/places/sidebar.css
-@@ -6,43 +6,52 @@
+@@ -6,43 +6,47 @@
  
  .sidebar-panel {
    appearance: none;
 -  /* Background color comes from the embedder */
 -  background-color: transparent;
 -  color: var(--sidebar-text-color);
-+  background-color: #121318;
-+  color: #dfe2ea;
 +  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
  }
  
- /* Themed sidebars */
+-/* Themed sidebars */
++@media not (forced-colors: active) {
++  .sidebar-panel {
++    color-scheme: dark;
++    background-color: #121318;
++    color: #dfe2ea;
++    scrollbar-width: thin;
++    scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
++  }
  
- .sidebar-panel[lwt-sidebar] {
+-.sidebar-panel[lwt-sidebar] {
 -  color-scheme: light;
 -  scrollbar-color: light-dark(rgba(204, 204, 204, 0.5), rgba(249, 249, 250, 0.4)) light-dark(rgba(230, 230, 235, 0.5), rgba(20, 20, 25, 0.3));
-+  color-scheme: dark;
-+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
- }
+-}
++  .sidebar-panel .sidebar-placesTreechildren {
++    &::-moz-tree-row {
++      min-height: 28px;
++    }
  
- .sidebar-panel[lwt-sidebar="dark"] {
-   color-scheme: dark;
- }
+-.sidebar-panel[lwt-sidebar="dark"] {
+-  color-scheme: dark;
+-}
++    &::-moz-tree-row(hover) {
++      background-color: rgba(255, 255, 255, 0.055);
++    }
  
 -.sidebar-panel[lwt-sidebar] .sidebar-placesTreechildren {
-+.sidebar-panel .sidebar-placesTreechildren {
-+  &::-moz-tree-row {
-+    min-height: 28px;
-+    border-radius: 6px;
-+  }
-+
-+  &::-moz-tree-row(hover) {
-+    background-color: rgba(255, 255, 255, 0.055);
-+  }
-+
-   &::-moz-tree-row(selected) {
+-  &::-moz-tree-row(selected) {
 -    background-color: light-dark(hsla(0, 0%, 80%, 0.3), rgba(249, 249, 250, 0.1));
-+    background-color: rgba(255, 255, 255, 0.095);
-   }
+-  }
++    &::-moz-tree-row(selected) {
++      background-color: rgba(255, 255, 255, 0.095);
++    }
  
-   &::-moz-tree-image(selected),
-   &::-moz-tree-twisty(selected),
-   &::-moz-tree-cell-text(selected) {
+-  &::-moz-tree-image(selected),
+-  &::-moz-tree-twisty(selected),
+-  &::-moz-tree-cell-text(selected) {
 -    color: var(--sidebar-text-color);
-+    color: #ffffff;
-   }
- }
+-  }
+-}
++    &::-moz-tree-row(selected, focus) {
++      background-color: rgba(229, 231, 236, 0.15);
++    }
  
- .sidebar-panel[lwt-sidebar-highlight] .sidebar-placesTreechildren {
-   &::-moz-tree-row(selected, focus) {
+-.sidebar-panel[lwt-sidebar-highlight] .sidebar-placesTreechildren {
+-  &::-moz-tree-row(selected, focus) {
 -    background-color: var(--lwt-sidebar-highlight-background-color);
-+    background-color: rgba(229, 231, 236, 0.14);
++    &::-moz-tree-image(selected),
++    &::-moz-tree-twisty(selected),
++    &::-moz-tree-cell-text(selected),
++    &::-moz-tree-image(selected, focus),
++    &::-moz-tree-twisty(selected, focus),
++    &::-moz-tree-cell-text(selected, focus) {
++      color: #ffffff;
++    }
    }
  
-   &::-moz-tree-image(selected, focus),
-   &::-moz-tree-twisty(selected, focus),
-   &::-moz-tree-cell-text(selected, focus) {
+-  &::-moz-tree-image(selected, focus),
+-  &::-moz-tree-twisty(selected, focus),
+-  &::-moz-tree-cell-text(selected, focus) {
 -    color: var(--lwt-sidebar-highlight-text-color, var(--sidebar-text-color));
-+    color: #ffffff;
++  .sidebar-placesTree {
++    color: #cfd4df;
    }
  }
  
-@@ -51,9 +60,10 @@
+@@ -51,9 +55,9 @@
  .sidebar-placesTree {
    appearance: none;
    background-color: transparent;
 -  color: inherit;
-+  color: #cfd4df;
    border: 0;
 -  margin: 0;
 +  margin: 0 4px;
@@ -4134,7 +4335,7 @@ index 5a6374deafea..c2374e58615d 100644
  -smart-window-brand-name =
      { $plural-form ->
 diff --git a/toolkit/modules/AsyncPrefs.sys.mjs b/toolkit/modules/AsyncPrefs.sys.mjs
-index f5bd0ad0277e..2458771fd107 100644
+index f5bd0ad0277e..b2168f13ece8 100644
 --- a/toolkit/modules/AsyncPrefs.sys.mjs
 +++ b/toolkit/modules/AsyncPrefs.sys.mjs
 @@ -16,6 +16,7 @@ const kPrivilegedAboutPrefs = new Set([
@@ -4145,15 +4346,25 @@ index f5bd0ad0277e..2458771fd107 100644
  ]);
  
  /**
+@@ -146,7 +147,7 @@ export var AsyncPrefs = {
+ const methodForType = {
+   number: "setIntPref",
+   boolean: "setBoolPref",
+-  string: "setCharPref",
++  string: "setStringPref",
+ };
+ 
+ export class AsyncPrefsParent extends JSProcessActorParent {
 diff --git a/toolkit/modules/RemotePageAccessManager.sys.mjs b/toolkit/modules/RemotePageAccessManager.sys.mjs
-index ceb8c7a6864c..5e5cf276becf 100644
+index ceb8c7a6864c..2e49959bddc5 100644
 --- a/toolkit/modules/RemotePageAccessManager.sys.mjs
 +++ b/toolkit/modules/RemotePageAccessManager.sys.mjs
-@@ -73,6 +73,35 @@ export let RemotePageAccessManager = {
+@@ -73,6 +73,36 @@ export let RemotePageAccessManager = {
        RPMSendAsyncMessage: ["ActivityStream:ContentToMain"],
        RPMAddMessageListener: ["ActivityStream:MainToContent"],
        RPMGetFormatURLPref: ["app.support.baseURL"],
 +      RPMGetBoolPref: [
++        "loom.features.spaces.enabled",
 +        "loom.newtab.showClock",
 +        "loom.newtab.clock24h",
 +        "loom.newtab.showSeconds",
@@ -4185,11 +4396,12 @@ index ceb8c7a6864c..5e5cf276becf 100644
      },
      "about:httpsonlyerror": {
        RPMGetFormatURLPref: ["app.support.baseURL"],
-@@ -166,6 +195,35 @@ export let RemotePageAccessManager = {
+@@ -166,6 +196,36 @@ export let RemotePageAccessManager = {
        RPMSendAsyncMessage: ["ActivityStream:ContentToMain"],
        RPMAddMessageListener: ["ActivityStream:MainToContent"],
        RPMGetFormatURLPref: ["app.support.baseURL"],
 +      RPMGetBoolPref: [
++        "loom.features.spaces.enabled",
 +        "loom.newtab.showClock",
 +        "loom.newtab.clock24h",
 +        "loom.newtab.showSeconds",

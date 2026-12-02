@@ -13,8 +13,6 @@
  * ========================================================================== */
 
 :root {
-  color-scheme: dark;
-
   /* Loom Studio Surface Architecture (Obsidian Default) */
   --loom-pref-bg: #0b0c0f;
   --loom-pref-rail: #0e0f13;
@@ -22,211 +20,198 @@
   --loom-pref-surface-elevated: #171a21;
   --loom-pref-surface-hover: #1c2029;
   --loom-pref-well: #090a0d;
-  --loom-pref-border: rgba(255, 255, 255, 0.08);
+  --loom-pref-border: rgba(255, 255, 255, 0.085);
   --loom-pref-border-subtle: rgba(255, 255, 255, 0.055);
   --loom-pref-border-strong: rgba(255, 255, 255, 0.16);
   --loom-pref-specular: rgba(255, 255, 255, 0.032);
   --loom-pref-text: #edeff3;
-  --loom-pref-text-secondary: #b2b7c2;
-  --loom-pref-muted: #828894;
+  --loom-pref-text-secondary: #b6bbc6;
+  --loom-pref-muted: #8e94a2;
   --loom-pref-accent: #e5e7ec;
   --loom-pref-accent-ink: #0b0c0f;
   --loom-pref-danger: #d47680;
   --loom-pref-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-
-  /* ---- Mozilla Acorn / Shadow DOM Design System Token Overrides ---- */
-  --background-color-canvas: var(--loom-pref-bg) !important;
-  --background-color-box: var(--loom-pref-surface) !important;
-  --background-color-box-info: var(--loom-pref-surface-elevated) !important;
-  --background-color-list-item-hover: rgba(255, 255, 255, 0.055) !important;
-  --background-color-overlay: rgba(4, 5, 8, 0.68) !important;
-  --background-color-information: rgba(166, 189, 216, 0.12) !important;
-  --background-color-success: rgba(149, 197, 170, 0.12) !important;
-  --background-color-warning: rgba(217, 180, 133, 0.13) !important;
-  --background-color-critical: rgba(212, 118, 128, 0.14) !important;
-
-  --text-color: var(--loom-pref-text) !important;
-  --text-color-deemphasized: var(--loom-pref-muted) !important;
-  --text-color-disabled: rgba(130, 136, 148, 0.45) !important;
-  --text-color-list-item-hover: #ffffff !important;
-  --text-color-accent-primary-selected: var(--loom-pref-accent-ink) !important;
-
-  --icon-color: #aeb4c0 !important;
-  --icon-color-information: #a6bdd8 !important;
-  --icon-color-success: #95c5aa !important;
-  --icon-color-warning: #d9b485 !important;
-  --icon-color-critical: #df8c95 !important;
-
-  --border-color: var(--loom-pref-border) !important;
-  --border-color-deemphasized: var(--loom-pref-border-subtle) !important;
-  --border-color-interactive: var(--loom-pref-border-strong) !important;
-  --border-color-interactive-hover: rgba(255, 255, 255, 0.26) !important;
-  --border-color-interactive-active: rgba(255, 255, 255, 0.34) !important;
-  --border-color-card: var(--loom-pref-border) !important;
-  --border-color-selected: var(--loom-pref-accent) !important;
-
-  --color-accent-primary: var(--loom-pref-accent) !important;
-  --color-accent-primary-hover: color-mix(in srgb, var(--loom-pref-accent) 82%, #ffffff) !important;
-  --color-accent-primary-active: color-mix(in srgb, var(--loom-pref-accent) 84%, #000000) !important;
-  --color-accent-primary-selected: var(--loom-pref-accent) !important;
-  --color-accent-attention: var(--loom-pref-accent) !important;
-
-  --link-color: var(--loom-pref-accent) !important;
-  --link-color-hover: #ffffff !important;
-  --link-color-active: color-mix(in srgb, var(--loom-pref-accent) 80%, #000000) !important;
-  --link-color-visited: var(--loom-pref-accent) !important;
-
-  --focus-outline-color: color-mix(in srgb, var(--loom-pref-accent) 78%, #ffffff) !important;
-  --focus-outline-width: 2px;
-  --focus-outline-offset: 2px;
-
-  /* Cards & Grouped Setting Boxes */
-  --card-background-color: var(--loom-pref-surface) !important;
-  --card-border-color: var(--loom-pref-border) !important;
-  --card-border-radius: 12px !important;
-  --card-border-radius-compact: 9px !important;
-  --card-box-shadow: inset 0 1px 0 var(--loom-pref-specular) !important;
-  --card-box-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
-  --card-padding: 18px !important;
-  --card-padding-inline: 18px !important;
-  --card-padding-block: 16px !important;
-
-  --box-border-color: var(--loom-pref-border) !important;
-  --box-border-radius: 12px !important;
-  --box-padding: 14px 18px !important;
-  --box-button-background-color: var(--loom-pref-surface) !important;
-  --box-button-background-color-hover: var(--loom-pref-surface-elevated) !important;
-  --box-button-background-color-active: var(--loom-pref-surface-hover) !important;
-  --box-button-text-color: var(--loom-pref-text) !important;
-  --box-button-text-color-hover: #ffffff !important;
-
-  /* Buttons */
-  --button-background-color: rgba(255, 255, 255, 0.04) !important;
-  --button-background-color-hover: rgba(255, 255, 255, 0.085) !important;
-  --button-background-color-active: rgba(255, 255, 255, 0.125) !important;
-  --button-background-color-ghost: transparent !important;
-  --button-background-color-ghost-hover: rgba(255, 255, 255, 0.06) !important;
-  --button-background-color-ghost-active: rgba(255, 255, 255, 0.1) !important;
-  --button-background-color-primary: var(--loom-pref-accent) !important;
-  --button-background-color-primary-hover: #ffffff !important;
-  --button-background-color-primary-active: color-mix(in srgb, var(--loom-pref-accent) 85%, #000000) !important;
-  --button-background-color-destructive: rgba(212, 118, 128, 0.14) !important;
-  --button-background-color-destructive-hover: rgba(212, 118, 128, 0.24) !important;
-  --button-background-color-destructive-active: rgba(212, 118, 128, 0.34) !important;
-  --button-border-color: var(--loom-pref-border) !important;
-  --button-border-color-hover: var(--loom-pref-border-strong) !important;
-  --button-border-color-active: var(--loom-pref-border-strong) !important;
-  --button-border-color-primary: transparent !important;
-  --button-border-color-destructive: rgba(212, 118, 128, 0.28) !important;
-  --button-border-color-destructive-hover: rgba(212, 118, 128, 0.45) !important;
-  --button-border-radius: 8px !important;
-  --button-text-color: #d6dae3 !important;
-  --button-text-color-hover: #ffffff !important;
-  --button-text-color-active: #ffffff !important;
-  --button-text-color-primary: var(--loom-pref-accent-ink) !important;
-  --button-text-color-primary-hover: #0b0c0f !important;
-  --button-text-color-destructive: #f3c4c9 !important;
-  --button-text-color-destructive-hover: #ffffff !important;
-  --button-font-weight: 500 !important;
-  --button-min-height: 32px !important;
-
-  /* Native Shadow DOM Toggles */
-  --toggle-background-color: #1e212a !important;
-  --toggle-background-color-hover: #262a35 !important;
-  --toggle-background-color-active: #2d3240 !important;
-  --toggle-background-color-pressed: var(--loom-pref-accent) !important;
-  --toggle-background-color-pressed-hover: color-mix(in srgb, var(--loom-pref-accent) 85%, #ffffff) !important;
-  --toggle-background-color-pressed-active: var(--loom-pref-accent) !important;
-  --toggle-border-color: rgba(255, 255, 255, 0.16) !important;
-  --toggle-border-color-hover: rgba(255, 255, 255, 0.25) !important;
-  --toggle-dot-background-color: #b4bac6 !important;
-  --toggle-dot-background-color-on-pressed: var(--loom-pref-accent-ink) !important;
-  --toggle-width: 38px !important;
-  --toggle-height: 21px !important;
-
-  /* Inputs & Selects */
-  --input-background-color: var(--loom-pref-well) !important;
-  --input-border-color: var(--loom-pref-border) !important;
-  --input-border-radius: 8px !important;
-  --input-text-color: var(--loom-pref-text) !important;
-  --input-min-height: 34px !important;
-
-  --select-background-color: var(--loom-pref-surface-elevated) !important;
-  --select-background-color-hover: var(--loom-pref-surface-hover) !important;
-  --select-border-color: var(--loom-pref-border) !important;
-  --select-border-color-hover: var(--loom-pref-border-strong) !important;
-  --select-border-radius: 8px !important;
-  --select-text-color: var(--loom-pref-text) !important;
-  --select-min-height: 32px !important;
-
-  /* Dialogs, Popups, Tables & Message Bars */
-  --popup-background-color: var(--loom-pref-surface-elevated) !important;
-  --popup-border-color: var(--loom-pref-border-strong) !important;
-  --popup-border-radius: 10px !important;
-  --popup-box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55) !important;
-  --panel-background-color: var(--loom-pref-surface-elevated) !important;
-  --panel-border-color: var(--loom-pref-border-strong) !important;
-  --panel-text-color: var(--loom-pref-text) !important;
-  --dialog-background-color: var(--loom-pref-surface) !important;
-  --dialog-border-color: var(--loom-pref-border-strong) !important;
-  --dialog-border-radius: 14px !important;
-  --table-background-color: var(--loom-pref-surface) !important;
-  --table-border-color: var(--loom-pref-border) !important;
-  --table-header-background-color: var(--loom-pref-surface-elevated) !important;
-  --table-header-text-color: var(--loom-pref-muted) !important;
-  --table-row-background-color: var(--loom-pref-bg) !important;
-  --table-row-background-color-alternate: rgba(255, 255, 255, 0.018) !important;
-  --message-bar-background-color: var(--loom-pref-surface-elevated) !important;
-  --message-bar-border-radius: 10px !important;
-
-  /* Legacy in-content variables (XUL widgets & sub-dialogs) */
-  --in-content-page-background: var(--loom-pref-bg) !important;
-  --in-content-page-color: var(--loom-pref-text) !important;
-  --in-content-box-background: var(--loom-pref-surface) !important;
-  --in-content-box-background-odd: rgba(255, 255, 255, 0.02) !important;
-  --in-content-box-border-color: var(--loom-pref-border) !important;
-  --in-content-border-color: var(--loom-pref-border) !important;
-  --in-content-border-hover: var(--loom-pref-border-strong) !important;
-  --in-content-button-background: rgba(255, 255, 255, 0.045) !important;
-  --in-content-button-background-hover: rgba(255, 255, 255, 0.09) !important;
-  --in-content-button-background-active: rgba(255, 255, 255, 0.14) !important;
-  --in-content-button-text-color: var(--loom-pref-text) !important;
-  --in-content-primary-button-background: var(--loom-pref-accent) !important;
-  --in-content-primary-button-text-color: var(--loom-pref-accent-ink) !important;
-  --in-content-primary-button-background-hover: #ffffff !important;
-  --in-content-accent-color: var(--loom-pref-accent) !important;
-  --in-content-focus-outline-color: var(--focus-outline-color) !important;
-  --in-content-item-hover: rgba(255, 255, 255, 0.05) !important;
-  --in-content-item-selected: color-mix(in srgb, var(--loom-pref-accent) 16%, transparent) !important;
-  --in-content-item-selected-text: #ffffff !important;
-
-  /* Left Navigation Rail Tokens (moz-page-nav) */
-  --page-nav-margin-inline-start: 0px !important;
-  --page-nav-margin-block-start: 22px !important;
-  --page-nav-gap: 14px !important;
-  --page-nav-border-color: var(--loom-pref-border) !important;
-  --page-nav-hr-background-color: var(--loom-pref-border) !important;
-  --page-nav-heading-logo-size: 22px !important;
-  --page-nav-button-border-radius: 8px !important;
-  --page-nav-button-border-radius-focused: 8px !important;
-  --page-nav-button-padding: 7px 11px !important;
-  --page-nav-button-gap: 2px !important;
-  --page-nav-button-background-color: transparent !important;
-  --page-nav-button-background-color-hover: rgba(255, 255, 255, 0.045) !important;
-  --page-nav-button-background-color-active: rgba(255, 255, 255, 0.075) !important;
-  --page-nav-button-background-color-selected: rgba(255, 255, 255, 0.075) !important;
-  --page-nav-button-text-color: #8f95a1 !important;
-  --page-nav-button-text-color-hover: #e8ebf0 !important;
-  --page-nav-button-text-color-active: #ffffff !important;
-  --page-nav-button-text-color-selected: #ffffff !important;
-  --page-nav-button-indicator-background-color: var(--loom-pref-accent) !important;
-  --page-nav-button-indicator-width: 2.5px !important;
 
   /* Typography Scale */
   --font-size-heading-xlarge: 1.5rem;
   --font-size-heading-large: 1.2rem;
   --font-size-heading-medium: 0.95rem;
   --font-weight-heading: 600;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
+}
+
+@media not (forced-colors: active) and (prefers-contrast: no-preference) {
+  :root {
+    color-scheme: dark;
+
+    /* ---- Mozilla Acorn / Shadow DOM Design System Token Overrides ---- */
+    --background-color-canvas: var(--loom-pref-bg) !important;
+    --background-color-box: var(--loom-pref-surface) !important;
+    --background-color-box-info: var(--loom-pref-surface-elevated) !important;
+    --background-color-list-item-hover: rgba(255, 255, 255, 0.055) !important;
+    --background-color-overlay: rgba(4, 5, 8, 0.68) !important;
+    --background-color-information: rgba(166, 189, 216, 0.12) !important;
+    --background-color-success: rgba(149, 197, 170, 0.12) !important;
+    --background-color-warning: rgba(217, 180, 133, 0.13) !important;
+    --background-color-critical: rgba(212, 118, 128, 0.14) !important;
+
+    --text-color: var(--loom-pref-text) !important;
+    --text-color-deemphasized: var(--loom-pref-muted) !important;
+    --text-color-disabled: rgba(142, 148, 162, 0.5) !important;
+    --text-color-list-item-hover: #ffffff !important;
+    --text-color-accent-primary-selected: var(--loom-pref-accent-ink) !important;
+
+    --icon-color: #aeb4c0 !important;
+    --icon-color-information: #a6bdd8 !important;
+    --icon-color-success: #95c5aa !important;
+    --icon-color-warning: #d9b485 !important;
+    --icon-color-critical: #df8c95 !important;
+
+    --border-color: var(--loom-pref-border) !important;
+    --border-color-deemphasized: var(--loom-pref-border-subtle) !important;
+    --border-color-interactive: var(--loom-pref-border-strong) !important;
+    --border-color-interactive-hover: rgba(255, 255, 255, 0.26) !important;
+    --border-color-interactive-active: rgba(255, 255, 255, 0.34) !important;
+    --border-color-card: var(--loom-pref-border) !important;
+    --border-color-selected: var(--loom-pref-accent) !important;
+
+    --color-accent-primary: var(--loom-pref-accent) !important;
+    --color-accent-primary-hover: color-mix(in srgb, var(--loom-pref-accent) 82%, #ffffff) !important;
+    --color-accent-primary-active: color-mix(in srgb, var(--loom-pref-accent) 84%, #000000) !important;
+    --color-accent-primary-selected: var(--loom-pref-accent) !important;
+    --color-accent-attention: var(--loom-pref-accent) !important;
+
+    --link-color: var(--loom-pref-accent) !important;
+    --link-color-hover: #ffffff !important;
+    --link-color-active: color-mix(in srgb, var(--loom-pref-accent) 80%, #000000) !important;
+    --link-color-visited: var(--loom-pref-accent) !important;
+
+    --focus-outline-color: color-mix(in srgb, var(--loom-pref-accent) 78%, #ffffff) !important;
+    --focus-outline-width: 2px;
+    --focus-outline-offset: 2px;
+
+    /* Cards & Grouped Setting Boxes */
+    --card-background-color: var(--loom-pref-surface) !important;
+    --card-border-color: var(--loom-pref-border) !important;
+    --card-border-radius: 12px !important;
+    --card-border-radius-compact: 9px !important;
+    --card-box-shadow: inset 0 1px 0 var(--loom-pref-specular) !important;
+    --card-box-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+    --card-padding: 18px !important;
+    --card-padding-inline: 18px !important;
+    --card-padding-block: 16px !important;
+
+    --box-border-color: var(--loom-pref-border) !important;
+    --box-border-radius: 12px !important;
+    --box-padding: 14px 18px !important;
+    --box-button-background-color: var(--loom-pref-surface) !important;
+    --box-button-background-color-hover: var(--loom-pref-surface-elevated) !important;
+    --box-button-background-color-active: var(--loom-pref-surface-hover) !important;
+    --box-button-text-color: var(--loom-pref-text) !important;
+    --box-button-text-color-hover: #ffffff !important;
+
+    /* Buttons */
+    --button-background-color: rgba(255, 255, 255, 0.04) !important;
+    --button-background-color-hover: rgba(255, 255, 255, 0.085) !important;
+    --button-background-color-active: rgba(255, 255, 255, 0.125) !important;
+    --button-background-color-ghost: transparent !important;
+    --button-background-color-ghost-hover: rgba(255, 255, 255, 0.06) !important;
+    --button-background-color-ghost-active: rgba(255, 255, 255, 0.1) !important;
+    --button-background-color-primary: var(--loom-pref-accent) !important;
+    --button-background-color-primary-hover: #ffffff !important;
+    --button-background-color-primary-active: color-mix(in srgb, var(--loom-pref-accent) 85%, #000000) !important;
+    --button-background-color-destructive: rgba(212, 118, 128, 0.14) !important;
+    --button-background-color-destructive-hover: rgba(212, 118, 128, 0.24) !important;
+    --button-background-color-destructive-active: rgba(212, 118, 128, 0.34) !important;
+    --button-border-color: var(--loom-pref-border) !important;
+    --button-border-color-hover: var(--loom-pref-border-strong) !important;
+    --button-border-color-active: var(--loom-pref-border-strong) !important;
+    --button-border-color-primary: transparent !important;
+    --button-border-color-destructive: rgba(212, 118, 128, 0.28) !important;
+    --button-border-color-destructive-hover: rgba(212, 118, 128, 0.45) !important;
+    --button-border-radius: 8px !important;
+    --button-text-color: #d6dae3 !important;
+    --button-text-color-hover: #ffffff !important;
+    --button-text-color-active: #ffffff !important;
+    --button-text-color-primary: var(--loom-pref-accent-ink) !important;
+    --button-text-color-primary-hover: #0b0c0f !important;
+    --button-text-color-destructive: #f3c4c9 !important;
+    --button-text-color-destructive-hover: #ffffff !important;
+    --button-font-weight: 500 !important;
+    --button-min-height: 32px !important;
+
+    /* Native Shadow DOM Toggles */
+    --toggle-background-color: #1e212a !important;
+    --toggle-background-color-hover: #262a35 !important;
+    --toggle-background-color-active: #2d3240 !important;
+    --toggle-background-color-pressed: var(--loom-pref-accent) !important;
+    --toggle-background-color-pressed-hover: color-mix(in srgb, var(--loom-pref-accent) 85%, #ffffff) !important;
+    --toggle-background-color-pressed-active: var(--loom-pref-accent) !important;
+    --toggle-border-color: rgba(255, 255, 255, 0.16) !important;
+    --toggle-border-color-hover: rgba(255, 255, 255, 0.25) !important;
+    --toggle-dot-background-color: #b4bac6 !important;
+    --toggle-dot-background-color-on-pressed: var(--loom-pref-accent-ink) !important;
+    --toggle-width: 38px !important;
+    --toggle-height: 21px !important;
+
+    /* Inputs & Selects */
+    --input-background-color: var(--loom-pref-well) !important;
+    --input-border-color: var(--loom-pref-border) !important;
+    --input-border-radius: 8px !important;
+    --input-text-color: var(--loom-pref-text) !important;
+    --input-min-height: 34px !important;
+
+    --select-background-color: var(--loom-pref-surface-elevated) !important;
+    --select-background-color-hover: var(--loom-pref-surface-hover) !important;
+    --select-border-color: var(--loom-pref-border) !important;
+    --select-border-color-hover: var(--loom-pref-border-strong) !important;
+    --select-border-radius: 8px !important;
+    --select-text-color: var(--loom-pref-text) !important;
+    --select-min-height: 32px !important;
+
+    /* Dialogs, Popups, Tables & Message Bars */
+    --popup-background-color: var(--loom-pref-surface-elevated) !important;
+    --popup-border-color: var(--loom-pref-border-strong) !important;
+    --popup-border-radius: 10px !important;
+    --popup-box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55) !important;
+    --panel-background-color: var(--loom-pref-surface-elevated) !important;
+    --panel-border-color: var(--loom-pref-border-strong) !important;
+    --panel-text-color: var(--loom-pref-text) !important;
+    --dialog-background-color: var(--loom-pref-surface) !important;
+    --dialog-border-color: var(--loom-pref-border-strong) !important;
+    --dialog-border-radius: 14px !important;
+    --table-background-color: var(--loom-pref-surface) !important;
+    --table-border-color: var(--loom-pref-border) !important;
+    --table-header-background-color: var(--loom-pref-surface-elevated) !important;
+    --table-header-text-color: var(--loom-pref-muted) !important;
+    --table-row-background-color: var(--loom-pref-bg) !important;
+    --table-row-background-color-alternate: rgba(255, 255, 255, 0.018) !important;
+    --message-bar-background-color: var(--loom-pref-surface-elevated) !important;
+    --message-bar-border-radius: 10px !important;
+
+    /* Left Navigation Rail Tokens (moz-page-nav) */
+    --page-nav-margin-inline-start: 0px !important;
+    --page-nav-margin-block-start: 22px !important;
+    --page-nav-gap: 14px !important;
+    --page-nav-border-color: var(--loom-pref-border) !important;
+    --page-nav-hr-background-color: var(--loom-pref-border) !important;
+    --page-nav-heading-logo-size: 22px !important;
+    --page-nav-button-border-radius: 8px !important;
+    --page-nav-button-border-radius-focused: 8px !important;
+    --page-nav-button-padding: 7px 11px !important;
+    --page-nav-button-gap: 2px !important;
+    --page-nav-button-background-color: transparent !important;
+    --page-nav-button-background-color-hover: rgba(255, 255, 255, 0.045) !important;
+    --page-nav-button-background-color-active: rgba(255, 255, 255, 0.075) !important;
+    --page-nav-button-background-color-selected: rgba(255, 255, 255, 0.075) !important;
+    --page-nav-button-text-color: #9399a6 !important;
+    --page-nav-button-text-color-hover: #e8ebf0 !important;
+    --page-nav-button-text-color-active: #ffffff !important;
+    --page-nav-button-text-color-selected: #ffffff !important;
+    --page-nav-button-indicator-background-color: var(--loom-pref-accent) !important;
+    --page-nav-button-indicator-width: 2.5px !important;
+  }
 }
 
 /* ---- Surface Moods (Propagates Live to ALL Native + Studio Panes) ---- */
@@ -302,11 +287,6 @@
     opacity: 1;
     transform: translateY(0);
   }
-}
-
-* {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
 }
 
 #preferences-root {
@@ -440,11 +420,11 @@
   top: 0 !important;
   z-index: 12 !important;
   margin-inline: -16px !important;
-  width: calc(100% + 32px) !important;
+  width: auto !important;
   padding: 18px 16px 14px 16px !important;
   margin-block-end: 16px !important;
-  background-color: color-mix(in srgb, var(--loom-pref-bg) 88%, transparent) !important;
-  backdrop-filter: blur(12px);
+  background-color: color-mix(in srgb, var(--loom-pref-bg) 90%, transparent) !important;
+  backdrop-filter: blur(10px);
   border-bottom: 1px solid transparent;
   transition:
     border-color 180ms var(--loom-pref-ease),
@@ -574,7 +554,6 @@
   border-bottom: 1px solid var(--loom-pref-border-subtle);
 }
 
-#mainPrefPane html|h1,
 #mainPrefPane h1 {
   font-size: 24px !important;
   font-weight: 600 !important;
@@ -586,11 +565,6 @@
   gap: 10px;
 }
 
-#mainPrefPane setting-group > moz-fieldset {
-  --fieldset-legend-font-size: 11.5px;
-  --fieldset-legend-font-weight: 600;
-}
-
 #mainPrefPane groupbox,
 #mainPrefPane .info-box-container,
 #mainPrefPane .sync-group {
@@ -599,13 +573,6 @@
   border-radius: 12px !important;
   box-shadow: inset 0 1px 0 var(--loom-pref-specular) !important;
   padding: 16px 18px !important;
-}
-
-#mainPrefPane moz-card {
-  --card-background-color: var(--loom-pref-surface);
-  --card-border-color: var(--loom-pref-border);
-  --card-border-radius: 12px;
-  --card-box-shadow: inset 0 1px 0 var(--loom-pref-specular);
 }
 
 #mainPrefPane moz-box-group {
@@ -624,7 +591,8 @@
   background-color: var(--loom-pref-well) !important;
   border: 1px solid var(--loom-pref-border) !important;
   border-radius: 10px !important;
-  overflow: hidden;
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 
 #mainPrefPane richlistitem {
@@ -650,7 +618,7 @@
 }
 
 /* Sub-dialogs (Clear Data, Permissions, Fonts, Colors, Connection, etc.) */
-.dialogOverlay {
+.dialogOverlay[topmost="true"] {
   background-color: rgba(4, 5, 8, 0.72) !important;
   backdrop-filter: blur(6px);
 }
@@ -662,7 +630,8 @@
   box-shadow:
     0 24px 64px rgba(0, 0, 0, 0.65),
     inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
 }
 
 .dialogTitleBar {
@@ -758,8 +727,12 @@
 #loomStudioPane input.loom-text-input:focus {
   border-color: var(--loom-pref-accent);
   background-color: #0d0f14;
-  outline: none;
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--loom-pref-accent) 22%, transparent);
+}
+
+#loomStudioPane input.loom-text-input:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--loom-pref-accent) 75%, white);
+  outline-offset: 1px;
 }
 
 #loomStudioPane input.loom-text-input-compact {
@@ -966,22 +939,34 @@
  * 7. Live Architectural Shell Preview (Updates in Real Time!)
  * ========================================================================== */
 
+#loomStudioPane.is-search-mode .loom-studio-header,
+#loomStudioPane.is-search-mode .loom-metrics-bar,
+#loomStudioPane.is-search-mode .loom-studio-tabs,
+#loomStudioPane.is-search-mode .loom-live-preview-card,
+#loomStudioPane.is-search-mode .loom-studio-footer {
+  display: none !important;
+}
+
 #loomStudioPane .loom-live-preview-card {
   position: sticky;
-  top: 68px;
+  top: var(--loom-sticky-top, 70px);
   z-index: 9;
   display: flex;
   flex-direction: column;
   gap: 11px;
   padding: 13px 16px;
   border-radius: 12px;
-  background-color: color-mix(in srgb, var(--loom-pref-surface) 94%, transparent);
-  backdrop-filter: blur(14px);
+  background-color: var(--loom-pref-surface);
   border: 1px solid var(--loom-pref-border-strong);
   box-shadow:
     0 12px 28px rgba(0, 0, 0, 0.36),
     inset 0 1px 0 var(--loom-pref-specular);
-  transition: padding 150ms var(--loom-pref-ease);
+}
+
+@media (max-height: 760px) {
+  #loomStudioPane .loom-live-preview-card {
+    position: static;
+  }
 }
 
 #loomStudioPane .loom-live-preview-card.is-folded {
@@ -1098,22 +1083,39 @@
   gap: var(--pv-gap, 8px);
   box-sizing: border-box;
   background-color: var(--loom-pref-bg);
-  transition:
-    padding 180ms var(--loom-pref-ease),
-    gap 180ms var(--loom-pref-ease),
-    background-color 220ms var(--loom-pref-ease);
+  transition: background-color 220ms var(--loom-pref-ease);
 }
 
 #loomStudioPane .loom-preview-body[data-side="right"] {
   flex-direction: row-reverse;
 }
 
-#loomStudioPane .loom-preview-body[data-ambient="true"] {
-  background-color: color-mix(in srgb, var(--loom-pref-accent) 7%, var(--loom-pref-bg));
+#loomStudioPane .loom-preview-body[data-ambient="subtle"] {
+  background-color: color-mix(in srgb, var(--loom-pref-accent) 6%, var(--loom-pref-bg));
+}
+
+#loomStudioPane .loom-preview-body[data-ambient="balanced"] {
+  background-color: color-mix(in srgb, var(--loom-pref-accent) 12%, var(--loom-pref-bg));
+}
+
+#loomStudioPane .loom-preview-body[data-ambient="vivid"] {
+  background-color: color-mix(in srgb, var(--loom-pref-accent) 20%, var(--loom-pref-bg));
+}
+
+#loomStudioPane .loom-preview-body[data-density="compact"] .loom-pv-tab {
+  height: 11px;
+}
+
+#loomStudioPane .loom-preview-body[data-density="spacious"] .loom-pv-tab {
+  height: 18px;
+}
+
+#loomStudioPane .loom-preview-body[data-dim="false"] .loom-pv-tab.is-sleeping {
+  opacity: 0.92;
 }
 
 #loomStudioPane .loom-preview-sidebar {
-  width: 112px;
+  width: var(--pv-sidebar-w, 118px);
   flex-shrink: 0;
   border-radius: var(--pv-radius, 8px);
   background-color: var(--loom-pref-rail);
@@ -1442,9 +1444,61 @@
 }
 
 #loomStudioPane .loom-nt-pv-wordmark {
-  font-size: 18px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 16px;
   font-weight: 600;
   color: var(--loom-pref-text);
+}
+
+#loomStudioPane .loom-nt-pv-widgets {
+  display: flex;
+  gap: 6px;
+  width: min(100%, 240px);
+}
+
+#loomStudioPane .loom-nt-pv-widgets[hidden] {
+  display: none !important;
+}
+
+#loomStudioPane .loom-nt-pv-widget {
+  flex: 1;
+  height: 28px;
+  border-radius: 6px;
+  background-color: color-mix(in srgb, var(--loom-pref-surface) 90%, transparent);
+  border: 1px solid var(--loom-pref-border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 4px 6px;
+}
+
+#loomStudioPane .loom-nt-pv-widget[hidden] {
+  display: none !important;
+}
+
+#loomStudioPane .loom-nt-pv-widget-bar {
+  width: 65%;
+  height: 3px;
+  border-radius: 2px;
+  background-color: rgba(255, 255, 255, 0.16);
+}
+
+#loomStudioPane .loom-nt-pv-widget-line {
+  width: 45%;
+  height: 3px;
+  border-radius: 2px;
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+#loomStudioPane .loom-nt-pv-widget-num {
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--loom-pref-text-secondary);
 }
 
 #loomStudioPane .loom-nt-pv-greeting {
@@ -1929,6 +1983,7 @@
   height: 16px;
   border-radius: 50%;
   background-color: #aeb4c0;
+  border: 1px solid transparent;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.48);
   pointer-events: none;
   transform: translate3d(0, -50%, 0);
@@ -2352,15 +2407,57 @@
   padding: 8px 0 4px 0;
   font-size: 11.5px;
   letter-spacing: 0.03em;
-  color: rgba(154, 160, 172, 0.52);
+  color: var(--loom-pref-muted);
 }
 
 #loomStudioPane .loom-studio-footer-brand {
   font-weight: 550;
-  color: rgba(220, 224, 234, 0.74);
+  color: var(--loom-pref-text-secondary);
 }
 
 #loomStudioPane button:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--loom-pref-accent) 75%, white);
   outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #preferences-body,
+  #categories,
+  #search-container,
+  #mainPrefPane > [data-category],
+  #loomStudioPane *,
+  #loomStudioPane *::before,
+  #loomStudioPane *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media (forced-colors: active) {
+  #loomStudioPane .loom-surface-panel,
+  #loomStudioPane .loom-live-preview-card,
+  #loomStudioPane .loom-metrics-bar,
+  #loomStudioPane .loom-switch,
+  #loomStudioPane .loom-segmented,
+  #loomStudioPane input.loom-text-input {
+    background-color: Canvas !important;
+    color: CanvasText !important;
+    border-color: ButtonBorder !important;
+    box-shadow: none !important;
+  }
+
+  #loomStudioPane .loom-switch-thumb {
+    background-color: ButtonText !important;
+    border-color: ButtonText !important;
+  }
+
+  #loomStudioPane .loom-switch.is-on {
+    background-color: Highlight !important;
+    border-color: Highlight !important;
+  }
+
+  #loomStudioPane .loom-switch.is-on .loom-switch-thumb {
+    background-color: HighlightText !important;
+    border-color: HighlightText !important;
+  }
 }

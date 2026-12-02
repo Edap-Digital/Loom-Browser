@@ -28,17 +28,17 @@
 
   /* Obsidian matte studio palette */
   --loom-shell-bg: #0c0d10;
-  --loom-surface: rgba(19, 20, 24, 0.88);
+  --loom-surface: rgba(19, 20, 24, 0.92);
   --loom-surface-expanded: rgba(18, 19, 23, 0.97);
   --loom-surface-elevated: #181a1f;
-  --loom-border: rgba(255, 255, 255, 0.075);
-  --loom-border-strong: rgba(255, 255, 255, 0.15);
+  --loom-border: rgba(255, 255, 255, 0.08);
+  --loom-border-strong: rgba(255, 255, 255, 0.16);
   --loom-rim: rgba(255, 255, 255, 0.04);
-  --loom-blur: blur(22px) saturate(135%);
+  --loom-blur: blur(12px) saturate(120%);
   --loom-shadow: 0 14px 38px rgba(0, 0, 0, 0.48);
 
-  /* Tab text & states */
-  --loom-tab-text: #a2a7b2;
+  /* Tab text & states (WCAG AA compliant) */
+  --loom-tab-text: #a5aab5;
   --loom-tab-text-selected: #f1f3f7;
   --loom-tab-hover-bg: rgba(255, 255, 255, 0.055);
   --loom-tab-selected-bg: rgba(255, 255, 255, 0.095);
@@ -54,6 +54,45 @@
   --sidebar-motion-duration-enter: var(--loom-duration-normal);
   --sidebar-motion-duration-exit: 190ms;
   --sidebar-expand-on-hover-duration: var(--loom-duration-normal);
+}
+
+@media not (forced-colors: active) {
+  :root[loom-ui="true"] {
+    color-scheme: dark;
+
+    /* Modern Gecko / Nova Chrome & Infobar Tokens (protects OS Light Mode!) */
+    --toolbar-bgcolor: transparent;
+    --toolbar-color: #e6e8ee;
+    --toolbarbutton-icon-fill: #c8cdd8;
+    --toolbarbutton-background-color-hover: rgba(255, 255, 255, 0.08);
+    --toolbarbutton-background-color-active: rgba(255, 255, 255, 0.14);
+    --toolbar-field-background-color: rgba(255, 255, 255, 0.05);
+    --toolbar-field-text-color: #eef0f5;
+    --toolbar-field-background-color-focus: #16181d;
+    --toolbar-field-text-color-focus: #f4f6fa;
+    --toolbar-field-border-color: var(--loom-border);
+    --toolbar-field-focus-border-color: var(--loom-border-strong);
+    --info-bar-background-color: #16181f;
+    --info-bar-text-color: #eef0f4;
+    --panel-background-color: #131418;
+    --panel-text-color: #eceef2;
+    --panel-border-color: rgba(255, 255, 255, 0.11);
+    --panel-border-radius: 13px;
+    --panel-box-shadow:
+      0 22px 60px rgba(0, 0, 0, 0.62),
+      inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  }
+
+  :root[loom-ui="true"][privatebrowsingmode="temporary"] {
+    --loom-shell-bg: #100e17;
+    --loom-surface: rgba(22, 19, 32, 0.94);
+    --loom-surface-expanded: rgba(20, 17, 30, 0.98);
+    --loom-accent: #adb5e2;
+  }
+
+  :root[loom-ui="true"] .private-browsing-info-icon {
+    fill: currentColor;
+  }
 }
 
 /* Understated Surface Mood Presets */
@@ -146,46 +185,47 @@
     transparent 38%
   );
   color: var(--loom-tab-text);
-  transition:
-    background-color var(--loom-duration-slow) var(--loom-ease-out),
-    background-image var(--loom-duration-slow) var(--loom-ease-out);
+  transition: background-color var(--loom-duration-slow) var(--loom-ease-out);
 }
 
 :root[loom-ui="true"] #browser {
   position: relative;
 }
 
-:root[loom-ui="true"]:not([inFullscreen], [inDOMFullscreen], [data-loom-floating="false"], [loom-focus-mode="true"]) #browser {
+:root[loom-ui="true"]:not([inFullscreen], [inDOMFullscreen], [data-loom-floating="false"], [loom-focus-mode="true"], [popup-window], [mini-window], [chromeless-window], [web-extension-popup-window], [chromehidden~="toolbar"]) #browser {
   padding: 0 var(--loom-canvas-gap) var(--loom-canvas-gap) var(--loom-canvas-gap);
   gap: 0;
   background: transparent;
 }
 
-:root[loom-ui="true"]:not([inFullscreen], [inDOMFullscreen], [data-loom-floating="false"], [loom-focus-mode="true"]) #sidebar-container:not([hidden]) {
+:root[loom-ui="true"]:not([inFullscreen], [inDOMFullscreen], [data-loom-floating="false"], [loom-focus-mode="true"], [popup-window], [mini-window], [chromeless-window], [web-extension-popup-window], [chromehidden~="toolbar"]) #sidebar-container:not([hidden]) {
   margin-inline-end: var(--loom-canvas-gap);
 }
 
-:root[loom-ui="true"]:not([inFullscreen], [inDOMFullscreen], [data-loom-floating="false"], [loom-focus-mode="true"]) #sidebar-container[sidebar-positionend]:not([hidden]) {
+:root[loom-ui="true"]:not([inFullscreen], [inDOMFullscreen], [data-loom-floating="false"], [loom-focus-mode="true"], [popup-window], [mini-window], [chromeless-window], [web-extension-popup-window], [chromehidden~="toolbar"]) #sidebar-container[sidebar-positionend]:not([hidden]) {
   margin-inline-end: 0;
   margin-inline-start: var(--loom-canvas-gap);
 }
 
-:root[loom-ui="true"]:not([inFullscreen], [inDOMFullscreen], [data-loom-floating="false"], [loom-focus-mode="true"]) #sidebar-box:not([hidden]) {
+:root[loom-ui="true"] #sidebar-box:not([hidden]) {
+  background-color: var(--loom-surface-expanded);
+}
+
+:root[loom-ui="true"]:not([inFullscreen], [inDOMFullscreen], [data-loom-floating="false"], [loom-focus-mode="true"], [popup-window], [mini-window], [chromeless-window], [web-extension-popup-window], [chromehidden~="toolbar"]) #sidebar-box:not([hidden]) {
   margin-inline-end: var(--loom-canvas-gap);
   border-radius: var(--loom-canvas-radius);
   overflow: clip;
   border: 1px solid var(--loom-border);
-  background-color: var(--loom-surface-expanded);
   padding-block-end: 0;
 }
 
-:root[loom-ui="true"]:not([inFullscreen], [inDOMFullscreen], [data-loom-floating="false"], [loom-focus-mode="true"]) #sidebar-box[sidebar-positionend]:not([hidden]) {
+:root[loom-ui="true"]:not([inFullscreen], [inDOMFullscreen], [data-loom-floating="false"], [loom-focus-mode="true"], [popup-window], [mini-window], [chromeless-window], [web-extension-popup-window], [chromehidden~="toolbar"]) #sidebar-box[sidebar-positionend]:not([hidden]) {
   margin-inline-end: 0;
   margin-inline-start: var(--loom-canvas-gap);
 }
 
 /* Exact expand-on-hover margin compensation so page canvas shifts by 0.0px on hover */
-:root[loom-ui="true"][sidebar-expand-on-hover]:not([inFullscreen], [inDOMFullscreen], [data-loom-floating="false"], [loom-focus-mode="true"]) {
+:root[loom-ui="true"][sidebar-expand-on-hover]:not([inFullscreen], [inDOMFullscreen], [data-loom-floating="false"], [loom-focus-mode="true"], [popup-window], [mini-window], [chromeless-window], [web-extension-popup-window], [chromehidden~="toolbar"]) {
   #sidebar-container[sidebar-launcher-expanded] {
     margin-inline: 0 !important;
   }
@@ -211,21 +251,39 @@
   }
 }
 
-:root[loom-ui="true"]:not([inFullscreen], [inDOMFullscreen], [data-loom-floating="false"], [loom-focus-mode="true"]) #tabbrowser-tabbox {
+:root[loom-ui="true"]:not([inFullscreen], [inDOMFullscreen], [data-loom-floating="false"], [loom-focus-mode="true"], [popup-window], [mini-window], [chromeless-window], [web-extension-popup-window], [chromehidden~="toolbar"]) #tabbrowser-tabbox {
   border-radius: var(--loom-canvas-radius);
   overflow: clip;
   border: 1px solid var(--loom-border);
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36);
-  transition: border-radius var(--loom-duration-normal) var(--loom-ease-out);
+
+  /* Prevent Nova's inner .browserContainer border/radius from doubling inside Loom's outer frame */
+  .browserContainer {
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
 }
 
-:root[loom-ui="true"]:is([inFullscreen], [inDOMFullscreen], [data-loom-floating="false"], [loom-focus-mode="true"]) #tabbrowser-tabbox {
+:root[loom-ui="true"]:is([inFullscreen], [inDOMFullscreen], [data-loom-floating="false"], [loom-focus-mode="true"], [popup-window], [mini-window], [chromeless-window], [web-extension-popup-window], [chromehidden~="toolbar"]) #tabbrowser-tabbox {
   border-radius: 0;
   border: none;
   box-shadow: none;
 }
 
-/* Clean Top Bar & Minimal URL Pill */
+@media (display-mode: picture-in-picture) {
+  :root[loom-ui="true"] #browser {
+    padding: 0 !important;
+  }
+
+  :root[loom-ui="true"] #tabbrowser-tabbox {
+    border-radius: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+}
+
+/* Clean Top Bar & Minimal URL Pill (fixes class .urlbar-background selector!) */
 :root[loom-ui="true"] #navigator-toolbox {
   background: transparent;
   border-bottom: none;
@@ -237,23 +295,34 @@
   padding-block: 4px;
 }
 
-:root[loom-ui="true"] #urlbar-background {
-  background-color: rgba(255, 255, 255, 0.045);
-  border: 1px solid var(--loom-border);
-  border-radius: 10px;
+:root[loom-ui="true"] #urlbar {
+  --urlbar-background-color: rgba(255, 255, 255, 0.048);
+  --urlbar-background-color-focus: #16181d;
+  --urlbar-background-border: 1px solid var(--loom-border);
+  --urlbar-background-border-focused: 1px solid var(--loom-border-strong);
+  --urlbar-background-border-open: 1px solid var(--loom-border-strong);
+  --urlbar-background-border-radius: 10px;
+  --urlbarview-background-color: #16181d;
+  --urlbarview-border-radius: 12px;
+}
+
+:root[loom-ui="true"] #urlbar > .urlbar-background {
+  background-color: var(--urlbar-background-color);
+  border: var(--urlbar-background-border);
+  border-radius: var(--urlbar-background-border-radius);
   transition:
     background-color var(--loom-duration-fast) var(--loom-ease-out),
     border-color var(--loom-duration-fast) var(--loom-ease-out);
 }
 
-:root[loom-ui="true"] #urlbar:is([focused], [open]) > #urlbar-background {
-  background-color: #16181d;
+:root[loom-ui="true"] #urlbar:is([focused], [open]) > .urlbar-background {
+  background-color: var(--urlbar-background-color-focus);
   border-color: var(--loom-border-strong);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
 }
 
 /* --------------------------------------------------------------------------
- * 2. Hidden Horizontal Tabs & Top-Left Window Controls
+ * 2. Hidden Horizontal Tabs & Platform-Respectful Window Controls
  * -------------------------------------------------------------------------- */
 
 :root[loom-ui="true"] #navigator-toolbox[tabs-hidden] > #TabsToolbar,
@@ -262,16 +331,11 @@
   visibility: collapse;
 }
 
-:root[loom-ui="true"] #navigator-toolbox > :is(#nav-bar, #toolbar-menubar) > .titlebar-buttonbox-container {
+/* Let Gecko manage display visibility for popups, mini-windows, native titlebar, menubar & macOS fullscreen */
+:root[loom-ui="true"][customtitlebar]:not([inFullscreen], [popup-window], [mini-window]) #navigator-toolbox > #nav-bar > .titlebar-buttonbox-container {
   order: -100;
-  display: flex;
   align-items: center;
   padding-inline: 10px 6px;
-}
-
-:root[loom-ui="true"]:not([popup-window], [mini-window]) #navigator-toolbox[tabs-hidden] > #nav-bar > .titlebar-buttonbox-container,
-:root[loom-ui="true"]:not([popup-window], [mini-window], [loom-horizontal-tabs]) #nav-bar > .titlebar-buttonbox-container {
-  display: flex;
 }
 
 :root[loom-ui="true"] #nav-bar > .titlebar-spacer[type="pre-tabs"] {
@@ -279,8 +343,6 @@
 }
 
 :root[loom-ui="true"] .titlebar-buttonbox {
-  display: flex;
-  align-items: center;
   gap: 4px;
 }
 
@@ -294,51 +356,33 @@
   }
 }
 
-:root[loom-ui="true"] .titlebar-close {
-  order: 1;
-}
-
-:root[loom-ui="true"] .titlebar-min {
-  order: 2;
-}
-
-:root[loom-ui="true"] :is(.titlebar-max, .titlebar-restore) {
-  order: 3;
-}
-
-/* Native Windows window-control placement (top-right, standard Min / Max / Close order) */
+/* Native Windows window-control placement (top-right, preserving maximized Fitts's Law hit target) */
 @media (-moz-platform: windows) {
-  :root[loom-ui="true"] #navigator-toolbox > :is(#nav-bar, #toolbar-menubar) > .titlebar-buttonbox-container {
+  :root[loom-ui="true"][customtitlebar]:not([inFullscreen], [popup-window], [mini-window]) #navigator-toolbox > #nav-bar > .titlebar-buttonbox-container {
     order: 100;
-    padding-inline: 6px 4px;
+    align-items: stretch;
+    padding-inline: 6px 0;
   }
 
-  :root[loom-ui="true"] .titlebar-min {
-    order: 1;
-  }
-
-  :root[loom-ui="true"] :is(.titlebar-max, .titlebar-restore) {
-    order: 2;
-  }
-
-  :root[loom-ui="true"] .titlebar-close {
-    order: 3;
+  :root[loom-ui="true"] .titlebar-buttonbox {
+    align-items: stretch;
+    gap: 0;
   }
 }
 
 /* --------------------------------------------------------------------------
  * 3. Vertical Tab Sidebar — Synced Strictly With Gecko [sidebar-launcher-expanded]
- *    (Zero Page Reflow / Zero Double-Transition Glitch)
+ *    (Zero Page Reflow, Fullscreen Safe, Splitter Resizable)
  * -------------------------------------------------------------------------- */
 
-:root[loom-ui="true"] #sidebar-container {
+:root[loom-ui="true"]:not([fullscreenNavToolboxHidden], [inDOMFullscreen]) #sidebar-container {
   display: flex;
   flex-direction: column;
   width: var(--loom-sidebar-collapsed-width);
   min-width: var(--loom-sidebar-collapsed-width);
-  max-width: var(--loom-sidebar-expanded-width);
+  max-width: 420px;
   border-radius: var(--loom-canvas-radius);
-  overflow: hidden;
+  overflow: clip;
   color: var(--loom-tab-text);
   --toolbarbutton-icon-fill: #c6cbd6;
   --button-icon-fill: #c6cbd6;
@@ -348,14 +392,20 @@
     rgba(var(--loom-ambient-rgb), var(--loom-ambient-sidebar-alpha)) 0%,
     transparent 32%
   );
-  backdrop-filter: var(--loom-blur);
   border: 1px solid var(--loom-border);
   box-shadow: inset 0 1px 0 var(--loom-rim);
   box-sizing: border-box;
   transition:
     background-color var(--loom-duration-normal) var(--loom-ease-out),
-    border-color var(--loom-duration-normal) var(--loom-ease-out),
-    box-shadow var(--loom-duration-normal) var(--loom-ease-out);
+    border-color var(--loom-duration-normal) var(--loom-ease-out);
+}
+
+:root[loom-ui="true"][fullscreenNavToolboxHidden]:not([inDOMFullscreen]) #sidebar-container {
+  width: 0 !important;
+  min-width: 0 !important;
+  border: none !important;
+  backdrop-filter: none !important;
+  box-shadow: none !important;
 }
 
 :root[loom-ui="true"][data-loom-floating="false"] #sidebar-container {
@@ -364,10 +414,15 @@
   border-inline-start: none;
 }
 
-/* Expanded state (driven cleanly by Gecko's SidebarController, no bare :hover fighting!) */
-:root[loom-ui="true"] #sidebar-container[sidebar-launcher-expanded] {
+:root[loom-ui="true"][data-loom-floating="false"] #sidebar-container[sidebar-positionend] {
+  border-inline-start: 1px solid var(--loom-border);
+  border-inline-end: none;
+}
+
+/* Expanded state (driven cleanly by Gecko's SidebarController, splitter-resizable!) */
+:root[loom-ui="true"]:not([fullscreenNavToolboxHidden], [inDOMFullscreen]) #sidebar-container[sidebar-launcher-expanded] {
   width: var(--loom-sidebar-expanded-width);
-  min-width: var(--loom-sidebar-expanded-width);
+  min-width: 180px;
   background-color: var(--loom-surface-expanded);
   border-color: var(--loom-border-strong);
   box-shadow:
@@ -375,8 +430,8 @@
     inset 0 1px 0 var(--loom-rim);
 }
 
-/* Expand-on-hover floating overlay alignment (keeps page 100% stationary!) */
-:root[loom-ui="true"][sidebar-expand-on-hover] #sidebar-container[sidebar-launcher-expanded] {
+/* Expand-on-hover floating overlay alignment (keeps page 100% stationary; yields to Focus Mode!) */
+:root[loom-ui="true"][sidebar-expand-on-hover]:not([loom-focus-mode="true"], [fullscreenNavToolboxHidden], [inDOMFullscreen]) #sidebar-container[sidebar-launcher-expanded] {
   top: 0;
   bottom: var(--loom-canvas-gap);
   inset-inline-start: var(--loom-canvas-gap);
@@ -397,19 +452,19 @@
     inset 0 1px 0 var(--loom-rim);
 }
 
-:root[loom-ui="true"][sidebar-expand-on-hover] #sidebar-container[sidebar-launcher-expanded][sidebar-positionend] {
+:root[loom-ui="true"][sidebar-expand-on-hover]:not([loom-focus-mode="true"], [fullscreenNavToolboxHidden], [inDOMFullscreen]) #sidebar-container[sidebar-launcher-expanded][sidebar-positionend] {
   inset-inline-start: auto;
   inset-inline-end: var(--loom-canvas-gap);
 }
 
-:root[loom-ui="true"][sidebar-expand-on-hover][data-loom-floating="false"] #sidebar-container[sidebar-launcher-expanded] {
+:root[loom-ui="true"][sidebar-expand-on-hover][data-loom-floating="false"]:not([loom-focus-mode="true"], [fullscreenNavToolboxHidden], [inDOMFullscreen]) #sidebar-container[sidebar-launcher-expanded] {
   top: 0;
   bottom: 0;
   inset-inline-start: 0;
   border-radius: 0;
 }
 
-:root[loom-ui="true"][sidebar-expand-on-hover][data-loom-floating="false"] #sidebar-container[sidebar-launcher-expanded][sidebar-positionend] {
+:root[loom-ui="true"][sidebar-expand-on-hover][data-loom-floating="false"]:not([loom-focus-mode="true"], [fullscreenNavToolboxHidden], [inDOMFullscreen]) #sidebar-container[sidebar-launcher-expanded][sidebar-positionend] {
   inset-inline-start: auto;
   inset-inline-end: 0;
 }
@@ -846,8 +901,13 @@
 
     &[selected] {
       background-color: var(--loom-tab-selected-bg);
+      background-image: none;
       border-color: var(--loom-tab-selected-border);
     }
+  }
+
+  .tabbrowser-tab[loom-space-hidden="true"] {
+    display: none !important;
   }
 
   .tab-label-container {
@@ -862,37 +922,37 @@
   #tabs-newtab-button,
   #vertical-tabs-newtab-button {
     appearance: none;
-    color: #c8cdd8 !important;
-    fill: currentColor !important;
+    color: #c8cdd8;
+    fill: currentColor;
     -moz-context-properties: fill, fill-opacity;
     background-color: rgba(255, 255, 255, 0.03);
     border: 1px solid rgba(255, 255, 255, 0.065);
     border-radius: 8px;
     min-height: 32px;
     transition:
-      background-color 140ms var(--loom-ease-out),
-      border-color 140ms var(--loom-ease-out),
-      color 140ms var(--loom-ease-out),
-      transform 100ms var(--loom-ease-out);
+      background-color var(--loom-duration-fast) var(--loom-ease-out),
+      border-color var(--loom-duration-fast) var(--loom-ease-out),
+      color var(--loom-duration-fast) var(--loom-ease-out),
+      transform var(--loom-duration-fast) var(--loom-ease-out);
 
     > .toolbarbutton-icon {
-      fill: currentColor !important;
-      color: inherit !important;
+      fill: currentColor;
+      color: inherit;
       opacity: 0.9;
     }
 
     > .toolbarbutton-text {
-      color: #c8cdd8 !important;
+      color: #c8cdd8;
       font-weight: 500;
     }
 
     &:hover {
       background-color: rgba(255, 255, 255, 0.08);
       border-color: rgba(255, 255, 255, 0.13);
-      color: #ffffff !important;
+      color: #ffffff;
 
       > .toolbarbutton-text {
-        color: #ffffff !important;
+        color: #ffffff;
       }
     }
 
@@ -924,7 +984,9 @@
 :root[loom-ui="true"] #sidebar-container[sidebar-launcher-expanded] #vertical-tabs,
 :root[loom-ui="true"][loom-focus-mode="true"][loom-focus-reveal-sidebar="true"] #sidebar-container #vertical-tabs {
   .tab-label-container {
+    display: flex;
     opacity: 1;
+    pointer-events: auto;
   }
 }
 
@@ -1037,7 +1099,8 @@
   }
 }
 
-:root[loom-ui="true"] #sidebar-container[sidebar-launcher-expanded] #loom-media-dock {
+:root[loom-ui="true"] #sidebar-container[sidebar-launcher-expanded] #loom-media-dock,
+:root[loom-ui="true"][loom-focus-mode="true"][loom-focus-reveal-sidebar="true"] #sidebar-container #loom-media-dock {
   justify-content: space-between;
   padding-inline: 8px;
 
@@ -1063,7 +1126,7 @@
   border-radius: 8px;
   border: 1px solid rgba(255, 255, 255, 0.06);
   background-color: rgba(255, 255, 255, 0.03);
-  color: #8f95a1;
+  color: #9399a6;
   font-size: 11px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
@@ -1073,9 +1136,9 @@
   flex-shrink: 0;
   order: 6;
   transition:
-    background-color 150ms var(--loom-ease-out),
-    color 150ms var(--loom-ease-out),
-    border-color 150ms var(--loom-ease-out);
+    background-color var(--loom-duration-fast) var(--loom-ease-out),
+    color var(--loom-duration-fast) var(--loom-ease-out),
+    border-color var(--loom-duration-fast) var(--loom-ease-out);
 
   &[hidden] {
     display: none !important;
@@ -1109,7 +1172,8 @@
   }
 }
 
-:root[loom-ui="true"] #sidebar-container[sidebar-launcher-expanded] #loom-ram-pill {
+:root[loom-ui="true"] #sidebar-container[sidebar-launcher-expanded] #loom-ram-pill,
+:root[loom-ui="true"][loom-focus-mode="true"][loom-focus-reveal-sidebar="true"] #sidebar-container #loom-ram-pill {
   justify-content: flex-start;
   padding-inline: 10px;
 
@@ -1123,7 +1187,7 @@
 }
 
 /* --------------------------------------------------------------------------
- * 7. Loom Weaver Focus Mode (Alt+Z) — Left & Right Edge Aware
+ * 7. Loom Weaver Focus Mode (Alt+Z) — Fullscreen & RTL Safe
  * -------------------------------------------------------------------------- */
 
 #loom-focus-edge-top,
@@ -1134,7 +1198,7 @@
   pointer-events: auto;
 }
 
-:root[loom-ui="true"][loom-focus-mode="true"] {
+:root[loom-ui="true"][loom-focus-mode="true"]:not([inFullscreen], [inDOMFullscreen]) {
   #loom-focus-edge-top {
     display: block;
     top: 0;
@@ -1155,6 +1219,18 @@
     inset-inline-start: auto;
     inset-inline-end: 0;
   }
+}
+
+:root[loom-ui="true"][loom-focus-mode="true"] {
+  --loom-focus-slide-x: -115%;
+
+  &:-moz-locale-dir(rtl) {
+    --loom-focus-slide-x: 115%;
+  }
+
+  #sidebar-box {
+    display: none !important;
+  }
 
   #navigator-toolbox {
     position: fixed;
@@ -1162,15 +1238,15 @@
     left: 0;
     right: 0;
     z-index: 95;
-    background-color: rgba(15, 16, 20, 0.94);
+    background-color: rgba(15, 16, 20, 0.96);
     backdrop-filter: var(--loom-blur);
     border-bottom: 1px solid var(--loom-border);
     transform: translate3d(0, -108%, 0);
     opacity: 0;
     pointer-events: none;
     transition:
-      transform 220ms var(--loom-ease-out),
-      opacity 170ms var(--loom-ease-out);
+      transform var(--loom-duration-normal) var(--loom-ease-out),
+      opacity var(--loom-duration-fast) var(--loom-ease-out);
   }
 
   &[loom-focus-reveal-top="true"] #navigator-toolbox {
@@ -1187,18 +1263,18 @@
     z-index: 94;
     width: var(--loom-sidebar-expanded-width);
     min-width: var(--loom-sidebar-expanded-width);
-    transform: translate3d(-115%, 0, 0);
+    transform: translate3d(var(--loom-focus-slide-x), 0, 0);
     opacity: 0;
     pointer-events: none;
     transition:
-      transform 220ms var(--loom-ease-out),
-      opacity 170ms var(--loom-ease-out);
+      transform var(--loom-duration-normal) var(--loom-ease-out),
+      opacity var(--loom-duration-fast) var(--loom-ease-out);
   }
 
   &[data-loom-sidebar-pos="end"] #sidebar-container {
     inset-inline-start: auto;
     inset-inline-end: 10px;
-    transform: translate3d(115%, 0, 0);
+    transform: translate3d(calc(var(--loom-focus-slide-x) * -1), 0, 0);
   }
 
   &[loom-focus-reveal-sidebar="true"] #sidebar-container {
@@ -1539,7 +1615,7 @@
 
 #loom-devkit-drawer {
   position: fixed;
-  right: 18px;
+  inset-inline-end: 18px;
   bottom: 18px;
   z-index: 9990;
   width: 340px;
@@ -1555,6 +1631,10 @@
   &[hidden] {
     display: none !important;
   }
+}
+
+:root[loom-ui="true"][data-loom-sidebar-pos="end"] #loom-devkit-drawer {
+  inset-inline-end: calc(var(--loom-sidebar-collapsed-width) + 22px);
 }
 
 .loom-dk-head {
@@ -1580,7 +1660,7 @@
 
 .loom-dk-host {
   font-size: 11px;
-  color: #7d828d;
+  color: #8f95a3;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1666,7 +1746,7 @@
 
 .loom-dk-sig {
   font-size: 10.5px;
-  color: #6d727d;
+  color: #8a909e;
 }
 
 .loom-dk-boost-btns {
@@ -1703,16 +1783,16 @@
   }
 }
 
-/* Positioned at top-right so it NEVER collides with Dev Kit drawer at bottom-right */
+/* Positioned cleanly to avoid colliding with Bookmarks Toolbar, right-docked sidebar, or Dev Kit */
 #loom-perf-hud {
   position: fixed;
-  top: 56px;
-  right: 18px;
+  bottom: 18px;
+  inset-inline-start: calc(var(--loom-sidebar-collapsed-width) + 22px);
   z-index: 9980;
   padding: 5px 10px;
   border-radius: 7px;
-  background-color: rgba(16, 17, 21, 0.88);
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  background-color: rgba(16, 17, 21, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.1);
   color: #cfd4de;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 11px;
@@ -1722,6 +1802,10 @@
   &[hidden] {
     display: none !important;
   }
+}
+
+:root[loom-ui="true"][data-loom-sidebar-pos="end"] #loom-perf-hud {
+  inset-inline-start: 18px;
 }
 
 /* Quiet Matte Toast */
@@ -1781,10 +1865,6 @@
     display: none !important;
   }
 
-  --arrowpanel-background: #131418;
-  --arrowpanel-color: #eceef2;
-  --arrowpanel-border-color: rgba(255, 255, 255, 0.1);
-  --arrowpanel-border-radius: 13px;
   --panel-separator-color: rgba(255, 255, 255, 0.07);
   --panel-separator-zap-gradient: linear-gradient(
     90deg,
@@ -1792,26 +1872,23 @@
     rgba(255, 255, 255, 0.16) 50%,
     transparent 100%
   );
-  --menu-background-color: #131418;
-  --menu-color: #eceef2;
-  --menu-border-color: rgba(255, 255, 255, 0.1);
-  --menuitem-hover-background-color: rgba(255, 255, 255, 0.08);
-  --toolbarbutton-hover-background: rgba(255, 255, 255, 0.07);
-  --toolbarbutton-active-background: rgba(255, 255, 255, 0.12);
 }
 
-/* Unified Floating Matte Panel Chrome + Spring-Ease Entrance */
-:root[loom-ui="true"] :is(#appMenu-popup, #downloadsPanel, #editBookmarkPanel, #BMB_bookmarksPopup, #unified-extensions-panel) {
-  --panel-background: #131418;
-  --panel-color: #eceef2;
-  --panel-border-color: rgba(255, 255, 255, 0.1);
-  --panel-border-radius: 13px;
-  --panel-shadow:
-    0 22px 60px rgba(0, 0, 0, 0.62),
-    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+/* Unified Floating Matte Panel Chrome + Spring-Ease Entrance (modern Gecko panel tokens!) */
+@media not (forced-colors: active) {
+  :root[loom-ui="true"] :is(#appMenu-popup, #downloadsPanel, #editBookmarkPanel, #BMB_bookmarksPopup, #unified-extensions-panel) {
+    color-scheme: dark;
+    --panel-background-color: #131418;
+    --panel-text-color: #eceef2;
+    --panel-border-color: rgba(255, 255, 255, 0.11);
+    --panel-border-radius: 13px;
+    --panel-box-shadow:
+      0 22px 60px rgba(0, 0, 0, 0.62),
+      inset 0 1px 0 rgba(255, 255, 255, 0.05);
 
-  &[panelopen="true"]::part(content) {
-    animation: loom-panel-in 160ms var(--loom-ease-out);
+    &[panelopen="true"]::part(content) {
+      animation: loom-panel-in var(--loom-duration-fast) var(--loom-ease-out);
+    }
   }
 }
 
@@ -1968,14 +2045,18 @@
       border: 1px solid rgba(255, 255, 255, 0.1);
       border-radius: 8px;
       padding: 6px 10px;
-      outline: none;
       transition:
-        border-color 140ms var(--loom-ease-out),
-        box-shadow 140ms var(--loom-ease-out);
+        border-color var(--loom-duration-fast) var(--loom-ease-out),
+        box-shadow var(--loom-duration-fast) var(--loom-ease-out);
 
       &:focus {
-        border-color: rgba(229, 231, 236, 0.38);
+        border-color: rgba(229, 231, 236, 0.42);
         box-shadow: 0 0 0 3px rgba(229, 231, 236, 0.08);
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--loom-accent);
+        outline-offset: 1px;
       }
     }
   }
@@ -2026,7 +2107,7 @@
 
   .loom-dl-brand {
     font-size: 10.5px;
-    color: #777d8c;
+    color: #8f95a3;
   }
 
   #downloadsListBox > richlistitem {
@@ -2116,15 +2197,68 @@
   }
 }
 
+/* Accessible Keyboard Focus Ring Across All Custom Loom Chrome Controls */
+:root[loom-ui="true"] :is(
+  .loom-sidebar-identity,
+  .loom-util-btn,
+  .loom-space-btn,
+  .loom-space-add-btn,
+  .loom-space-collapsed-btn,
+  .loom-media-jump,
+  .loom-media-mute,
+  #loom-ram-pill,
+  .loom-cmd-item,
+  #loom-cmd-input,
+  .loom-glance-btn,
+  .loom-glance-icon-btn,
+  .loom-dk-action,
+  .loom-dk-mini-btn,
+  .loom-dk-textarea
+):focus-visible {
+  outline: 2px solid var(--loom-accent);
+  outline-offset: 2px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root[loom-ui="true"] {
     --loom-duration-fast: 0.01ms;
     --loom-duration-normal: 0.01ms;
     --loom-duration-slow: 0.01ms;
 
+    *,
+    *::before,
+    *::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+    }
+
     #vertical-tabs .tabbrowser-tab[fadein],
     #loom-media-dock .loom-eq-bar {
       animation: none;
     }
+  }
+}
+
+@media (forced-colors: active) {
+  :root[loom-ui="true"] {
+    --loom-border: ButtonBorder;
+    --loom-border-strong: ButtonBorder;
+  }
+
+  :root[loom-ui="true"] :is(
+    #sidebar-container,
+    #loom-command-dialog,
+    #loom-glance-modal,
+    #loom-devkit-drawer,
+    #loom-perf-hud,
+    #loom-toast,
+    #loom-ram-pill,
+    #loom-media-dock
+  ) {
+    background-color: Canvas !important;
+    background-image: none !important;
+    color: CanvasText !important;
+    border-color: ButtonBorder !important;
+    box-shadow: none !important;
   }
 }
