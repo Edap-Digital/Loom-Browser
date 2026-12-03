@@ -744,6 +744,14 @@
         "--sidebar-expanded-launcher-width",
         `${sidebarWidth}px`
       );
+      if (
+        changedPref === "loom.ui.sidebarWidth" &&
+        window.SidebarController?._state
+      ) {
+        try {
+          window.SidebarController._state.expandedLauncherWidth = sidebarWidth;
+        } catch {}
+      }
 
       // Reload dynamic spaces list & keep per-window activeSpaceId intact unless deleted
       spacesList = readSpacesList();
@@ -1301,7 +1309,8 @@
 
     spacesList.forEach((space, idx) => {
       const displayName = localizeSpaceName(space);
-      const shortcutHint = idx < 9 ? ` (Ctrl+Alt+${idx + 1})` : "";
+      const shortcutHint =
+        idx < 9 ? ` (${formatShortcut(`Alt+Shift+${idx + 1}`)})` : "";
       const btn = el(
         "button",
         {

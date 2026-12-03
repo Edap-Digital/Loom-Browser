@@ -3174,10 +3174,10 @@ index c9438c1d7d1c..fe4d43396d6d 100644
      Services.obs.removeObserver(this, "contextual-identity-updated");
      Services.obs.removeObserver(this, "intl:app-locales-changed");
 diff --git a/browser/extensions/newtab/lib/AboutPreferences.sys.mjs b/browser/extensions/newtab/lib/AboutPreferences.sys.mjs
-index 7f040d461158..cd161f4f0e88 100644
+index 7f040d461158..f34831d9257d 100644
 --- a/browser/extensions/newtab/lib/AboutPreferences.sys.mjs
 +++ b/browser/extensions/newtab/lib/AboutPreferences.sys.mjs
-@@ -43,8 +43,27 @@ export class AboutPreferences {
+@@ -43,8 +43,26 @@ export class AboutPreferences {
          this.uninit();
          break;
        case at.SETTINGS_OPEN:
@@ -3187,11 +3187,10 @@ index 7f040d461158..cd161f4f0e88 100644
 +      case "LOOM_OPEN_STUDIO": {
 +        const VALID_STUDIO_TABS = new Set([
 +          "appearance",
-+          "workspace",
-+          "performance",
 +          "spaces",
++          "sidebar",
 +          "newtab",
-+          "features",
++          "system",
 +        ]);
 +        const targetTab = VALID_STUDIO_TABS.has(String(action.data?.tab || ""))
 +          ? String(action.data.tab)

@@ -41,7 +41,7 @@
   scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
 }
 
-@media not (forced-colors: active) and (prefers-contrast: no-preference) {
+@media not (forced-colors: active) {
   :root {
     color-scheme: dark;
 
@@ -423,8 +423,8 @@
   width: auto !important;
   padding: 18px 16px 14px 16px !important;
   margin-block-end: 16px !important;
-  background-color: color-mix(in srgb, var(--loom-pref-bg) 90%, transparent) !important;
-  backdrop-filter: blur(10px);
+  background-color: color-mix(in srgb, var(--loom-pref-bg) 96%, transparent) !important;
+  backdrop-filter: blur(12px);
   border-bottom: 1px solid transparent;
   transition:
     border-color 180ms var(--loom-pref-ease),
@@ -964,6 +964,22 @@
 }
 
 @media (max-height: 760px) {
+  #loomStudioPane .loom-live-preview-card {
+    padding: 10px 14px;
+    gap: 8px;
+  }
+
+  #loomStudioPane .loom-preview-body {
+    height: 112px;
+  }
+
+  #loomStudioPane .loom-nt-pv-stage {
+    min-height: 148px;
+    padding: 12px 14px;
+  }
+}
+
+@media (max-height: 500px) {
   #loomStudioPane .loom-live-preview-card {
     position: static;
   }

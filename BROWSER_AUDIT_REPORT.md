@@ -250,7 +250,7 @@ Bu denetim başsız (headless) Linux çalışma ortamında ve izole yerel ağ (`
 
 ```text
 Komut:  cd firefox && /home/koez/.local/share/uv/python/cpython-3.12-linux-x86_64-gnu/bin/python3.12 ./mach build faster
-Süre:   2.47 saniye
+Süre:   2.77 saniye
 Uyarı:  0 compiler warnings present
 Sonuç:  Your build was successful!
 
@@ -262,3 +262,16 @@ Komut:  ./scripts/sync-from-firefox.sh && git -C firefox apply --reverse --check
 Sonuç:  Senkronizasyon tamamlandı: overlay/ ve patches/loom.patch güncellendi (Gecko: deb2f407762a).
         PATCH_CHECK_OK
 ```
+
+---
+
+## 10. Canlı Görsel Doğrulama ve Ek Regresyon Onarımları
+
+Canlı ekran görüntüsü incelemesi ve etkileşim testleriyle tespit edilip onarılan ek hatalar:
+
+1. **`loom-preferences.css` Geçersiz `@media` Söz Dizimi (`not all`):** `@media not (forced-colors: active) and (prefers-contrast: no-preference)` kuralı Gecko CSS ayrıştırıcısında `not all` olarak düşürülüp tüm Acorn koyu tema, sol menü ve arama çubuğu token'larını devre dışı bırakıyordu (yerleşik ayar kartları beyaz zemin üstünde beyaz metin, sol menü siyah üstünde siyah görünüyordu). Geçerli `@media not (forced-colors: active)` söz dizimine düzeltildi; hem `test-loom.mjs` hem canlı `test-loom-e2e.py` içine regresyon koruması eklendi.
+2. **Yapışkan Canlı Önizleme (`loom-preferences.css`):** `@media (max-height: 760px)` kuralı standart dizüstü ekranlarında (`710px` içerik yüksekliği) canlı önizlemenin yapışkan (`position: sticky`) davranışını kapatıyordu. Yalnızca `max-height: 500px` altında `static` olacak ve `max-height: 760px` altında kompakt boyutla yapışkan kalacak şekilde güncellendi; `#search-container` opaklığı artırılarak kaydırma taşması giderildi.
+3. **Loom Studio Çalışma Alanı "Geç" Düğmeleri (`loom-studio.mjs`):** Studio → Çalışma Alanları içindeki "Geç" ve "Bu Alana Geç" düğmeleri yalnızca tercihi yazıp aktif pencerenin alanını değiştirmiyordu; doğrudan `topChromeWindow.LoomBrowser.switchSpace(space.id, true)` çağrısına bağlandı.
+4. **Kenar Çubuğu Genişlik Seçici (`loom-experience.js`):** Studio → Kenar Çubuğu içindeki `200 / 228 / 264 px` düğmeleri artık `SidebarController._state.expandedLauncherWidth` değerini de canlı güncelleyerek hem Studio düğmelerinin hem splitter sürüklemesinin sorunsuz çalışmasını sağlıyor.
+5. **Yeni Sekme → Studio Sekme Beyaz Listesi (`AboutPreferences.sys.mjs`):** `VALID_STUDIO_TABS` gerçek 5 Studio sekmesi (`appearance`, `spaces`, `sidebar`, `newtab`, `system`) ile hizalandı.
+6. **Canlı Ekran Görüntüsü & E2E Doğrulaması:** `about:preferences#loom` (üst ve 450px kaydırılmış yapışkan önizleme), `about:preferences#privacy` (koyu kartlar ve okunaklı sol menü), `about:preferences#loom` Yeni Sekme yapışkan önizleme canlı ekran görüntüleriyle doğrulandı; 15/15 birim testi ve 10/10 canlı E2E testi geçti.

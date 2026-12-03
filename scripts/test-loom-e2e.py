@@ -575,6 +575,55 @@ def main() -> int:
                   throw new Error("#loomStudioPane stayed hidden on #loom");
                 }
 
+                // Verify loom-preferences.css parsed cleanly with zero `not all` @media drops
+                // and Acorn dark tokens + sticky preview are active!
+                for (const sheet of doc.styleSheets) {
+                  if (sheet.href?.includes("loom-preferences.css")) {
+                    for (const rule of sheet.cssRules) {
+                      if (rule.type === 4 && rule.conditionText === "not all") {
+                        throw new Error("CRITICAL CSS: invalid @media parsed as 'not all' in loom-preferences.css!");
+                      }
+                    }
+                  }
+                }
+                const rootCS = doc.defaultView.getComputedStyle(doc.documentElement);
+                if (rootCS.colorScheme !== "dark") {
+                  throw new Error("about:preferences color-scheme is not dark: " + rootCS.colorScheme);
+                }
+                const navText = rootCS.getPropertyValue("--page-nav-button-text-color").trim();
+                if (!navText) {
+                  throw new Error("--page-nav-button-text-color missing (left nav rail invisible!)");
+                }
+                const pvCard = doc.querySelector("#loomStudioPane .loom-live-preview-card");
+                const pvPos = pvCard ? doc.defaultView.getComputedStyle(pvCard).position : "";
+                if (pvPos !== "sticky") {
+                  throw new Error("Sticky live preview broken: position=" + pvPos);
+                }
+
+                // Verify Studio Spaces 'Switch' button actually switches active Space in browser window
+                doc.getElementById("loom-tab-spaces")?.click();
+                await new Promise(r => win.setTimeout(r, 120));
+                const switchBtn = doc.querySelector("#loom-tabpanel-spaces .loom-space-card .loom-btn-secondary");
+                if (switchBtn) {
+                  switchBtn.click();
+                  await new Promise(r => win.setTimeout(r, 180));
+                  const activeAfter = Services.prefs.getStringPref("loom.spaces.active", "");
+                  if (activeAfter === "general") {
+                    throw new Error("Studio Spaces Switch button did not switch Space!");
+                  }
+                  win.LoomBrowser.switchSpace("general", false);
+                  await new Promise(r => win.setTimeout(r, 120));
+                }
+
+                // Verify Studio Sidebar Width control updates SidebarController expandedLauncherWidth
+                Services.prefs.setIntPref("loom.ui.sidebarWidth", 264);
+                await new Promise(r => win.setTimeout(r, 120));
+                const syncedW = win.SidebarController?._state?.expandedLauncherWidth;
+                Services.prefs.clearUserPref("loom.ui.sidebarWidth");
+                if (syncedW && syncedW !== 264) {
+                  throw new Error("Sidebar width pref did not sync expandedLauncherWidth: " + syncedW);
+                }
+
                 // Test ETP Shield UI controls inside System tab (Standard -> Strict -> Standard, H2 fix)
                 const systemTab = doc.getElementById("loom-tab-system");
                 if (!systemTab) throw new Error("#loom-tab-system not found in Studio");

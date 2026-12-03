@@ -341,6 +341,18 @@ test("No broken legacy selectors (#urlbar-background, html|h1, [focused=\"true\"
   assert.ok(!prefCss.includes("--in-content-page-background"), "Dead --in-content-* found");
   assert.ok(!ntCss.includes('moz-urlbar[focused="true"]'), 'Broken [focused="true"] found');
   assert.ok(ntCss.includes("moz-urlbar:is([focused], :focus-within)"), "Missing fixed focus selector");
+
+  // Guard against invalid CSS Media Queries Level 4 `@media not (...) and (...)` grammar (parsed as `not all`!)
+  for (const [cssName, cssSrc] of [
+    ["loom-ui.css", uiCss],
+    ["loom-preferences.css", prefCss],
+    ["loom-newtab.css", ntCss],
+  ]) {
+    assert.ok(
+      !/@media\s+not\s+\([^)]+\)\s+and\s+/i.test(cssSrc),
+      `Invalid CSS @media not (...) and (...) syntax in ${cssName}`
+    );
+  }
 });
 
 // ---------------------------------------------------------------------------

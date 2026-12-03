@@ -627,7 +627,7 @@ function initLoomSettingsShell() {
     };
     searchInput.addEventListener("input", syncSearchHasVal);
     document.addEventListener("paneshown", syncSearchHasVal);
-    document.addEventListener("PreferencesSearchCompleted", syncSearchHasVal);
+    window.addEventListener("PreferencesSearchCompleted", syncSearchHasVal);
 
     const langPill = el("div", {
       className: "loom-topbar-lang",
@@ -768,6 +768,14 @@ function initLoomSettingsShell() {
       try {
         stickyResizeObserver?.disconnect();
       } catch {}
+      if (syncSearchHasVal) {
+        searchInput?.removeEventListener("input", syncSearchHasVal);
+        document.removeEventListener("paneshown", syncSearchHasVal);
+        window.removeEventListener(
+          "PreferencesSearchCompleted",
+          syncSearchHasVal
+        );
+      }
     },
     { once: true }
   );
@@ -1943,7 +1951,14 @@ export const gLoomPane = {
               type: "button",
               className: "loom-btn-secondary loom-btn-xs",
               title: t("spaces.switchTitle", { name: displayName }),
-              onClick: () => setPref("loom.spaces.active", "string", space.id),
+              onClick: () => {
+                const win = window.browsingContext?.topChromeWindow;
+                if (win?.LoomBrowser?.switchSpace) {
+                  win.LoomBrowser.switchSpace(space.id, true);
+                } else {
+                  setPref("loom.spaces.active", "string", space.id);
+                }
+              },
             },
             t("spaces.switchBtn")
           )
@@ -2176,7 +2191,12 @@ export const gLoomPane = {
             className: "loom-btn-secondary loom-btn-xs",
             onClick: () => {
               saveFieldChanges();
-              setPref("loom.spaces.active", "string", space.id);
+              const win = window.browsingContext?.topChromeWindow;
+              if (win?.LoomBrowser?.switchSpace) {
+                win.LoomBrowser.switchSpace(space.id, true);
+              } else {
+                setPref("loom.spaces.active", "string", space.id);
+              }
             },
           },
           t("spaces.switchNow")
