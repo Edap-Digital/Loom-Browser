@@ -53,3 +53,8 @@ fi
   --l10n-root "$L10N_DIR" \
   --overlay-root "$OVERLAY_L10N_DIR" \
   --locales "$LOCALES_CSV"
+
+# Ensure Gecko invalidates startupCache/scriptCache.bin on the next real launch
+if [[ -d "$OBJ_DIR/dist/bin/browser" ]]; then
+  touch "$OBJ_DIR/dist/bin/browser/.purgecaches"
+fi

@@ -22,6 +22,9 @@
   const XHTML_NS = "http://www.w3.org/1999/xhtml";
   const SVG_NS = "http://www.w3.org/2000/svg";
 
+  const _loomI18n = ChromeUtils.importESModule(
+    "chrome://browser/content/loom-i18n.mjs"
+  );
   const {
     LOOM_LOCALES,
     t,
@@ -30,8 +33,11 @@
     setBrowserLocale,
     localizeSpaceName,
     getDefaultSpacesForLocale,
-    formatShortcut,
-  } = ChromeUtils.importESModule("chrome://browser/content/loom-i18n.mjs");
+  } = _loomI18n;
+  const formatShortcut =
+    typeof _loomI18n.formatShortcut === "function"
+      ? _loomI18n.formatShortcut
+      : shortcut => String(shortcut || "");
 
   const MOOD_ACCENTS = Object.assign(Object.create(null), {
     obsidian: "184, 192, 210",

@@ -2,6 +2,9 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+const _loomI18n = ChromeUtils.importESModule(
+  "chrome://browser/content/loom-i18n.mjs"
+);
 const {
   LOOM_LOCALES,
   getActiveLocale,
@@ -10,8 +13,11 @@ const {
   t,
   localizeSpaceName,
   getDefaultSpacesForLocale,
-  formatShortcut,
-} = ChromeUtils.importESModule("chrome://browser/content/loom-i18n.mjs");
+} = _loomI18n;
+const formatShortcut =
+  typeof _loomI18n.formatShortcut === "function"
+    ? _loomI18n.formatShortcut
+    : shortcut => String(shortcut || "");
 
 const XHTML_NS = "http://www.w3.org/1999/xhtml";
 const SVG_NS = "http://www.w3.org/2000/svg";

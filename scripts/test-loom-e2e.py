@@ -174,6 +174,9 @@ def main() -> int:
     env["MOZ_NO_REMOTE"] = "1"
     env["MOZ_REMOTE_ALLOW_SYSTEM_ACCESS"] = "1"
 
+    purge_marker = BIN_DIR / "browser" / ".purgecaches"
+    had_purge_marker = purge_marker.exists()
+
     proc = subprocess.Popen(
         [
             str(binary),
@@ -824,6 +827,9 @@ def main() -> int:
         except subprocess.TimeoutExpired:
             proc.kill()
         shutil.rmtree(profile_dir, ignore_errors=True)
+        # Never steal .purgecaches from the developer's real profile when E2E runs!
+        if had_purge_marker and purge_marker.parent.exists():
+            purge_marker.touch()
 
     print(f"\nLive E2E Summary: {passed} passed, {failed} failed.")
     return 1 if failed > 0 else 0
