@@ -153,6 +153,15 @@
 
   let els = null;
 
+  function safeNt(label, fn, fallback = undefined) {
+    try {
+      return fn();
+    } catch (err) {
+      console.error(`[LoomNewTab:${label}]`, err);
+      return fallback;
+    }
+  }
+
   function resolveLocale() {
     const raw =
       rpmStr("loom.ui.locale", "") ||
@@ -399,8 +408,12 @@
         : 60000 - (nowMs % 60000) + 50;
     clockTimer = window.setTimeout(() => {
       clockTimer = null;
-      renderClockAndHeaderFromCache();
-      scheduleNextClockTick();
+      if (document.visibilityState === "visible") {
+        safeNt("clockTick", () => {
+          renderClockAndHeaderFromCache();
+          scheduleNextClockTick();
+        });
+      }
     }, delayMs);
   }
 
@@ -707,101 +720,103 @@
 
   function syncSettings() {
     syncScheduled = false;
-    if (!els) {
-      return;
-    }
-    const locale = resolveLocale();
-    const rawMood = rpmStr("loom.ui.mood", "obsidian");
-    const rawAccent = rpmStr("loom.ui.accent", "mono");
-    const rawLayout = rpmStr("loom.newtab.layout", "centered");
-    const rawSearchStyle = rpmStr("loom.newtab.searchStyle", "rounded");
-    const rawBackdrop = rpmStr("loom.newtab.backdrop", "vignette");
-    const rawClockStyle = rpmStr("loom.newtab.clockStyle", "minimal");
-    const rawClockSize = rpmStr("loom.newtab.clockSize", "normal");
-
-    const mood = VALID_MOODS.has(rawMood) ? rawMood : "obsidian";
-    const accent = VALID_ACCENTS.has(rawAccent) ? rawAccent : "mono";
-    const layout = VALID_LAYOUTS.has(rawLayout) ? rawLayout : "centered";
-    const searchStyle = VALID_SEARCH_STYLES.has(rawSearchStyle)
-      ? rawSearchStyle
-      : "rounded";
-    const backdrop = VALID_BACKDROPS.has(rawBackdrop) ? rawBackdrop : "vignette";
-    const clockStyle = VALID_CLOCK_STYLES.has(rawClockStyle)
-      ? rawClockStyle
-      : "minimal";
-    const clockSize = VALID_CLOCK_SIZES.has(rawClockSize)
-      ? rawClockSize
-      : "normal";
-    const wallpaperUrl = safeWallpaperUrl(rpmStr("loom.newtab.wallpaperUrl", ""));
-
-    const spacesEnabled = rpmBool("loom.features.spaces.enabled", true);
-    const showSpaceBadge = rpmBool("loom.newtab.showSpaceBadge", true);
-
-    cachedHeaderSettings = {
-      locale,
-      showClock: rpmBool("loom.newtab.showClock", true),
-      clock24h: rpmBool("loom.newtab.clock24h", true),
-      showSeconds: rpmBool("loom.newtab.showSeconds", false),
-      clockStyle,
-      clockSize,
-      showGreeting: rpmBool("loom.newtab.showGreeting", true),
-      userName: rpmStr("loom.newtab.userName", ""),
-      customNote: rpmStr("loom.newtab.customNote", "").trim(),
-      showSpaceBadge,
-      spacesEnabled,
-      activeSpace:
-        spacesEnabled && showSpaceBadge ? readActiveSpace(locale) : null,
-    };
-
-    document.documentElement.setAttribute("data-loom-mood", mood);
-    document.documentElement.setAttribute("data-loom-accent", accent);
-    document.documentElement.setAttribute("data-loom-nt-layout", layout);
-    document.documentElement.setAttribute("data-loom-nt-search-style", searchStyle);
-    document.documentElement.setAttribute(
-      "data-loom-nt-backdrop",
-      backdrop === "custom" && !wallpaperUrl ? "vignette" : backdrop
-    );
-    if (backdrop === "custom" && wallpaperUrl) {
-      document.documentElement.style.setProperty(
-        "--loom-nt-wallpaper",
-        `url("${wallpaperUrl}")`
-      );
-    } else {
-      document.documentElement.style.removeProperty("--loom-nt-wallpaper");
-    }
-
-    const showSearch = rpmBool("loom.newtab.showSearch", true);
-    document.documentElement.setAttribute(
-      "data-loom-nt-search",
-      String(showSearch)
-    );
-
-    const showQuickLinks = rpmBool("loom.newtab.showQuickLinks", true);
-    const showScratchpad = rpmBool("loom.newtab.showScratchpad", true);
-    const showFocusTimer = rpmBool("loom.newtab.showFocusTimer", true);
-    const showBrandFooter = rpmBool("loom.newtab.showBrandFooter", true);
-
-    applyLocalizedNewTabLabels();
-
-    els.linksWrap.hidden = !showQuickLinks;
-    if (showQuickLinks) {
-      if (quickLinksWriteInFlight === 0) {
-        currentLinks = readQuickLinks();
+    safeNt("syncSettings", () => {
+      if (!els) {
+        return;
       }
-      renderQuickLinks(currentLinks);
-    }
+      const locale = resolveLocale();
+      const rawMood = rpmStr("loom.ui.mood", "obsidian");
+      const rawAccent = rpmStr("loom.ui.accent", "mono");
+      const rawLayout = rpmStr("loom.newtab.layout", "centered");
+      const rawSearchStyle = rpmStr("loom.newtab.searchStyle", "rounded");
+      const rawBackdrop = rpmStr("loom.newtab.backdrop", "vignette");
+      const rawClockStyle = rpmStr("loom.newtab.clockStyle", "minimal");
+      const rawClockSize = rpmStr("loom.newtab.clockSize", "normal");
 
-    els.scratchCard.hidden = !showScratchpad;
-    els.timerCard.hidden = !showFocusTimer;
+      const mood = VALID_MOODS.has(rawMood) ? rawMood : "obsidian";
+      const accent = VALID_ACCENTS.has(rawAccent) ? rawAccent : "mono";
+      const layout = VALID_LAYOUTS.has(rawLayout) ? rawLayout : "centered";
+      const searchStyle = VALID_SEARCH_STYLES.has(rawSearchStyle)
+        ? rawSearchStyle
+        : "rounded";
+      const backdrop = VALID_BACKDROPS.has(rawBackdrop) ? rawBackdrop : "vignette";
+      const clockStyle = VALID_CLOCK_STYLES.has(rawClockStyle)
+        ? rawClockStyle
+        : "minimal";
+      const clockSize = VALID_CLOCK_SIZES.has(rawClockSize)
+        ? rawClockSize
+        : "normal";
+      const wallpaperUrl = safeWallpaperUrl(rpmStr("loom.newtab.wallpaperUrl", ""));
 
-    const visibleCards = (showScratchpad ? 1 : 0) + (showFocusTimer ? 1 : 0);
-    els.widgetsGrid.hidden = visibleCards === 0;
-    els.widgetsGrid.setAttribute("data-cols", String(visibleCards));
-    els.workspace.hidden = !showQuickLinks && visibleCards === 0;
-    els.brandCenter.hidden = !showBrandFooter;
+      const spacesEnabled = rpmBool("loom.features.spaces.enabled", true);
+      const showSpaceBadge = rpmBool("loom.newtab.showSpaceBadge", true);
 
-    renderClockAndHeaderFromCache();
-    scheduleNextClockTick();
+      cachedHeaderSettings = {
+        locale,
+        showClock: rpmBool("loom.newtab.showClock", true),
+        clock24h: rpmBool("loom.newtab.clock24h", true),
+        showSeconds: rpmBool("loom.newtab.showSeconds", false),
+        clockStyle,
+        clockSize,
+        showGreeting: rpmBool("loom.newtab.showGreeting", true),
+        userName: rpmStr("loom.newtab.userName", ""),
+        customNote: rpmStr("loom.newtab.customNote", "").trim(),
+        showSpaceBadge,
+        spacesEnabled,
+        activeSpace:
+          spacesEnabled && showSpaceBadge ? readActiveSpace(locale) : null,
+      };
+
+      document.documentElement.setAttribute("data-loom-mood", mood);
+      document.documentElement.setAttribute("data-loom-accent", accent);
+      document.documentElement.setAttribute("data-loom-nt-layout", layout);
+      document.documentElement.setAttribute("data-loom-nt-search-style", searchStyle);
+      document.documentElement.setAttribute(
+        "data-loom-nt-backdrop",
+        backdrop === "custom" && !wallpaperUrl ? "vignette" : backdrop
+      );
+      if (backdrop === "custom" && wallpaperUrl) {
+        document.documentElement.style.setProperty(
+          "--loom-nt-wallpaper",
+          `url("${wallpaperUrl}")`
+        );
+      } else {
+        document.documentElement.style.removeProperty("--loom-nt-wallpaper");
+      }
+
+      const showSearch = rpmBool("loom.newtab.showSearch", true);
+      document.documentElement.setAttribute(
+        "data-loom-nt-search",
+        String(showSearch)
+      );
+
+      const showQuickLinks = rpmBool("loom.newtab.showQuickLinks", true);
+      const showScratchpad = rpmBool("loom.newtab.showScratchpad", true);
+      const showFocusTimer = rpmBool("loom.newtab.showFocusTimer", true);
+      const showBrandFooter = rpmBool("loom.newtab.showBrandFooter", true);
+
+      applyLocalizedNewTabLabels();
+
+      els.linksWrap.hidden = !showQuickLinks;
+      if (showQuickLinks) {
+        if (quickLinksWriteInFlight === 0) {
+          currentLinks = readQuickLinks();
+        }
+        renderQuickLinks(currentLinks);
+      }
+
+      els.scratchCard.hidden = !showScratchpad;
+      els.timerCard.hidden = !showFocusTimer;
+
+      const visibleCards = (showScratchpad ? 1 : 0) + (showFocusTimer ? 1 : 0);
+      els.widgetsGrid.hidden = visibleCards === 0;
+      els.widgetsGrid.setAttribute("data-cols", String(visibleCards));
+      els.workspace.hidden = !showQuickLinks && visibleCards === 0;
+      els.brandCenter.hidden = !showBrandFooter;
+
+      renderClockAndHeaderFromCache();
+      scheduleNextClockTick();
+    });
   }
 
   function scheduleSyncSettings() {
@@ -1092,20 +1107,22 @@
     };
 
     const syncRunningFocusTick = () => {
-      if (!focusRunning || focusEndAt <= 0) {
-        return;
-      }
-      focusRemainingSec = Math.max(
-        0,
-        Math.ceil((focusEndAt - Date.now()) / 1000)
-      );
-      timerDisplay.textContent = formatTimer(focusRemainingSec);
-      updateTimerProgress();
-      if (focusRemainingSec === 0) {
-        stopTimer();
-        focusFinished = true;
-        timerDisplay.textContent = msg("timerDone");
-      }
+      safeNt("focusTick", () => {
+        if (!focusRunning || focusEndAt <= 0) {
+          return;
+        }
+        focusRemainingSec = Math.max(
+          0,
+          Math.ceil((focusEndAt - Date.now()) / 1000)
+        );
+        timerDisplay.textContent = formatTimer(focusRemainingSec);
+        updateTimerProgress();
+        if (focusRemainingSec === 0) {
+          stopTimer();
+          focusFinished = true;
+          timerDisplay.textContent = msg("timerDone");
+        }
+      });
     };
 
     const armFocusInterval = () => {
@@ -1258,59 +1275,73 @@
 
     // Visibility-aware lifecycle: zero background polling, flush notes on hide/pagehide
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible") {
-        scheduleSyncSettings();
-        if (focusRunning) {
-          armFocusInterval();
+      safeNt("visibilitychange", () => {
+        if (document.visibilityState === "visible") {
+          scheduleSyncSettings();
+          if (focusRunning) {
+            armFocusInterval();
+          }
+        } else {
+          stopClockTimer();
+          clearFocusInterval();
+          flushScratchpad();
         }
-      } else {
-        stopClockTimer();
-        clearFocusInterval();
-        flushScratchpad();
-      }
+      });
     });
 
     window.addEventListener("focus", () => {
-      if (document.visibilityState === "visible") {
-        scheduleSyncSettings();
-      }
+      safeNt("focus", () => {
+        if (document.visibilityState === "visible") {
+          scheduleSyncSettings();
+        }
+      });
     });
 
     window.addEventListener("storage", e => {
-      if (e.key === null || e.key === SCRATCH_KEY) {
-        if (scratchSaveTimer !== null) {
-          window.clearTimeout(scratchSaveTimer);
-          scratchSaveTimer = null;
+      safeNt("storage", () => {
+        if (e.key === null || e.key === SCRATCH_KEY) {
+          if (scratchSaveTimer !== null) {
+            window.clearTimeout(scratchSaveTimer);
+            scratchSaveTimer = null;
+          }
+          scratchDirty = false;
+          scratchArea.value = e.key === SCRATCH_KEY ? e.newValue || "" : "";
+          scratchClearBtn.hidden = !scratchArea.value.trim();
+          scratchState = scratchArea.value ? "saved" : "auto";
+          scratchStatus.textContent = msg(
+            scratchArea.value ? "scratchSaved" : "scratchAuto"
+          );
         }
-        scratchDirty = false;
-        scratchArea.value = e.key === SCRATCH_KEY ? e.newValue || "" : "";
-        scratchClearBtn.hidden = !scratchArea.value.trim();
-        scratchState = scratchArea.value ? "saved" : "auto";
-        scratchStatus.textContent = msg(
-          scratchArea.value ? "scratchSaved" : "scratchAuto"
-        );
-      }
+      });
     });
 
     window.addEventListener("pagehide", () => {
-      stopClockTimer();
-      clearFocusInterval();
-      flushScratchpad();
+      safeNt("pagehide", () => {
+        stopClockTimer();
+        clearFocusInterval();
+        flushScratchpad();
+      });
     });
 
     window.addEventListener("pageshow", e => {
-      if (e.persisted && document.visibilityState === "visible") {
-        scheduleSyncSettings();
-        if (focusRunning) {
-          armFocusInterval();
+      safeNt("pageshow", () => {
+        if (e.persisted && document.visibilityState === "visible") {
+          scheduleSyncSettings();
+          if (focusRunning) {
+            armFocusInterval();
+          }
         }
-      }
+      });
     });
   }
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", buildUI, { once: true });
+    document.addEventListener(
+      "DOMContentLoaded",
+      () => safeNt("buildUI", buildUI),
+      { once: true }
+    );
   } else {
-    buildUI();
+    safeNt("buildUI", buildUI);
   }
 })();

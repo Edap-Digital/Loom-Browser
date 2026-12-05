@@ -786,7 +786,105 @@ def main() -> int:
 
         run_test("Popup/OAuth window isolation (H1 fix)", test_popup_isolation)
 
-        # TEST 10: Check Browser Console for any Loom JS errors (errorFlag is 0x0 in nsIScriptError!)
+        # TEST 10: Fault-isolation under corrupted prefs + rapid tab burst + optimized Gecko prefs
+        def test_resilience_and_optimizations():
+            staged_prefs = (BIN_DIR / "browser" / "defaults" / "preferences" / "firefox.js").read_text(encoding="utf-8")
+            assert 'pref("browser.tabs.unloadOnLowMemory", true);' in staged_prefs.splitlines()[-25:], (
+                "Staged firefox.js missing Loom unloadOnLowMemory=true override"
+            )
+            res = client.exec_chrome(
+                """
+                const [base] = arguments;
+                const win = Services.wm.getMostRecentWindow("navigator:browser");
+
+                // 1. Verify Gecko RAM/CPU/telemetry optimization defaults are live
+                //    (note: Marionette's RecommendedPreferences intentionally overrides unloadOnLowMemory
+                //    during WebDriver runs, so we verify that pref directly in staged firefox.js above)
+                const bfcache = Services.prefs.getIntPref("browser.sessionhistory.max_total_viewers", -1);
+                const ssInterval = Services.prefs.getIntPref("browser.sessionstore.interval", 0);
+                const maxTabsUndo = Services.prefs.getIntPref("browser.sessionstore.max_tabs_undo", 0);
+                const maxWinUndo = Services.prefs.getIntPref("browser.sessionstore.max_windows_undo", 0);
+                const normandy = Services.prefs.getBoolPref("app.normandy.enabled", true);
+                const telemetryUnified = Services.prefs.getBoolPref("toolkit.telemetry.unified", true);
+                const dataSub = Services.prefs.getBoolPref("datareporting.policy.dataSubmissionEnabled", true);
+                const specLimit = Services.prefs.getIntPref("network.http.speculative-parallel-limit", 20);
+                if (
+                  bfcache !== 4 ||
+                  ssInterval !== 30000 ||
+                  maxTabsUndo !== 15 ||
+                  maxWinUndo !== 3 ||
+                  normandy ||
+                  telemetryUnified ||
+                  dataSub ||
+                  specLimit !== 6
+                ) {
+                  throw new Error(
+                    `Unexpected optimization prefs: bfcache=${bfcache}, ssInterval=${ssInterval}, undo=${maxTabsUndo}/${maxWinUndo}, normandy=${normandy}, telemetryUnified=${telemetryUnified}, dataSub=${dataSub}, specLimit=${specLimit}`
+                  );
+                }
+
+                // 2. Inject corrupted JSON into Loom prefs & verify zero crash / fallback intact
+                Services.prefs.setStringPref("loom.spaces.list", "{broken-json");
+                Services.prefs.setStringPref("loom.boosts.rules", "[corrupted");
+                Services.prefs.setStringPref("loom.newtab.quickLinks", "not-valid-json");
+                await new Promise(r => win.setTimeout(r, 120));
+
+                // Open a fresh about:newtab & about:preferences under corrupted JSON
+                const ntTab = win.gBrowser.addTrustedTab("about:newtab");
+                win.gBrowser.selectedTab = ntTab;
+                await new Promise(r => win.setTimeout(r, 350));
+
+                const prefTab = win.gBrowser.addTrustedTab("about:preferences#loom");
+                win.gBrowser.selectedTab = prefTab;
+                await new Promise(r => win.setTimeout(r, 450));
+                const studioAlive = Boolean(
+                  prefTab.linkedBrowser.contentDocument?.getElementById("loomStudioPane")
+                );
+
+                // Rapid burst: open & close 8 tabs to verify coalesced stats/spaces with zero freeze
+                const burstTabs = [];
+                for (let i = 0; i < 8; i++) {
+                  burstTabs.push(win.gBrowser.addWebTab(base + "/?burst=" + i));
+                }
+                await new Promise(r => win.setTimeout(r, 200));
+                for (const t of burstTabs) {
+                  win.gBrowser.removeTab(t, { animate: false });
+                }
+                win.gBrowser.removeTab(prefTab, { animate: false });
+                win.gBrowser.removeTab(ntTab, { animate: false });
+
+                // Restore clean defaults
+                Services.prefs.clearUserPref("loom.spaces.list");
+                Services.prefs.clearUserPref("loom.boosts.rules");
+                Services.prefs.clearUserPref("loom.newtab.quickLinks");
+                await new Promise(r => win.setTimeout(r, 120));
+
+                if (!studioAlive) {
+                  throw new Error("Loom Studio failed to render under corrupted JSON prefs");
+                }
+
+                return {
+                  bfcache,
+                  maxTabsUndo,
+                  ssInterval,
+                  normandy,
+                  dataSub,
+                  specLimit,
+                  apiAlive: Boolean(win.LoomBrowser?.switchSpace),
+                };
+                """,
+                [base_url],
+            )
+            assert res["apiAlive"], "LoomBrowser API disappeared after fault test"
+            return (
+                f"bfcache={res['bfcache']}, undo={res['maxTabsUndo']}, "
+                f"ss={res['ssInterval']}ms, normandy={res['normandy']}, dataSub={res['dataSub']}, "
+                f"specLimit={res['specLimit']}, burst8+corruptJSON=OK"
+            )
+
+        run_test("Fault isolation (corrupted prefs + tab burst) & RAM/CPU defaults", test_resilience_and_optimizations)
+
+        # TEST 11: Check Browser Console for any Loom JS errors (errorFlag is 0x0 in nsIScriptError!)
         def test_zero_loom_console_errors():
             errors = client.exec_chrome(
                 """

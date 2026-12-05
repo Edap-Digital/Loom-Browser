@@ -600,6 +600,15 @@ function applyShieldLevel(level) {
   setPref("browser.contentblocking.category", "string", target);
 }
 
+function safeStudio(label, fn, fallback = undefined) {
+  try {
+    return fn();
+  } catch (err) {
+    console.error(`[LoomStudio:${label}]`, err);
+    return fallback;
+  }
+}
+
 function syncDocumentThemeAttrs() {
   try {
     const mood = getPref("loom.ui.mood", "string", "obsidian");
@@ -623,89 +632,101 @@ function initLoomSettingsShell() {
   let topbarLangPill = null;
   let syncSearchHasVal = null;
 
-  if (searchContainer && searchInput && !document.getElementById("loom-topbar-row")) {
-    const kbdHint = el(
-      "kbd",
-      { className: "loom-search-kbd", "aria-hidden": "true" },
-      formatShortcut("Ctrl+F")
-    );
-    const searchWrap = el("div", { className: "loom-topbar-search-wrap" });
-
-    syncSearchHasVal = () => {
-      searchWrap.classList.toggle("has-value", Boolean(searchInput.value?.trim()));
-    };
-    searchInput.addEventListener("input", syncSearchHasVal);
-    document.addEventListener("paneshown", syncSearchHasVal);
-    window.addEventListener("PreferencesSearchCompleted", syncSearchHasVal);
-
-    const langPill = el("div", {
-      className: "loom-topbar-lang",
-      role: "group",
-      "aria-label": t("lang.rowTitle"),
-    });
-    topbarLangPill = langPill;
-
-    topbarLangBtns = LOOM_LOCALES.map(loc => {
-      const installed = isLocaleInstalled(loc.code);
-      const b = el(
-        "button",
-        {
-          type: "button",
-          disabled: installed ? null : "",
-          title: installed
-            ? loc.nativeName
-            : t("lang.missingPack", { lang: loc.nativeName }),
-          onClick: () => {
-            if (installed && loc.code !== getActiveLocale()) {
-              setBrowserLocale(loc.code);
-            }
-          },
-        },
-        loc.shortLabel
+  safeStudio("topbar", () => {
+    if (searchContainer && searchInput && !document.getElementById("loom-topbar-row")) {
+      const kbdHint = el(
+        "kbd",
+        { className: "loom-search-kbd", "aria-hidden": "true" },
+        formatShortcut("Ctrl+F")
       );
-      langPill.appendChild(b);
-      return { btn: b, code: loc.code, nativeName: loc.nativeName, installed };
-    });
+      const searchWrap = el("div", { className: "loom-topbar-search-wrap" });
 
-    const topbarRow = el(
-      "div",
-      { id: "loom-topbar-row", className: "loom-topbar-row" },
-      searchWrap,
-      langPill
-    );
-    searchContainer.insertBefore(topbarRow, searchInput);
-    searchWrap.append(searchInput, kbdHint);
-    syncSearchHasVal();
-  }
+      syncSearchHasVal = () => {
+        safeStudio("syncSearchHasVal", () => {
+          searchWrap.classList.toggle("has-value", Boolean(searchInput.value?.trim()));
+        });
+      };
+      searchInput.addEventListener("input", syncSearchHasVal);
+      document.addEventListener("paneshown", syncSearchHasVal);
+      window.addEventListener("PreferencesSearchCompleted", syncSearchHasVal);
+
+      const langPill = el("div", {
+        className: "loom-topbar-lang",
+        role: "group",
+        "aria-label": t("lang.rowTitle"),
+      });
+      topbarLangPill = langPill;
+
+      topbarLangBtns = LOOM_LOCALES.map(loc => {
+        const installed = isLocaleInstalled(loc.code);
+        const b = el(
+          "button",
+          {
+            type: "button",
+            disabled: installed ? null : "",
+            title: installed
+              ? loc.nativeName
+              : t("lang.missingPack", { lang: loc.nativeName }),
+            onClick: () => {
+              safeStudio("switchLocale", () => {
+                if (installed && loc.code !== getActiveLocale()) {
+                  setBrowserLocale(loc.code);
+                }
+              });
+            },
+          },
+          loc.shortLabel
+        );
+        langPill.appendChild(b);
+        return { btn: b, code: loc.code, nativeName: loc.nativeName, installed };
+      });
+
+      const topbarRow = el(
+        "div",
+        { id: "loom-topbar-row", className: "loom-topbar-row" },
+        searchWrap,
+        langPill
+      );
+      searchContainer.insertBefore(topbarRow, searchInput);
+      searchWrap.append(searchInput, kbdHint);
+      syncSearchHasVal();
+    }
+  });
 
   // Keep sticky preview card offset dynamically synced with #search-container height (handles notices)
   let stickyResizeObserver = null;
-  if (searchContainer && typeof ResizeObserver === "function") {
-    const updateStickyTop = () => {
-      const h = Math.ceil(searchContainer.getBoundingClientRect().height);
-      if (h > 0) {
-        document.documentElement.style.setProperty("--loom-sticky-top", `${h + 4}px`);
-      }
-    };
-    stickyResizeObserver = new ResizeObserver(updateStickyTop);
-    stickyResizeObserver.observe(searchContainer);
-    updateStickyTop();
-  }
+  safeStudio("stickyObserver", () => {
+    if (searchContainer && typeof ResizeObserver === "function") {
+      const updateStickyTop = () => {
+        safeStudio("updateStickyTop", () => {
+          const h = Math.ceil(searchContainer.getBoundingClientRect().height);
+          if (h > 0) {
+            document.documentElement.style.setProperty("--loom-sticky-top", `${h + 4}px`);
+          }
+        });
+      };
+      stickyResizeObserver = new ResizeObserver(updateStickyTop);
+      stickyResizeObserver.observe(searchContainer);
+      updateStickyTop();
+    }
+  });
 
   const syncTopbarLang = () => {
-    const cur = getActiveLocale();
-    if (topbarLangPill) {
-      topbarLangPill.setAttribute("aria-label", t("lang.rowTitle"));
-    }
-    for (const { btn, code, nativeName, installed } of topbarLangBtns) {
-      const active = code === cur;
-      btn.classList.toggle("is-active", active);
-      btn.setAttribute("aria-pressed", String(active));
-      btn.setAttribute(
-        "title",
-        installed ? nativeName : t("lang.missingPack", { lang: nativeName })
-      );
-    }
+    safeStudio("syncTopbarLang", () => {
+      const cur = getActiveLocale();
+      if (topbarLangPill) {
+        topbarLangPill.setAttribute("aria-label", t("lang.rowTitle"));
+      }
+      for (const { btn, code, nativeName, installed } of topbarLangBtns) {
+        const active = code === cur;
+        btn.classList.toggle("is-active", active);
+        btn.setAttribute("aria-pressed", String(active));
+        btn.setAttribute(
+          "title",
+          installed ? nativeName : t("lang.missingPack", { lang: nativeName })
+        );
+      }
+    });
   };
   syncTopbarLang();
 
@@ -720,199 +741,220 @@ function initLoomSettingsShell() {
   }
 
   // 3. Subtle Edap Digital signature with Aperture Loom emblem at bottom of left rail
-  const categoriesNav = document.getElementById("categories");
-  if (categoriesNav && !document.getElementById("loom-rail-signature")) {
-    const railMark = el("img", {
-      className: "loom-rail-mark",
-      src: "chrome://branding/content/about-logo.svg",
-      alt: "",
-      width: "16",
-      height: "16",
-    });
-    const sig = el(
-      "div",
-      {
-        id: "loom-rail-signature",
-        slot: "secondary-nav",
-        className: "loom-rail-signature",
-      },
-      el(
-        "span",
-        { className: "loom-rail-signature-left" },
-        railMark,
-        el("span", { className: "loom-rail-signature-brand" }, "Loom")
-      ),
-      el("span", { className: "loom-rail-signature-tag" }, "Edap Digital")
-    );
-    categoriesNav.appendChild(sig);
-  }
+  safeStudio("railSignature", () => {
+    const categoriesNav = document.getElementById("categories");
+    if (categoriesNav && !document.getElementById("loom-rail-signature")) {
+      const railMark = el("img", {
+        className: "loom-rail-mark",
+        src: "chrome://branding/content/about-logo.svg",
+        alt: "",
+        width: "16",
+        height: "16",
+      });
+      const sig = el(
+        "div",
+        {
+          id: "loom-rail-signature",
+          slot: "secondary-nav",
+          className: "loom-rail-signature",
+        },
+        el(
+          "span",
+          { className: "loom-rail-signature-left" },
+          railMark,
+          el("span", { className: "loom-rail-signature-brand" }, "Loom")
+        ),
+        el("span", { className: "loom-rail-signature-tag" }, "Edap Digital")
+      );
+      categoriesNav.appendChild(sig);
+    }
+  });
 
   // 4. Contextual Loom Studio bridge cards on native panes + clean Loom About card
   const openStudioSubTab = tabId => {
     try {
       Services.prefs.setStringPref("loom.studio.pendingTab", tabId);
     } catch {}
-    if (typeof window.gotoPref === "function") {
-      window.gotoPref("loom");
-    }
+    try {
+      if (typeof window.gotoPref === "function") {
+        window.gotoPref("loom");
+      }
+    } catch {}
     try {
       Services.obs.notifyObservers(null, "loom-studio-select-tab", tabId);
     } catch {}
   };
 
   const syncNativePaneBridges = () => {
-    const bridges = [
-      {
-        category: "paneHome",
-        id: "loom-bridge-home",
-        icon: "clock",
-        titleKey: "bridge.homeTitle",
-        descKey: "bridge.homeDesc",
-        tabId: "newtab",
-      },
-      {
-        category: "paneTabsBrowsing",
-        id: "loom-bridge-tabs",
-        icon: "sidebar",
-        titleKey: "bridge.tabsTitle",
-        descKey: "bridge.tabsDesc",
-        tabId: "sidebar",
-      },
-      {
-        category: "paneLanguages",
-        id: "loom-bridge-lang",
-        icon: "globe",
-        titleKey: "bridge.langTitle",
-        descKey: "bridge.langDesc",
-        tabId: "appearance",
-      },
-    ];
+    safeStudio("syncNativePaneBridges", () => {
+      const curLocale = getActiveLocale();
+      const bridges = [
+        {
+          category: "paneHome",
+          id: "loom-bridge-home",
+          icon: "clock",
+          titleKey: "bridge.homeTitle",
+          descKey: "bridge.homeDesc",
+          tabId: "newtab",
+        },
+        {
+          category: "paneTabsBrowsing",
+          id: "loom-bridge-tabs",
+          icon: "sidebar",
+          titleKey: "bridge.tabsTitle",
+          descKey: "bridge.tabsDesc",
+          tabId: "sidebar",
+        },
+        {
+          category: "paneLanguages",
+          id: "loom-bridge-lang",
+          icon: "globe",
+          titleKey: "bridge.langTitle",
+          descKey: "bridge.langDesc",
+          tabId: "appearance",
+        },
+      ];
 
-    for (const cfg of bridges) {
-      const pane = document.querySelector(
-        `setting-pane[data-category="${cfg.category}"]`
-      );
-      if (!pane) {
-        continue;
-      }
-      const existing = pane.querySelector(`#${cfg.id}`);
-      if (existing) {
-        existing.remove();
-      }
-      const card = el(
-        "div",
-        { id: cfg.id, className: "loom-bridge-card" },
-        el(
+      for (const cfg of bridges) {
+        const pane = document.querySelector(
+          `setting-pane[data-category="${cfg.category}"]`
+        );
+        if (!pane) {
+          continue;
+        }
+        const existing = pane.querySelector(`#${cfg.id}`);
+        if (existing) {
+          if (existing.dataset.loomLocale === curLocale) {
+            continue;
+          }
+          existing.remove();
+        }
+        const card = el(
           "div",
-          { className: "loom-bridge-copy" },
-          el(
-            "div",
-            { className: "loom-bridge-title" },
-            svgIcon(cfg.icon, 15),
-            el("span", {}, t(cfg.titleKey))
-          ),
-          el("div", { className: "loom-bridge-desc" }, t(cfg.descKey))
-        ),
-        el(
-          "button",
           {
-            type: "button",
-            className: "loom-bridge-btn",
-            onClick: () => openStudioSubTab(cfg.tabId),
+            id: cfg.id,
+            className: "loom-bridge-card",
+            "data-loom-locale": curLocale,
           },
-          t("bridge.openStudio")
-        )
-      );
-      pane.appendChild(card);
-    }
-
-    // Clean Loom Browser · Edap Digital info card inside About pane
-    const aboutPane = document.querySelector(
-      'setting-pane[data-category="paneAbout"]'
-    );
-    if (aboutPane) {
-      const existingAbout = aboutPane.querySelector("#loom-about-card");
-      if (existingAbout) {
-        existingAbout.remove();
-      }
-      const engineVer =
-        Services.appinfo?.platformVersion || AppConstants.MOZ_APP_VERSION || "";
-      const platformLabel =
-        AppConstants.platform === "macosx"
-          ? "macOS"
-          : AppConstants.platform === "win"
-            ? "Windows"
-            : "Linux";
-
-      const aboutCard = el(
-        "div",
-        { id: "loom-about-card", className: "loom-about-card" },
-        el(
-          "div",
-          { className: "loom-about-head" },
-          el("img", {
-            className: "loom-about-logo",
-            src: "chrome://branding/content/about-logo.svg",
-            alt: "Loom",
-            width: "52",
-            height: "52",
-          }),
           el(
             "div",
-            { className: "loom-about-head-copy" },
-            el("div", { className: "loom-about-eyebrow" }, "EDAP DIGITAL"),
-            el("div", { className: "loom-about-name" }, "Loom Browser"),
-            el("div", { className: "loom-about-sub" }, t("about.subtitle"))
-          )
-        ),
-        el(
-          "div",
-          { className: "loom-about-meta" },
-          el(
-            "div",
-            { className: "loom-about-meta-item" },
-            el("span", { className: "loom-about-meta-k" }, t("about.engineLabel")),
-            el("span", { className: "loom-about-meta-v" }, `Gecko ${engineVer}`)
-          ),
-          el(
-            "div",
-            { className: "loom-about-meta-item" },
-            el("span", { className: "loom-about-meta-k" }, t("about.platformLabel")),
-            el("span", { className: "loom-about-meta-v" }, platformLabel)
-          )
-        ),
-        el(
-          "div",
-          { className: "loom-about-actions" },
-          el(
-            "button",
-            {
-              type: "button",
-              className: "loom-bridge-btn loom-bridge-btn-primary",
-              onClick: () => openStudioSubTab("appearance"),
-            },
-            t("about.openStudio")
+            { className: "loom-bridge-copy" },
+            el(
+              "div",
+              { className: "loom-bridge-title" },
+              svgIcon(cfg.icon, 15),
+              el("span", {}, t(cfg.titleKey))
+            ),
+            el("div", { className: "loom-bridge-desc" }, t(cfg.descKey))
           ),
           el(
             "button",
             {
               type: "button",
               className: "loom-bridge-btn",
-              onClick: () => {
-                try {
-                  window.browsingContext?.topChromeWindow?.openWebLinkIn?.(
-                    "https://github.com/Edap-Digital/loom-browser",
-                    "tab"
-                  );
-                } catch {}
-              },
+              onClick: () => openStudioSubTab(cfg.tabId),
             },
-            t("about.repoBtn")
+            t("bridge.openStudio")
           )
-        )
+        );
+        pane.appendChild(card);
+      }
+
+      // Clean Loom Browser · Edap Digital info card inside About pane
+      const aboutPane = document.querySelector(
+        'setting-pane[data-category="paneAbout"]'
       );
-      aboutPane.appendChild(aboutCard);
-    }
+      if (aboutPane) {
+        const existingAbout = aboutPane.querySelector("#loom-about-card");
+        if (existingAbout) {
+          if (existingAbout.dataset.loomLocale === curLocale) {
+            return;
+          }
+          existingAbout.remove();
+        }
+        const engineVer =
+          Services.appinfo?.platformVersion || AppConstants.MOZ_APP_VERSION || "";
+        const platformLabel =
+          AppConstants.platform === "macosx"
+            ? "macOS"
+            : AppConstants.platform === "win"
+              ? "Windows"
+              : "Linux";
+
+        const aboutCard = el(
+          "div",
+          {
+            id: "loom-about-card",
+            className: "loom-about-card",
+            "data-loom-locale": curLocale,
+          },
+          el(
+            "div",
+            { className: "loom-about-head" },
+            el("img", {
+              className: "loom-about-logo",
+              src: "chrome://branding/content/about-logo.svg",
+              alt: "Loom",
+              width: "52",
+              height: "52",
+            }),
+            el(
+              "div",
+              { className: "loom-about-head-copy" },
+              el("div", { className: "loom-about-eyebrow" }, "EDAP DIGITAL"),
+              el("div", { className: "loom-about-name" }, "Loom Browser"),
+              el("div", { className: "loom-about-sub" }, t("about.subtitle"))
+            )
+          ),
+          el(
+            "div",
+            { className: "loom-about-meta" },
+            el(
+              "div",
+              { className: "loom-about-meta-item" },
+              el("span", { className: "loom-about-meta-k" }, t("about.engineLabel")),
+              el("span", { className: "loom-about-meta-v" }, `Gecko ${engineVer}`)
+            ),
+            el(
+              "div",
+              { className: "loom-about-meta-item" },
+              el("span", { className: "loom-about-meta-k" }, t("about.platformLabel")),
+              el("span", { className: "loom-about-meta-v" }, platformLabel)
+            )
+          ),
+          el(
+            "div",
+            { className: "loom-about-actions" },
+            el(
+              "button",
+              {
+                type: "button",
+                className: "loom-bridge-btn loom-bridge-btn-primary",
+                onClick: () => openStudioSubTab("appearance"),
+              },
+              t("about.openStudio")
+            ),
+            el(
+              "button",
+              {
+                type: "button",
+                className: "loom-bridge-btn",
+                onClick: () => {
+                  try {
+                    window.browsingContext?.topChromeWindow?.openWebLinkIn?.(
+                      "https://github.com/Edap-Digital/loom-browser",
+                      "tab"
+                    );
+                  } catch {}
+                },
+              },
+              t("about.repoBtn")
+            )
+          )
+        );
+        aboutPane.appendChild(aboutCard);
+      }
+    });
   };
 
   const onBridgePaneShown = e => {
@@ -941,9 +983,13 @@ function initLoomSettingsShell() {
       syncNativePaneBridges();
     },
   };
-  Services.prefs.addObserver("loom.ui.mood", shellPrefObs);
-  Services.prefs.addObserver("loom.ui.accent", shellPrefObs);
-  Services.obs.addObserver(shellLocaleObs, "intl:app-locales-changed");
+  try {
+    Services.prefs.addObserver("loom.ui.mood", shellPrefObs);
+    Services.prefs.addObserver("loom.ui.accent", shellPrefObs);
+    Services.obs.addObserver(shellLocaleObs, "intl:app-locales-changed");
+  } catch (err) {
+    console.error("[LoomStudio:shellObservers]", err);
+  }
 
   window.addEventListener(
     "unload",
@@ -960,14 +1006,18 @@ function initLoomSettingsShell() {
       try {
         stickyResizeObserver?.disconnect();
       } catch {}
-      document.removeEventListener("paneshown", onBridgePaneShown);
+      try {
+        document.removeEventListener("paneshown", onBridgePaneShown);
+      } catch {}
       if (syncSearchHasVal) {
-        searchInput?.removeEventListener("input", syncSearchHasVal);
-        document.removeEventListener("paneshown", syncSearchHasVal);
-        window.removeEventListener(
-          "PreferencesSearchCompleted",
-          syncSearchHasVal
-        );
+        try {
+          searchInput?.removeEventListener("input", syncSearchHasVal);
+          document.removeEventListener("paneshown", syncSearchHasVal);
+          window.removeEventListener(
+            "PreferencesSearchCompleted",
+            syncSearchHasVal
+          );
+        } catch {}
       }
     },
     { once: true }
@@ -977,9 +1027,13 @@ function initLoomSettingsShell() {
 // Apply Loom surface mood/accent immediately, before first paint
 syncDocumentThemeAttrs();
 if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", initLoomSettingsShell, { once: true });
+  document.addEventListener(
+    "DOMContentLoaded",
+    () => safeStudio("initShell", initLoomSettingsShell),
+    { once: true }
+  );
 } else {
-  initLoomSettingsShell();
+  safeStudio("initShell", initLoomSettingsShell);
 }
 
 export const gLoomPane = {
@@ -991,6 +1045,7 @@ export const gLoomPane = {
   _resetBtnTimer: null,
   _sleepBtnTimer: null,
   _statEls: null,
+  _lastStatsKey: "",
   _activeTab: "appearance",
   _tabButtons: new Map(),
   _tabPanels: new Map(),
@@ -1002,209 +1057,230 @@ export const gLoomPane = {
   _updateNewTabPreviewClock: null,
 
   init() {
-    if (this._initialized) {
-      this._consumePendingTab();
-      this._refreshAll();
-      return;
-    }
-
-    const mainPrefPane = document.getElementById("mainPrefPane");
-    if (!mainPrefPane) {
-      return;
-    }
-    this._initialized = true;
-
-    // Start hidden so findInPage idle initialization never leaks Studio onto other panes!
-    const section = el("section", {
-      id: "loomStudioPane",
-      className: "loom-studio-pane",
-      "data-category": "paneLoom",
-      hidden: "",
-    });
-
-    mainPrefPane.prepend(section);
-    this._container = section;
-
-    this._consumePendingTab();
-    this._renderSection();
-
-    const prefObserver = {
-      observe: (_subject, _topic, data) => {
-        if (this._batching) {
-          return;
-        }
-        if (data === "loom.studio.pendingTab") {
-          this._consumePendingTab();
-          return;
-        }
-        this._refreshAll(data);
-      },
-    };
-    const tabTopicObserver = {
-      observe: (_subject, _topic, data) => {
-        if (data && this._tabPanels.has(data)) {
-          this._selectTab(data);
-        }
-      },
-    };
-    const localeObserver = {
-      observe: () => {
-        this._renderSection();
-      },
-    };
-
-    Services.prefs.addObserver("loom.", prefObserver);
-    Services.prefs.addObserver("sidebar.visibility", prefObserver);
-    Services.prefs.addObserver("sidebar.position_start", prefObserver);
-    Services.prefs.addObserver("sidebar.main.tools", prefObserver);
-    Services.prefs.addObserver("browser.contentblocking.category", prefObserver);
-    Services.prefs.addObserver(
-      "layout.css.prefers-color-scheme.content-override",
-      prefObserver
-    );
-    Services.obs.addObserver(tabTopicObserver, "loom-studio-select-tab");
-    Services.obs.addObserver(localeObserver, "intl:app-locales-changed");
-
-    this._statsTimer = window.setInterval(() => {
-      if (
-        document.visibilityState === "visible" &&
-        this._container &&
-        !this._container.hidden
-      ) {
-        this._refreshStats();
-      }
-    }, 3000);
-
-    const onVisibilityChange = () => {
-      this._syncPreviewClockTicker();
-    };
-    document.addEventListener("visibilitychange", onVisibilityChange);
-
-    const syncSearchVisibility = () => {
-      if (!this._container) {
-        return;
-      }
-      const searchInput = document.getElementById("searchInput");
-      const query = (searchInput?.value || "")
-        .trim()
-        .toLocaleLowerCase(getActiveLocale());
-      const inSearch = Boolean(query);
-
-      this._container.classList.toggle("is-search-mode", inSearch);
-      if (!inSearch) {
-        this._container.classList.remove("visually-hidden");
-        for (const group of this._container.querySelectorAll(".loom-group")) {
-          group.hidden = false;
-        }
-        this._selectTab(this._activeTab);
-        return;
-      }
-
-      // Make all 5 Loom Studio tabs searchable by unhiding only groups that match the query
-      let anyMatch = false;
-      for (const [, panel] of this._tabPanels.entries()) {
-        let panelMatched = false;
-        for (const group of panel.querySelectorAll(".loom-group")) {
-          const text = (group.textContent || "").toLocaleLowerCase(
-            getActiveLocale()
-          );
-          const matched = text.includes(query);
-          group.hidden = !matched;
-          if (matched) {
-            panelMatched = true;
-            anyMatch = true;
-          }
-        }
-        panel.hidden = !panelMatched;
-      }
-      this._container.hidden = !anyMatch;
-      this._container.classList.toggle("visually-hidden", !anyMatch);
-      if (anyMatch) {
-        const noResults = document.getElementById("no-results-message");
-        if (noResults) {
-          noResults.hidden = true;
-        }
-      }
-    };
-
-    const onPaneShown = e => {
-      if (e.detail?.category === "paneLoom") {
-        this._container.classList.remove("is-search-mode", "visually-hidden");
-        for (const group of this._container.querySelectorAll(".loom-group")) {
-          group.hidden = false;
-        }
+    safeStudio("pane.init", () => {
+      if (this._initialized) {
         this._consumePendingTab();
-        this._selectTab(this._activeTab);
         this._refreshAll();
-        this._syncPreviewClockTicker();
-      } else if (e.detail?.category === "paneSearchResults") {
-        syncSearchVisibility();
-      } else {
-        this._stopPreviewClockTicker();
+        return;
       }
-    };
 
-    window.addEventListener("PreferencesSearchCompleted", syncSearchVisibility);
-    document.addEventListener("paneshown", onPaneShown);
+      const mainPrefPane = document.getElementById("mainPrefPane");
+      if (!mainPrefPane) {
+        return;
+      }
+      this._initialized = true;
 
-    window.addEventListener(
-      "unload",
-      () => {
-        window.removeEventListener(
-          "PreferencesSearchCompleted",
-          syncSearchVisibility
-        );
-        document.removeEventListener("paneshown", onPaneShown);
-        try {
-          Services.prefs.removeObserver("loom.", prefObserver);
-        } catch {}
-        try {
-          Services.prefs.removeObserver("sidebar.visibility", prefObserver);
-        } catch {}
-        try {
-          Services.prefs.removeObserver("sidebar.position_start", prefObserver);
-        } catch {}
-        try {
-          Services.prefs.removeObserver("sidebar.main.tools", prefObserver);
-        } catch {}
-        try {
-          Services.prefs.removeObserver(
-            "browser.contentblocking.category",
-            prefObserver
-          );
-        } catch {}
-        try {
-          Services.prefs.removeObserver(
-            "layout.css.prefers-color-scheme.content-override",
-            prefObserver
-          );
-        } catch {}
-        try {
-          Services.obs.removeObserver(
-            tabTopicObserver,
-            "loom-studio-select-tab"
-          );
-        } catch {}
-        try {
-          Services.obs.removeObserver(localeObserver, "intl:app-locales-changed");
-        } catch {}
-        document.removeEventListener("visibilitychange", onVisibilityChange);
-        if (this._statsTimer) {
-          window.clearInterval(this._statsTimer);
-          this._statsTimer = null;
+      // Start hidden so findInPage idle initialization never leaks Studio onto other panes!
+      const section = el("section", {
+        id: "loomStudioPane",
+        className: "loom-studio-pane",
+        "data-category": "paneLoom",
+        hidden: "",
+      });
+
+      mainPrefPane.prepend(section);
+      this._container = section;
+
+      this._consumePendingTab();
+      this._renderSection();
+
+      const prefObserver = {
+        observe: (_subject, _topic, data) => {
+          safeStudio("prefObserver", () => {
+            if (this._batching) {
+              return;
+            }
+            if (data === "loom.studio.pendingTab") {
+              this._consumePendingTab();
+              return;
+            }
+            this._refreshAll(data);
+          });
+        },
+      };
+      const tabTopicObserver = {
+        observe: (_subject, _topic, data) => {
+          safeStudio("tabTopicObserver", () => {
+            if (data && this._tabPanels.has(data)) {
+              this._selectTab(data);
+            }
+          });
+        },
+      };
+      const localeObserver = {
+        observe: () => {
+          safeStudio("localeObserver", () => {
+            this._renderSection();
+          });
+        },
+      };
+
+      Services.prefs.addObserver("loom.", prefObserver);
+      Services.prefs.addObserver("sidebar.visibility", prefObserver);
+      Services.prefs.addObserver("sidebar.position_start", prefObserver);
+      Services.prefs.addObserver("sidebar.main.tools", prefObserver);
+      Services.prefs.addObserver("browser.contentblocking.category", prefObserver);
+      Services.prefs.addObserver(
+        "layout.css.prefers-color-scheme.content-override",
+        prefObserver
+      );
+      Services.obs.addObserver(tabTopicObserver, "loom-studio-select-tab");
+      Services.obs.addObserver(localeObserver, "intl:app-locales-changed");
+
+      this._statsTimer = window.setInterval(() => {
+        if (
+          !window.closed &&
+          document.visibilityState === "visible" &&
+          this._container &&
+          !this._container.hidden
+        ) {
+          this._refreshStats();
         }
-        this._stopPreviewClockTicker();
-        if (this._resetBtnTimer) {
-          window.clearTimeout(this._resetBtnTimer);
-          this._resetBtnTimer = null;
-        }
-        if (this._sleepBtnTimer) {
-          window.clearTimeout(this._sleepBtnTimer);
-          this._sleepBtnTimer = null;
-        }
-      },
-      { once: true }
-    );
+      }, 3000);
+
+      const onVisibilityChange = () => {
+        safeStudio("visibilityChange", () => this._syncPreviewClockTicker());
+      };
+      document.addEventListener("visibilitychange", onVisibilityChange);
+
+      const syncSearchVisibility = () => {
+        safeStudio("syncSearchVisibility", () => {
+          if (!this._container) {
+            return;
+          }
+          const searchInput = document.getElementById("searchInput");
+          const query = (searchInput?.value || "")
+            .trim()
+            .toLocaleLowerCase(getActiveLocale());
+          const inSearch = Boolean(query);
+
+          this._container.classList.toggle("is-search-mode", inSearch);
+          if (!inSearch) {
+            this._container.classList.remove("visually-hidden");
+            for (const group of this._container.querySelectorAll(".loom-group")) {
+              group.hidden = false;
+            }
+            this._selectTab(this._activeTab);
+            return;
+          }
+
+          // Make all 5 Loom Studio tabs searchable by unhiding only groups that match the query
+          let anyMatch = false;
+          for (const [, panel] of this._tabPanels.entries()) {
+            let panelMatched = false;
+            for (const group of panel.querySelectorAll(".loom-group")) {
+              const text = (group.textContent || "").toLocaleLowerCase(
+                getActiveLocale()
+              );
+              const matched = text.includes(query);
+              group.hidden = !matched;
+              if (matched) {
+                panelMatched = true;
+                anyMatch = true;
+              }
+            }
+            panel.hidden = !panelMatched;
+          }
+          this._container.hidden = !anyMatch;
+          this._container.classList.toggle("visually-hidden", !anyMatch);
+          if (anyMatch) {
+            const noResults = document.getElementById("no-results-message");
+            if (noResults) {
+              noResults.hidden = true;
+            }
+          }
+        });
+      };
+
+      const onPaneShown = e => {
+        safeStudio("onPaneShown", () => {
+          if (!this._container) {
+            return;
+          }
+          if (e.detail?.category === "paneLoom") {
+            this._container.classList.remove("is-search-mode", "visually-hidden");
+            for (const group of this._container.querySelectorAll(".loom-group")) {
+              group.hidden = false;
+            }
+            this._consumePendingTab();
+            this._selectTab(this._activeTab);
+            this._refreshAll();
+            this._syncPreviewClockTicker();
+          } else if (e.detail?.category === "paneSearchResults") {
+            syncSearchVisibility();
+          } else {
+            this._stopPreviewClockTicker();
+          }
+        });
+      };
+
+      window.addEventListener("PreferencesSearchCompleted", syncSearchVisibility);
+      document.addEventListener("paneshown", onPaneShown);
+
+      window.addEventListener(
+        "unload",
+        () => {
+          try {
+            window.removeEventListener(
+              "PreferencesSearchCompleted",
+              syncSearchVisibility
+            );
+            document.removeEventListener("paneshown", onPaneShown);
+            document.removeEventListener("visibilitychange", onVisibilityChange);
+          } catch {}
+          try {
+            Services.prefs.removeObserver("loom.", prefObserver);
+          } catch {}
+          try {
+            Services.prefs.removeObserver("sidebar.visibility", prefObserver);
+          } catch {}
+          try {
+            Services.prefs.removeObserver("sidebar.position_start", prefObserver);
+          } catch {}
+          try {
+            Services.prefs.removeObserver("sidebar.main.tools", prefObserver);
+          } catch {}
+          try {
+            Services.prefs.removeObserver(
+              "browser.contentblocking.category",
+              prefObserver
+            );
+          } catch {}
+          try {
+            Services.prefs.removeObserver(
+              "layout.css.prefers-color-scheme.content-override",
+              prefObserver
+            );
+          } catch {}
+          try {
+            Services.obs.removeObserver(
+              tabTopicObserver,
+              "loom-studio-select-tab"
+            );
+          } catch {}
+          try {
+            Services.obs.removeObserver(localeObserver, "intl:app-locales-changed");
+          } catch {}
+          if (this._statsTimer) {
+            window.clearInterval(this._statsTimer);
+            this._statsTimer = null;
+          }
+          this._stopPreviewClockTicker();
+          if (this._resetBtnTimer) {
+            window.clearTimeout(this._resetBtnTimer);
+            this._resetBtnTimer = null;
+          }
+          if (this._sleepBtnTimer) {
+            window.clearTimeout(this._sleepBtnTimer);
+            this._sleepBtnTimer = null;
+          }
+          this._syncCallbacks = [];
+          this._statEls = null;
+          this._lastStatsKey = "";
+        },
+        { once: true }
+      );
+    });
   },
 
   _stopPreviewClockTicker() {
@@ -1233,12 +1309,13 @@ export const gLoomPane = {
     this._previewClockTimer = window.setInterval(
       () => {
         if (
+          !window.closed &&
           document.visibilityState === "visible" &&
           this._container &&
           !this._container.hidden &&
           this._activeTab === "newtab"
         ) {
-          this._updateNewTabPreviewClock?.();
+          safeStudio("previewClock", () => this._updateNewTabPreviewClock?.());
         }
       },
       showSeconds ? 1000 : 15000
@@ -1246,47 +1323,50 @@ export const gLoomPane = {
   },
 
   _renderSection() {
-    if (!this._container) {
-      return;
-    }
-    this._syncCallbacks = [];
-    this._tabButtons = new Map();
-    this._tabPanels = new Map();
-    this._container.textContent = "";
+    safeStudio("renderSection", () => {
+      if (!this._container) {
+        return;
+      }
+      this._syncCallbacks = [];
+      this._tabButtons = new Map();
+      this._tabPanels = new Map();
+      this._lastStatsKey = "";
+      this._container.textContent = "";
 
-    const tabNav = this._buildTabBar();
+      const tabNav = this._buildTabBar();
 
-    const panels = {
-      appearance: this._buildAppearanceTab(),
-      spaces: this._buildSpacesTab(),
-      sidebar: this._buildSidebarTab(),
-      newtab: this._buildNewTabTab(),
-      system: this._buildSystemTab(),
-    };
+      const panels = {
+        appearance: this._buildAppearanceTab(),
+        spaces: this._buildSpacesTab(),
+        sidebar: this._buildSidebarTab(),
+        newtab: this._buildNewTabTab(),
+        system: this._buildSystemTab(),
+      };
 
-    for (const [id, panel] of Object.entries(panels)) {
-      panel.id = `loom-tabpanel-${id}`;
-      panel.setAttribute("role", "tabpanel");
-      panel.setAttribute("aria-labelledby", `loom-tab-${id}`);
-      panel.classList.add("loom-tab-panel");
-      this._tabPanels.set(id, panel);
-    }
+      for (const [id, panel] of Object.entries(panels)) {
+        panel.id = `loom-tabpanel-${id}`;
+        panel.setAttribute("role", "tabpanel");
+        panel.setAttribute("aria-labelledby", `loom-tab-${id}`);
+        panel.classList.add("loom-tab-panel");
+        this._tabPanels.set(id, panel);
+      }
 
-    this._container.append(
-      this._buildHeader(),
-      this._buildMetricsStrip(),
-      tabNav,
-      panels.appearance,
-      panels.spaces,
-      panels.sidebar,
-      panels.newtab,
-      panels.system,
-      this._buildFooter()
-    );
+      this._container.append(
+        this._buildHeader(),
+        this._buildMetricsStrip(),
+        tabNav,
+        panels.appearance,
+        panels.spaces,
+        panels.sidebar,
+        panels.newtab,
+        panels.system,
+        this._buildFooter()
+      );
 
-    this._selectTab(this._activeTab);
-    this._refreshAll();
-    this._syncPreviewClockTicker();
+      this._selectTab(this._activeTab);
+      this._refreshAll();
+      this._syncPreviewClockTicker();
+    });
   },
 
   _consumePendingTab() {
@@ -3638,16 +3718,23 @@ export const gLoomPane = {
   },
 
   _refreshStats() {
-    if (!this._statEls) {
-      return;
-    }
-    const stats = collectBrowserStats();
-    this._statEls.activeVal.textContent = String(stats.activeTabs);
-    this._statEls.sleepingVal.textContent = String(stats.sleepingTabs);
-    this._statEls.ramVal.textContent =
-      stats.estimatedSavedMb > 0
-        ? `~${stats.estimatedSavedMb} MB`
-        : t("metrics.ready");
+    safeStudio("refreshStats", () => {
+      if (!this._statEls) {
+        return;
+      }
+      const stats = collectBrowserStats();
+      const key = `${stats.activeTabs}:${stats.sleepingTabs}:${stats.estimatedSavedMb}:${getActiveLocale()}`;
+      if (key === this._lastStatsKey) {
+        return;
+      }
+      this._lastStatsKey = key;
+      this._statEls.activeVal.textContent = String(stats.activeTabs);
+      this._statEls.sleepingVal.textContent = String(stats.sleepingTabs);
+      this._statEls.ramVal.textContent =
+        stats.estimatedSavedMb > 0
+          ? `~${stats.estimatedSavedMb} MB`
+          : t("metrics.ready");
+    });
   },
 
   _refreshAll(changedPref = "") {

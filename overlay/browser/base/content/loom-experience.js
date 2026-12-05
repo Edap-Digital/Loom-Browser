@@ -234,13 +234,38 @@
   const MAX_CACHE_SIZE = 100;
   let sampleCanvas = null;
   let sampleCtx = null;
+  let faviconSampleToken = 0;
+  let activeFaviconImg = null;
 
   let spacesList = getDefaultSpacesForLocale();
   let activeSpaceId = "general";
   let isSyncingSpaces = false;
+  let pendingSpaceSync = false;
   let isApplyingPrefs = false;
   let isSleepingTabs = false;
+  let lastRamStatsKey = "";
   const lifecycleAC = new AbortController();
+
+  // Hot boolean pref cache refreshed in applyAllPrefs() to avoid repeated XPCOM crossings
+  const hotPrefs = {
+    ambientTint: true,
+    spaces: true,
+    pinnedGlobal: true,
+    commandBar: true,
+    focusMode: true,
+    cleanCopy: true,
+    devkit: true,
+    showSpaceName: true,
+  };
+
+  function safeRun(label, fn, fallback = undefined) {
+    try {
+      return fn();
+    } catch (err) {
+      console.error(`[Loom:${label}]`, err);
+      return fallback;
+    }
+  }
 
   let sidebarTopEl = null;
   let utilityRowEl = null;
@@ -710,9 +735,24 @@
         "bool",
         true
       );
+      const pinnedGlobal = getPref("loom.spaces.pinnedGlobal", "bool", true);
+      const cleanCopyEnabled = getPref(
+        "loom.features.cleanCopy.enabled",
+        "bool",
+        true
+      );
       const perfHudEnabled =
         devkitEnabled && getPref("loom.devkit.perfHud", "bool", false);
       const positionStart = getPref("sidebar.position_start", "bool", true);
+
+      hotPrefs.ambientTint = ambientEnabled;
+      hotPrefs.spaces = spacesEnabled;
+      hotPrefs.pinnedGlobal = pinnedGlobal;
+      hotPrefs.commandBar = commandBarEnabled;
+      hotPrefs.focusMode = focusEnabled;
+      hotPrefs.cleanCopy = cleanCopyEnabled;
+      hotPrefs.devkit = devkitEnabled;
+      hotPrefs.showSpaceName = showSpaceName;
 
       root.setAttribute("data-loom-mood", mood);
       root.setAttribute("data-loom-accent", accent);
@@ -833,12 +873,14 @@
         devkitDrawerEl.hidden = true;
       }
 
-      setPerfHudActive(perfHudEnabled);
+      safeRun("setPerfHud", () => setPerfHudActive(perfHudEnabled));
       if (!changedPref) {
-        syncBoostStylesheet();
+        safeRun("syncBoosts", syncBoostStylesheet);
       }
-      updateAmbientForActiveTab();
-      updateMediaDock();
+      safeRun("ambientTint", updateAmbientForActiveTab);
+      safeRun("mediaDock", updateMediaDock);
+    } catch (err) {
+      console.error("[Loom:applyAllPrefs]", err);
     } finally {
       isApplyingPrefs = false;
     }
@@ -919,6 +961,13 @@
   }
 
   function sampleFaviconColor(iconUrl, fallbackUrl, onResolved) {
+    const token = ++faviconSampleToken;
+    if (activeFaviconImg) {
+      activeFaviconImg.onload = null;
+      activeFaviconImg.onerror = null;
+      activeFaviconImg = null;
+    }
+
     if (!iconUrl || !isSafeFaviconUrl(iconUrl)) {
       onResolved(hashHostnameToRgb(fallbackUrl));
       return;
@@ -931,8 +980,17 @@
     }
 
     const img = new Image();
+    activeFaviconImg = img;
     img.decoding = "async";
+    const detachImg = () => {
+      img.onload = null;
+      img.onerror = null;
+      if (activeFaviconImg === img) {
+        activeFaviconImg = null;
+      }
+    };
     img.onload = () => {
+      detachImg();
       if (window.closed) {
         return;
       }
@@ -986,13 +1044,20 @@
         }
         // Store null for monochrome icons so each host keeps its own fallback hash color
         colorCache.set(iconUrl, resolved);
-        onResolved(resolved || hashHostnameToRgb(fallbackUrl));
+        if (token === faviconSampleToken) {
+          onResolved(resolved || hashHostnameToRgb(fallbackUrl));
+        }
       } catch {
-        onResolved(hashHostnameToRgb(fallbackUrl));
+        if (token === faviconSampleToken) {
+          onResolved(hashHostnameToRgb(fallbackUrl));
+        }
       }
     };
     img.onerror = () => {
-      onResolved(hashHostnameToRgb(fallbackUrl));
+      detachImg();
+      if (!window.closed && token === faviconSampleToken) {
+        onResolved(hashHostnameToRgb(fallbackUrl));
+      }
     };
     img.src = iconUrl;
   }
@@ -1002,7 +1067,7 @@
   }
 
   function updateAmbientForActiveTab() {
-    if (!getPref("loom.ui.ambientTint.enabled", "bool", true)) {
+    if (!hotPrefs.ambientTint) {
       applyAmbientRgb(getMoodAccentRgb());
       return;
     }
@@ -1019,10 +1084,7 @@
     const targetTab = tab;
 
     sampleFaviconColor(iconUrl, urlStr, rgb => {
-      if (
-        window.gBrowser?.selectedTab === targetTab &&
-        getPref("loom.ui.ambientTint.enabled", "bool", true)
-      ) {
+      if (window.gBrowser?.selectedTab === targetTab && hotPrefs.ambientTint) {
         applyAmbientRgb(rgb);
       }
     });
@@ -1102,9 +1164,7 @@
   }
 
   function isTabGlobalPinned(tab) {
-    return (
-      Boolean(tab?.pinned) && getPref("loom.spaces.pinnedGlobal", "bool", true)
-    );
+    return Boolean(tab?.pinned) && hotPrefs.pinnedGlobal;
   }
 
   function getSplitGroupTabs(tab) {
@@ -1170,13 +1230,22 @@
     return created;
   }
 
+  function scheduleSpaceSync() {
+    if (pendingSpaceSync || window.closed) {
+      return;
+    }
+    pendingSpaceSync = true;
+    window.queueMicrotask(() => {
+      pendingSpaceSync = false;
+      if (!window.closed) {
+        safeRun("spaceSync", syncSpaceTabsVisibility);
+      }
+    });
+  }
+
   function syncSpaceTabsVisibility() {
     const gBrowser = window.gBrowser;
-    if (
-      !gBrowser ||
-      isSyncingSpaces ||
-      !getPref("loom.features.spaces.enabled", "bool", true)
-    ) {
+    if (!gBrowser || isSyncingSpaces || !hotPrefs.spaces) {
       return;
     }
 
@@ -1268,8 +1337,8 @@
     if (!curSpace) {
       return;
     }
-    const showName = getPref("loom.spaces.showNameInSidebar", "bool", true);
-    const spacesEnabled = getPref("loom.features.spaces.enabled", "bool", true);
+    const showName = hotPrefs.showSpaceName;
+    const spacesEnabled = hotPrefs.spaces;
 
     if (spaceHeaderDotEl && spaceHeaderLabelEl) {
       if (spacesEnabled && showName) {
@@ -2422,47 +2491,57 @@
 
   function updateTabStatsNow() {
     pendingStatsFrame = 0;
-    const gBrowser = window.gBrowser;
-    if (!gBrowser || !ramPillEl || !ramLabelEl || !ramCompactEl) {
-      return;
-    }
-
-    let activeCount = 0;
-    let sleepingCount = 0;
-
-    for (const tab of gBrowser.tabs) {
-      if (tab.closing) {
-        continue;
+    try {
+      const gBrowser = window.gBrowser;
+      if (!gBrowser || !ramPillEl || !ramLabelEl || !ramCompactEl) {
+        return;
       }
-      const isSleeping =
-        !tab.linkedPanel ||
-        tab.hasAttribute("discarded") ||
-        tab.hasAttribute("pending");
-      if (isSleeping) {
-        sleepingCount++;
-      } else {
-        activeCount++;
-      }
-    }
 
-    ramCompactEl.textContent = String(activeCount);
-    ramLabelEl.textContent =
-      sleepingCount > 0
-        ? t("chrome.ramActiveSleeping", {
-            active: activeCount,
-            sleeping: sleepingCount,
-          })
-        : t("chrome.ramActiveOnly", { active: activeCount });
-    ramPillEl.setAttribute(
-      "title",
-      sleepingCount > 0
-        ? t("chrome.ramTitleSleeping", {
-            active: activeCount,
-            sleeping: sleepingCount,
-          })
-        : t("chrome.ramTitleActive", { active: activeCount })
-    );
-    ramPillEl.toggleAttribute("has-sleeping", sleepingCount > 0);
+      let activeCount = 0;
+      let sleepingCount = 0;
+
+      for (const tab of gBrowser.tabs) {
+        if (tab.closing) {
+          continue;
+        }
+        const isSleeping =
+          !tab.linkedPanel ||
+          tab.hasAttribute("discarded") ||
+          tab.hasAttribute("pending");
+        if (isSleeping) {
+          sleepingCount++;
+        } else {
+          activeCount++;
+        }
+      }
+
+      const statsKey = `${activeCount}:${sleepingCount}:${getActiveLocale()}`;
+      if (statsKey === lastRamStatsKey) {
+        return;
+      }
+      lastRamStatsKey = statsKey;
+
+      ramCompactEl.textContent = String(activeCount);
+      ramLabelEl.textContent =
+        sleepingCount > 0
+          ? t("chrome.ramActiveSleeping", {
+              active: activeCount,
+              sleeping: sleepingCount,
+            })
+          : t("chrome.ramActiveOnly", { active: activeCount });
+      ramPillEl.setAttribute(
+        "title",
+        sleepingCount > 0
+          ? t("chrome.ramTitleSleeping", {
+              active: activeCount,
+              sleeping: sleepingCount,
+            })
+          : t("chrome.ramTitleActive", { active: activeCount })
+      );
+      ramPillEl.toggleAttribute("has-sleeping", sleepingCount > 0);
+    } catch (err) {
+      console.error("[Loom:tabStats]", err);
+    }
   }
 
   function scheduleTabStatsUpdate() {
@@ -2549,6 +2628,7 @@
           }
           ramResetTimer = window.setTimeout(() => {
             ramResetTimer = null;
+            lastRamStatsKey = "";
             scheduleTabStatsUpdate();
           }, 1800);
         } else {
@@ -3606,6 +3686,7 @@
 
     lastMediaTitle = "";
     lastMediaMuted = null;
+    lastRamStatsKey = "";
     applyAllPrefs();
     scheduleTabStatsUpdate();
     updateMediaDock();
@@ -3944,7 +4025,7 @@
 
     // Popup, OAuth, mini, chromeless, and WebExtension popup windows receive minimal theme sync only
     if (isPopupOrChromelessWindow()) {
-      applyMinimalThemePrefs();
+      safeRun("popupTheme", applyMinimalThemePrefs);
       const popupPrefObs = {
         observe(_s, _t, data) {
           if (
@@ -3952,7 +4033,7 @@
             data === "loom.ui.accent" ||
             data === "loom.ui.density"
           ) {
-            applyMinimalThemePrefs();
+            safeRun("popupThemeObs", applyMinimalThemePrefs);
           }
         },
       };
@@ -3970,277 +4051,313 @@
     }
 
     window.LoomBrowser = {
-      openGlance,
-      closeGlance,
-      toggleSplitView,
-      toggleDevKit,
-      toggleCommandBar,
-      toggleFocusMode,
-      switchSpace,
-      setTabSpace,
-      getActiveSpaceHomeUrl,
-      openStudioTab,
-      cleanCopyUrl,
-      sleepBackgroundTabsNow,
-      playStartupAnimation,
+      openGlance: (url, opts) =>
+        safeRun("api.openGlance", () => openGlance(url, opts)),
+      closeGlance: () => safeRun("api.closeGlance", closeGlance),
+      toggleSplitView: () => safeRun("api.toggleSplitView", toggleSplitView),
+      toggleDevKit: () => safeRun("api.toggleDevKit", toggleDevKit),
+      toggleCommandBar: () => safeRun("api.toggleCommandBar", toggleCommandBar),
+      toggleFocusMode: () => safeRun("api.toggleFocusMode", toggleFocusMode),
+      switchSpace: (id, notify) =>
+        safeRun("api.switchSpace", () => switchSpace(id, notify)),
+      setTabSpace: (tab, spaceId, notify) =>
+        safeRun("api.setTabSpace", () => setTabSpace(tab, spaceId, notify)),
+      getActiveSpaceHomeUrl: () =>
+        safeRun("api.getActiveSpaceHomeUrl", getActiveSpaceHomeUrl, ""),
+      openStudioTab: tab =>
+        safeRun("api.openStudioTab", () => openStudioTab(tab)),
+      cleanCopyUrl: () => safeRun("api.cleanCopyUrl", cleanCopyUrl),
+      sleepBackgroundTabsNow: () =>
+        Promise.resolve()
+          .then(() => sleepBackgroundTabsNow())
+          .catch(err => {
+            console.error("[Loom:api.sleepBackgroundTabsNow]", err);
+            return 0;
+          }),
+      playStartupAnimation: opts =>
+        safeRun("api.playStartupAnimation", () => playStartupAnimation(opts), false),
     };
 
-    syncLoomLocalePref();
-    ensureCleanLoomTheme();
-    applyAllPrefs();
-    playStartupAnimation();
-    mountSidebarTopDock();
-    mountRamPill();
-    mountMediaDock();
-    mountFocusEdges();
-    mountTabContextSpaceMenu();
-    applyAllPrefs();
+    safeRun("syncLocale", syncLoomLocalePref);
+    safeRun("cleanTheme", ensureCleanLoomTheme);
+    safeRun("minimalTheme", applyMinimalThemePrefs);
+    safeRun("startupAnim", () => playStartupAnimation());
+    safeRun("mountSidebarTopDock", mountSidebarTopDock);
+    safeRun("mountRamPill", mountRamPill);
+    safeRun("mountMediaDock", mountMediaDock);
+    safeRun("mountFocusEdges", mountFocusEdges);
+    safeRun("mountTabContextSpaceMenu", mountTabContextSpaceMenu);
+    safeRun("applyAllPrefs", () => applyAllPrefs());
 
     const tc = gBrowser.tabContainer;
     const sig = { signal: lifecycleAC.signal };
 
     const onTabOpen = event => {
-      const tab = event.target;
-      if (tab && !tab.hasAttribute("loom-space")) {
-        restoreTabSpaceFromSession(tab);
-      }
-      scheduleTabStatsUpdate();
-      scheduleMediaDockUpdate();
+      safeRun("onTabOpen", () => {
+        const tab = event.target;
+        if (tab && !tab.hasAttribute("loom-space")) {
+          restoreTabSpaceFromSession(tab);
+        }
+        scheduleTabStatsUpdate();
+        scheduleMediaDockUpdate();
+      });
     };
 
     const onTabRestored = event => {
-      const tab = event.target;
-      if (tab) {
-        restoreTabSpaceFromSession(tab);
-        syncSpaceTabsVisibility();
-      }
-      scheduleTabStatsUpdate();
+      safeRun("onTabRestored", () => {
+        const tab = event.target;
+        if (tab) {
+          restoreTabSpaceFromSession(tab);
+          scheduleSpaceSync();
+        }
+        scheduleTabStatsUpdate();
+      });
     };
 
     const onTabSelect = () => {
-      const selected = gBrowser.selectedTab;
-      if (
-        !isSyncingSpaces &&
-        selected &&
-        !isTabGlobalPinned(selected) &&
-        getPref("loom.features.spaces.enabled", "bool", true)
-      ) {
-        const targetSpace = getTabSpace(selected);
-        if (targetSpace !== activeSpaceId) {
-          activeSpaceId = targetSpace;
-          try {
-            window.SessionStore?.setCustomWindowValue?.(
-              window,
-              "loom-active-space",
-              activeSpaceId
-            );
-            Services.prefs.setStringPref("loom.spaces.active", activeSpaceId);
-          } catch {}
-          syncSpaceTabsVisibility();
+      safeRun("onTabSelect", () => {
+        const selected = gBrowser.selectedTab;
+        if (
+          !isSyncingSpaces &&
+          selected &&
+          !isTabGlobalPinned(selected) &&
+          hotPrefs.spaces
+        ) {
+          const targetSpace = getTabSpace(selected);
+          if (targetSpace !== activeSpaceId) {
+            activeSpaceId = targetSpace;
+            try {
+              window.SessionStore?.setCustomWindowValue?.(
+                window,
+                "loom-active-space",
+                activeSpaceId
+              );
+              Services.prefs.setStringPref("loom.spaces.active", activeSpaceId);
+            } catch {}
+            syncSpaceTabsVisibility();
+          }
         }
-      }
 
-      updateAmbientForActiveTab();
-      scheduleTabStatsUpdate();
-      scheduleMediaDockUpdate();
-      refreshDevKitContext();
+        updateAmbientForActiveTab();
+        scheduleTabStatsUpdate();
+        scheduleMediaDockUpdate();
+        refreshDevKitContext();
+      });
     };
 
     const onTabClose = event => {
-      const closedTab = event.target;
-      if (
-        !isSyncingSpaces &&
-        closedTab &&
-        getPref("loom.features.spaces.enabled", "bool", true) &&
-        getTabSpace(closedTab) === activeSpaceId
-      ) {
-        const remainingInSpace = [...gBrowser.tabs].some(
-          t =>
-            t !== closedTab &&
-            !t.closing &&
-            (isTabGlobalPinned(t) || getTabSpace(t) === activeSpaceId)
-        );
-        const totalRemaining = [...gBrowser.tabs].filter(
-          t => t !== closedTab && !t.closing
-        ).length;
-        if (!remainingInSpace && totalRemaining > 0) {
-          window.queueMicrotask(() => {
-            if (!window.closed && window.gBrowser) {
-              const hasVisible = [...window.gBrowser.tabs].some(
-                t =>
-                  !t.closing &&
-                  (isTabGlobalPinned(t) || getTabSpace(t) === activeSpaceId)
-              );
-              if (!hasVisible) {
-                const fresh = openNewTabInSpace(activeSpaceId);
-                if (fresh) {
-                  window.gBrowser.selectedTab = fresh;
+      safeRun("onTabClose", () => {
+        const closedTab = event.target;
+        if (
+          !isSyncingSpaces &&
+          closedTab &&
+          hotPrefs.spaces &&
+          getTabSpace(closedTab) === activeSpaceId
+        ) {
+          const remainingInSpace = [...gBrowser.tabs].some(
+            t =>
+              t !== closedTab &&
+              !t.closing &&
+              (isTabGlobalPinned(t) || getTabSpace(t) === activeSpaceId)
+          );
+          const totalRemaining = [...gBrowser.tabs].filter(
+            t => t !== closedTab && !t.closing
+          ).length;
+          if (!remainingInSpace && totalRemaining > 0) {
+            window.queueMicrotask(() => {
+              safeRun("onTabClose.recover", () => {
+                if (!window.closed && window.gBrowser) {
+                  const hasVisible = [...window.gBrowser.tabs].some(
+                    t =>
+                      !t.closing &&
+                      (isTabGlobalPinned(t) || getTabSpace(t) === activeSpaceId)
+                  );
+                  if (!hasVisible) {
+                    const fresh = openNewTabInSpace(activeSpaceId);
+                    if (fresh) {
+                      window.gBrowser.selectedTab = fresh;
+                    }
+                    syncSpaceTabsVisibility();
+                  }
                 }
-                syncSpaceTabsVisibility();
-              }
-            }
-          });
+              });
+            });
+          }
         }
-      }
-      scheduleTabStatsUpdate();
-      scheduleMediaDockUpdate();
+        scheduleTabStatsUpdate();
+        scheduleMediaDockUpdate();
+      });
     };
 
     const onTabAttrModified = event => {
-      const changed = event.detail?.changed;
-      if (!changed) {
-        return;
-      }
-      if (event.target === gBrowser.selectedTab && changed.includes("image")) {
-        updateAmbientForActiveTab();
-      }
-      if (
-        changed.includes("discarded") ||
-        changed.includes("pending") ||
-        changed.includes("pinned")
-      ) {
-        scheduleTabStatsUpdate();
-      }
-      if (
-        changed.includes("soundplaying") ||
-        changed.includes("muted") ||
-        (event.target === trackedMediaTab &&
-          (changed.includes("label") || changed.includes("image")))
-      ) {
-        scheduleMediaDockUpdate();
-      }
+      safeRun("onTabAttrModified", () => {
+        const changed = event.detail?.changed;
+        if (!changed) {
+          return;
+        }
+        if (event.target === gBrowser.selectedTab && changed.includes("image")) {
+          updateAmbientForActiveTab();
+        }
+        if (
+          changed.includes("discarded") ||
+          changed.includes("pending") ||
+          changed.includes("pinned")
+        ) {
+          scheduleTabStatsUpdate();
+        }
+        if (
+          changed.includes("soundplaying") ||
+          changed.includes("muted") ||
+          (event.target === trackedMediaTab &&
+            (changed.includes("label") || changed.includes("image")))
+        ) {
+          scheduleMediaDockUpdate();
+        }
+      });
     };
 
     const onTabChange = () => {
-      scheduleTabStatsUpdate();
-      scheduleMediaDockUpdate();
+      safeRun("onTabChange", () => {
+        scheduleTabStatsUpdate();
+        scheduleMediaDockUpdate();
+      });
     };
 
     const onVisibilityChange = () => {
-      if (document.hidden) {
-        if (perfHudRaf) {
-          window.cancelAnimationFrame(perfHudRaf);
-          perfHudRaf = 0;
+      safeRun("onVisibilityChange", () => {
+        if (document.hidden) {
+          if (perfHudRaf) {
+            window.cancelAnimationFrame(perfHudRaf);
+            perfHudRaf = 0;
+          }
+        } else if (perfHudEnabledState) {
+          startPerfHudLoop();
         }
-      } else if (perfHudEnabledState) {
-        startPerfHudLoop();
-      }
+      });
     };
 
     const onKeyDown = e => {
       if (e.defaultPrevented) {
         return;
       }
-      const key = e.key?.toLowerCase();
       const accel = e.ctrlKey || e.metaKey;
-      const isAltGraph =
-        typeof e.getModifierState === "function" &&
-        e.getModifierState("AltGraph");
-
-      if (key === "escape") {
-        if (glanceOverlayEl && !glanceOverlayEl.hidden) {
-          e.preventDefault();
-          e.stopPropagation();
-          closeGlance();
-          return;
-        }
-        if (commandOverlayEl && !commandOverlayEl.hidden) {
-          e.preventDefault();
-          e.stopPropagation();
-          closeCommandBar();
-          return;
-        }
-        if (devkitDrawerEl && !devkitDrawerEl.hidden) {
-          e.preventDefault();
-          e.stopPropagation();
-          devkitDrawerEl.hidden = true;
-          return;
-        }
+      const key = e.key?.toLowerCase();
+      // Fast-path: ignore plain character typing immediately (zero DOM/pref overhead)
+      if (!accel && !e.altKey && key !== "escape") {
+        return;
       }
 
-      const inEditableChrome = isEditableChromeElement(document.activeElement);
+      safeRun("onKeyDown", () => {
+        const isAltGraph =
+          typeof e.getModifierState === "function" &&
+          e.getModifierState("AltGraph");
 
-      if (
-        accel &&
-        !e.altKey &&
-        !e.shiftKey &&
-        key === "k" &&
-        getPref("loom.features.commandBar.enabled", "bool", true)
-      ) {
-        e.preventDefault();
-        e.stopPropagation();
-        toggleCommandBar();
-      } else if (
-        e.altKey &&
-        !accel &&
-        !e.shiftKey &&
-        !isAltGraph &&
-        !inEditableChrome &&
-        (key === "z" || e.code === "KeyZ") &&
-        getPref("loom.features.focusMode.enabled", "bool", true)
-      ) {
-        e.preventDefault();
-        e.stopPropagation();
-        toggleFocusMode();
-      } else if (
-        accel &&
-        e.shiftKey &&
-        !e.altKey &&
-        key === "s" &&
-        getPref("browser.tabs.splitView.enabled", "bool", true)
-      ) {
-        e.preventDefault();
-        e.stopPropagation();
-        toggleSplitView();
-      } else if (
-        accel &&
-        e.shiftKey &&
-        !e.altKey &&
-        key === "c" &&
-        !inEditableChrome &&
-        getPref("loom.features.cleanCopy.enabled", "bool", true)
-      ) {
-        e.preventDefault();
-        e.stopPropagation();
-        cleanCopyUrl();
-      } else if (
-        accel &&
-        e.shiftKey &&
-        !e.altKey &&
-        key === "d" &&
-        getPref("loom.features.devkit.enabled", "bool", true)
-      ) {
-        e.preventDefault();
-        e.stopPropagation();
-        toggleDevKit();
-      } else if (
-        !isAltGraph &&
-        getPref("loom.features.spaces.enabled", "bool", true) &&
-        ((accel && e.altKey && !e.shiftKey) ||
-          (e.altKey && e.shiftKey && !accel))
-      ) {
-        // Match physical Digit1..Digit9 so Turkish Q (AltGr) & macOS Option layouts work reliably
-        const digitMatch = /^Digit([1-9])$/.exec(e.code || "");
-        const digitStr = digitMatch ? digitMatch[1] : /^[1-9]$/.test(e.key) ? e.key : "";
-        if (digitStr) {
-          const idx = Number(digitStr) - 1;
-          if (spacesList[idx]) {
+        if (key === "escape") {
+          if (glanceOverlayEl && !glanceOverlayEl.hidden) {
             e.preventDefault();
             e.stopPropagation();
-            switchSpace(spacesList[idx].id, true);
+            closeGlance();
+            return;
+          }
+          if (commandOverlayEl && !commandOverlayEl.hidden) {
+            e.preventDefault();
+            e.stopPropagation();
+            closeCommandBar();
+            return;
+          }
+          if (devkitDrawerEl && !devkitDrawerEl.hidden) {
+            e.preventDefault();
+            e.stopPropagation();
+            devkitDrawerEl.hidden = true;
+            return;
+          }
+          return;
+        }
+
+        const inEditableChrome = isEditableChromeElement(document.activeElement);
+
+        if (
+          accel &&
+          !e.altKey &&
+          !e.shiftKey &&
+          key === "k" &&
+          hotPrefs.commandBar
+        ) {
+          e.preventDefault();
+          e.stopPropagation();
+          toggleCommandBar();
+        } else if (
+          e.altKey &&
+          !accel &&
+          !e.shiftKey &&
+          !isAltGraph &&
+          !inEditableChrome &&
+          (key === "z" || e.code === "KeyZ") &&
+          hotPrefs.focusMode
+        ) {
+          e.preventDefault();
+          e.stopPropagation();
+          toggleFocusMode();
+        } else if (
+          accel &&
+          e.shiftKey &&
+          !e.altKey &&
+          key === "s" &&
+          getPref("browser.tabs.splitView.enabled", "bool", true)
+        ) {
+          e.preventDefault();
+          e.stopPropagation();
+          toggleSplitView();
+        } else if (
+          accel &&
+          e.shiftKey &&
+          !e.altKey &&
+          key === "c" &&
+          !inEditableChrome &&
+          hotPrefs.cleanCopy
+        ) {
+          e.preventDefault();
+          e.stopPropagation();
+          cleanCopyUrl();
+        } else if (
+          accel &&
+          e.shiftKey &&
+          !e.altKey &&
+          key === "d" &&
+          hotPrefs.devkit
+        ) {
+          e.preventDefault();
+          e.stopPropagation();
+          toggleDevKit();
+        } else if (
+          !isAltGraph &&
+          hotPrefs.spaces &&
+          ((accel && e.altKey && !e.shiftKey) ||
+            (e.altKey && e.shiftKey && !accel))
+        ) {
+          // Match physical Digit1..Digit9 so Turkish Q (AltGr) & macOS Option layouts work reliably
+          const digitMatch = /^Digit([1-9])$/.exec(e.code || "");
+          const digitStr = digitMatch ? digitMatch[1] : /^[1-9]$/.test(e.key) ? e.key : "";
+          if (digitStr) {
+            const idx = Number(digitStr) - 1;
+            if (spacesList[idx]) {
+              e.preventDefault();
+              e.stopPropagation();
+              switchSpace(spacesList[idx].id, true);
+            }
           }
         }
-      }
+      });
     };
 
     const prefObserver = {
       observe(_subject, _topic, data) {
-        applyAllPrefs(data || "");
+        safeRun("prefObserver", () => applyAllPrefs(data || ""));
       },
     };
     const localeObserver = {
       observe() {
-        updateLocalizedChromeStrings();
+        safeRun("localeObserver", updateLocalizedChromeStrings);
       },
     };
     Services.prefs.addObserver("loom.", prefObserver);
@@ -4259,16 +4376,18 @@
     tc.addEventListener("SSTabRestored", onTabRestored, sig);
     tc.addEventListener("TabSelect", onTabSelect, sig);
     tc.addEventListener("TabClose", onTabClose, sig);
-    tc.addEventListener("TabPinned", syncSpaceTabsVisibility, sig);
-    tc.addEventListener("TabUnpinned", syncSpaceTabsVisibility, sig);
+    tc.addEventListener("TabPinned", scheduleSpaceSync, sig);
+    tc.addEventListener("TabUnpinned", scheduleSpaceSync, sig);
     tc.addEventListener("TabBrowserDiscarded", onTabChange, sig);
     tc.addEventListener("TabBrowserInserted", onTabChange, sig);
     tc.addEventListener("TabAttrModified", onTabAttrModified, sig);
 
     const progressListener = {
       onLocationChange() {
-        updateAmbientForActiveTab();
-        refreshDevKitContext();
+        safeRun("progressListener", () => {
+          updateAmbientForActiveTab();
+          refreshDevKitContext();
+        });
       },
     };
     gBrowser.addProgressListener(progressListener);
@@ -4276,7 +4395,9 @@
     window.addEventListener(
       "unload",
       () => {
-        lifecycleAC.abort();
+        try {
+          lifecycleAC.abort();
+        } catch {}
         try {
           Services.prefs.removeObserver("loom.", prefObserver);
         } catch {}
@@ -4296,9 +4417,11 @@
           gBrowser.removeProgressListener(progressListener);
         } catch {}
 
-        if (activeSplashCleanup) {
-          activeSplashCleanup();
-        }
+        try {
+          if (activeSplashCleanup) {
+            activeSplashCleanup();
+          }
+        } catch {}
         if (toastTimer) {
           window.clearTimeout(toastTimer);
           toastTimer = null;
@@ -4323,10 +4446,23 @@
           window.cancelAnimationFrame(mediaDockRaf);
           mediaDockRaf = 0;
         }
+        if (activeFaviconImg) {
+          activeFaviconImg.onload = null;
+          activeFaviconImg.onerror = null;
+          activeFaviconImg = null;
+        }
+        pendingSpaceSync = false;
+        lastRamStatsKey = "";
 
-        setPerfHudActive(false);
-        closeGlance();
-        closeCommandBar();
+        try {
+          setPerfHudActive(false);
+        } catch {}
+        try {
+          closeGlance();
+        } catch {}
+        try {
+          closeCommandBar();
+        } catch {}
 
         trackedMediaTab = null;
         previousFocusEl = null;
@@ -4341,14 +4477,14 @@
       { once: true }
     );
 
-    syncSpaceTabsVisibility();
-    scheduleTabStatsUpdate();
-    updateMediaDock();
+    safeRun("initTabStats", scheduleTabStatsUpdate);
   }
 
   if (document.readyState === "complete") {
-    setup();
+    safeRun("setup", setup);
   } else {
-    window.addEventListener("load", setup, { once: true });
+    window.addEventListener("load", () => safeRun("setup", setup), {
+      once: true,
+    });
   }
 })();

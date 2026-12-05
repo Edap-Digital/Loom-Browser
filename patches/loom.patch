@@ -1,8 +1,8 @@
 diff --git a/browser/actors/ClickHandlerParent.sys.mjs b/browser/actors/ClickHandlerParent.sys.mjs
-index c06993a8f543..7aedee9d1b83 100644
+index c06993a8f543..15a851e44551 100644
 --- a/browser/actors/ClickHandlerParent.sys.mjs
 +++ b/browser/actors/ClickHandlerParent.sys.mjs
-@@ -98,6 +98,47 @@ export class ClickHandlerParent extends JSWindowActorParent {
+@@ -98,6 +98,48 @@ export class ClickHandlerParent extends JSWindowActorParent {
        /* Skip invalid URIs. */
      }
  
@@ -14,33 +14,34 @@ index c06993a8f543..7aedee9d1b83 100644
 +      !data.metaKey &&
 +      !data.shiftKey &&
 +      data.href &&
-+      Services.prefs.getBoolPref("loom.features.glance.enabled", true) &&
 +      window.LoomBrowser?.openGlance
 +    ) {
 +      try {
-+        let uri = Services.io.newURI(data.href);
-+        if (uri.scheme === "http" || uri.scheme === "https") {
-+          if (data.triggeringPrincipal) {
-+            Services.scriptSecurityManager.checkLoadURIWithPrincipal(
-+              data.triggeringPrincipal,
-+              uri,
-+              Services.scriptSecurityManager.STANDARD
-+            );
++        if (Services.prefs.getBoolPref("loom.features.glance.enabled", true)) {
++          let uri = Services.io.newURI(data.href);
++          if (uri.scheme === "http" || uri.scheme === "https") {
++            if (data.triggeringPrincipal) {
++              Services.scriptSecurityManager.checkLoadURIWithPrincipal(
++                data.triggeringPrincipal,
++                uri,
++                Services.scriptSecurityManager.STANDARD
++              );
++            }
++            window.LoomBrowser.openGlance(uri.spec, {
++              triggeringPrincipal: data.triggeringPrincipal || null,
++              referrerInfo: data.referrerInfo
++                ? lazy.E10SUtils.deserializeReferrerInfo(data.referrerInfo)
++                : null,
++              policyContainer: data.policyContainer
++                ? lazy.E10SUtils.deserializePolicyContainer(data.policyContainer)
++                : null,
++              userContextId: data.originAttributes?.userContextId || 0,
++              isPrivate:
++                Boolean(data.isContentWindowPrivate) ||
++                lazy.PrivateBrowsingUtils.isWindowPrivate(window),
++            });
++            return;
 +          }
-+          window.LoomBrowser.openGlance(uri.spec, {
-+            triggeringPrincipal: data.triggeringPrincipal || null,
-+            referrerInfo: data.referrerInfo
-+              ? lazy.E10SUtils.deserializeReferrerInfo(data.referrerInfo)
-+              : null,
-+            policyContainer: data.policyContainer
-+              ? lazy.E10SUtils.deserializePolicyContainer(data.policyContainer)
-+              : null,
-+            userContextId: data.originAttributes?.userContextId || 0,
-+            isPrivate:
-+              Boolean(data.isContentWindowPrivate) ||
-+              lazy.PrivateBrowsingUtils.isWindowPrivate(window),
-+          });
-+          return;
 +        }
 +      } catch (ex) {
 +        /* Reject unsafe or invalid Glance URIs and fall through or abort. */
@@ -51,7 +52,7 @@ index c06993a8f543..7aedee9d1b83 100644
      var where = lazy.BrowserUtils.whereToOpenLink(data);
      if (where == "current") {
 diff --git a/browser/app/profile/firefox.js b/browser/app/profile/firefox.js
-index 58b364b49e21..9b18661e82bf 100644
+index 58b364b49e21..2cb21e335f86 100644
 --- a/browser/app/profile/firefox.js
 +++ b/browser/app/profile/firefox.js
 @@ -82,10 +82,8 @@ pref("extensions.dataCollectionPermissions.enabled", true);
@@ -225,6 +226,50 @@ index 58b364b49e21..9b18661e82bf 100644
  pref("browser.ml.chat.hideLocalhost", true);
  pref("browser.ml.chat.maxLength", 7000);
  pref("browser.ml.chat.menu", true);
+@@ -4005,3 +4114,43 @@ pref("distribution.mozillaonline.ignore", true);
+ #ifdef XP_MACOSX
+   pref("browser.macAppMenu.setAsDefaultShown", false);
+ #endif
++
++// ============================================================================
++// Loom Browser — Memory, Speed & Background Hygiene Defaults (by Edap Digital)
++// Placed at EOF so upstream Mozilla defaults above never override them.
++// ============================================================================
++
++// Keep OS low-memory tab unloading active across all platforms (including Linux)
++// alongside Loom's timed inactivity tab auto-discard.
++pref("browser.tabs.unloadOnLowMemory", true);
++
++// Bound uncompressed bfcache pages held in RAM per tab (default -1 auto-scales
++// aggressively on large-RAM machines); 4 keeps Back/Forward instant with less RAM.
++pref("browser.sessionhistory.max_total_viewers", 4);
++
++// Halve periodic sessionstore JSON serialization & disk-write spikes (30s vs 15s);
++// tab closes, shutdown, and crash recovery still flush immediately.
++pref("browser.sessionstore.interval", 30000);
++pref("browser.sessionstore.max_tabs_undo", 15);
++pref("browser.sessionstore.max_windows_undo", 3);
++
++// Bound speculative hover preconnect sockets (6 vs 20) to save idle sockets & RAM.
++pref("network.http.speculative-parallel-limit", 6);
++
++// Disable unused Mozilla background telemetry, Shield studies & Normandy overhead
++// (saves background CPU wakeups, memory, and unsolicited Mozilla traffic without
++// affecting Sync, Extensions, AI Controls, WebGL, DRM, or website compatibility).
++pref("datareporting.policy.dataSubmissionEnabled", false);
++pref("datareporting.healthreport.uploadEnabled", false);
++pref("datareporting.usage.uploadEnabled", false);
++pref("toolkit.telemetry.unified", false);
++pref("toolkit.telemetry.archive.enabled", false);
++pref("toolkit.telemetry.bhrPing.enabled", false);
++pref("toolkit.telemetry.firstShutdownPing.enabled", false);
++pref("toolkit.telemetry.newProfilePing.enabled", false);
++pref("toolkit.telemetry.shutdownPingSender.enabled", false);
++pref("toolkit.telemetry.updatePing.enabled", false);
++pref("app.normandy.enabled", false);
++pref("app.shield.optoutstudies.enabled", false);
++pref("browser.ping-centre.telemetry", false);
++pref("browser.discovery.enabled", false);
 diff --git a/browser/base/content/browser.xhtml b/browser/base/content/browser.xhtml
 index 3c0ca972d183..75d10631cca7 100644
 --- a/browser/base/content/browser.xhtml
@@ -2826,67 +2871,88 @@ index 5affb442464e..2cd7dd8cde17 100644
 +  }
 +}
 diff --git a/browser/components/sidebar/sidebar-main.mjs b/browser/components/sidebar/sidebar-main.mjs
-index 94e3a232cd31..2b1885d87fe4 100644
+index 94e3a232cd31..57044bd7cbed 100644
 --- a/browser/components/sidebar/sidebar-main.mjs
 +++ b/browser/components/sidebar/sidebar-main.mjs
-@@ -147,6 +147,22 @@ export default class SidebarMain extends MozLitElement {
+@@ -147,6 +147,35 @@ export default class SidebarMain extends MozLitElement {
      window.addEventListener("SidebarItemChanged", this);
      window.addEventListener("SidebarItemRemoved", this);
  
 +    if (this._loomPrefObserver) {
-+      Services.prefs.removeObserver("loom.sidebar.", this._loomPrefObserver);
++      try {
++        Services.prefs.removeObserver("loom.sidebar.", this._loomPrefObserver);
++      } catch {}
 +    }
 +    this._loomPrefObserver = {
 +      observe: () => {
-+        this.requestUpdate();
-+        this.updateComplete?.then(() => {
-+          if (this.buttonsWrapper) {
-+            this.buttonsWrapper.style.height = "";
-+          }
-+          window.SidebarController?._state?.handleUpdateToolsHeightOnLauncherExpanded?.();
-+        });
++        try {
++          this.requestUpdate();
++          this.updateComplete
++            ?.then(() => {
++              if (!this.isConnected) {
++                return;
++              }
++              if (this.buttonsWrapper) {
++                this.buttonsWrapper.style.height = "";
++              }
++              window.SidebarController?._state?.handleUpdateToolsHeightOnLauncherExpanded?.();
++            })
++            .catch(() => {});
++        } catch (ex) {
++          console.error("[Loom:sidebarObserver]", ex);
++        }
 +      },
 +    };
-+    Services.prefs.addObserver("loom.sidebar.", this._loomPrefObserver);
++    try {
++      Services.prefs.addObserver("loom.sidebar.", this._loomPrefObserver);
++    } catch {}
 +
      this.setCustomize();
      this.createTabsObservers();
      this.createSplitter();
-@@ -155,6 +171,10 @@ export default class SidebarMain extends MozLitElement {
+@@ -155,6 +184,12 @@ export default class SidebarMain extends MozLitElement {
  
    disconnectedCallback() {
      super.disconnectedCallback();
 +    if (this._loomPrefObserver) {
-+      Services.prefs.removeObserver("loom.sidebar.", this._loomPrefObserver);
++      try {
++        Services.prefs.removeObserver("loom.sidebar.", this._loomPrefObserver);
++      } catch {}
 +      this._loomPrefObserver = null;
 +    }
      this._sidebarBox.removeEventListener("sidebar-show", this);
      this._sidebarBox.removeEventListener("sidebar-hide", this);
      this._sidebarContainer.removeEventListener("contextmenu", this);
-@@ -546,6 +566,13 @@ export default class SidebarMain extends MozLitElement {
+@@ -546,6 +581,16 @@ export default class SidebarMain extends MozLitElement {
      if (!window.SidebarController.sidebarVerticalTabsEnabled) {
        return actions;
      }
-+    const showNativeCustomize = Services.prefs.getBoolPref(
-+      "loom.sidebar.showNativeCustomize",
-+      false
-+    );
++    let showNativeCustomize = false;
++    try {
++      showNativeCustomize = Services.prefs.getBoolPref(
++        "loom.sidebar.showNativeCustomize",
++        false
++      );
++    } catch {}
 +    if (!showNativeCustomize) {
 +      return actions;
 +    }
      const settingsFirst =
        this.expanded && !window.SidebarController._positionStart;
      actions.splice(
-@@ -912,9 +939,14 @@ export default class SidebarMain extends MozLitElement {
+@@ -912,9 +957,17 @@ export default class SidebarMain extends MozLitElement {
    }
  
    render() {
 -    /* Add 1 to tools and extensions count for "Customize sidebar" option */
 +    /* Add 1 to tools and extensions count only if native Customize sidebar icon is enabled */
-+    const showNativeCustomize = Services.prefs.getBoolPref(
-+      "loom.sidebar.showNativeCustomize",
-+      false
-+    );
++    let showNativeCustomize = false;
++    try {
++      showNativeCustomize = Services.prefs.getBoolPref(
++        "loom.sidebar.showNativeCustomize",
++        false
++      );
++    } catch {}
      let enabledToolsAndExtensionsCount =
 -      this.enabledToolsAndExtensionsCount() + 1;
 +      this.enabledToolsAndExtensionsCount() + (showNativeCustomize ? 1 : 0);
@@ -2894,16 +2960,19 @@ index 94e3a232cd31..2b1885d87fe4 100644
      let messages = this.fluentStrings.formatMessagesSync([
        "sidebar-menu-more-tools-label",
      ]);
-@@ -922,6 +954,77 @@ export default class SidebarMain extends MozLitElement {
+@@ -922,6 +975,80 @@ export default class SidebarMain extends MozLitElement {
      let moreToolsTooltip = attributes?.find(
        attr => attr.name === "label"
      )?.value;
 +    const verticalTabsEnabled =
 +      window.SidebarController.sidebarVerticalTabsEnabled;
-+    const toolsAtTop =
-+      verticalTabsEnabled &&
-+      Services.prefs.getStringPref("loom.sidebar.toolsPosition", "top") ===
-+        "top";
++    let toolsAtTop = false;
++    try {
++      toolsAtTop =
++        verticalTabsEnabled &&
++        Services.prefs.getStringPref("loom.sidebar.toolsPosition", "top") ===
++          "top";
++    } catch {}
 +    const splitterEl = when(
 +      hasAnyTools &&
 +        !toolsAtTop &&
@@ -2972,7 +3041,7 @@ index 94e3a232cd31..2b1885d87fe4 100644
      return html`
        <link
          rel="stylesheet"
-@@ -931,62 +1034,14 @@ export default class SidebarMain extends MozLitElement {
+@@ -931,62 +1058,14 @@ export default class SidebarMain extends MozLitElement {
          rel="stylesheet"
          href="chrome://browser/content/sidebar/sidebar-main.css"
        />
@@ -3043,7 +3112,7 @@ index 94e3a232cd31..2b1885d87fe4 100644
      `;
    }
 diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/components/tabbrowser/Tabbrowser.sys.mjs
-index c9438c1d7d1c..fe4d43396d6d 100644
+index c9438c1d7d1c..298d37277459 100644
 --- a/browser/components/tabbrowser/Tabbrowser.sys.mjs
 +++ b/browser/components/tabbrowser/Tabbrowser.sys.mjs
 @@ -12,6 +12,18 @@ const lazy = XPCOMUtils.declareLazy({
@@ -3074,25 +3143,30 @@ index c9438c1d7d1c..fe4d43396d6d 100644
      this._initialized = true;
    }
  
-@@ -6791,8 +6805,15 @@ export class Tabbrowser {
+@@ -6791,8 +6805,20 @@ export class Tabbrowser {
      var closeWindow = false;
      var newTab = false;
      if (this.#isLastTabInWindow(aTab)) {
 -      closeWindow =
 -        closeWindowWithLastTab ?? this.#shouldCloseWindowWithLastTab;
 +      // Loom Spaces: do not close the whole browser window when other Spaces still have open tabs.
-+      const hasHiddenLoomSpaceTabs =
-+        !adoptedByTab &&
-+        this.tabs.some(
-+          t => t != aTab && t.isOpen && t.hidden && t.hasAttribute("loom-space")
-+        );
++      let hasHiddenLoomSpaceTabs = false;
++      try {
++        hasHiddenLoomSpaceTabs =
++          !adoptedByTab &&
++          this.tabs.some(
++            t => t != aTab && t.isOpen && t.hidden && t.hasAttribute("loom-space")
++          );
++      } catch (ex) {
++        console.error("Loom hidden-space tab check failed:", ex);
++      }
 +      closeWindow = hasHiddenLoomSpaceTabs
 +        ? false
 +        : (closeWindowWithLastTab ?? this.#shouldCloseWindowWithLastTab);
  
        if (closeWindow) {
          // We've already called beforeunload on all the relevant tabs if we get here,
-@@ -6862,13 +6883,25 @@ export class Tabbrowser {
+@@ -6862,13 +6888,30 @@ export class Tabbrowser {
      }
  
      if (newTab) {
@@ -3103,8 +3177,13 @@ index c9438c1d7d1c..fe4d43396d6d 100644
 -        // new tab inside that group.
 -        tabIndex: 0,
 -      });
-+      const spaceHomeUrl =
-+        this.documentGlobal.LoomBrowser?.getActiveSpaceHomeUrl?.() || "";
++      let spaceHomeUrl = "";
++      try {
++        spaceHomeUrl =
++          this.documentGlobal.LoomBrowser?.getActiveSpaceHomeUrl?.() || "";
++      } catch (ex) {
++        console.error("Loom space home URL lookup failed:", ex);
++      }
 +      if (/^https?:\/\//i.test(spaceHomeUrl)) {
 +        this.addWebTab(spaceHomeUrl, {
 +          skipAnimation: true,
@@ -3125,7 +3204,7 @@ index c9438c1d7d1c..fe4d43396d6d 100644
      } else {
        this.documentGlobal.TabBarVisibility.update();
      }
-@@ -9864,7 +9897,161 @@ export class Tabbrowser {
+@@ -9864,7 +9907,188 @@ export class Tabbrowser {
      return "tabpanel-" + ++Tabbrowser.#uniquePanelIDCounter;
    }
  
@@ -3139,15 +3218,23 @@ index c9438c1d7d1c..fe4d43396d6d 100644
 +    }
 +    this.#autoDiscardPrefObserver = {
 +      observe: () => {
-+        if (!this.#windowIsClosing) {
-+          this.#startAutoDiscardTimer();
++        try {
++          if (!this.#windowIsClosing) {
++            this.#startAutoDiscardTimer();
++          }
++        } catch (ex) {
++          console.error("Loom auto-discard pref observer error:", ex);
 +        }
 +      },
 +    };
-+    Services.prefs.addObserver(
-+      "loom.tabs.autoDiscard.",
-+      this.#autoDiscardPrefObserver
-+    );
++    try {
++      Services.prefs.addObserver(
++        "loom.tabs.autoDiscard.",
++        this.#autoDiscardPrefObserver
++      );
++    } catch (ex) {
++      console.error("Loom auto-discard observer registration failed:", ex);
++    }
 +  }
 +
 +  #removeAutoDiscardObserver() {
@@ -3168,55 +3255,66 @@ index c9438c1d7d1c..fe4d43396d6d 100644
 +      return;
 +    }
 +
-+    const intervalMs = Math.max(10000, lazy.autoDiscardCheckIntervalMs);
-+    this.#autoDiscardTimer = this.documentGlobal.setInterval(() => {
-+      this.#discardInactiveTabs().catch(console.error);
-+    }, intervalMs);
++    try {
++      const intervalMs = Math.max(10000, lazy.autoDiscardCheckIntervalMs);
++      this.#autoDiscardTimer = this.documentGlobal.setInterval(() => {
++        this.#discardInactiveTabs().catch(ex =>
++          console.error("Loom auto-discard tick error:", ex)
++        );
++      }, intervalMs);
++    } catch (ex) {
++      console.error("Loom auto-discard timer setup failed:", ex);
++    }
 +  }
 +
 +  #stopAutoDiscardTimer() {
 +    if (this.#autoDiscardTimer !== null) {
-+      this.documentGlobal.clearInterval(this.#autoDiscardTimer);
++      try {
++        this.documentGlobal.clearInterval(this.#autoDiscardTimer);
++      } catch {}
 +      this.#autoDiscardTimer = null;
 +    }
 +  }
 +
 +  #isTabEligibleForAutoDiscard(tab) {
-+    if (
-+      !tab ||
-+      !tab.isConnected ||
-+      tab.selected ||
-+      tab.pinned ||
-+      tab.closing ||
-+      tab.multiselected ||
-+      !tab.linkedPanel ||
-+      tab.hasAttribute("pending") ||
-+      tab.hasAttribute("discarded") ||
-+      tab.hasAttribute("crashed") ||
-+      tab.soundPlaying ||
-+      tab.hasAttribute("soundplaying") ||
-+      tab.hasAttribute("pictureinpicture") ||
-+      tab.hasAttribute("sharing") ||
-+      tab.linkedBrowser?._sharingState?.webRTC?.sharing ||
-+      tab.hasAttribute("busy") ||
-+      tab.undiscardable ||
-+      tab.splitview?.tabs.some(t => t.selected)
-+    ) {
-+      return false;
-+    }
 +    try {
++      if (
++        !tab ||
++        !tab.isConnected ||
++        tab.selected ||
++        tab.pinned ||
++        tab.closing ||
++        tab.multiselected ||
++        !tab.linkedPanel ||
++        tab.hasAttribute("pending") ||
++        tab.hasAttribute("discarded") ||
++        tab.hasAttribute("crashed") ||
++        tab.soundPlaying ||
++        tab.hasAttribute("soundplaying") ||
++        tab.hasAttribute("pictureinpicture") ||
++        tab.hasAttribute("sharing") ||
++        tab.linkedBrowser?._sharingState?.webRTC?.sharing ||
++        tab.hasAttribute("busy") ||
++        tab.undiscardable ||
++        tab.splitview?.tabs?.some(t => t.selected)
++      ) {
++        return false;
++      }
 +      const scheme = tab.linkedBrowser?.currentURI?.scheme;
 +      if (scheme === "about" || scheme === "chrome") {
 +        return false;
 +      }
-+    } catch {}
-+    return true;
++      return true;
++    } catch {
++      return false;
++    }
 +  }
 +
 +  /**
 +   * Automatically discards inactive, non-audio, unpinned background tabs
 +   * after the configured inactivity timeout (default: 10 minutes) to minimize
-+   * Loom's RAM usage.
++   * Loom's RAM usage. Discards oldest-first in bounded batches (max 8 per tick)
++   * so waking from sleep with many stale tabs never stalls the main thread.
 +   */
 +  async #discardInactiveTabs() {
 +    if (
@@ -3232,6 +3330,7 @@ index c9438c1d7d1c..fe4d43396d6d 100644
 +      return;
 +    }
 +
++    const MAX_DISCARDS_PER_TICK = 8;
 +    this.#autoDiscardRunning = true;
 +    try {
 +      const now = Date.now();
@@ -3250,6 +3349,11 @@ index c9438c1d7d1c..fe4d43396d6d 100644
 +        if (now - lastAccessed >= timeoutMs) {
 +          candidates.push(tab);
 +        }
++      }
++
++      if (candidates.length > MAX_DISCARDS_PER_TICK) {
++        candidates.sort((a, b) => (a.lastAccessed || 0) - (b.lastAccessed || 0));
++        candidates.length = MAX_DISCARDS_PER_TICK;
 +      }
 +
 +      for (const tab of candidates) {
@@ -3276,6 +3380,8 @@ index c9438c1d7d1c..fe4d43396d6d 100644
 +          console.error("Loom auto-discard failed for tab:", ex);
 +        }
 +      }
++    } catch (ex) {
++      console.error("Loom auto-discard sweep failed:", ex);
 +    } finally {
 +      this.#autoDiscardRunning = false;
 +    }

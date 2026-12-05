@@ -376,6 +376,41 @@ test("loom-studio.mjs creates #loomStudioPane with hidden attribute", () => {
   );
 });
 
+test("Fault-isolation wrappers and anti-freeze guards are active across Loom modules", () => {
+  assert.ok(expSrc.includes("function safeRun("), "Missing safeRun in loom-experience.js");
+  assert.ok(expSrc.includes("function scheduleSpaceSync("), "Missing coalesced scheduleSpaceSync in loom-experience.js");
+  assert.ok(studioSrc.includes("function safeStudio("), "Missing safeStudio in loom-studio.mjs");
+  assert.ok(ntSrc.includes("function safeNt("), "Missing safeNt in loom-newtab.js");
+
+  const tbSrc = fs.readFileSync(
+    path.join(FF, "browser/components/tabbrowser/Tabbrowser.sys.mjs"),
+    "utf8"
+  );
+  assert.ok(
+    tbSrc.includes("MAX_DISCARDS_PER_TICK"),
+    "Missing bounded auto-discard batching in Tabbrowser.sys.mjs"
+  );
+});
+
+test("firefox.js places Loom RAM and telemetry overrides after upstream Normandy defaults", () => {
+  const ffPrefs = fs.readFileSync(
+    path.join(FF, "browser/app/profile/firefox.js"),
+    "utf8"
+  );
+  const upstreamNormandy = ffPrefs.indexOf('pref("app.normandy.enabled", true);');
+  const loomNormandyOff = ffPrefs.lastIndexOf('pref("app.normandy.enabled", false);');
+  const loomBfcacheCap = ffPrefs.lastIndexOf('pref("browser.sessionhistory.max_total_viewers", 4);');
+  const loomUnloadLowMem = ffPrefs.lastIndexOf('pref("browser.tabs.unloadOnLowMemory", true);');
+
+  assert.ok(upstreamNormandy > 0, "Expected upstream normandy pref");
+  assert.ok(
+    loomNormandyOff > upstreamNormandy,
+    "Loom app.normandy.enabled=false must appear AFTER upstream true"
+  );
+  assert.ok(loomBfcacheCap > upstreamNormandy, "Missing Loom bfcache cap at EOF");
+  assert.ok(loomUnloadLowMem > upstreamNormandy, "Missing Loom unloadOnLowMemory override at EOF");
+});
+
 console.log(`\nSummary: ${passed} passed, ${failed} failed.`);
 if (failed > 0) {
   process.exit(1);
