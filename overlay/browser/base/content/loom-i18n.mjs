@@ -122,6 +122,28 @@ const MESSAGES = {
     "appearance.startupAnimDesc":
       "Play the Aperture Portal logo reveal when Loom launches.",
     "appearance.startupAnimPreview": "Preview",
+    "appearance.webThemeTitle": "Website Appearance",
+    "appearance.webThemeDesc":
+      "Choose whether websites use automatic, dark, or light color schemes.",
+    "appearance.webTheme.auto": "Auto",
+    "appearance.webTheme.dark": "Dark",
+    "appearance.webTheme.light": "Light",
+    "bridge.openStudio": "Open in Loom Studio",
+    "bridge.homeTitle": "New Tab & Widgets Managed by Loom Studio",
+    "bridge.homeDesc":
+      "Clock, greeting, quick links, scratchpad, focus timer and wallpapers are configured in Loom Studio.",
+    "bridge.tabsTitle": "Sidebar & Workspaces Managed by Loom Studio",
+    "bridge.tabsDesc":
+      "Vertical sidebar behavior, width, tools dock and Loom Spaces are configured in Loom Studio.",
+    "bridge.langTitle": "Loom Interface Language",
+    "bridge.langDesc":
+      "Switch the browser UI instantly between Turkish and English from the top TR / EN toggle or Loom Studio.",
+    "about.subtitle":
+      "Minimal, fast, Gecko-powered desktop browser crafted by Edap Digital.",
+    "about.engineLabel": "Gecko Engine",
+    "about.platformLabel": "Platform",
+    "about.openStudio": "Open Loom Studio",
+    "about.repoBtn": "GitHub Repository",
 
     // Workspaces tab
     "spaces.behaviorGroup": "Workspace Behavior",
@@ -537,6 +559,28 @@ const MESSAGES = {
     "appearance.startupAnimDesc":
       "Loom ilk açıldığında Aperture Portal logo geçişini oynatır.",
     "appearance.startupAnimPreview": "Önizle",
+    "appearance.webThemeTitle": "Web Siteleri Görünümü",
+    "appearance.webThemeDesc":
+      "Web sitelerinin otomatik, koyu veya açık renk şemasında açılmasını seçer.",
+    "appearance.webTheme.auto": "Otomatik",
+    "appearance.webTheme.dark": "Koyu",
+    "appearance.webTheme.light": "Açık",
+    "bridge.openStudio": "Loom Studio'da Aç",
+    "bridge.homeTitle": "Yeni Sekme ve Widget'lar Loom Studio'dan Yönetilir",
+    "bridge.homeDesc":
+      "Saat, karşılama, hızlı bağlantılar, not defteri, odak sayacı ve duvar kağıdı ayarları Loom Studio'da yer alır.",
+    "bridge.tabsTitle": "Kenar Çubuğu ve Çalışma Alanları Loom Studio'dan Yönetilir",
+    "bridge.tabsDesc":
+      "Dikey kenar çubuğu davranışı, genişliği, araç çubuğu ve Loom Çalışma Alanları Loom Studio'dan özelleştirilir.",
+    "bridge.langTitle": "Loom Arayüz Dili",
+    "bridge.langDesc":
+      "Tarayıcı arayüz dilini üstteki TR / EN düğmesinden veya Loom Studio'dan anında değiştirebilirsin.",
+    "about.subtitle":
+      "Edap Digital tarafından geliştirilen sade, hızlı ve Gecko tabanlı masaüstü web tarayıcısı.",
+    "about.engineLabel": "Gecko Motoru",
+    "about.platformLabel": "Platform",
+    "about.openStudio": "Loom Studio'yu Aç",
+    "about.repoBtn": "GitHub Deposu",
 
     // Workspaces tab
     "spaces.behaviorGroup": "Çalışma Alanı Davranışı",

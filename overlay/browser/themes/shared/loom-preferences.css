@@ -301,17 +301,172 @@
   transition: background-color 240ms var(--loom-pref-ease);
 }
 
-/* Hide Firefox's built-in Appearance/Theme clutter & Mozilla promos (Loom Studio owns all theming) */
+/* Hide Firefox's built-in Appearance/Theme clutter, non-functional Mozilla updater/support & promos */
 #category-appearance,
 #paneAppearance,
 #category-more-from-mozilla,
 #paneMoreFromMozilla,
 #category-experimental,
+setting-pane[data-category="paneAbout"] setting-group,
 .fxaMobilePromo,
 .fxaSyncIllustration,
 #mozillaVpnBanner,
 .more-from-mozilla-banner {
   display: none !important;
+}
+
+/* Native Pane -> Loom Studio Bridge Cards & Clean About Card */
+.loom-bridge-card {
+  margin-top: 18px;
+  padding: 16px 18px;
+  border-radius: 12px;
+  background-color: var(--loom-pref-surface);
+  border: 1px solid var(--loom-pref-border-strong);
+  box-shadow: inset 0 1px 0 var(--loom-pref-specular);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.loom-bridge-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 260px;
+}
+
+.loom-bridge-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--loom-pref-text);
+}
+
+.loom-bridge-desc {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--loom-pref-muted);
+}
+
+.loom-bridge-btn {
+  appearance: none;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 8px;
+  border: 1px solid var(--loom-pref-border-strong);
+  background-color: rgba(255, 255, 255, 0.05);
+  color: var(--loom-pref-text);
+  font-size: 12.5px;
+  font-weight: 550;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 140ms var(--loom-pref-ease),
+    border-color 140ms var(--loom-pref-ease);
+}
+
+.loom-bridge-btn:hover {
+  background-color: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.loom-bridge-btn-primary {
+  background-color: var(--loom-pref-accent);
+  color: var(--loom-pref-accent-ink);
+  border-color: transparent;
+}
+
+.loom-bridge-btn-primary:hover {
+  background-color: #ffffff;
+  color: #0b0c0f;
+}
+
+.loom-about-card {
+  margin-top: 14px;
+  padding: 22px;
+  border-radius: 14px;
+  background-color: var(--loom-pref-surface);
+  border: 1px solid var(--loom-pref-border);
+  box-shadow: inset 0 1px 0 var(--loom-pref-specular);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.loom-about-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.loom-about-logo {
+  border-radius: 12px;
+  flex-shrink: 0;
+}
+
+.loom-about-head-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.loom-about-eyebrow {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  color: var(--loom-pref-muted);
+}
+
+.loom-about-name {
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: var(--loom-pref-text);
+}
+
+.loom-about-sub {
+  font-size: 13px;
+  color: var(--loom-pref-text-secondary);
+}
+
+.loom-about-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+}
+
+.loom-about-meta-item {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background-color: var(--loom-pref-well);
+  border: 1px solid var(--loom-pref-border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.loom-about-meta-k {
+  font-size: 11px;
+  color: var(--loom-pref-muted);
+}
+
+.loom-about-meta-v {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--loom-pref-text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.loom-about-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 
 /* ==========================================================================

@@ -5,6 +5,9 @@
 const _loomI18n = ChromeUtils.importESModule(
   "chrome://browser/content/loom-i18n.mjs"
 );
+const { AppConstants } = ChromeUtils.importESModule(
+  "resource://gre/modules/AppConstants.sys.mjs"
+);
 const {
   LOOM_LOCALES,
   getActiveLocale,
@@ -744,6 +747,188 @@ function initLoomSettingsShell() {
     categoriesNav.appendChild(sig);
   }
 
+  // 4. Contextual Loom Studio bridge cards on native panes + clean Loom About card
+  const openStudioSubTab = tabId => {
+    try {
+      Services.prefs.setStringPref("loom.studio.pendingTab", tabId);
+    } catch {}
+    if (typeof window.gotoPref === "function") {
+      window.gotoPref("loom");
+    }
+    try {
+      Services.obs.notifyObservers(null, "loom-studio-select-tab", tabId);
+    } catch {}
+  };
+
+  const syncNativePaneBridges = () => {
+    const bridges = [
+      {
+        category: "paneHome",
+        id: "loom-bridge-home",
+        icon: "clock",
+        titleKey: "bridge.homeTitle",
+        descKey: "bridge.homeDesc",
+        tabId: "newtab",
+      },
+      {
+        category: "paneTabsBrowsing",
+        id: "loom-bridge-tabs",
+        icon: "sidebar",
+        titleKey: "bridge.tabsTitle",
+        descKey: "bridge.tabsDesc",
+        tabId: "sidebar",
+      },
+      {
+        category: "paneLanguages",
+        id: "loom-bridge-lang",
+        icon: "globe",
+        titleKey: "bridge.langTitle",
+        descKey: "bridge.langDesc",
+        tabId: "appearance",
+      },
+    ];
+
+    for (const cfg of bridges) {
+      const pane = document.querySelector(
+        `setting-pane[data-category="${cfg.category}"]`
+      );
+      if (!pane) {
+        continue;
+      }
+      const existing = pane.querySelector(`#${cfg.id}`);
+      if (existing) {
+        existing.remove();
+      }
+      const card = el(
+        "div",
+        { id: cfg.id, className: "loom-bridge-card" },
+        el(
+          "div",
+          { className: "loom-bridge-copy" },
+          el(
+            "div",
+            { className: "loom-bridge-title" },
+            svgIcon(cfg.icon, 15),
+            el("span", {}, t(cfg.titleKey))
+          ),
+          el("div", { className: "loom-bridge-desc" }, t(cfg.descKey))
+        ),
+        el(
+          "button",
+          {
+            type: "button",
+            className: "loom-bridge-btn",
+            onClick: () => openStudioSubTab(cfg.tabId),
+          },
+          t("bridge.openStudio")
+        )
+      );
+      pane.appendChild(card);
+    }
+
+    // Clean Loom Browser · Edap Digital info card inside About pane
+    const aboutPane = document.querySelector(
+      'setting-pane[data-category="paneAbout"]'
+    );
+    if (aboutPane) {
+      const existingAbout = aboutPane.querySelector("#loom-about-card");
+      if (existingAbout) {
+        existingAbout.remove();
+      }
+      const engineVer =
+        Services.appinfo?.platformVersion || AppConstants.MOZ_APP_VERSION || "";
+      const platformLabel =
+        AppConstants.platform === "macosx"
+          ? "macOS"
+          : AppConstants.platform === "win"
+            ? "Windows"
+            : "Linux";
+
+      const aboutCard = el(
+        "div",
+        { id: "loom-about-card", className: "loom-about-card" },
+        el(
+          "div",
+          { className: "loom-about-head" },
+          el("img", {
+            className: "loom-about-logo",
+            src: "chrome://branding/content/about-logo.svg",
+            alt: "Loom",
+            width: "52",
+            height: "52",
+          }),
+          el(
+            "div",
+            { className: "loom-about-head-copy" },
+            el("div", { className: "loom-about-eyebrow" }, "EDAP DIGITAL"),
+            el("div", { className: "loom-about-name" }, "Loom Browser"),
+            el("div", { className: "loom-about-sub" }, t("about.subtitle"))
+          )
+        ),
+        el(
+          "div",
+          { className: "loom-about-meta" },
+          el(
+            "div",
+            { className: "loom-about-meta-item" },
+            el("span", { className: "loom-about-meta-k" }, t("about.engineLabel")),
+            el("span", { className: "loom-about-meta-v" }, `Gecko ${engineVer}`)
+          ),
+          el(
+            "div",
+            { className: "loom-about-meta-item" },
+            el("span", { className: "loom-about-meta-k" }, t("about.platformLabel")),
+            el("span", { className: "loom-about-meta-v" }, platformLabel)
+          )
+        ),
+        el(
+          "div",
+          { className: "loom-about-actions" },
+          el(
+            "button",
+            {
+              type: "button",
+              className: "loom-bridge-btn loom-bridge-btn-primary",
+              onClick: () => openStudioSubTab("appearance"),
+            },
+            t("about.openStudio")
+          ),
+          el(
+            "button",
+            {
+              type: "button",
+              className: "loom-bridge-btn",
+              onClick: () => {
+                try {
+                  window.browsingContext?.topChromeWindow?.openWebLinkIn?.(
+                    "https://github.com/Edap-Digital/loom-browser",
+                    "tab"
+                  );
+                } catch {}
+              },
+            },
+            t("about.repoBtn")
+          )
+        )
+      );
+      aboutPane.appendChild(aboutCard);
+    }
+  };
+
+  const onBridgePaneShown = e => {
+    const cat = e.detail?.category;
+    if (
+      cat === "paneHome" ||
+      cat === "paneTabsBrowsing" ||
+      cat === "paneLanguages" ||
+      cat === "paneAbout"
+    ) {
+      window.requestAnimationFrame(syncNativePaneBridges);
+    }
+  };
+  document.addEventListener("paneshown", onBridgePaneShown);
+  window.requestAnimationFrame(syncNativePaneBridges);
+
   // Keep mood, accent & topbar language synced even on native panes
   const shellPrefObs = {
     observe() {
@@ -753,6 +938,7 @@ function initLoomSettingsShell() {
   const shellLocaleObs = {
     observe() {
       syncTopbarLang();
+      syncNativePaneBridges();
     },
   };
   Services.prefs.addObserver("loom.ui.mood", shellPrefObs);
@@ -774,6 +960,7 @@ function initLoomSettingsShell() {
       try {
         stickyResizeObserver?.disconnect();
       } catch {}
+      document.removeEventListener("paneshown", onBridgePaneShown);
       if (syncSearchHasVal) {
         searchInput?.removeEventListener("input", syncSearchHasVal);
         document.removeEventListener("paneshown", syncSearchHasVal);
@@ -871,6 +1058,10 @@ export const gLoomPane = {
     Services.prefs.addObserver("sidebar.position_start", prefObserver);
     Services.prefs.addObserver("sidebar.main.tools", prefObserver);
     Services.prefs.addObserver("browser.contentblocking.category", prefObserver);
+    Services.prefs.addObserver(
+      "layout.css.prefers-color-scheme.content-override",
+      prefObserver
+    );
     Services.obs.addObserver(tabTopicObserver, "loom-studio-select-tab");
     Services.obs.addObserver(localeObserver, "intl:app-locales-changed");
 
@@ -979,6 +1170,12 @@ export const gLoomPane = {
         try {
           Services.prefs.removeObserver(
             "browser.contentblocking.category",
+            prefObserver
+          );
+        } catch {}
+        try {
+          Services.prefs.removeObserver(
+            "layout.css.prefers-color-scheme.content-override",
             prefObserver
           );
         } catch {}
@@ -1193,6 +1390,7 @@ export const gLoomPane = {
             "loom.ui.dimDiscardedTabs",
             "loom.ui.showRamPill",
             "loom.ui.startupAnimation.enabled",
+            "layout.css.prefers-color-scheme.content-override",
             "loom.sidebar.toolsPosition",
             "loom.sidebar.statusPosition",
             "loom.sidebar.showSettingsBtn",
@@ -1719,6 +1917,18 @@ export const gLoomPane = {
               { value: "subtle", label: t("appearance.ambient.subtle") },
               { value: "balanced", label: t("appearance.ambient.balanced") },
               { value: "vivid", label: t("appearance.ambient.vivid") },
+            ],
+          }),
+          this._makeSegmentedRow({
+            title: t("appearance.webThemeTitle"),
+            desc: t("appearance.webThemeDesc"),
+            pref: "layout.css.prefers-color-scheme.content-override",
+            type: "int",
+            defaultValue: 2,
+            options: [
+              { value: 2, label: t("appearance.webTheme.auto") },
+              { value: 0, label: t("appearance.webTheme.dark") },
+              { value: 1, label: t("appearance.webTheme.light") },
             ],
           })
         )
