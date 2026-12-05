@@ -51,7 +51,7 @@ index c06993a8f543..7aedee9d1b83 100644
      var where = lazy.BrowserUtils.whereToOpenLink(data);
      if (where == "current") {
 diff --git a/browser/app/profile/firefox.js b/browser/app/profile/firefox.js
-index 58b364b49e21..46873a716ed0 100644
+index 58b364b49e21..aba1ebc7e6d6 100644
 --- a/browser/app/profile/firefox.js
 +++ b/browser/app/profile/firefox.js
 @@ -82,10 +82,8 @@ pref("extensions.dataCollectionPermissions.enabled", true);
@@ -78,7 +78,7 @@ index 58b364b49e21..46873a716ed0 100644
  pref("browser.startup.homepage.abouthome_cache.loglevel", "Warn");
  
  // Whether we should skip the homepage when opening the first-run page
-@@ -2354,22 +2352,131 @@ pref("pdfjs.handleOctetStream", true);
+@@ -2354,22 +2352,132 @@ pref("pdfjs.handleOctetStream", true);
  pref("sidebar.position_start", true);
  pref("sidebar.revamp", true);
  pref("sidebar.animation.enabled", true);
@@ -171,6 +171,7 @@ index 58b364b49e21..46873a716ed0 100644
 +pref("loom.ui.sidebarWidth", 220);
 +pref("loom.ui.dimDiscardedTabs", true);
 +pref("loom.ui.showRamPill", true);
++pref("loom.ui.startupAnimation.enabled", true);
 +pref("loom.sidebar.toolsPosition", "top");
 +pref("loom.sidebar.statusPosition", "bottom");
 +pref("loom.sidebar.showSettingsBtn", true);
@@ -214,7 +215,7 @@ index 58b364b49e21..46873a716ed0 100644
  // Sidebar UI state is stored per-window via session restore. Use this pref
  // as a backup to restore the sidebar UI state when a user has PPB mode on
  // or has history cleared on browser close.
-@@ -2407,7 +2514,7 @@ pref(
+@@ -2407,7 +2515,7 @@ pref(
    '{"visibilityPref":"browser.resourceMonitor.enabled"}'
  );
  

@@ -1192,6 +1192,7 @@ export const gLoomPane = {
             "loom.ui.sidebarWidth",
             "loom.ui.dimDiscardedTabs",
             "loom.ui.showRamPill",
+            "loom.ui.startupAnimation.enabled",
             "loom.sidebar.toolsPosition",
             "loom.sidebar.statusPosition",
             "loom.sidebar.showSettingsBtn",
@@ -1762,7 +1763,42 @@ export const gLoomPane = {
               { value: "normal", label: t("appearance.density.normal") },
               { value: "spacious", label: t("appearance.density.spacious") },
             ],
-          })
+          }),
+          (() => {
+            const row = this._makeToggleRow({
+              title: t("appearance.startupAnimTitle"),
+              desc: t("appearance.startupAnimDesc"),
+              pref: "loom.ui.startupAnimation.enabled",
+              defaultValue: true,
+            });
+            const previewBtn = el(
+              "button",
+              {
+                type: "button",
+                className: "loom-btn-secondary loom-btn-xs",
+                onClick: () => {
+                  window.browsingContext?.topChromeWindow?.LoomBrowser?.playStartupAnimation?.(
+                    { force: true }
+                  );
+                },
+              },
+              t("appearance.startupAnimPreview")
+            );
+            const switchEl = row.querySelector(".loom-switch");
+            if (switchEl) {
+              const actions = el(
+                "div",
+                {
+                  className: "loom-row-actions",
+                  style: "display:inline-flex;align-items:center;gap:10px;",
+                },
+                previewBtn,
+                switchEl
+              );
+              row.appendChild(actions);
+            }
+            return row;
+          })()
         )
       )
     );

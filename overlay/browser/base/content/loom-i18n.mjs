@@ -118,6 +118,10 @@ const MESSAGES = {
     "appearance.density.compact": "Compact",
     "appearance.density.normal": "Balanced",
     "appearance.density.spacious": "Spacious",
+    "appearance.startupAnimTitle": "Startup Animation",
+    "appearance.startupAnimDesc":
+      "Play the Aperture Portal logo reveal when Loom launches.",
+    "appearance.startupAnimPreview": "Preview",
 
     // Workspaces tab
     "spaces.behaviorGroup": "Workspace Behavior",
@@ -529,6 +533,10 @@ const MESSAGES = {
     "appearance.density.compact": "Kompakt",
     "appearance.density.normal": "Dengeli",
     "appearance.density.spacious": "Ferah",
+    "appearance.startupAnimTitle": "Açılış Animasyonu",
+    "appearance.startupAnimDesc":
+      "Loom ilk açıldığında Aperture Portal logo geçişini oynatır.",
+    "appearance.startupAnimPreview": "Önizle",
 
     // Workspaces tab
     "spaces.behaviorGroup": "Çalışma Alanı Davranışı",

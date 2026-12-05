@@ -2262,3 +2262,73 @@
     box-shadow: none !important;
   }
 }
+
+/* ==========================================================================
+ * 16. Aperture Portal Startup Animation Overlay
+ * ========================================================================== */
+
+#loom-splash-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483640;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  user-select: none;
+  color-scheme: dark;
+}
+
+#loom-splash-overlay .loom-splash-bg {
+  position: absolute;
+  inset: 0;
+  background-color: var(--loom-shell-bg, #0b0c0f);
+  background-image: radial-gradient(
+    560px 340px at 50% 42%,
+    rgba(211, 191, 167, 0.06) 0%,
+    transparent 70%
+  );
+  will-change: opacity, transform;
+}
+
+#loom-splash-overlay .loom-splash-ring {
+  position: absolute;
+  width: 86px;
+  height: 86px;
+  border-radius: 22px;
+  border: 1.5px solid rgba(243, 245, 249, 0.26);
+  box-shadow: 0 0 0 1px rgba(211, 191, 167, 0.1);
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+#loom-splash-overlay .loom-splash-emblem {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+#loom-splash-overlay .loom-splash-svg {
+  width: 84px;
+  height: 84px;
+  filter: drop-shadow(0 16px 36px rgba(0, 0, 0, 0.58));
+  overflow: visible;
+}
+
+#loom-splash-overlay .loom-splash-wordmark {
+  font-family: system-ui, -apple-system, "Segoe UI", Inter, sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: rgba(238, 240, 244, 0.68);
+  opacity: 0;
+  will-change: transform, opacity;
+}

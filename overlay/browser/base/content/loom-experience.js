@@ -3626,6 +3626,316 @@
     return Boolean(el.isContentEditable);
   }
 
+  let activeSplashCleanup = null;
+
+  function playStartupAnimation({ force = false } = {}) {
+    try {
+      if (!force) {
+        if (!getPref("loom.ui.startupAnimation.enabled", "bool", true)) {
+          return false;
+        }
+        if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
+          return false;
+        }
+        const procState = Cu.getGlobalForObject(Services);
+        if (procState.__loomSplashPlayed) {
+          return false;
+        }
+        procState.__loomSplashPlayed = true;
+      }
+
+      if (activeSplashCleanup) {
+        activeSplashCleanup();
+      }
+
+      const rootEl = document.documentElement;
+      if (!rootEl) {
+        return false;
+      }
+
+      const svgEl = (tag, attrs = {}) => {
+        const node = document.createElementNS(SVG_NS, tag);
+        for (const [k, v] of Object.entries(attrs)) {
+          node.setAttribute(k, String(v));
+        }
+        return node;
+      };
+
+      const defs = svgEl("defs");
+      const bgGrad = svgEl("linearGradient", {
+        id: "loom-splash-tile-bg",
+        x1: "0",
+        y1: "0",
+        x2: "0",
+        y2: "1",
+      });
+      bgGrad.append(
+        svgEl("stop", { offset: "0%", "stop-color": "#181a20" }),
+        svgEl("stop", { offset: "100%", "stop-color": "#0d0e12" })
+      );
+      const rimGrad = svgEl("linearGradient", {
+        id: "loom-splash-tile-rim",
+        x1: "0",
+        y1: "0",
+        x2: "0",
+        y2: "1",
+      });
+      rimGrad.append(
+        svgEl("stop", {
+          offset: "0%",
+          "stop-color": "#ffffff",
+          "stop-opacity": "0.22",
+        }),
+        svgEl("stop", {
+          offset: "100%",
+          "stop-color": "#ffffff",
+          "stop-opacity": "0.05",
+        })
+      );
+      defs.append(bgGrad, rimGrad);
+
+      const tileGroup = svgEl("g");
+      tileGroup.append(
+        svgEl("rect", {
+          x: "20",
+          y: "20",
+          width: "472",
+          height: "472",
+          rx: "112",
+          fill: "url(#loom-splash-tile-bg)",
+        }),
+        svgEl("rect", {
+          x: "22",
+          y: "22",
+          width: "468",
+          height: "468",
+          rx: "110",
+          fill: "none",
+          stroke: "url(#loom-splash-tile-rim)",
+          "stroke-width": "5",
+        })
+      );
+
+      const apertureRect = svgEl("rect", {
+        x: "112",
+        y: "112",
+        width: "288",
+        height: "288",
+        rx: "70",
+        fill: "none",
+        stroke: "#f3f5f9",
+        "stroke-opacity": "0.22",
+        "stroke-width": "20",
+      });
+
+      const lMainPath = svgEl("path", {
+        d: "M170 162 L170 308 C170 328 186 344 206 344 L344 344",
+        fill: "none",
+        stroke: "#f4f6fa",
+        "stroke-width": "44",
+        "stroke-linecap": "round",
+        "stroke-linejoin": "round",
+      });
+
+      const lInnerPath = svgEl("path", {
+        d: "M242 172 L242 268 L334 268",
+        fill: "none",
+        stroke: "#9aa3b2",
+        "stroke-width": "22",
+        "stroke-linecap": "round",
+        "stroke-linejoin": "round",
+        opacity: "0.62",
+      });
+
+      const dotCircle = svgEl("circle", {
+        cx: "330",
+        cy: "184",
+        r: "24",
+        fill: "#d3bfa7",
+      });
+
+      const logoSvg = svgEl("svg", {
+        class: "loom-splash-svg",
+        viewBox: "0 0 512 512",
+        width: "84",
+        height: "84",
+        "aria-hidden": "true",
+      });
+      logoSvg.append(defs, tileGroup, apertureRect, lMainPath, lInnerPath, dotCircle);
+
+      const splashBg = el("div", { className: "loom-splash-bg" });
+      const portalRing = el("div", { className: "loom-splash-ring" });
+      const wordmark = el(
+        "div",
+        { className: "loom-splash-wordmark" },
+        "Loom · Edap Digital"
+      );
+      const emblemWrap = el(
+        "div",
+        { className: "loom-splash-emblem" },
+        logoSvg,
+        wordmark
+      );
+      const overlay = el(
+        "div",
+        {
+          id: "loom-splash-overlay",
+          "aria-hidden": "true",
+        },
+        splashBg,
+        portalRing,
+        emblemWrap
+      );
+
+      rootEl.appendChild(overlay);
+
+      const L_MAIN_LEN = 365;
+      const L_INNER_LEN = 200;
+      const APERTURE_LEN = 1100;
+      lMainPath.style.strokeDasharray = String(L_MAIN_LEN);
+      lInnerPath.style.strokeDasharray = String(L_INNER_LEN);
+      apertureRect.style.strokeDasharray = String(APERTURE_LEN);
+      dotCircle.style.transformOrigin = "330px 184px";
+
+      const easeOutExpo = "cubic-bezier(0.16, 1, 0.3, 1)";
+      const easeInOut = "cubic-bezier(0.65, 0, 0.35, 1)";
+      const anims = [];
+      const runAnim = (target, keyframes, opts) => {
+        try {
+          if (target?.animate) {
+            anims.push(target.animate(keyframes, { fill: "both", ...opts }));
+          }
+        } catch {}
+      };
+
+      runAnim(
+        tileGroup,
+        [
+          { opacity: 0, transform: "scale(0.86)", transformOrigin: "256px 256px" },
+          { opacity: 1, transform: "scale(1)", transformOrigin: "256px 256px" },
+        ],
+        { duration: 240, easing: easeOutExpo }
+      );
+      runAnim(
+        dotCircle,
+        [
+          { opacity: 0, transform: "scale(0.1)" },
+          { opacity: 1, transform: "scale(1.18)", offset: 0.7 },
+          { opacity: 1, transform: "scale(1)" },
+        ],
+        { duration: 260, delay: 40, easing: easeOutExpo }
+      );
+      runAnim(
+        lMainPath,
+        [
+          { strokeDashoffset: L_MAIN_LEN, opacity: 0.2 },
+          { strokeDashoffset: 0, opacity: 1 },
+        ],
+        { duration: 340, delay: 70, easing: easeOutExpo }
+      );
+      runAnim(
+        lInnerPath,
+        [
+          { strokeDashoffset: L_INNER_LEN, opacity: 0 },
+          { strokeDashoffset: 0, opacity: 0.62 },
+        ],
+        { duration: 280, delay: 140, easing: easeOutExpo }
+      );
+      runAnim(
+        apertureRect,
+        [
+          { strokeDashoffset: APERTURE_LEN, opacity: 0 },
+          { strokeDashoffset: 0, opacity: 1 },
+        ],
+        { duration: 360, delay: 90, easing: easeOutExpo }
+      );
+      runAnim(
+        wordmark,
+        [
+          { opacity: 0, transform: "translateY(6px)" },
+          { opacity: 0.68, transform: "translateY(0)" },
+        ],
+        { duration: 220, delay: 250, easing: easeOutExpo }
+      );
+
+      // Aperture Portal expansion directly into the live Loom browser window
+      runAnim(
+        portalRing,
+        [
+          { opacity: 0, transform: "scale(0.68)" },
+          { opacity: 0.72, transform: "scale(1.1)", offset: 0.2 },
+          { opacity: 0, transform: "scale(12.5)" },
+        ],
+        { duration: 460, delay: 500, easing: easeInOut }
+      );
+      runAnim(
+        emblemWrap,
+        [
+          { transform: "scale(1)", opacity: 1 },
+          { transform: "scale(5.4)", opacity: 0 },
+        ],
+        { duration: 430, delay: 520, easing: easeInOut }
+      );
+      runAnim(
+        splashBg,
+        [
+          { opacity: 1, transform: "scale(1)" },
+          { opacity: 0, transform: "scale(1.06)" },
+        ],
+        { duration: 400, delay: 560, easing: easeOutExpo }
+      );
+
+      const browserDeck = document.getElementById("browser");
+      if (browserDeck) {
+        runAnim(
+          browserDeck,
+          [
+            { transform: "scale(0.972)", opacity: 0.65 },
+            { transform: "scale(1)", opacity: 1 },
+          ],
+          { duration: 460, delay: 520, easing: easeOutExpo }
+        );
+      }
+
+      let cleaned = false;
+      const cleanup = () => {
+        if (cleaned) {
+          return;
+        }
+        cleaned = true;
+        if (doneTimer) {
+          window.clearTimeout(doneTimer);
+          doneTimer = null;
+        }
+        window.removeEventListener("keydown", onSkipKey, true);
+        overlay.removeEventListener("pointerdown", cleanup);
+        for (const a of anims) {
+          try {
+            a.cancel();
+          } catch {}
+        }
+        overlay.remove();
+        if (activeSplashCleanup === cleanup) {
+          activeSplashCleanup = null;
+        }
+      };
+
+      const onSkipKey = e => {
+        if (e.key === "Escape") {
+          cleanup();
+        }
+      };
+
+      overlay.addEventListener("pointerdown", cleanup, { once: true });
+      window.addEventListener("keydown", onSkipKey, true);
+      let doneTimer = window.setTimeout(cleanup, 1020);
+      activeSplashCleanup = cleanup;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   function setup() {
     const gBrowser = window.gBrowser;
     if (!gBrowser?.tabContainer) {
@@ -3672,10 +3982,13 @@
       openStudioTab,
       cleanCopyUrl,
       sleepBackgroundTabsNow,
+      playStartupAnimation,
     };
 
     syncLoomLocalePref();
     ensureCleanLoomTheme();
+    applyAllPrefs();
+    playStartupAnimation();
     mountSidebarTopDock();
     mountRamPill();
     mountMediaDock();
@@ -3983,6 +4296,9 @@
           gBrowser.removeProgressListener(progressListener);
         } catch {}
 
+        if (activeSplashCleanup) {
+          activeSplashCleanup();
+        }
         if (toastTimer) {
           window.clearTimeout(toastTimer);
           toastTimer = null;
