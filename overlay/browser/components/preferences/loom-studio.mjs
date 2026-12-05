@@ -1476,6 +1476,7 @@ export const gLoomPane = {
             "loom.sidebar.showSettingsBtn",
             "loom.sidebar.showCommandBtn",
             "loom.sidebar.showDevKitBtn",
+            "loom.sidebar.showDockFlipBtn",
             "loom.sidebar.showNativeCustomize",
             "loom.tabs.autoDiscard.enabled",
             "loom.tabs.autoDiscard.timeoutMs",
@@ -2688,6 +2689,17 @@ export const gLoomPane = {
             pref: "loom.sidebar.showDevKitBtn",
             defaultValue: false,
           }),
+          this._makeToggleRow({
+            title: t("sidebar.dockFlipBtnTitle"),
+            desc: t("sidebar.dockFlipBtnDesc"),
+            pref: "loom.sidebar.showDockFlipBtn",
+            defaultValue: false,
+          }),
+          this._makeSidebarToolRow(
+            "passwords",
+            t("sidebar.toolPasswordsTitle"),
+            t("sidebar.toolPasswordsDesc")
+          ),
           this._makeSidebarToolRow(
             "history",
             t("sidebar.toolHistoryTitle"),

@@ -215,6 +215,12 @@ const MESSAGES = {
     "sidebar.devBtnTitle": "Dev Kit Icon",
     "sidebar.devBtnDesc":
       "Quick Edap Digital Dev Kit button when sidebar is expanded.",
+    "sidebar.dockFlipBtnTitle": "Dock Position Flip Button (↕)",
+    "sidebar.dockFlipBtnDesc":
+      "Optional header button to quickly move sidebar tools between top and bottom.",
+    "sidebar.toolPasswordsTitle": "Passwords Panel Icon",
+    "sidebar.toolPasswordsDesc":
+      "Optional key icon to open saved passwords directly inside the sidebar.",
     "sidebar.toolHistoryTitle": "History Panel Icon",
     "sidebar.toolHistoryDesc":
       "Quick access to recently visited pages from the sidebar.",
@@ -370,6 +376,11 @@ const MESSAGES = {
     "chrome.tabMovedToast": "Tab moved to {name}",
     "chrome.ctxMoveToSpace": "Move to Workspace",
     "chrome.ctxCustomizeSpaces": "Customize Workspaces…",
+    "chrome.ctxSleepTab": "Sleep Tab (Save RAM)",
+    "chrome.ctxSleepTabs": "Sleep {count} Tabs (Save RAM)",
+    "chrome.ctxCleanCopy": "Clean Copy Link",
+    "chrome.ctxGlance": "Preview in Glance",
+    "chrome.tabSleptSingle": "Tab put to sleep (RAM saved)",
     "chrome.splitClosed": "Split view closed",
     "chrome.splitOpened": "Split view enabled",
     "chrome.splitUnsupported": "This tab cannot be split",
@@ -652,6 +663,12 @@ const MESSAGES = {
     "sidebar.devBtnTitle": "Dev Kit İkonu",
     "sidebar.devBtnDesc":
       "Genişletilmiş üst çubukta Edap Digital Dev Kit kısayolu.",
+    "sidebar.dockFlipBtnTitle": "Araç Konumu Değiştirme Butonu (↕)",
+    "sidebar.dockFlipBtnDesc":
+      "İsteğe bağlı: kenar çubuğu araçlarını üst/alt arasında hızlıca taşıyan üst çubuk düğmesi.",
+    "sidebar.toolPasswordsTitle": "Parolalar Paneli İkonu",
+    "sidebar.toolPasswordsDesc":
+      "İsteğe bağlı: kayıtlı parolaları kenar çubuğunda açan anahtar ikonu.",
     "sidebar.toolHistoryTitle": "Geçmiş Paneli İkonu",
     "sidebar.toolHistoryDesc":
       "Son ziyaret edilen sayfalara kenar çubuğundan hızlı erişim.",
@@ -807,6 +824,11 @@ const MESSAGES = {
     "chrome.tabMovedToast": "Sekme · {name} alanına taşındı",
     "chrome.ctxMoveToSpace": "Çalışma Alanına Taşı",
     "chrome.ctxCustomizeSpaces": "Çalışma Alanlarını Özelleştir…",
+    "chrome.ctxSleepTab": "Sekmeyi Uyut (RAM)",
+    "chrome.ctxSleepTabs": "{count} Sekmeyi Uyut (RAM)",
+    "chrome.ctxCleanCopy": "Temiz Bağlantıyı Kopyala",
+    "chrome.ctxGlance": "Glance ile Önizle",
+    "chrome.tabSleptSingle": "Sekme uyutuldu (RAM tasarrufu)",
     "chrome.splitClosed": "Bölünmüş görünüm kapatıldı",
     "chrome.splitOpened": "Bölünmüş görünüm açıldı",
     "chrome.splitUnsupported": "Bu sekme bölünmüş görünüm için uygun değil",

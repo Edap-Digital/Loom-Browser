@@ -859,6 +859,34 @@ def main() -> int:
                 Services.prefs.clearUserPref("loom.newtab.quickLinks");
                 await new Promise(r => win.setTimeout(r, 120));
 
+                // 3. Verify optional sidebar defaults & bespoke Loom Tab Context Menu
+                const showDockFlipDefault = Services.prefs.getBoolPref("loom.sidebar.showDockFlipBtn", true);
+                const toolsList = Services.prefs.getStringPref("sidebar.main.tools", "");
+                if (showDockFlipDefault || toolsList.includes("passwords")) {
+                  throw new Error(`Sidebar optional buttons leaked by default: dockFlip=${showDockFlipDefault}, tools=${toolsList}`);
+                }
+
+                const ctxTab = win.gBrowser.addWebTab(base + "/");
+                win.gBrowser.selectedTab = ctxTab;
+                const waitDeadline = Date.now() + 4000;
+                while (
+                  Date.now() < waitDeadline &&
+                  !(ctxTab.linkedBrowser?.currentURI?.spec || "").startsWith("http")
+                ) {
+                  await new Promise(r => win.setTimeout(r, 50));
+                }
+                const menu = win.document.getElementById("tabContextMenu");
+                menu.dispatchEvent(new win.Event("popupshowing", { bubbles: true, cancelable: true }));
+                const sleepVisible = !win.document.getElementById("loom-context-sleep-tab")?.hidden;
+                const copyVisible = !win.document.getElementById("loom-context-clean-copy")?.hidden;
+                const glanceVisible = !win.document.getElementById("loom-context-glance")?.hidden;
+                const rawUnloadHidden = Boolean(win.document.getElementById("context_unloadTab")?.hidden);
+                const addNoteHidden = Boolean(win.document.getElementById("context_addNote")?.hidden);
+                win.gBrowser.removeTab(ctxTab, { animate: false });
+                if (!sleepVisible || !copyVisible || !glanceVisible || !rawUnloadHidden || !addNoteHidden) {
+                  throw new Error(`TabContextMenu mismatch: sleep=${sleepVisible}, copy=${copyVisible}, glance=${glanceVisible}, rawUnloadHidden=${rawUnloadHidden}, addNoteHidden=${addNoteHidden}`);
+                }
+
                 if (!studioAlive) {
                   throw new Error("Loom Studio failed to render under corrupted JSON prefs");
                 }

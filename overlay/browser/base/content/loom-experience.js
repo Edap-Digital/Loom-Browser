@@ -722,6 +722,7 @@
       const showSettingsBtn = getPref("loom.sidebar.showSettingsBtn", "bool", true);
       const showCommandBtn = getPref("loom.sidebar.showCommandBtn", "bool", true);
       const showDevKitBtn = getPref("loom.sidebar.showDevKitBtn", "bool", false);
+      const showDockFlipBtn = getPref("loom.sidebar.showDockFlipBtn", "bool", false);
       const commandBarEnabled = getPref(
         "loom.features.commandBar.enabled",
         "bool",
@@ -774,6 +775,7 @@
       );
       root.setAttribute("data-loom-sidebar-pos", positionStart ? "start" : "end");
       if (flipDockBtn) {
+        flipDockBtn.hidden = !showDockFlipBtn;
         const isBottom = toolsPosition === "bottom";
         flipDockBtn.setAttribute(
           "title",
@@ -823,7 +825,8 @@
       }
 
       if (utilityRowEl) {
-        const anyQuickBtn = showSettingsBtn || commandVisible || devkitVisible;
+        const anyQuickBtn =
+          showSettingsBtn || commandVisible || devkitVisible || showDockFlipBtn;
         utilityRowEl.hidden = !anyQuickBtn && (!spacesEnabled || !showSpaceName);
         utilityRowEl.setAttribute("data-has-collapsed", String(showSettingsBtn));
       }
@@ -1620,28 +1623,182 @@
     renderSpacesUI();
   }
 
+  async function sleepTargetTabs(tabs) {
+    const gBrowser = window.gBrowser;
+    if (!gBrowser || !Array.isArray(tabs) || window.closed) {
+      return 0;
+    }
+    let count = 0;
+    for (const tab of tabs) {
+      if (window.closed || !isTabEligibleForSleep(tab)) {
+        continue;
+      }
+      try {
+        await gBrowser.prepareDiscardBrowser(tab);
+        if (window.closed || !isTabEligibleForSleep(tab)) {
+          continue;
+        }
+        if (
+          gBrowser.discardBrowser(tab, {
+            forceDiscard: false,
+            renderDiscarded: true,
+            skipOnClose: false,
+          })
+        ) {
+          count++;
+        }
+      } catch (err) {
+        console.error("[Loom:sleepTargetTabs]", err);
+      }
+    }
+    if (!window.closed && count > 0) {
+      lastRamStatsKey = "";
+      scheduleTabStatsUpdate();
+      showToast(
+        count === 1
+          ? t("chrome.tabSleptSingle")
+          : t("chrome.ramSleptToast", { count })
+      );
+    }
+    return count;
+  }
+
+  function collapseDanglingMenuSeparators(menupopup) {
+    let prevVisibleWasSep = true;
+    let lastVisibleSep = null;
+    for (const node of menupopup.children) {
+      const isSep = node.localName === "menuseparator";
+      if (isSep) {
+        // Restore separators hidden previously by us before recalculating visibility
+        if (node.dataset.loomCollapsedSep === "1") {
+          node.hidden = false;
+          delete node.dataset.loomCollapsedSep;
+        }
+        if (node.hidden) {
+          continue;
+        }
+        if (prevVisibleWasSep) {
+          node.hidden = true;
+          node.dataset.loomCollapsedSep = "1";
+        } else {
+          prevVisibleWasSep = true;
+          lastVisibleSep = node;
+        }
+      } else if (!node.hidden) {
+        prevVisibleWasSep = false;
+        lastVisibleSep = null;
+      }
+    }
+    if (lastVisibleSep) {
+      lastVisibleSep.hidden = true;
+      lastVisibleSep.dataset.loomCollapsedSep = "1";
+    }
+  }
+
   function mountTabContextSpaceMenu() {
     const tabContextMenu = document.getElementById("tabContextMenu");
     if (!tabContextMenu || document.getElementById("loom-context-move-space")) {
       return;
     }
 
-    const menu = document.createXULElement("menu");
-    menu.id = "loom-context-move-space";
-    menu.setAttribute("label", t("chrome.ctxMoveToSpace"));
+    // 1. Move to Workspace submenu
+    const spaceMenu = document.createXULElement("menu");
+    spaceMenu.id = "loom-context-move-space";
+    spaceMenu.setAttribute("label", t("chrome.ctxMoveToSpace"));
+    const spacePopup = document.createXULElement("menupopup");
+    spacePopup.id = "loom-context-move-space-popup";
+    spaceMenu.appendChild(spacePopup);
 
-    const popup = document.createXULElement("menupopup");
-    popup.id = "loom-context-move-space-popup";
-    menu.appendChild(popup);
+    // 2. Sleep Tab (RAM Saver) — replaces raw Firefox #context_unloadTab
+    const sleepItem = document.createXULElement("menuitem");
+    sleepItem.id = "loom-context-sleep-tab";
+    sleepItem.setAttribute("label", t("chrome.ctxSleepTab"));
+    sleepItem.addEventListener("command", () => {
+      safeRun("ctx.sleepTab", () => {
+        const targetTab = window.TabContextMenu?.contextTab;
+        if (!targetTab) {
+          return;
+        }
+        const targets =
+          targetTab.multiselected && window.gBrowser?.selectedTabs?.length
+            ? [...window.gBrowser.selectedTabs]
+            : [targetTab];
+        sleepTargetTabs(targets).catch(err =>
+          console.error("[Loom:ctx.sleepTab]", err)
+        );
+      });
+    });
 
-    const anchor =
-      document.getElementById("context_openAndOrganizeSeparator") ||
-      tabContextMenu.firstElementChild;
-    if (anchor && anchor.parentNode === tabContextMenu) {
-      tabContextMenu.insertBefore(menu, anchor);
-    } else {
-      tabContextMenu.appendChild(menu);
-    }
+    // 3. Clean Copy Link (strips tracking parameters for the right-clicked tab)
+    const cleanCopyItem = document.createXULElement("menuitem");
+    cleanCopyItem.id = "loom-context-clean-copy";
+    cleanCopyItem.setAttribute("label", t("chrome.ctxCleanCopy"));
+    cleanCopyItem.addEventListener("command", () => {
+      safeRun("ctx.cleanCopy", () => {
+        const targetTab = window.TabContextMenu?.contextTab;
+        const spec = targetTab?.linkedBrowser?.currentURI?.spec || "";
+        if (spec) {
+          cleanCopyUrl(spec);
+        }
+      });
+    });
+
+    // 4. Preview in Glance (instant floating preview of any http(s) tab)
+    const glanceItem = document.createXULElement("menuitem");
+    glanceItem.id = "loom-context-glance";
+    glanceItem.setAttribute("label", t("chrome.ctxGlance"));
+    glanceItem.addEventListener("command", () => {
+      safeRun("ctx.glance", () => {
+        const targetTab = window.TabContextMenu?.contextTab;
+        const spec = targetTab?.linkedBrowser?.currentURI?.spec || "";
+        if (!/^https?:\/\//i.test(spec)) {
+          return;
+        }
+        openGlance(spec, {
+          userContextId: Number(targetTab.getAttribute("usercontextid")) || 0,
+          isPrivate:
+            typeof PrivateBrowsingUtils !== "undefined" &&
+            PrivateBrowsingUtils.isWindowPrivate(window),
+        });
+      });
+    });
+
+    const placeLoomItems = () => {
+      const orgSep = document.getElementById("context_openAndOrganizeSeparator");
+      if (orgSep && orgSep.parentNode === tabContextMenu) {
+        tabContextMenu.insertBefore(spaceMenu, orgSep);
+      } else if (!spaceMenu.parentNode) {
+        tabContextMenu.appendChild(spaceMenu);
+      }
+
+      const stateSep = document.getElementById("context_tabStateSeparator");
+      if (stateSep && stateSep.parentNode === tabContextMenu) {
+        tabContextMenu.insertBefore(sleepItem, stateSep);
+        tabContextMenu.insertBefore(cleanCopyItem, stateSep);
+        tabContextMenu.insertBefore(glanceItem, stateSep);
+      } else if (!sleepItem.parentNode) {
+        tabContextMenu.append(sleepItem, cleanCopyItem, glanceItem);
+      }
+    };
+
+    placeLoomItems();
+
+    const LOOM_HIDDEN_NATIVE_ITEMS = [
+      "context_unloadTab",
+      "context_addNote",
+      "context_editNote",
+      "context_openTabInMiniWindow",
+      "context_shareSelectedTabs",
+      "context_shareSelectedTabsSeparator",
+    ];
+    const TAB_GROUP_ITEMS = [
+      "context_moveTabToNewGroup",
+      "context_moveSplitViewToNewGroup",
+      "context_moveTabToGroup",
+      "context_addTabToGroup",
+      "context_ungroupTab",
+      "context_ungroupSplitView",
+    ];
 
     tabContextMenu.addEventListener(
       "popupshowing",
@@ -1649,45 +1806,98 @@
         if (e.target !== tabContextMenu) {
           return;
         }
-        menu.setAttribute("label", t("chrome.ctxMoveToSpace"));
-        const spacesEnabled = getPref(
-          "loom.features.spaces.enabled",
-          "bool",
-          true
-        );
-        const targetTab = window.TabContextMenu?.contextTab;
-        if (!spacesEnabled || !targetTab || spacesList.length < 2) {
-          menu.hidden = true;
-          return;
-        }
-        menu.hidden = false;
-        popup.textContent = "";
-        const currentTabSpace = getTabSpace(targetTab);
+        safeRun("tabContextMenu.popupshowing", () => {
+          placeLoomItems();
 
-        for (const space of spacesList) {
-          const item = document.createXULElement("menuitem");
-          item.setAttribute("label", localizeSpaceName(space));
-          item.setAttribute("type", "radio");
-          if (space.id === currentTabSpace) {
-            item.setAttribute("checked", "true");
-          }
-          item.addEventListener("command", () => {
-            const targets =
-              targetTab.multiselected && window.gBrowser?.selectedTabs?.length
-                ? [...window.gBrowser.selectedTabs]
-                : [targetTab];
-            for (let i = 0; i < targets.length; i++) {
-              setTabSpace(targets[i], space.id, i === targets.length - 1);
+          // Hide non-Loom Firefox clutter & duplicate unload item
+          for (const id of LOOM_HIDDEN_NATIVE_ITEMS) {
+            const node = document.getElementById(id);
+            if (node) {
+              node.hidden = true;
             }
-          });
-          popup.appendChild(item);
-        }
+          }
 
-        const sep = document.createXULElement("menuseparator");
-        const manageItem = document.createXULElement("menuitem");
-        manageItem.setAttribute("label", t("chrome.ctxCustomizeSpaces"));
-        manageItem.addEventListener("command", () => openStudioTab("spaces"));
-        popup.append(sep, manageItem);
+          const spacesEnabled = hotPrefs.spaces;
+          // Hide Firefox Tab Groups items when Loom Spaces is active (Spaces replaces them)
+          if (spacesEnabled) {
+            for (const id of TAB_GROUP_ITEMS) {
+              const node = document.getElementById(id);
+              if (node) {
+                node.hidden = true;
+              }
+            }
+          }
+
+          const targetTab = window.TabContextMenu?.contextTab;
+          const selectedTargets =
+            targetTab?.multiselected && window.gBrowser?.selectedTabs?.length
+              ? [...window.gBrowser.selectedTabs]
+              : targetTab
+                ? [targetTab]
+                : [];
+
+          // Update Loom Sleep Tab item
+          const sleepableCount = selectedTargets.filter(isTabEligibleForSleep).length;
+          sleepItem.setAttribute(
+            "label",
+            sleepableCount > 1
+              ? t("chrome.ctxSleepTabs", { count: sleepableCount })
+              : t("chrome.ctxSleepTab")
+          );
+          sleepItem.hidden = !targetTab;
+          sleepItem.disabled = sleepableCount === 0;
+
+          // Update Clean Copy & Glance items (only for web http(s) tabs)
+          const tabSpec = targetTab?.linkedBrowser?.currentURI?.spec || "";
+          const isHttpTab = /^https?:\/\//i.test(tabSpec);
+          cleanCopyItem.setAttribute("label", t("chrome.ctxCleanCopy"));
+          cleanCopyItem.hidden = !hotPrefs.cleanCopy || !isHttpTab;
+
+          const glanceEnabled = getPref("loom.features.glance.enabled", "bool", true);
+          glanceItem.setAttribute("label", t("chrome.ctxGlance"));
+          glanceItem.hidden = !glanceEnabled || !isHttpTab;
+
+          // Update Move to Workspace submenu
+          spaceMenu.setAttribute("label", t("chrome.ctxMoveToSpace"));
+          if (!spacesEnabled || !targetTab || spacesList.length < 2) {
+            spaceMenu.hidden = true;
+          } else {
+            spaceMenu.hidden = false;
+            spacePopup.textContent = "";
+            const currentTabSpace = getTabSpace(targetTab);
+
+            for (const space of spacesList) {
+              const item = document.createXULElement("menuitem");
+              item.setAttribute("label", localizeSpaceName(space));
+              item.setAttribute("type", "radio");
+              if (space.id === currentTabSpace) {
+                item.setAttribute("checked", "true");
+              }
+              item.addEventListener("command", () => {
+                safeRun("ctx.moveToSpace", () => {
+                  for (let i = 0; i < selectedTargets.length; i++) {
+                    setTabSpace(
+                      selectedTargets[i],
+                      space.id,
+                      i === selectedTargets.length - 1
+                    );
+                  }
+                });
+              });
+              spacePopup.appendChild(item);
+            }
+
+            const sep = document.createXULElement("menuseparator");
+            const manageItem = document.createXULElement("menuitem");
+            manageItem.setAttribute("label", t("chrome.ctxCustomizeSpaces"));
+            manageItem.addEventListener("command", () =>
+              safeRun("ctx.customizeSpaces", () => openStudioTab("spaces"))
+            );
+            spacePopup.append(sep, manageItem);
+          }
+
+          collapseDanglingMenuSeparators(tabContextMenu);
+        });
       },
       { signal: lifecycleAC.signal }
     );
@@ -3662,6 +3872,18 @@
     const moveMenu = document.getElementById("loom-context-move-space");
     if (moveMenu) {
       moveMenu.setAttribute("label", t("chrome.ctxMoveToSpace"));
+    }
+    const sleepMenu = document.getElementById("loom-context-sleep-tab");
+    if (sleepMenu) {
+      sleepMenu.setAttribute("label", t("chrome.ctxSleepTab"));
+    }
+    const copyMenu = document.getElementById("loom-context-clean-copy");
+    if (copyMenu) {
+      copyMenu.setAttribute("label", t("chrome.ctxCleanCopy"));
+    }
+    const glanceMenu = document.getElementById("loom-context-glance");
+    if (glanceMenu) {
+      glanceMenu.setAttribute("label", t("chrome.ctxGlance"));
     }
 
     // Re-build lazy floating overlays cleanly so their labels match the new locale

@@ -52,7 +52,7 @@ index c06993a8f543..15a851e44551 100644
      var where = lazy.BrowserUtils.whereToOpenLink(data);
      if (where == "current") {
 diff --git a/browser/app/profile/firefox.js b/browser/app/profile/firefox.js
-index 58b364b49e21..2cb21e335f86 100644
+index 58b364b49e21..873d0718e189 100644
 --- a/browser/app/profile/firefox.js
 +++ b/browser/app/profile/firefox.js
 @@ -82,10 +82,8 @@ pref("extensions.dataCollectionPermissions.enabled", true);
@@ -79,7 +79,7 @@ index 58b364b49e21..2cb21e335f86 100644
  pref("browser.startup.homepage.abouthome_cache.loglevel", "Warn");
  
  // Whether we should skip the homepage when opening the first-run page
-@@ -2354,22 +2352,133 @@ pref("pdfjs.handleOctetStream", true);
+@@ -2354,22 +2352,134 @@ pref("pdfjs.handleOctetStream", true);
  pref("sidebar.position_start", true);
  pref("sidebar.revamp", true);
  pref("sidebar.animation.enabled", true);
@@ -178,6 +178,7 @@ index 58b364b49e21..2cb21e335f86 100644
 +pref("loom.sidebar.showSettingsBtn", true);
 +pref("loom.sidebar.showCommandBtn", true);
 +pref("loom.sidebar.showDevKitBtn", false);
++pref("loom.sidebar.showDockFlipBtn", false);
 +pref("loom.sidebar.showNativeCustomize", false);
 +pref("sidebar.verticalTabs.dragToPinPromo.dismissed", true);
 +pref("loom.features.commandBar.enabled", true);
@@ -217,7 +218,7 @@ index 58b364b49e21..2cb21e335f86 100644
  // Sidebar UI state is stored per-window via session restore. Use this pref
  // as a backup to restore the sidebar UI state when a user has PPB mode on
  // or has history cleared on browser close.
-@@ -2407,7 +2516,7 @@ pref(
+@@ -2407,7 +2517,7 @@ pref(
    '{"visibilityPref":"browser.resourceMonitor.enabled"}'
  );
  
@@ -226,7 +227,7 @@ index 58b364b49e21..2cb21e335f86 100644
  pref("browser.ml.chat.hideLocalhost", true);
  pref("browser.ml.chat.maxLength", 7000);
  pref("browser.ml.chat.menu", true);
-@@ -4005,3 +4114,43 @@ pref("distribution.mozillaonline.ignore", true);
+@@ -4005,3 +4115,47 @@ pref("distribution.mozillaonline.ignore", true);
  #ifdef XP_MACOSX
    pref("browser.macAppMenu.setAsDefaultShown", false);
  #endif
@@ -270,6 +271,10 @@ index 58b364b49e21..2cb21e335f86 100644
 +pref("app.shield.optoutstudies.enabled", false);
 +pref("browser.ping-centre.telemetry", false);
 +pref("browser.discovery.enabled", false);
++
++// Keep Passwords sidebar panel opt-in (never auto-injected into sidebar.main.tools);
++// users can toggle it anytime from Loom Studio -> Sidebar.
++pref("sidebar.newTool.migration.passwords", '{"visibilityPref":"browser.contextual-password-manager.enabled","alreadyShown":true}');
 diff --git a/browser/base/content/browser.xhtml b/browser/base/content/browser.xhtml
 index 3c0ca972d183..75d10631cca7 100644
 --- a/browser/base/content/browser.xhtml
