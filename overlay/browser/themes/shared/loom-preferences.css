@@ -189,6 +189,11 @@
     --table-row-background-color-alternate: rgba(255, 255, 255, 0.018) !important;
     --message-bar-background-color: var(--loom-pref-surface-elevated) !important;
     --message-bar-border-radius: 10px !important;
+    --promo-background-color: var(--loom-pref-surface) !important;
+    --promo-background-color-vibrant: var(--loom-pref-surface-elevated) !important;
+    --promo-border-color: var(--loom-pref-border) !important;
+    --promo-border-color-vibrant: var(--loom-pref-border-strong) !important;
+    --promo-border-radius: 12px !important;
 
     /* Left Navigation Rail Tokens (moz-page-nav) */
     --page-nav-margin-inline-start: 0px !important;
@@ -307,12 +312,45 @@
 #category-more-from-mozilla,
 #paneMoreFromMozilla,
 #category-experimental,
+#helpButton,
 setting-pane[data-category="paneAbout"] setting-group,
 .fxaMobilePromo,
 .fxaSyncIllustration,
 #mozillaVpnBanner,
 .more-from-mozilla-banner {
   display: none !important;
+}
+
+/* Native Settings Visual Polish — Unified Obsidian Studio Rhythm */
+#mainPrefPane setting-pane > section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+#mainPrefPane moz-promo {
+  --promo-image-max-width: 44px;
+  --promo-image-max-height: 44px;
+  border-radius: 12px;
+}
+
+#mainPrefPane setting-group[groupid="aiControlsDescription"] {
+  --background-color-box-info: var(--loom-pref-surface);
+  --promo-background-color: var(--loom-pref-surface);
+  --promo-background-color-vibrant: var(--loom-pref-surface);
+}
+
+#mainPrefPane setting-group[groupid="aiControlsDescription"] > moz-card,
+#mainPrefPane setting-group[groupid="aiControlsDescription"] .ai-controls-description {
+  background: var(--loom-pref-surface) !important;
+  border-color: var(--loom-pref-border) !important;
+}
+
+#mainPrefPane setting-group[groupid="aiControlsDescription"] img {
+  width: 50px;
+  height: 50px;
+  object-fit: contain;
+  flex-shrink: 0;
 }
 
 /* Native Pane -> Loom Studio Bridge Cards & Clean About Card */
