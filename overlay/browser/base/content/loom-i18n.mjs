@@ -24,11 +24,14 @@ const DEFAULT_SPACE_NAMES = {
   research: { tr: "Araştırma", "en-US": "Research" },
 };
 
-const KNOWN_DEFAULT_NAME_SETS = Object.fromEntries(
-  Object.entries(DEFAULT_SPACE_NAMES).map(([id, map]) => [
-    id,
-    new Set(Object.values(map)),
-  ])
+const KNOWN_DEFAULT_NAME_SETS = Object.assign(
+  Object.create(null),
+  Object.fromEntries(
+    Object.entries(DEFAULT_SPACE_NAMES).map(([id, map]) => [
+      id,
+      new Set(Object.values(map)),
+    ])
+  )
 );
 
 const MESSAGES = {
@@ -39,7 +42,7 @@ const MESSAGES = {
     "lang.rowDesc":
       "Applies uniformly to Loom Studio, menus, New Tab, and all native browser settings.",
     "lang.missingPack":
-      "Turkish pack is not staged yet — run ./scripts/install-locales.sh and restart.",
+      "{lang} language pack is not staged yet — run ./scripts/install-locales.sh and restart.",
     "lang.switchedToast": "Language · {lang}",
 
     "studio.title": "Loom Studio",
@@ -52,8 +55,12 @@ const MESSAGES = {
     "studio.tab.sidebar": "Sidebar",
     "studio.tab.newtab": "New Tab",
     "studio.tab.system": "Memory & Tools",
-    "settings.railEyebrow": "Settings",
     "preview.label": "Live Shell Preview",
+    "shield.custom": "Custom",
+    "validation.invalidUrl": "Enter a valid http:// or https:// URL.",
+    "validation.invalidWallpaper": "Enter a valid https:// image URL.",
+    "validation.invalidHomeUrl": "Enter a valid http(s):// or about:newtab URL.",
+    "validation.invalidCss": "CSS has unbalanced braces or unsupported directives.",
     "preview.floatingOn": "Floating",
     "preview.floatingOff": "Edge-to-Edge",
     "preview.ambientOn": "Ambient On",
@@ -111,6 +118,32 @@ const MESSAGES = {
     "appearance.density.compact": "Compact",
     "appearance.density.normal": "Balanced",
     "appearance.density.spacious": "Spacious",
+    "appearance.startupAnimTitle": "Startup Animation",
+    "appearance.startupAnimDesc":
+      "Play the Aperture Portal logo reveal when Loom launches.",
+    "appearance.startupAnimPreview": "Preview",
+    "appearance.webThemeTitle": "Website Appearance",
+    "appearance.webThemeDesc":
+      "Choose whether websites use automatic, dark, or light color schemes.",
+    "appearance.webTheme.auto": "Auto",
+    "appearance.webTheme.dark": "Dark",
+    "appearance.webTheme.light": "Light",
+    "bridge.openStudio": "Open in Loom Studio",
+    "bridge.homeTitle": "New Tab & Widgets Managed by Loom Studio",
+    "bridge.homeDesc":
+      "Clock, greeting, quick links, scratchpad, focus timer and wallpapers are configured in Loom Studio.",
+    "bridge.tabsTitle": "Sidebar & Workspaces Managed by Loom Studio",
+    "bridge.tabsDesc":
+      "Vertical sidebar behavior, width, tools dock and Loom Spaces are configured in Loom Studio.",
+    "bridge.langTitle": "Loom Interface Language",
+    "bridge.langDesc":
+      "Switch the browser UI instantly between Turkish and English from the top TR / EN toggle or Loom Studio.",
+    "about.subtitle":
+      "Minimal, fast, Gecko-powered desktop browser crafted by Edap Digital.",
+    "about.engineLabel": "Gecko Engine",
+    "about.platformLabel": "Platform",
+    "about.openStudio": "Open Loom Studio",
+    "about.repoBtn": "GitHub Repository",
 
     // Workspaces tab
     "spaces.behaviorGroup": "Workspace Behavior",
@@ -182,6 +215,12 @@ const MESSAGES = {
     "sidebar.devBtnTitle": "Dev Kit Icon",
     "sidebar.devBtnDesc":
       "Quick Edap Digital Dev Kit button when sidebar is expanded.",
+    "sidebar.dockFlipBtnTitle": "Dock Position Flip Button (↕)",
+    "sidebar.dockFlipBtnDesc":
+      "Optional header button to quickly move sidebar tools between top and bottom.",
+    "sidebar.toolPasswordsTitle": "Passwords Panel Icon",
+    "sidebar.toolPasswordsDesc":
+      "Optional key icon to open saved passwords directly inside the sidebar.",
     "sidebar.toolHistoryTitle": "History Panel Icon",
     "sidebar.toolHistoryDesc":
       "Quick access to recently visited pages from the sidebar.",
@@ -337,6 +376,11 @@ const MESSAGES = {
     "chrome.tabMovedToast": "Tab moved to {name}",
     "chrome.ctxMoveToSpace": "Move to Workspace",
     "chrome.ctxCustomizeSpaces": "Customize Workspaces…",
+    "chrome.ctxSleepTab": "Sleep Tab (Save RAM)",
+    "chrome.ctxSleepTabs": "Sleep {count} Tabs (Save RAM)",
+    "chrome.ctxCleanCopy": "Clean Copy Link",
+    "chrome.ctxGlance": "Preview in Glance",
+    "chrome.tabSleptSingle": "Tab put to sleep (RAM saved)",
     "chrome.splitClosed": "Split view closed",
     "chrome.splitOpened": "Split view enabled",
     "chrome.splitUnsupported": "This tab cannot be split",
@@ -385,16 +429,6 @@ const MESSAGES = {
     "chrome.mediaMute": "Mute",
     "chrome.focusOn": "Focus Mode on · Alt+Z to exit",
     "chrome.focusOff": "Focus Mode off",
-
-    // AppMenu Quick Strip
-    "appmenu.cmd": "Command",
-    "appmenu.cmdTip": "Command Bar (Ctrl+K)",
-    "appmenu.split": "Split",
-    "appmenu.splitTip": "Split View (Ctrl+Shift+S)",
-    "appmenu.focus": "Focus",
-    "appmenu.focusTip": "Focus Mode (Alt+Z)",
-    "appmenu.studio": "Studio",
-    "appmenu.studioTip": "Loom Studio Settings",
 
     // Command Bar
     "cmd.placeholder": "Search tabs, > run command, or type a URL…",
@@ -457,7 +491,7 @@ const MESSAGES = {
     "lang.rowDesc":
       "Loom Studio, menüler, Yeni Sekme ve tüm yerleşik tarayıcı ayarlarına tek seferde uygulanır.",
     "lang.missingPack":
-      "Türkçe dil paketi henüz kurulmamış — ./scripts/install-locales.sh çalıştırıp yeniden başlatın.",
+      "{lang} dil paketi henüz kurulmamış — ./scripts/install-locales.sh çalıştırıp yeniden başlatın.",
     "lang.switchedToast": "Dil · {lang}",
 
     "studio.title": "Loom Studio",
@@ -470,8 +504,12 @@ const MESSAGES = {
     "studio.tab.sidebar": "Kenar Çubuğu",
     "studio.tab.newtab": "Yeni Sekme",
     "studio.tab.system": "Bellek & Araçlar",
-    "settings.railEyebrow": "Ayarlar",
     "preview.label": "Canlı Kabuk Önizlemesi",
+    "shield.custom": "Özel",
+    "validation.invalidUrl": "Geçerli bir http:// veya https:// adresi girin.",
+    "validation.invalidWallpaper": "Geçerli bir https:// görsel adresi girin.",
+    "validation.invalidHomeUrl": "Geçerli bir http(s):// veya about:newtab adresi girin.",
+    "validation.invalidCss": "CSS süslü parantezleri dengesiz veya desteklenmeyen direktif içeriyor.",
     "preview.floatingOn": "Yüzen Tuval",
     "preview.floatingOff": "Tam Kenar",
     "preview.ambientOn": "Ortam Tonu Açık",
@@ -528,6 +566,32 @@ const MESSAGES = {
     "appearance.density.compact": "Kompakt",
     "appearance.density.normal": "Dengeli",
     "appearance.density.spacious": "Ferah",
+    "appearance.startupAnimTitle": "Açılış Animasyonu",
+    "appearance.startupAnimDesc":
+      "Loom ilk açıldığında Aperture Portal logo geçişini oynatır.",
+    "appearance.startupAnimPreview": "Önizle",
+    "appearance.webThemeTitle": "Web Siteleri Görünümü",
+    "appearance.webThemeDesc":
+      "Web sitelerinin otomatik, koyu veya açık renk şemasında açılmasını seçer.",
+    "appearance.webTheme.auto": "Otomatik",
+    "appearance.webTheme.dark": "Koyu",
+    "appearance.webTheme.light": "Açık",
+    "bridge.openStudio": "Loom Studio'da Aç",
+    "bridge.homeTitle": "Yeni Sekme ve Widget'lar Loom Studio'dan Yönetilir",
+    "bridge.homeDesc":
+      "Saat, karşılama, hızlı bağlantılar, not defteri, odak sayacı ve duvar kağıdı ayarları Loom Studio'da yer alır.",
+    "bridge.tabsTitle": "Kenar Çubuğu ve Çalışma Alanları Loom Studio'dan Yönetilir",
+    "bridge.tabsDesc":
+      "Dikey kenar çubuğu davranışı, genişliği, araç çubuğu ve Loom Çalışma Alanları Loom Studio'dan özelleştirilir.",
+    "bridge.langTitle": "Loom Arayüz Dili",
+    "bridge.langDesc":
+      "Tarayıcı arayüz dilini üstteki TR / EN düğmesinden veya Loom Studio'dan anında değiştirebilirsin.",
+    "about.subtitle":
+      "Edap Digital tarafından geliştirilen sade, hızlı ve Gecko tabanlı masaüstü web tarayıcısı.",
+    "about.engineLabel": "Gecko Motoru",
+    "about.platformLabel": "Platform",
+    "about.openStudio": "Loom Studio'yu Aç",
+    "about.repoBtn": "GitHub Deposu",
 
     // Workspaces tab
     "spaces.behaviorGroup": "Çalışma Alanı Davranışı",
@@ -599,6 +663,12 @@ const MESSAGES = {
     "sidebar.devBtnTitle": "Dev Kit İkonu",
     "sidebar.devBtnDesc":
       "Genişletilmiş üst çubukta Edap Digital Dev Kit kısayolu.",
+    "sidebar.dockFlipBtnTitle": "Araç Konumu Değiştirme Butonu (↕)",
+    "sidebar.dockFlipBtnDesc":
+      "İsteğe bağlı: kenar çubuğu araçlarını üst/alt arasında hızlıca taşıyan üst çubuk düğmesi.",
+    "sidebar.toolPasswordsTitle": "Parolalar Paneli İkonu",
+    "sidebar.toolPasswordsDesc":
+      "İsteğe bağlı: kayıtlı parolaları kenar çubuğunda açan anahtar ikonu.",
     "sidebar.toolHistoryTitle": "Geçmiş Paneli İkonu",
     "sidebar.toolHistoryDesc":
       "Son ziyaret edilen sayfalara kenar çubuğundan hızlı erişim.",
@@ -754,6 +824,11 @@ const MESSAGES = {
     "chrome.tabMovedToast": "Sekme · {name} alanına taşındı",
     "chrome.ctxMoveToSpace": "Çalışma Alanına Taşı",
     "chrome.ctxCustomizeSpaces": "Çalışma Alanlarını Özelleştir…",
+    "chrome.ctxSleepTab": "Sekmeyi Uyut (RAM)",
+    "chrome.ctxSleepTabs": "{count} Sekmeyi Uyut (RAM)",
+    "chrome.ctxCleanCopy": "Temiz Bağlantıyı Kopyala",
+    "chrome.ctxGlance": "Glance ile Önizle",
+    "chrome.tabSleptSingle": "Sekme uyutuldu (RAM tasarrufu)",
     "chrome.splitClosed": "Bölünmüş görünüm kapatıldı",
     "chrome.splitOpened": "Bölünmüş görünüm açıldı",
     "chrome.splitUnsupported": "Bu sekme bölünmüş görünüm için uygun değil",
@@ -802,16 +877,6 @@ const MESSAGES = {
     "chrome.mediaMute": "Sesi Kapat",
     "chrome.focusOn": "Odak Modu açık · Çıkmak için Alt+Z",
     "chrome.focusOff": "Odak Modu kapatıldı",
-
-    // AppMenu Quick Strip
-    "appmenu.cmd": "Komut",
-    "appmenu.cmdTip": "Komut Paleti (Ctrl+K)",
-    "appmenu.split": "Böl",
-    "appmenu.splitTip": "Yan Yana Böl (Ctrl+Shift+S)",
-    "appmenu.focus": "Odak",
-    "appmenu.focusTip": "Odak Modu (Alt+Z)",
-    "appmenu.studio": "Studio",
-    "appmenu.studioTip": "Loom Studio Ayarları",
 
     // Command Bar
     "cmd.placeholder": "Sekme ara, > komut çalıştır veya adres yaz…",
@@ -868,10 +933,51 @@ const MESSAGES = {
   },
 };
 
+let _cachedLocale = null;
+let _localeObserverInstalled = false;
+
+function ensureLocaleCacheObserver() {
+  if (_localeObserverInstalled) {
+    return;
+  }
+  _localeObserverInstalled = true;
+  try {
+    Services.obs.addObserver(
+      () => {
+        _cachedLocale = null;
+      },
+      "intl:app-locales-changed"
+    );
+  } catch {}
+}
+
+export function isMacOS() {
+  try {
+    return Services.appinfo.OS === "Darwin";
+  } catch {
+    return false;
+  }
+}
+
+export function formatShortcut(combo) {
+  const s = String(combo || "");
+  if (!isMacOS()) {
+    return s;
+  }
+  return s.replace(/\bCtrl\b/g, "⌘").replace(/\bAlt\b/g, "⌥");
+}
+
 export function normalizeLocale(raw) {
   const s = String(raw || "").trim().toLowerCase();
-  if (s === "tr" || s.startsWith("tr-")) {
-    return "tr";
+  if (!s) {
+    return "en-US";
+  }
+  for (const entry of LOOM_LOCALES) {
+    const codeLower = entry.code.toLowerCase();
+    const base = codeLower.split("-")[0];
+    if (s === codeLower || s === base || s.startsWith(`${base}-`)) {
+      return entry.code;
+    }
   }
   return "en-US";
 }
@@ -885,6 +991,9 @@ export function getAvailableGeckoLocales() {
 }
 
 export function isLocaleInstalled(code) {
+  if (typeof code !== "string" || !code.trim()) {
+    return false;
+  }
   const avail = getAvailableGeckoLocales();
   if (avail.has(code)) {
     return true;
@@ -903,19 +1012,26 @@ export function isLocaleInstalled(code) {
  * browser Settings/Menus NEVER show mixed languages.
  */
 export function getActiveLocale() {
+  ensureLocaleCacheObserver();
+  if (_cachedLocale) {
+    return _cachedLocale;
+  }
   try {
     const appLoc = Services.locale.appLocaleAsBCP47;
     if (appLoc) {
-      return normalizeLocale(appLoc);
+      _cachedLocale = normalizeLocale(appLoc);
+      return _cachedLocale;
     }
   } catch {}
   try {
     const pref = Services.prefs.getStringPref("loom.ui.locale", "");
     if (pref) {
-      return normalizeLocale(pref);
+      _cachedLocale = normalizeLocale(pref);
+      return _cachedLocale;
     }
   } catch {}
-  return "en-US";
+  _cachedLocale = "en-US";
+  return _cachedLocale;
 }
 
 export function setBrowserLocale(code) {
@@ -924,6 +1040,7 @@ export function setBrowserLocale(code) {
     return false;
   }
   try {
+    _cachedLocale = null;
     Services.locale.requestedLocales = [target];
     Services.prefs.setStringPref("loom.ui.locale", target);
     return true;
@@ -934,25 +1051,33 @@ export function setBrowserLocale(code) {
 }
 
 export function t(key, vars = {}, localeOverride = "") {
+  const safeKey = String(key ?? "");
   const loc = localeOverride ? normalizeLocale(localeOverride) : getActiveLocale();
-  const table = MESSAGES[loc] || MESSAGES["en-US"];
-  let str = table[key] ?? MESSAGES["en-US"][key] ?? key;
+  const table = Object.hasOwn(MESSAGES, loc) ? MESSAGES[loc] : MESSAGES["en-US"];
+  let str = Object.hasOwn(table, safeKey)
+    ? table[safeKey]
+    : Object.hasOwn(MESSAGES["en-US"], safeKey)
+      ? MESSAGES["en-US"][safeKey]
+      : safeKey;
   if (vars && typeof vars === "object") {
-    for (const [k, v] of Object.entries(vars)) {
-      str = str.replaceAll(`{${k}}`, String(v));
-    }
+    str = String(str).replace(/\{([a-zA-Z0-9_]+)\}/g, (match, k) =>
+      Object.hasOwn(vars, k) ? String(vars[k]) : match
+    );
   }
   return str;
 }
 
 export function localizeSpaceName(space, localeOverride = "") {
-  if (!space) {
+  if (!space || typeof space !== "object") {
     return "";
   }
   const loc = localeOverride ? normalizeLocale(localeOverride) : getActiveLocale();
-  const known = KNOWN_DEFAULT_NAME_SETS[space.id];
+  const id = String(space.id ?? "");
+  const known = Object.hasOwn(KNOWN_DEFAULT_NAME_SETS, id)
+    ? KNOWN_DEFAULT_NAME_SETS[id]
+    : null;
   if (known && known.has(space.name)) {
-    return DEFAULT_SPACE_NAMES[space.id]?.[loc] || space.name;
+    return DEFAULT_SPACE_NAMES[id]?.[loc] || space.name;
   }
   return space.name;
 }
