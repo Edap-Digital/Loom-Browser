@@ -26,11 +26,11 @@ GECKO_REPO="https://github.com/mozilla-firefox/firefox.git"
 GECKO_COMMIT="$BASE_COMMIT"
 EOF
 
-# Export clean text-only unified patch for tracked upstream Gecko files
+# Export clean text-only unified patch for tracked upstream Gecko files (including staged edits, excluding newly added Loom files)
 # (about-logo.svg is overlaid directly and PNG/ICO icons are rendered from it during apply.sh)
-git -C "$FIREFOX_DIR" diff -- . ':(exclude)*.png' ':(exclude)*.ico' ':(exclude)browser/branding/unofficial/content/about-logo.svg' > "$PATCH_DIR/loom.patch"
+git -C "$FIREFOX_DIR" diff HEAD --diff-filter=a -- . ':(exclude)*.png' ':(exclude)*.ico' ':(exclude)browser/branding/unofficial/content/about-logo.svg' > "$PATCH_DIR/loom.patch"
 
-# Copy all newly created Loom source files into overlay/
+# Copy all newly created Loom source files (both untracked and staged-added) into overlay/
 while IFS= read -r relpath; do
   [[ -z "$relpath" ]] && continue
   [[ "$relpath" == "mozconfig" ]] && continue
@@ -38,7 +38,10 @@ while IFS= read -r relpath; do
     mkdir -p "$OVERLAY_DIR/$(dirname "$relpath")"
     cp -a "$FIREFOX_DIR/$relpath" "$OVERLAY_DIR/$relpath"
   fi
-done < <(git -C "$FIREFOX_DIR" ls-files --others --exclude-standard | sort -u)
+done < <({
+  git -C "$FIREFOX_DIR" ls-files --others --exclude-standard
+  git -C "$FIREFOX_DIR" diff --name-only --diff-filter=A HEAD
+} | sort -u)
 
 # Also keep canonical Loom branding SVG directly in overlay for packaging/docs
 mkdir -p "$OVERLAY_DIR/browser/branding/unofficial/content"

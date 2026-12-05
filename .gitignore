@@ -10,3 +10,4 @@ notes/
 *.swp
 *.log
 __pycache__/
+*.pyc

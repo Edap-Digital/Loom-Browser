@@ -36,10 +36,10 @@ if [[ -s "$PATCH_FILE" ]]; then
     echo "Loom yaması (patches/loom.patch) zaten güncel."
   else
     # If an older Loom patch is currently applied to tracked upstream files,
-    # reset tracked files cleanly before applying the new patch (overlay files are untouched).
-    if ! git -C "$FIREFOX_DIR" diff --quiet; then
+    # reset tracked files cleanly (staged and unstaged) before applying the new patch.
+    if ! git -C "$FIREFOX_DIR" diff HEAD --quiet; then
       echo "Eski Loom yaması temizlenip güncel yama uygulanıyor..."
-      git -C "$FIREFOX_DIR" checkout -- .
+      git -C "$FIREFOX_DIR" checkout HEAD -- .
     fi
     git -C "$FIREFOX_DIR" apply --3way "$PATCH_FILE"
     echo "Loom yaması (patches/loom.patch) uygulandı."
@@ -57,6 +57,7 @@ if command -v magick >/dev/null 2>&1 && [[ -f "$SVG" ]]; then
   magick -background none -density 512 "$SVG" -resize 384x384 "PNG32:$BRAND_DIR/content/about-logo@2x.png"
   magick -background "#0b0c0f" -density 384 "$SVG" -resize 168x168 -gravity center -extent 300x236 "PNG24:$BRAND_DIR/content/about.png"
   TMP_PRIV="$(mktemp --suffix=.svg 2>/dev/null || echo "/tmp/loom-priv-$$.svg")"
+  trap 'rm -f "${TMP_PRIV:-}"' EXIT
   sed 's/#d3bfa7/#adb5e2/g; s/#16171c/#15141e/g' "$SVG" > "$TMP_PRIV"
   magick -background none -density 384 "$TMP_PRIV" -resize 192x192 "PNG32:$BRAND_DIR/content/about-logo-private.png"
   magick -background none -density 512 "$TMP_PRIV" -resize 384x384 "PNG32:$BRAND_DIR/content/about-logo-private@2x.png"
