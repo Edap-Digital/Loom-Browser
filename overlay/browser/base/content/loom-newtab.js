@@ -11,13 +11,25 @@
  * - Theme & Accent synced live from Loom Studio prefs
  * - Editorial Clock + Date + Optional Personal Greeting + Active Space Badge
  * - Bespoke Loom Widgets (100% user-toggleable & customizable):
- *   1. Hızlı Bağlantılar (Quick Links — add/remove inline or from Loom Studio)
- *   2. Hızlı Not Defteri (Auto-saved Scratchpad)
- *   3. Odak Sayacı (Minimal Pomodoro / Focus Timer)
- * - Direct "Özelleştir" button opening Loom Studio -> Yeni Sekme & Widget'lar
+ *   1. Quick Links (add/remove inline or from Loom Studio)
+ *   2. Scratchpad (auto-saved with flush-on-hide/blur)
+ *   3. Focus Timer (wall-clock accurate Pomodoro with composited progress bar)
+ * - Direct Customize button opening Loom Studio -> New Tab
  */
 (function initLoomNewTab() {
+  const SVG_NS = "http://www.w3.org/2000/svg";
   const SCRATCH_KEY = "loom.newtab.scratchpad.v1";
+  const HEX_COLOR_RE =
+    /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
+
+  const VALID_MOODS = new Set(["obsidian", "slate", "noir", "pine", "graphite"]);
+  const VALID_ACCENTS = new Set(["mono", "slate", "pine", "sand", "indigo", "amber"]);
+  const VALID_LAYOUTS = new Set(["centered", "editorial"]);
+  const VALID_SEARCH_STYLES = new Set(["rounded", "pill", "minimal"]);
+  const VALID_BACKDROPS = new Set(["vignette", "matte", "grid", "horizon", "custom"]);
+  const VALID_CLOCK_STYLES = new Set(["minimal", "editorial", "mono", "split"]);
+  const VALID_CLOCK_SIZES = new Set(["compact", "normal", "large"]);
+
   const DEFAULT_LINKS = [
     { title: "GitHub", url: "https://github.com" },
     { title: "YouTube", url: "https://youtube.com" },
@@ -25,20 +37,23 @@
     { title: "Wikipedia", url: "https://wikipedia.org" },
   ];
 
-  const DEFAULT_SPACE_NAMES = {
+  const DEFAULT_SPACE_NAMES = Object.assign(Object.create(null), {
     general: { tr: "Genel", "en-US": "General" },
     work: { tr: "İş", "en-US": "Work" },
     dev: { tr: "Geliştirme", "en-US": "Dev" },
     research: { tr: "Araştırma", "en-US": "Research" },
-  };
-  const KNOWN_DEFAULT_SPACE_SET = Object.fromEntries(
-    Object.entries(DEFAULT_SPACE_NAMES).map(([id, map]) => [
-      id,
-      new Set(Object.values(map)),
-    ])
+  });
+  const KNOWN_DEFAULT_SPACE_SET = Object.assign(
+    Object.create(null),
+    Object.fromEntries(
+      Object.entries(DEFAULT_SPACE_NAMES).map(([id, map]) => [
+        id,
+        new Set(Object.values(map)),
+      ])
+    )
   );
 
-  const NT_MESSAGES = {
+  const NT_MESSAGES = Object.assign(Object.create(null), {
     "en-US": {
       dateLocale: "en-US",
       morning: "Good morning",
@@ -52,6 +67,7 @@
       addLinkBtn: "+ Add",
       titlePh: "Title (e.g. Figma)",
       urlPh: "URL (e.g. figma.com)",
+      invalidUrl: "Enter a valid http:// or https:// URL",
       save: "Save",
       cancel: "Cancel",
       scratchTitle: "Scratchpad",
@@ -59,6 +75,7 @@
       scratchSaving: "Saving…",
       scratchSaved: "Saved",
       scratchCleared: "Cleared",
+      scratchError: "Could not save",
       scratchClearBtn: "Clear",
       scratchPh: "Jot down a quick thought, task, or link…",
       timerTitle: "Focus Timer",
@@ -82,6 +99,7 @@
       addLinkBtn: "+ Ekle",
       titlePh: "Başlık (ör. Figma)",
       urlPh: "Adres (ör. figma.com)",
+      invalidUrl: "Geçerli bir http:// veya https:// adresi girin",
       save: "Kaydet",
       cancel: "İptal",
       scratchTitle: "Not Defteri",
@@ -89,6 +107,7 @@
       scratchSaving: "Kaydediliyor…",
       scratchSaved: "Kaydedildi",
       scratchCleared: "Temizlendi",
+      scratchError: "Kaydedilemedi",
       scratchClearBtn: "Temizle",
       scratchPh: "Hızlı bir fikir, yapılacaklar veya bağlantı bırak…",
       timerTitle: "Odak Sayacı",
@@ -99,18 +118,49 @@
       timerDone: "Tamamlandı",
       customizeBtn: "Özelleştir",
     },
-  };
+  });
 
   let clockTimer = null;
-  let clockIntervalMs = 10000;
   let focusInterval = null;
   let focusDurationSec = 25 * 60;
   let focusRemainingSec = 25 * 60;
+  let focusEndAt = 0;
   let focusRunning = false;
   let focusFinished = false;
   let scratchState = "auto";
+  let scratchSaveTimer = null;
+  let scratchDirty = false;
+  let syncScheduled = false;
+
+  let currentLinks = [...DEFAULT_LINKS];
+  let lastRenderedLinksKey = "";
+  let quickLinksWriteInFlight = 0;
+
+  let cachedHeaderSettings = {
+    locale: "en-US",
+    showClock: true,
+    clock24h: true,
+    showSeconds: false,
+    clockStyle: "minimal",
+    clockSize: "normal",
+    showGreeting: true,
+    userName: "",
+    customNote: "",
+    showSpaceBadge: true,
+    spacesEnabled: true,
+    activeSpace: null,
+  };
 
   let els = null;
+
+  function safeNt(label, fn, fallback = undefined) {
+    try {
+      return fn();
+    } catch (err) {
+      console.error(`[LoomNewTab:${label}]`, err);
+      return fallback;
+    }
+  }
 
   function resolveLocale() {
     const raw =
@@ -125,19 +175,25 @@
     return "en-US";
   }
 
-  function msg(key, vars = {}) {
-    const loc = resolveLocale();
-    const table = NT_MESSAGES[loc] || NT_MESSAGES["en-US"];
-    let str = table[key] ?? NT_MESSAGES["en-US"][key] ?? key;
-    for (const [k, v] of Object.entries(vars)) {
-      str = str.replaceAll(`{${k}}`, String(v));
-    }
-    return str;
+  function msg(key, vars = {}, localeOverride = "") {
+    const loc = localeOverride || cachedHeaderSettings.locale || resolveLocale();
+    const table = Object.hasOwn(NT_MESSAGES, loc)
+      ? NT_MESSAGES[loc]
+      : NT_MESSAGES["en-US"];
+    const base = Object.hasOwn(table, key)
+      ? table[key]
+      : Object.hasOwn(NT_MESSAGES["en-US"], key)
+        ? NT_MESSAGES["en-US"][key]
+        : String(key);
+    return String(base).replace(/\{([a-zA-Z0-9_]+)\}/g, (match, k) =>
+      Object.hasOwn(vars, k) ? String(vars[k]) : match
+    );
   }
 
-  function localizeSpaceName(id, name) {
-    const loc = resolveLocale();
-    const known = KNOWN_DEFAULT_SPACE_SET[id];
+  function localizeSpaceName(id, name, loc) {
+    const known = Object.hasOwn(KNOWN_DEFAULT_SPACE_SET, id)
+      ? KNOWN_DEFAULT_SPACE_SET[id]
+      : null;
     if (known && known.has(name)) {
       return DEFAULT_SPACE_NAMES[id]?.[loc] || name;
     }
@@ -156,18 +212,22 @@
   function rpmStr(pref, fallback) {
     try {
       if (typeof window.RPMGetStringPref === "function") {
-        return window.RPMGetStringPref(pref);
+        const val = window.RPMGetStringPref(pref);
+        return typeof val === "string" ? val : fallback;
       }
     } catch {}
     return fallback;
   }
 
-  function rpmSet(pref, value) {
+  function rpmSetAsync(pref, value) {
     try {
       if (typeof window.RPMSetPref === "function") {
-        window.RPMSetPref(pref, value);
+        return Promise.resolve(window.RPMSetPref(pref, value));
       }
-    } catch {}
+    } catch (e) {
+      return Promise.reject(e);
+    }
+    return Promise.resolve();
   }
 
   function openStudioTab(tab = "newtab") {
@@ -181,32 +241,109 @@
     } catch {}
   }
 
+  function validateLinkHref(rawUrl) {
+    const trimmed = String(rawUrl || "").trim();
+    if (!trimmed || /\s/.test(trimmed)) {
+      return "";
+    }
+    let candidate = trimmed;
+    if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) {
+      if (!/^https?:\/\//i.test(trimmed)) {
+        return "";
+      }
+    } else {
+      candidate = `https://${trimmed}`;
+    }
+    try {
+      const parsed = new URL(candidate);
+      if (
+        (parsed.protocol === "http:" || parsed.protocol === "https:") &&
+        parsed.hostname &&
+        (parsed.hostname === "localhost" || parsed.hostname.includes("."))
+      ) {
+        return parsed.href;
+      }
+    } catch {}
+    return "";
+  }
+
+  function safeWallpaperUrl(raw) {
+    const trimmed = String(raw || "").trim();
+    if (!trimmed || /[\x00-\x1f\x7f]/.test(trimmed)) {
+      return "";
+    }
+    if (/^data:image\/(png|jpeg|jpg|webp|avif|gif);base64,[a-zA-Z0-9+/=]+$/i.test(trimmed)) {
+      return trimmed.length <= 4096 ? trimmed : "";
+    }
+    try {
+      const parsed = new URL(trimmed);
+      // CSP on about:newtab allows https: only (http: is blocked by img-src)
+      if (parsed.protocol !== "https:" || !parsed.hostname) {
+        return "";
+      }
+      return parsed.href
+        .replace(/\\/g, "%5C")
+        .replace(/"/g, "%22")
+        .replace(/'/g, "%27")
+        .replace(/\(/g, "%28")
+        .replace(/\)/g, "%29");
+    } catch {
+      return "";
+    }
+  }
+
   function readQuickLinks() {
     try {
       const raw = rpmStr("loom.newtab.quickLinks", "");
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) {
-          return parsed.filter(
-            item =>
-              item &&
-              typeof item.title === "string" &&
-              typeof item.url === "string" &&
-              item.title.trim() &&
-              item.url.trim()
-          );
+          const valid = [];
+          for (const item of parsed) {
+            if (
+              !item ||
+              typeof item.title !== "string" ||
+              typeof item.url !== "string"
+            ) {
+              continue;
+            }
+            const title = item.title.trim();
+            const href = validateLinkHref(item.url);
+            if (title && href) {
+              valid.push({ title, url: href });
+            }
+          }
+          return valid;
         }
       }
     } catch {}
     return [...DEFAULT_LINKS];
   }
 
-  function writeQuickLinks(links) {
-    rpmSet("loom.newtab.quickLinks", JSON.stringify(links));
-    renderQuickLinks(links);
+  function serializeAsciiSafeJson(obj) {
+    return JSON.stringify(obj).replace(
+      /[^\x20-\x7E]/g,
+      ch => `\\u${ch.charCodeAt(0).toString(16).padStart(4, "0")}`
+    );
   }
 
-  function readActiveSpace() {
+  function writeQuickLinks(nextLinks) {
+    const prevLinks = currentLinks;
+    currentLinks = nextLinks;
+    renderQuickLinks(currentLinks, true);
+    quickLinksWriteInFlight++;
+    rpmSetAsync("loom.newtab.quickLinks", serializeAsciiSafeJson(nextLinks))
+      .catch(err => {
+        console.error("Loom Quick Links save failed:", err);
+        currentLinks = prevLinks;
+        renderQuickLinks(currentLinks, true);
+      })
+      .finally(() => {
+        quickLinksWriteInFlight = Math.max(0, quickLinksWriteInFlight - 1);
+      });
+  }
+
+  function readActiveSpace(loc) {
     try {
       const activeId = rpmStr("loom.spaces.active", "general");
       const raw = rpmStr("loom.spaces.list", "");
@@ -216,10 +353,13 @@
           const found = list.find(s => s && s.id === activeId) || list[0];
           if (found?.name) {
             return {
-              name: localizeSpaceName(String(found.id || ""), String(found.name)),
+              name: localizeSpaceName(
+                String(found.id || ""),
+                String(found.name),
+                loc
+              ),
               color:
-                typeof found.color === "string" &&
-                /^#[0-9a-fA-F]{3,8}$/.test(found.color)
+                typeof found.color === "string" && HEX_COLOR_RE.test(found.color)
                   ? found.color
                   : "#d4d7df",
             };
@@ -230,42 +370,51 @@
     return null;
   }
 
-  function getGreeting(hour, userName) {
-    let base = msg("afternoon");
+  function getGreeting(hour, userName, loc) {
+    let base = msg("afternoon", {}, loc);
     if (hour >= 5 && hour < 12) {
-      base = msg("morning");
+      base = msg("morning", {}, loc);
     } else if (hour >= 12 && hour < 18) {
-      base = msg("afternoon");
+      base = msg("afternoon", {}, loc);
     } else if (hour >= 18 && hour < 22) {
-      base = msg("evening");
+      base = msg("evening", {}, loc);
     } else {
-      base = msg("night");
+      base = msg("night", {}, loc);
     }
     const cleanName = userName.trim();
     return cleanName ? `${base}, ${cleanName}` : base;
   }
 
-  function safeWallpaperUrl(raw) {
-    const trimmed = String(raw || "").trim();
-    if (!trimmed) {
-      return "";
+  function stopClockTimer() {
+    if (clockTimer !== null) {
+      window.clearTimeout(clockTimer);
+      clockTimer = null;
     }
-    if (/^(https?:\/\/|data:image\/)/i.test(trimmed)) {
-      return trimmed.replace(/["'()\\\r\n]/g, "");
-    }
-    return "";
   }
 
-  function setClockTicker(showSeconds) {
-    const desired = showSeconds ? 1000 : 10000;
-    if (clockTimer && clockIntervalMs === desired) {
+  function scheduleNextClockTick() {
+    stopClockTimer();
+    if (document.visibilityState !== "visible") {
       return;
     }
-    if (clockTimer) {
-      window.clearInterval(clockTimer);
+    const { showClock, showSeconds, showGreeting } = cachedHeaderSettings;
+    if (!showClock && !showGreeting) {
+      return;
     }
-    clockIntervalMs = desired;
-    clockTimer = window.setInterval(updateClockAndHeader, desired);
+    const nowMs = Date.now();
+    const delayMs =
+      showClock && showSeconds
+        ? 1000 - (nowMs % 1000) + 15
+        : 60000 - (nowMs % 60000) + 50;
+    clockTimer = window.setTimeout(() => {
+      clockTimer = null;
+      if (document.visibilityState === "visible") {
+        safeNt("clockTick", () => {
+          renderClockAndHeaderFromCache();
+          scheduleNextClockTick();
+        });
+      }
+    }, delayMs);
   }
 
   function formatTimer(sec) {
@@ -274,32 +423,114 @@
     return `${m}:${s}`;
   }
 
-  function safeHref(rawUrl) {
-    const trimmed = rawUrl.trim();
-    if (/^https?:\/\//i.test(trimmed)) {
-      return trimmed;
-    }
-    return `https://${trimmed}`;
-  }
-
   function hostInitial(urlStr, title) {
     try {
-      const host = new URL(safeHref(urlStr)).hostname.replace(/^www\./, "");
-      return (host[0] || title[0] || "L").toUpperCase();
-    } catch {
-      return (title[0] || "L").toUpperCase();
-    }
+      const host = new URL(urlStr).hostname.replace(/^www\./, "");
+      const firstHost = Array.from(host)[0];
+      if (firstHost) {
+        return firstHost.toUpperCase();
+      }
+    } catch {}
+    const firstTitle = Array.from(String(title || "").trim())[0];
+    return (firstTitle || "L").toUpperCase();
   }
 
-  function renderQuickLinks(links) {
+  function createSvgEl(tag, attrs = {}) {
+    const node = document.createElementNS(SVG_NS, tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      node.setAttribute(k, String(v));
+    }
+    return node;
+  }
+
+  function createApertureEmblemSvg(className, size, strokeAlpha) {
+    const svg = createSvgEl("svg", {
+      class: className,
+      width: size,
+      height: size,
+      viewBox: "0 0 512 512",
+      "aria-hidden": "true",
+    });
+    svg.append(
+      createSvgEl("rect", {
+        x: 20,
+        y: 20,
+        width: 472,
+        height: 472,
+        rx: 112,
+        fill: "#13151b",
+        stroke: `rgba(255,255,255,${strokeAlpha})`,
+        "stroke-width": 10,
+      }),
+      createSvgEl("rect", {
+        x: 112,
+        y: 112,
+        width: 288,
+        height: 288,
+        rx: 70,
+        fill: "none",
+        stroke: "rgba(243,245,249,0.22)",
+        "stroke-width": 22,
+      }),
+      createSvgEl("path", {
+        d: "M170 162 L170 308 C170 328 186 344 206 344 L344 344",
+        fill: "none",
+        stroke: "#f4f6fa",
+        "stroke-width": 46,
+        "stroke-linecap": "round",
+        "stroke-linejoin": "round",
+      }),
+      createSvgEl("path", {
+        d: "M242 172 L242 268 L334 268",
+        fill: "none",
+        stroke: "#9aa3b2",
+        "stroke-width": 24,
+        "stroke-linecap": "round",
+        "stroke-linejoin": "round",
+        opacity: "0.6",
+      }),
+      createSvgEl("circle", { cx: 330, cy: 184, r: 24, fill: "#d3bfa7" })
+    );
+    return svg;
+  }
+
+  function createSlidersSvg() {
+    const svg = createSvgEl("svg", {
+      width: 13,
+      height: 13,
+      viewBox: "0 0 16 16",
+      fill: "none",
+      stroke: "currentColor",
+      "stroke-width": 1.5,
+      "stroke-linecap": "round",
+      "aria-hidden": "true",
+    });
+    svg.append(
+      createSvgEl("path", { d: "M3 4.5h10M3 8h10M3 11.5h10" }),
+      createSvgEl("circle", { cx: 6, cy: 4.5, r: 1.2, fill: "currentColor" }),
+      createSvgEl("circle", { cx: 10.5, cy: 8, r: 1.2, fill: "currentColor" }),
+      createSvgEl("circle", { cx: 7, cy: 11.5, r: 1.2, fill: "currentColor" })
+    );
+    return svg;
+  }
+
+  function renderQuickLinks(links, force = false) {
     if (!els?.linksList) {
       return;
     }
+    const key = `${cachedHeaderSettings.locale}|${JSON.stringify(links)}`;
+    if (!force && key === lastRenderedLinksKey) {
+      return;
+    }
+    lastRenderedLinksKey = key;
     els.linksList.textContent = "";
 
     for (let i = 0; i < links.length; i++) {
       const item = links[i];
-      const href = safeHref(item.url);
+      const href = validateLinkHref(item.url);
+      if (!href) {
+        continue;
+      }
 
       const chip = document.createElement("div");
       chip.className = "loom-nt-link-chip";
@@ -307,6 +538,7 @@
       const anchor = document.createElement("a");
       anchor.className = "loom-nt-link-a";
       anchor.href = href;
+      anchor.rel = "noopener noreferrer";
       anchor.title = href;
 
       const badge = document.createElement("span");
@@ -331,7 +563,7 @@
       delBtn.addEventListener("click", e => {
         e.preventDefault();
         e.stopPropagation();
-        const next = readQuickLinks().filter((_, idx) => idx !== i);
+        const next = currentLinks.filter((_, idx) => idx !== i);
         writeQuickLinks(next);
       });
 
@@ -346,6 +578,7 @@
     addBtn.textContent = msg("addLinkBtn");
     addBtn.addEventListener("click", () => {
       els.addForm.hidden = !els.addForm.hidden;
+      els.addUrlInput.setCustomValidity("");
       if (!els.addForm.hidden) {
         els.addTitleInput.focus();
       }
@@ -353,21 +586,24 @@
     els.linksList.appendChild(addBtn);
   }
 
-  function updateClockAndHeader() {
+  function renderClockAndHeaderFromCache() {
     if (!els) {
       return;
     }
-    const showClock = rpmBool("loom.newtab.showClock", true);
-    const clock24h = rpmBool("loom.newtab.clock24h", true);
-    const showSeconds = rpmBool("loom.newtab.showSeconds", false);
-    const clockStyle = rpmStr("loom.newtab.clockStyle", "minimal") || "minimal";
-    const clockSize = rpmStr("loom.newtab.clockSize", "normal") || "normal";
-    const showGreeting = rpmBool("loom.newtab.showGreeting", true);
-    const userName = rpmStr("loom.newtab.userName", "");
-    const customNote = rpmStr("loom.newtab.customNote", "").trim();
-    const showSpaceBadge = rpmBool("loom.newtab.showSpaceBadge", true);
-
-    setClockTicker(showClock && showSeconds);
+    const {
+      locale,
+      showClock,
+      clock24h,
+      showSeconds,
+      clockStyle,
+      clockSize,
+      showGreeting,
+      userName,
+      customNote,
+      showSpaceBadge,
+      spacesEnabled,
+      activeSpace,
+    } = cachedHeaderSettings;
 
     const now = new Date();
     const h24 = now.getHours();
@@ -405,7 +641,7 @@
 
     let dateStr = "";
     try {
-      dateStr = now.toLocaleDateString(msg("dateLocale"), {
+      dateStr = now.toLocaleDateString(msg("dateLocale", {}, locale), {
         weekday: "long",
         day: "numeric",
         month: "long",
@@ -417,7 +653,7 @@
     if (showGreeting) {
       els.sublineEl.hidden = false;
       els.greetingSpan.hidden = false;
-      els.greetingSpan.textContent = getGreeting(h24, userName);
+      els.greetingSpan.textContent = getGreeting(h24, userName, locale);
       els.subSep.hidden = false;
       els.dateSpan.textContent = dateStr;
     } else if (showClock) {
@@ -436,8 +672,7 @@
       els.noteEl.hidden = true;
     }
 
-    const activeSpace = showSpaceBadge ? readActiveSpace() : null;
-    if (activeSpace) {
+    if (spacesEnabled && showSpaceBadge && activeSpace) {
       els.spacePill.hidden = false;
       els.spaceDot.style.backgroundColor = activeSpace.color;
       els.spaceName.textContent = activeSpace.name;
@@ -466,6 +701,8 @@
       els.scratchStatus.textContent = msg("scratchSaved");
     } else if (scratchState === "cleared") {
       els.scratchStatus.textContent = msg("scratchCleared");
+    } else if (scratchState === "error") {
+      els.scratchStatus.textContent = msg("scratchError");
     }
     els.timerTitle.textContent = msg("timerTitle");
     els.timerToggleBtn.textContent = focusRunning
@@ -482,61 +719,111 @@
   }
 
   function syncSettings() {
-    if (!els) {
-      return;
-    }
-    const mood = rpmStr("loom.ui.mood", "obsidian");
-    const accent = rpmStr("loom.ui.accent", "mono");
-    const layout = rpmStr("loom.newtab.layout", "centered") || "centered";
-    const searchStyle = rpmStr("loom.newtab.searchStyle", "rounded") || "rounded";
-    const backdrop = rpmStr("loom.newtab.backdrop", "vignette") || "vignette";
-    const wallpaperUrl = safeWallpaperUrl(rpmStr("loom.newtab.wallpaperUrl", ""));
+    syncScheduled = false;
+    safeNt("syncSettings", () => {
+      if (!els) {
+        return;
+      }
+      const locale = resolveLocale();
+      const rawMood = rpmStr("loom.ui.mood", "obsidian");
+      const rawAccent = rpmStr("loom.ui.accent", "mono");
+      const rawLayout = rpmStr("loom.newtab.layout", "centered");
+      const rawSearchStyle = rpmStr("loom.newtab.searchStyle", "rounded");
+      const rawBackdrop = rpmStr("loom.newtab.backdrop", "vignette");
+      const rawClockStyle = rpmStr("loom.newtab.clockStyle", "minimal");
+      const rawClockSize = rpmStr("loom.newtab.clockSize", "normal");
 
-    document.documentElement.setAttribute("data-loom-mood", mood);
-    document.documentElement.setAttribute("data-loom-accent", accent);
-    document.documentElement.setAttribute("data-loom-nt-layout", layout);
-    document.documentElement.setAttribute("data-loom-nt-search-style", searchStyle);
-    document.documentElement.setAttribute(
-      "data-loom-nt-backdrop",
-      backdrop === "custom" && !wallpaperUrl ? "vignette" : backdrop
-    );
-    if (backdrop === "custom" && wallpaperUrl) {
-      document.documentElement.style.setProperty(
-        "--loom-nt-wallpaper",
-        `url("${wallpaperUrl}")`
+      const mood = VALID_MOODS.has(rawMood) ? rawMood : "obsidian";
+      const accent = VALID_ACCENTS.has(rawAccent) ? rawAccent : "mono";
+      const layout = VALID_LAYOUTS.has(rawLayout) ? rawLayout : "centered";
+      const searchStyle = VALID_SEARCH_STYLES.has(rawSearchStyle)
+        ? rawSearchStyle
+        : "rounded";
+      const backdrop = VALID_BACKDROPS.has(rawBackdrop) ? rawBackdrop : "vignette";
+      const clockStyle = VALID_CLOCK_STYLES.has(rawClockStyle)
+        ? rawClockStyle
+        : "minimal";
+      const clockSize = VALID_CLOCK_SIZES.has(rawClockSize)
+        ? rawClockSize
+        : "normal";
+      const wallpaperUrl = safeWallpaperUrl(rpmStr("loom.newtab.wallpaperUrl", ""));
+
+      const spacesEnabled = rpmBool("loom.features.spaces.enabled", true);
+      const showSpaceBadge = rpmBool("loom.newtab.showSpaceBadge", true);
+
+      cachedHeaderSettings = {
+        locale,
+        showClock: rpmBool("loom.newtab.showClock", true),
+        clock24h: rpmBool("loom.newtab.clock24h", true),
+        showSeconds: rpmBool("loom.newtab.showSeconds", false),
+        clockStyle,
+        clockSize,
+        showGreeting: rpmBool("loom.newtab.showGreeting", true),
+        userName: rpmStr("loom.newtab.userName", ""),
+        customNote: rpmStr("loom.newtab.customNote", "").trim(),
+        showSpaceBadge,
+        spacesEnabled,
+        activeSpace:
+          spacesEnabled && showSpaceBadge ? readActiveSpace(locale) : null,
+      };
+
+      document.documentElement.setAttribute("data-loom-mood", mood);
+      document.documentElement.setAttribute("data-loom-accent", accent);
+      document.documentElement.setAttribute("data-loom-nt-layout", layout);
+      document.documentElement.setAttribute("data-loom-nt-search-style", searchStyle);
+      document.documentElement.setAttribute(
+        "data-loom-nt-backdrop",
+        backdrop === "custom" && !wallpaperUrl ? "vignette" : backdrop
       );
-    } else {
-      document.documentElement.style.removeProperty("--loom-nt-wallpaper");
+      if (backdrop === "custom" && wallpaperUrl) {
+        document.documentElement.style.setProperty(
+          "--loom-nt-wallpaper",
+          `url("${wallpaperUrl}")`
+        );
+      } else {
+        document.documentElement.style.removeProperty("--loom-nt-wallpaper");
+      }
+
+      const showSearch = rpmBool("loom.newtab.showSearch", true);
+      document.documentElement.setAttribute(
+        "data-loom-nt-search",
+        String(showSearch)
+      );
+
+      const showQuickLinks = rpmBool("loom.newtab.showQuickLinks", true);
+      const showScratchpad = rpmBool("loom.newtab.showScratchpad", true);
+      const showFocusTimer = rpmBool("loom.newtab.showFocusTimer", true);
+      const showBrandFooter = rpmBool("loom.newtab.showBrandFooter", true);
+
+      applyLocalizedNewTabLabels();
+
+      els.linksWrap.hidden = !showQuickLinks;
+      if (showQuickLinks) {
+        if (quickLinksWriteInFlight === 0) {
+          currentLinks = readQuickLinks();
+        }
+        renderQuickLinks(currentLinks);
+      }
+
+      els.scratchCard.hidden = !showScratchpad;
+      els.timerCard.hidden = !showFocusTimer;
+
+      const visibleCards = (showScratchpad ? 1 : 0) + (showFocusTimer ? 1 : 0);
+      els.widgetsGrid.hidden = visibleCards === 0;
+      els.widgetsGrid.setAttribute("data-cols", String(visibleCards));
+      els.workspace.hidden = !showQuickLinks && visibleCards === 0;
+      els.brandCenter.hidden = !showBrandFooter;
+
+      renderClockAndHeaderFromCache();
+      scheduleNextClockTick();
+    });
+  }
+
+  function scheduleSyncSettings() {
+    if (!syncScheduled) {
+      syncScheduled = true;
+      window.queueMicrotask(syncSettings);
     }
-
-    const showSearch = rpmBool("loom.newtab.showSearch", true);
-    document.documentElement.setAttribute(
-      "data-loom-nt-search",
-      String(showSearch)
-    );
-
-    const showQuickLinks = rpmBool("loom.newtab.showQuickLinks", true);
-    const showScratchpad = rpmBool("loom.newtab.showScratchpad", true);
-    const showFocusTimer = rpmBool("loom.newtab.showFocusTimer", true);
-    const showBrandFooter = rpmBool("loom.newtab.showBrandFooter", true);
-
-    applyLocalizedNewTabLabels();
-
-    els.linksWrap.hidden = !showQuickLinks;
-    if (showQuickLinks) {
-      renderQuickLinks(readQuickLinks());
-    }
-
-    els.scratchCard.hidden = !showScratchpad;
-    els.timerCard.hidden = !showFocusTimer;
-
-    const visibleCards = (showScratchpad ? 1 : 0) + (showFocusTimer ? 1 : 0);
-    els.widgetsGrid.hidden = visibleCards === 0;
-    els.widgetsGrid.setAttribute("data-cols", String(visibleCards));
-    els.workspace.hidden = !showQuickLinks && visibleCards === 0;
-    els.brandCenter.hidden = !showBrandFooter;
-
-    updateClockAndHeader();
   }
 
   function buildUI() {
@@ -544,14 +831,16 @@
       return;
     }
 
-    // 1. Hero Block (centered in normal flow — zero fixed-position collisions!)
+    cachedHeaderSettings.locale = resolveLocale();
+
+    // 1. Hero Block (centered in normal flow — zero fixed-position collisions)
     const spaceDot = document.createElement("span");
     spaceDot.className = "loom-nt-space-dot";
     const spaceName = document.createElement("span");
     const spacePill = document.createElement("button");
     spacePill.id = "loom-nt-space-pill";
     spacePill.type = "button";
-    spacePill.title = "Çalışma alanlarını özelleştir";
+    spacePill.title = msg("customizeSpaces");
     spacePill.append(spaceDot, spaceName);
     spacePill.addEventListener("click", () => openStudioTab("spaces"));
 
@@ -575,8 +864,12 @@
 
     const wordmarkEl = document.createElement("div");
     wordmarkEl.id = "loom-nt-wordmark";
-    wordmarkEl.innerHTML =
-      '<svg class="loom-nt-emblem" width="28" height="28" viewBox="0 0 512 512" aria-hidden="true"><rect x="20" y="20" width="472" height="472" rx="112" fill="#13151b" stroke="rgba(255,255,255,0.14)" stroke-width="10"/><rect x="112" y="112" width="288" height="288" rx="70" fill="none" stroke="rgba(243,245,249,0.22)" stroke-width="22"/><path d="M170 162 L170 308 C170 328 186 344 206 344 L344 344" fill="none" stroke="#f4f6fa" stroke-width="46" stroke-linecap="round" stroke-linejoin="round"/><path d="M242 172 L242 268 L334 268" fill="none" stroke="#9aa3b2" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/><circle cx="330" cy="184" r="24" fill="#d3bfa7"/></svg><span>Loom</span>';
+    const wordmarkText = document.createElement("span");
+    wordmarkText.textContent = "Loom";
+    wordmarkEl.append(
+      createApertureEmblemSvg("loom-nt-emblem", 28, "0.14"),
+      wordmarkText
+    );
     wordmarkEl.hidden = true;
 
     const greetingSpan = document.createElement("span");
@@ -613,22 +906,27 @@
     const addTitleInput = document.createElement("input");
     addTitleInput.type = "text";
     addTitleInput.className = "loom-nt-input";
-    addTitleInput.placeholder = "Başlık (ör. Figma)";
+    addTitleInput.maxLength = 60;
+    addTitleInput.placeholder = msg("titlePh");
 
     const addUrlInput = document.createElement("input");
     addUrlInput.type = "text";
     addUrlInput.className = "loom-nt-input";
-    addUrlInput.placeholder = "Adres (ör. figma.com)";
+    addUrlInput.maxLength = 512;
+    addUrlInput.placeholder = msg("urlPh");
+    addUrlInput.addEventListener("input", () => {
+      addUrlInput.setCustomValidity("");
+    });
 
     const addSaveBtn = document.createElement("button");
     addSaveBtn.type = "submit";
     addSaveBtn.className = "loom-nt-btn loom-nt-btn-primary";
-    addSaveBtn.textContent = "Kaydet";
+    addSaveBtn.textContent = msg("save");
 
     const addCancelBtn = document.createElement("button");
     addCancelBtn.type = "button";
     addCancelBtn.className = "loom-nt-btn";
-    addCancelBtn.textContent = "İptal";
+    addCancelBtn.textContent = msg("cancel");
 
     const addForm = document.createElement("form");
     addForm.className = "loom-nt-link-form";
@@ -639,19 +937,27 @@
       addForm.hidden = true;
       addTitleInput.value = "";
       addUrlInput.value = "";
+      addUrlInput.setCustomValidity("");
     });
 
     addForm.addEventListener("submit", e => {
       e.preventDefault();
       const title = addTitleInput.value.trim();
-      const url = addUrlInput.value.trim();
-      if (!title || !url) {
+      const rawUrl = addUrlInput.value.trim();
+      if (!title || !rawUrl) {
         return;
       }
-      const next = [...readQuickLinks(), { title, url: safeHref(url) }];
+      const validHref = validateLinkHref(rawUrl);
+      if (!validHref) {
+        addUrlInput.setCustomValidity(msg("invalidUrl"));
+        addUrlInput.reportValidity();
+        return;
+      }
+      const next = [...currentLinks, { title, url: validHref }];
       writeQuickLinks(next);
       addTitleInput.value = "";
       addUrlInput.value = "";
+      addUrlInput.setCustomValidity("");
       addForm.hidden = true;
     });
 
@@ -659,15 +965,15 @@
     linksWrap.id = "loom-nt-links";
     linksWrap.append(linksList, addForm);
 
-    // Widget A: Hızlı Not Defteri (Auto-saved Scratchpad)
+    // Widget A: Scratchpad (Auto-saved with flush on blur/hide/pagehide)
     const scratchStatus = document.createElement("span");
     scratchStatus.className = "loom-nt-card-meta";
-    scratchStatus.textContent = "Otomatik kaydolur";
+    scratchStatus.textContent = msg("scratchAuto");
 
     const scratchClearBtn = document.createElement("button");
     scratchClearBtn.type = "button";
     scratchClearBtn.className = "loom-nt-mini-ghost";
-    scratchClearBtn.textContent = "Temizle";
+    scratchClearBtn.textContent = msg("scratchClearBtn");
     scratchClearBtn.hidden = true;
 
     const scratchHeadRight = document.createElement("div");
@@ -677,57 +983,77 @@
     const scratchHead = document.createElement("div");
     scratchHead.className = "loom-nt-card-head";
     const scratchTitle = document.createElement("span");
-    scratchTitle.textContent = "Not Defteri";
+    scratchTitle.textContent = msg("scratchTitle");
     scratchHead.append(scratchTitle, scratchHeadRight);
 
     const scratchArea = document.createElement("textarea");
     scratchArea.id = "loom-nt-notes-area";
-    scratchArea.placeholder = "Hızlı bir fikir, yapılacaklar veya bağlantı bırak...";
+    scratchArea.placeholder = msg("scratchPh");
     try {
       scratchArea.value = window.localStorage.getItem(SCRATCH_KEY) || "";
     } catch {}
     scratchClearBtn.hidden = !scratchArea.value.trim();
 
+    const flushScratchpad = () => {
+      if (scratchSaveTimer !== null) {
+        window.clearTimeout(scratchSaveTimer);
+        scratchSaveTimer = null;
+      }
+      if (!scratchDirty) {
+        return;
+      }
+      scratchDirty = false;
+      try {
+        window.localStorage.setItem(SCRATCH_KEY, scratchArea.value);
+        scratchState = "saved";
+        scratchStatus.textContent = msg("scratchSaved");
+      } catch {
+        scratchState = "error";
+        scratchStatus.textContent = msg("scratchError");
+      }
+    };
+
     scratchClearBtn.addEventListener("click", () => {
+      if (scratchSaveTimer !== null) {
+        window.clearTimeout(scratchSaveTimer);
+        scratchSaveTimer = null;
+      }
+      scratchDirty = false;
       scratchArea.value = "";
       scratchClearBtn.hidden = true;
       try {
         window.localStorage.removeItem(SCRATCH_KEY);
-      } catch {}
-      scratchState = "cleared";
-      scratchStatus.textContent = msg("scratchCleared");
+        scratchState = "cleared";
+        scratchStatus.textContent = msg("scratchCleared");
+      } catch {
+        scratchState = "error";
+        scratchStatus.textContent = msg("scratchError");
+      }
       scratchArea.focus();
     });
 
-    let saveTimer = null;
     scratchArea.addEventListener("input", () => {
+      scratchDirty = true;
       scratchClearBtn.hidden = !scratchArea.value.trim();
       scratchState = "saving";
       scratchStatus.textContent = msg("scratchSaving");
-      if (saveTimer) {
-        window.clearTimeout(saveTimer);
+      if (scratchSaveTimer !== null) {
+        window.clearTimeout(scratchSaveTimer);
       }
-      saveTimer = window.setTimeout(() => {
-        try {
-          window.localStorage.setItem(SCRATCH_KEY, scratchArea.value);
-          scratchState = "saved";
-          scratchStatus.textContent = msg("scratchSaved");
-        } catch {
-          scratchStatus.textContent = "";
-        }
-      }, 260);
+      scratchSaveTimer = window.setTimeout(flushScratchpad, 260);
     });
+    scratchArea.addEventListener("blur", flushScratchpad);
 
     const scratchCard = document.createElement("article");
     scratchCard.id = "loom-nt-scratchpad";
     scratchCard.className = "loom-nt-card";
     scratchCard.append(scratchHead, scratchArea);
 
-    // Widget B: Odak Sayacı (Minimal Matte Focus Timer with Progress Track)
+    // Widget B: Focus Timer (Wall-clock accurate, background-safe, composited progress)
     const timerHead = document.createElement("div");
     timerHead.className = "loom-nt-card-head";
     const timerTitle = document.createElement("span");
-    timerTitle.textContent = "Odak Sayacı";
+    timerTitle.textContent = msg("timerTitle");
 
     const presetsWrap = document.createElement("div");
     presetsWrap.className = "loom-nt-timer-presets";
@@ -747,26 +1073,67 @@
         focusDurationSec > 0
           ? Math.max(0, Math.min(1, 1 - focusRemainingSec / focusDurationSec))
           : 0;
-      timerProgressFill.style.width = `${(ratio * 100).toFixed(1)}%`;
+      timerProgressFill.style.transform = `scaleX(${ratio.toFixed(4)})`;
     };
 
     const timerToggleBtn = document.createElement("button");
     timerToggleBtn.type = "button";
     timerToggleBtn.className = "loom-nt-btn loom-nt-btn-primary";
-    timerToggleBtn.textContent = "Başlat";
+    timerToggleBtn.textContent = msg("timerStart");
 
     const timerResetBtn = document.createElement("button");
     timerResetBtn.type = "button";
     timerResetBtn.className = "loom-nt-btn";
-    timerResetBtn.textContent = "Sıfırla";
+    timerResetBtn.textContent = msg("timerReset");
 
-    const stopTimer = () => {
-      focusRunning = false;
-      if (focusInterval) {
+    const clearFocusInterval = () => {
+      if (focusInterval !== null) {
         window.clearInterval(focusInterval);
         focusInterval = null;
       }
+    };
+
+    const stopTimer = () => {
+      if (focusRunning && focusEndAt > 0) {
+        focusRemainingSec = Math.max(
+          0,
+          Math.ceil((focusEndAt - Date.now()) / 1000)
+        );
+      }
+      focusRunning = false;
+      focusEndAt = 0;
+      clearFocusInterval();
       timerToggleBtn.textContent = msg("timerStart");
+    };
+
+    const syncRunningFocusTick = () => {
+      safeNt("focusTick", () => {
+        if (!focusRunning || focusEndAt <= 0) {
+          return;
+        }
+        focusRemainingSec = Math.max(
+          0,
+          Math.ceil((focusEndAt - Date.now()) / 1000)
+        );
+        timerDisplay.textContent = formatTimer(focusRemainingSec);
+        updateTimerProgress();
+        if (focusRemainingSec === 0) {
+          stopTimer();
+          focusFinished = true;
+          timerDisplay.textContent = msg("timerDone");
+        }
+      });
+    };
+
+    const armFocusInterval = () => {
+      clearFocusInterval();
+      if (!focusRunning || document.visibilityState !== "visible") {
+        return;
+      }
+      syncRunningFocusTick();
+      if (focusRunning) {
+        focusInterval = window.setInterval(syncRunningFocusTick, 500);
+      }
     };
 
     const presetBtns = [25, 15, 5].map(mins => {
@@ -799,18 +1166,9 @@
       }
       focusFinished = false;
       focusRunning = true;
+      focusEndAt = Date.now() + focusRemainingSec * 1000;
       timerToggleBtn.textContent = msg("timerPause");
-      updateTimerProgress();
-      focusInterval = window.setInterval(() => {
-        focusRemainingSec = Math.max(0, focusRemainingSec - 1);
-        timerDisplay.textContent = formatTimer(focusRemainingSec);
-        updateTimerProgress();
-        if (focusRemainingSec === 0) {
-          stopTimer();
-          focusFinished = true;
-          timerDisplay.textContent = msg("timerDone");
-        }
-      }, 1000);
+      armFocusInterval();
     });
 
     timerResetBtn.addEventListener("click", () => {
@@ -852,17 +1210,20 @@
     const brandCenter = document.createElement("div");
     brandCenter.id = "loom-nt-brand-center";
     brandCenter.className = "loom-nt-brand-center";
-    brandCenter.innerHTML =
-      '<svg class="loom-nt-brand-emblem" width="26" height="26" viewBox="0 0 512 512" aria-hidden="true"><rect x="20" y="20" width="472" height="472" rx="112" fill="#13151b" stroke="rgba(255,255,255,0.16)" stroke-width="10"/><rect x="112" y="112" width="288" height="288" rx="70" fill="none" stroke="rgba(243,245,249,0.22)" stroke-width="22"/><path d="M170 162 L170 308 C170 328 186 344 206 344 L344 344" fill="none" stroke="#f4f6fa" stroke-width="46" stroke-linecap="round" stroke-linejoin="round"/><path d="M242 172 L242 268 L334 268" fill="none" stroke="#9aa3b2" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/><circle cx="330" cy="184" r="24" fill="#d3bfa7"/></svg><span class="loom-nt-brand-word">Loom</span>';
+    const brandWord = document.createElement("span");
+    brandWord.className = "loom-nt-brand-word";
+    brandWord.textContent = "Loom";
+    brandCenter.append(
+      createApertureEmblemSvg("loom-nt-brand-emblem", 26, "0.16"),
+      brandWord
+    );
 
     const customizeBtn = document.createElement("button");
     customizeBtn.id = "loom-nt-customize-btn";
     customizeBtn.type = "button";
-    customizeBtn.innerHTML =
-      '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 4.5h10M3 8h10M3 11.5h10"/><circle cx="6" cy="4.5" r="1.2" fill="currentColor"/><circle cx="10.5" cy="8" r="1.2" fill="currentColor"/><circle cx="7" cy="11.5" r="1.2" fill="currentColor"/></svg>';
     const customizeLabel = document.createElement("span");
     customizeLabel.textContent = msg("customizeBtn");
-    customizeBtn.appendChild(customizeLabel);
+    customizeBtn.append(createSlidersSvg(), customizeLabel);
     customizeBtn.addEventListener("click", () => openStudioTab("newtab"));
 
     const footer = document.createElement("footer");
@@ -912,36 +1273,75 @@
 
     syncSettings();
 
-    // Live-sync when user switches back from Loom Studio Settings tab
+    // Visibility-aware lifecycle: zero background polling, flush notes on hide/pagehide
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible") {
-        syncSettings();
-      }
+      safeNt("visibilitychange", () => {
+        if (document.visibilityState === "visible") {
+          scheduleSyncSettings();
+          if (focusRunning) {
+            armFocusInterval();
+          }
+        } else {
+          stopClockTimer();
+          clearFocusInterval();
+          flushScratchpad();
+        }
+      });
     });
-    window.addEventListener("focus", syncSettings);
+
+    window.addEventListener("focus", () => {
+      safeNt("focus", () => {
+        if (document.visibilityState === "visible") {
+          scheduleSyncSettings();
+        }
+      });
+    });
+
     window.addEventListener("storage", e => {
-      if (e.key === SCRATCH_KEY) {
-        scratchArea.value = e.newValue || "";
-        scratchClearBtn.hidden = !scratchArea.value.trim();
-      }
+      safeNt("storage", () => {
+        if (e.key === null || e.key === SCRATCH_KEY) {
+          if (scratchSaveTimer !== null) {
+            window.clearTimeout(scratchSaveTimer);
+            scratchSaveTimer = null;
+          }
+          scratchDirty = false;
+          scratchArea.value = e.key === SCRATCH_KEY ? e.newValue || "" : "";
+          scratchClearBtn.hidden = !scratchArea.value.trim();
+          scratchState = scratchArea.value ? "saved" : "auto";
+          scratchStatus.textContent = msg(
+            scratchArea.value ? "scratchSaved" : "scratchAuto"
+          );
+        }
+      });
     });
-    window.addEventListener(
-      "unload",
-      () => {
-        if (clockTimer) {
-          window.clearInterval(clockTimer);
+
+    window.addEventListener("pagehide", () => {
+      safeNt("pagehide", () => {
+        stopClockTimer();
+        clearFocusInterval();
+        flushScratchpad();
+      });
+    });
+
+    window.addEventListener("pageshow", e => {
+      safeNt("pageshow", () => {
+        if (e.persisted && document.visibilityState === "visible") {
+          scheduleSyncSettings();
+          if (focusRunning) {
+            armFocusInterval();
+          }
         }
-        if (focusInterval) {
-          window.clearInterval(focusInterval);
-        }
-      },
-      { once: true }
-    );
+      });
+    });
   }
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", buildUI, { once: true });
+    document.addEventListener(
+      "DOMContentLoaded",
+      () => safeNt("buildUI", buildUI),
+      { once: true }
+    );
   } else {
-    buildUI();
+    safeNt("buildUI", buildUI);
   }
 })();
