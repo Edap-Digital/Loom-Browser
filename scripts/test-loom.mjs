@@ -353,6 +353,15 @@ test("No broken legacy selectors (#urlbar-background, html|h1, [focused=\"true\"
       `Invalid CSS @media not (...) and (...) syntax in ${cssName}`
     );
   }
+
+  // Guard against regressions: no 999px urlbar semicircle, no clobbered vertical tab animation, no stuttery blur/pane animations
+  assert.ok(
+    !/--urlbar-background-border-radius:\s*999px/i.test(ntCss),
+    "999px on --urlbar-background-border-radius breaks open search dropdown into a semicircle"
+  );
+  assert.ok(!uiCss.includes("loom-tab-enter"), "loom-tab-enter clobbers native Gecko vertical tab height animation");
+  assert.ok(!prefCss.includes("backdrop-filter:"), "backdrop-filter in loom-preferences.css causes scroll/pane stutter");
+  assert.ok(!prefCss.includes("loomPaneEnter"), "loomPaneEnter causes choppy Settings pane navigation");
 });
 
 // ---------------------------------------------------------------------------

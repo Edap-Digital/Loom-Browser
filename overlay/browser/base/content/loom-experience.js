@@ -236,6 +236,7 @@
   let sampleCtx = null;
   let faviconSampleToken = 0;
   let activeFaviconImg = null;
+  let lastAmbientRgb = "";
 
   let spacesList = getDefaultSpacesForLocale();
   let activeSpaceId = "general";
@@ -1063,6 +1064,10 @@
   }
 
   function applyAmbientRgb(rgb) {
+    if (rgb === lastAmbientRgb) {
+      return;
+    }
+    lastAmbientRgb = rgb;
     document.documentElement.style.setProperty("--loom-ambient-rgb", rgb);
   }
 

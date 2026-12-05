@@ -280,19 +280,8 @@
 }
 
 /* ==========================================================================
- * 1. Global Canvas, Scrollbars & Subtle Pane Motion
+ * 1. Global Canvas & Scrollbars (Instant Pane Switching, Zero Blur Jank)
  * ========================================================================== */
-
-@keyframes loomPaneEnter {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
 
 #preferences-root {
   background-color: var(--loom-pref-bg) !important;
@@ -303,7 +292,6 @@
 #preferences-body {
   background-color: var(--loom-pref-bg) !important;
   color: var(--loom-pref-text) !important;
-  transition: background-color 240ms var(--loom-pref-ease);
 }
 
 /* Hide Firefox's built-in Appearance/Theme clutter, non-functional Mozilla updater/support & promos */
@@ -616,12 +604,9 @@ setting-pane[data-category="paneAbout"] setting-group,
   width: auto !important;
   padding: 18px 16px 14px 16px !important;
   margin-block-end: 16px !important;
-  background-color: color-mix(in srgb, var(--loom-pref-bg) 96%, transparent) !important;
-  backdrop-filter: blur(12px);
+  background-color: var(--loom-pref-bg) !important;
   border-bottom: 1px solid transparent;
-  transition:
-    border-color 180ms var(--loom-pref-ease),
-    background-color 240ms var(--loom-pref-ease);
+  transition: border-color 140ms var(--loom-pref-ease);
 }
 
 .main-content.is-scrolled #search-container {
@@ -733,12 +718,6 @@ setting-pane[data-category="paneAbout"] setting-group,
  *    (Sync, Home, Search, Privacy, Passwords, Appearance, Downloads, Tabs, etc.)
  * ========================================================================== */
 
-#mainPrefPane > setting-pane:not([hidden]),
-#mainPrefPane > section:not([hidden]),
-#mainPrefPane > [data-category]:not([hidden]) {
-  animation: loomPaneEnter 180ms var(--loom-pref-ease);
-}
-
 /* Editorial headings across all native panes */
 #mainPrefPane moz-page-header {
   display: block;
@@ -812,8 +791,7 @@ setting-pane[data-category="paneAbout"] setting-group,
 
 /* Sub-dialogs (Clear Data, Permissions, Fonts, Colors, Connection, etc.) */
 .dialogOverlay[topmost="true"] {
-  background-color: rgba(4, 5, 8, 0.72) !important;
-  backdrop-filter: blur(6px);
+  background-color: rgba(4, 5, 8, 0.78) !important;
 }
 
 .dialogBox {
@@ -1054,20 +1032,10 @@ setting-pane[data-category="paneAbout"] setting-group,
   opacity: 1;
 }
 
-@keyframes loomPaneFade {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
 #loomStudioPane .loom-tab-panel {
   display: flex;
   flex-direction: column;
   gap: 22px;
-  animation: loomPaneFade 160ms var(--loom-pref-ease);
 }
 
 #loomStudioPane .loom-tab-panel[hidden] {

@@ -46,14 +46,14 @@
 
   /* Crisp cubic-bezier motion */
   --loom-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --loom-duration-fast: 150ms;
-  --loom-duration-normal: 220ms;
-  --loom-duration-slow: 340ms;
+  --loom-duration-fast: 130ms;
+  --loom-duration-normal: 180ms;
+  --loom-duration-slow: 280ms;
 
   --sidebar-motion-easing: var(--loom-ease-out);
-  --sidebar-motion-duration-enter: var(--loom-duration-normal);
-  --sidebar-motion-duration-exit: 190ms;
-  --sidebar-expand-on-hover-duration: var(--loom-duration-normal);
+  --sidebar-motion-duration-enter: 170ms;
+  --sidebar-motion-duration-exit: 150ms;
+  --sidebar-expand-on-hover-duration: 160ms;
 }
 
 @media not (forced-colors: active) {
@@ -255,7 +255,7 @@
   border-radius: var(--loom-canvas-radius);
   overflow: clip;
   border: 1px solid var(--loom-border);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
 
   /* Prevent Nova's inner .browserContainer border/radius from doubling inside Loom's outer frame */
   .browserContainer {
@@ -430,7 +430,7 @@
     inset 0 1px 0 var(--loom-rim);
 }
 
-/* Expand-on-hover floating overlay alignment (keeps page 100% stationary; yields to Focus Mode!) */
+/* Expand-on-hover floating overlay alignment (keeps page 100% stationary; matte solid surface for zero blur jank) */
 :root[loom-ui="true"][sidebar-expand-on-hover]:not([loom-focus-mode="true"], [fullscreenNavToolboxHidden], [inDOMFullscreen]) #sidebar-container[sidebar-launcher-expanded] {
   top: 0;
   bottom: var(--loom-canvas-gap);
@@ -444,7 +444,6 @@
     transparent 32%
   );
   background-size: 100% 100%;
-  backdrop-filter: var(--loom-blur);
   border: 1px solid var(--loom-border-strong);
   border-radius: var(--loom-canvas-radius);
   box-shadow:
@@ -813,20 +812,8 @@
 }
 
 /* --------------------------------------------------------------------------
- * 5. Tactile Vertical Tabs (Hairline Accent Thread, Dimmed Sleeping Tabs)
+ * 5. Tactile Vertical Tabs (Native Smooth Height Motion, Hairline Accent Thread)
  * -------------------------------------------------------------------------- */
-
-@keyframes loom-tab-enter {
-  from {
-    opacity: 0;
-    transform: translate3d(-6px, 0, 0);
-  }
-
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-}
 
 @keyframes loom-eq-bounce {
   0%,
@@ -849,18 +836,9 @@
     --tab-border-radius: 8px;
   }
 
+  /* Keep Gecko's native [height-animating] grid-template-rows transition intact */
   .tabbrowser-tab {
     position: relative;
-    transition: opacity var(--loom-duration-fast) var(--loom-ease-out);
-
-    &[fadein] {
-      animation: loom-tab-enter 180ms var(--loom-ease-out);
-    }
-
-    &:not([fadein]) {
-      opacity: 0;
-      transform: translate3d(-6px, 0, 0);
-    }
 
     &:active > .tab-stack > .tab-background {
       transform: scale(0.985);
@@ -1238,8 +1216,7 @@
     left: 0;
     right: 0;
     z-index: 95;
-    background-color: rgba(15, 16, 20, 0.96);
-    backdrop-filter: var(--loom-blur);
+    background-color: rgba(15, 16, 20, 0.98);
     border-bottom: 1px solid var(--loom-border);
     transform: translate3d(0, -108%, 0);
     opacity: 0;
@@ -1300,10 +1277,9 @@
   align-items: flex-start;
   justify-content: center;
   padding-top: 13vh;
-  background-color: rgba(6, 7, 10, 0.54);
-  backdrop-filter: blur(6px);
+  background-color: rgba(6, 7, 10, 0.68);
   opacity: 0;
-  transition: opacity 150ms var(--loom-ease-out);
+  transition: opacity 130ms var(--loom-ease-out);
 
   &[hidden] {
     display: none !important;
@@ -1494,10 +1470,9 @@
   align-items: center;
   justify-content: center;
   padding: 36px;
-  background-color: rgba(6, 7, 10, 0.56);
-  backdrop-filter: blur(6px);
+  background-color: rgba(6, 7, 10, 0.7);
   opacity: 0;
-  transition: opacity 160ms var(--loom-ease-out);
+  transition: opacity 140ms var(--loom-ease-out);
 
   &[hidden] {
     display: none !important;
