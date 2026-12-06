@@ -155,7 +155,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "prog_err_title": "Kurulum tamamlanamadı",
         "btn_back_opts": "← Seçeneklere Dön",
         "done_title": "Kurulum Tamamlandı",
-        "done_sub": "Loom Browser başarıyla kuruldu ve hemen kullanıma hazır.",
+        "done_sub": "Loom Browser başarıyla kuruldu. Başlatıldığında özelleştirme sihirbazı otomatik açılacak.",
         "done_dir": "Kurulum Dizini",
         "done_cmd": "Terminal Komutu",
         "done_menu": "Uygulama Menüsü",
@@ -259,7 +259,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "prog_err_title": "Installation could not finish",
         "btn_back_opts": "← Back to Options",
         "done_title": "Installation Complete",
-        "done_sub": "Loom Browser is installed and ready to launch.",
+        "done_sub": "Loom Browser is installed. The customization wizard will open automatically on launch.",
         "done_dir": "Install Folder",
         "done_cmd": "Terminal Command",
         "done_menu": "App Menu",
@@ -524,10 +524,14 @@ def disk_free_for(path: Path) -> int:
         return 0
 
 
-def launch_detached(cmd: list[str]) -> None:
+def launch_detached(cmd: list[str], extra_env: dict[str, str] | None = None) -> None:
     try:
+        env = os.environ.copy()
+        if extra_env:
+            env.update(extra_env)
         subprocess.Popen(
             cmd,
+            env=env,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             stdin=subprocess.DEVNULL,
@@ -756,6 +760,9 @@ class InstallWorker(QtCore.QThread):
             browser_sub = tmp_dir / "browser"
             if browser_sub.is_dir():
                 (browser_sub / ".purgecaches").touch()
+            # One-shot sentinel for user installs so first launch opens Loom's 4-step customization wizard
+            if self.scope == "user":
+                (tmp_dir / ".loom-show-onboarding").write_text("1\n", encoding="utf-8")
 
             # Atomic directory swap
             if old_dir.exists():
@@ -2972,7 +2979,10 @@ class LoomInstallerWindow(QtWidgets.QWidget):
 
     def _launch_just_installed(self) -> None:
         if self._last_launcher:
-            launch_detached([self._last_launcher])
+            launch_detached(
+                [self._last_launcher],
+                extra_env={"LOOM_SHOW_ONBOARDING": "1"},
+            )
         self.close()
 
     def _set_check_state(self, idx: int, state: str) -> None:

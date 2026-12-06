@@ -536,11 +536,11 @@ if [[ "$SCOPE" == "system" && "${EUID:-$(id -u)}" -ne 0 ]]; then
     # shellcheck disable=SC2059
     done_txt="$(printf "$(msg done_launch)" "$INSTALL_DIR" "$LAUNCHER_PATH")"
     if ui_yesno "$TITLE" "$done_txt" "yes"; then
-      nohup "$LAUNCHER_PATH" >/dev/null 2>&1 &
+      LOOM_SHOW_ONBOARDING=1 nohup "$LAUNCHER_PATH" >/dev/null 2>&1 &
       disown || true
     fi
   elif [[ "$DO_LAUNCH" == "yes" ]]; then
-    nohup "$LAUNCHER_PATH" >/dev/null 2>&1 &
+    LOOM_SHOW_ONBOARDING=1 nohup "$LAUNCHER_PATH" >/dev/null 2>&1 &
     disown || true
   fi
   exit 0
@@ -620,6 +620,8 @@ PYEOF
   if [[ -d "${INSTALL_DIR}/browser" ]]; then
     touch "${INSTALL_DIR}/browser/.purgecaches"
   fi
+  # One-shot marker so first launch after install opens the in-browser customization wizard
+  printf "1\n" > "${INSTALL_DIR}/.loom-show-onboarding" 2>/dev/null || true
 
   # Copy self + studio GUI into install dir so uninstall.sh launches the sleek UI too
   cp -f "$0" "${INSTALL_DIR}/uninstall.sh"
@@ -760,7 +762,7 @@ fi
 # -----------------------------------------------------------------------------
 if [[ "$DO_LAUNCH" == "no" || "$ASSUME_YES" == "true" ]]; then
   if [[ "$DO_LAUNCH" == "yes" ]]; then
-    nohup "$LAUNCHER_PATH" >/dev/null 2>&1 &
+    LOOM_SHOW_ONBOARDING=1 nohup "$LAUNCHER_PATH" >/dev/null 2>&1 &
     disown || true
   fi
   # shellcheck disable=SC2059
@@ -769,7 +771,7 @@ else
   # shellcheck disable=SC2059
   done_txt="$(printf "$(msg done_launch)" "$INSTALL_DIR" "$LAUNCHER_PATH")"
   if ui_yesno "$TITLE" "$done_txt" "yes"; then
-    nohup "$LAUNCHER_PATH" >/dev/null 2>&1 &
+    LOOM_SHOW_ONBOARDING=1 nohup "$LAUNCHER_PATH" >/dev/null 2>&1 &
     disown || true
   fi
 fi

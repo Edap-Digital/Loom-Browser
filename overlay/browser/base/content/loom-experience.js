@@ -5080,17 +5080,47 @@
     safeRun("mountTabContextSpaceMenu", mountTabContextSpaceMenu);
     safeRun("applyAllPrefs", () => applyAllPrefs());
 
-    if (!getPref("loom.onboarding.completed", "bool", false)) {
-      const delay = getPref("loom.ui.startupAnimation.enabled", "bool", true)
-        ? 1120
-        : 220;
-      onboardingTimer = window.setTimeout(() => {
-        onboardingTimer = null;
-        if (!window.closed) {
-          safeRun("onboardingAuto", () => openOnboarding({ force: false }));
+    const triggerPostInstallOnboarding = async () => {
+      let forceFromInstaller = false;
+      try {
+        if (Services.env.get("LOOM_SHOW_ONBOARDING") === "1") {
+          forceFromInstaller = true;
+          Services.env.set("LOOM_SHOW_ONBOARDING", "");
         }
-      }, delay);
-    }
+      } catch {}
+      try {
+        const greDir = Services.dirsvc.get("GreD", Ci.nsIFile)?.path;
+        if (greDir) {
+          const markerPath = PathUtils.join(greDir, ".loom-show-onboarding");
+          if (await IOUtils.exists(markerPath)) {
+            try {
+              await IOUtils.remove(markerPath, { ignoreAbsent: true });
+              forceFromInstaller = true;
+            } catch {}
+          }
+        }
+      } catch {}
+
+      if (window.closed) {
+        return;
+      }
+      if (forceFromInstaller || !getPref("loom.onboarding.completed", "bool", false)) {
+        const delay = getPref("loom.ui.startupAnimation.enabled", "bool", true)
+          ? 1120
+          : 220;
+        onboardingTimer = window.setTimeout(() => {
+          onboardingTimer = null;
+          if (!window.closed) {
+            safeRun("onboardingAuto", () =>
+              openOnboarding({ force: forceFromInstaller })
+            );
+          }
+        }, delay);
+      }
+    };
+    triggerPostInstallOnboarding().catch(err =>
+      console.error("[Loom:onboardingTrigger]", err)
+    );
 
     const tc = gBrowser.tabContainer;
     const sig = { signal: lifecycleAC.signal };
