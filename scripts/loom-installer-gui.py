@@ -156,6 +156,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "btn_back_opts": "← Seçeneklere Dön",
         "done_title": "Kurulum Tamamlandı",
         "done_sub": "Loom Browser başarıyla kuruldu. Başlatıldığında özelleştirme sihirbazı otomatik açılacak.",
+        "done_sub_update": "Loom Browser başarıyla güncellendi ve kullanıma hazır.",
         "done_dir": "Kurulum Dizini",
         "done_cmd": "Terminal Komutu",
         "done_menu": "Uygulama Menüsü",
@@ -260,6 +261,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "btn_back_opts": "← Back to Options",
         "done_title": "Installation Complete",
         "done_sub": "Loom Browser is installed. The customization wizard will open automatically on launch.",
+        "done_sub_update": "Loom Browser has been updated and is ready to use.",
         "done_dir": "Install Folder",
         "done_cmd": "Terminal Command",
         "done_menu": "App Menu",
@@ -574,6 +576,7 @@ class InstallWorker(QtCore.QThread):
         do_menu: bool,
         do_shortcut: bool,
         do_default: bool,
+        is_fresh_install: bool,
         lang: str,
         parent: QtCore.QObject | None = None,
     ):
@@ -585,6 +588,7 @@ class InstallWorker(QtCore.QThread):
         self.do_menu = do_menu
         self.do_shortcut = do_shortcut
         self.do_default = do_default
+        self.is_fresh_install = is_fresh_install
         self.lang = lang
 
     def _tr(self, key: str) -> str:
@@ -760,8 +764,8 @@ class InstallWorker(QtCore.QThread):
             browser_sub = tmp_dir / "browser"
             if browser_sub.is_dir():
                 (browser_sub / ".purgecaches").touch()
-            # One-shot sentinel for user installs so first launch opens Loom's 4-step customization wizard
-            if self.scope == "user":
+            # One-shot sentinel ONLY for fresh user installs (never on updates)
+            if self.scope == "user" and self.is_fresh_install:
                 (tmp_dir / ".loom-show-onboarding").write_text("1\n", encoding="utf-8")
 
             # Atomic directory swap
@@ -833,8 +837,8 @@ class InstallWorker(QtCore.QThread):
             f"Name={APP_NAME}\n"
             "GenericName=Web Browser\n"
             "GenericName[tr]=Web Tarayıcısı\n"
-            "Comment=Calm, fast, memory-conscious browser by Edap Digital\n"
-            "Comment[tr]=Edap Digital tarafından geliştirilen sade, hızlı ve düşük RAM'li tarayıcı\n"
+            "Comment=Browser developed by Edap Digital\n"
+            "Comment[tr]=Edap Digital tarafından geliştirilen tarayıcı\n"
             f"Exec={launcher} %u\n"
             "Icon=loom\n"
             "Terminal=false\n"
@@ -2757,7 +2761,9 @@ class LoomInstallerWindow(QtWidgets.QWidget):
 
         # Done
         self.d_title.setText(self._tr("done_title"))
-        self.d_sub.setText(self._tr("done_sub"))
+        self.d_sub.setText(
+            self._tr("done_sub_update") if self._is_updating else self._tr("done_sub")
+        )
         self.dk_dir.setText(self._tr("done_dir"))
         self.dk_cmd.setText(self._tr("done_cmd"))
         self.dk_menu.setText(self._tr("done_menu"))
@@ -2979,10 +2985,8 @@ class LoomInstallerWindow(QtWidgets.QWidget):
 
     def _launch_just_installed(self) -> None:
         if self._last_launcher:
-            launch_detached(
-                [self._last_launcher],
-                extra_env={"LOOM_SHOW_ONBOARDING": "1"},
-            )
+            extra = None if self._is_updating else {"LOOM_SHOW_ONBOARDING": "1"}
+            launch_detached([self._last_launcher], extra_env=extra)
         self.close()
 
     def _set_check_state(self, idx: int, state: str) -> None:
@@ -3021,6 +3025,7 @@ class LoomInstallerWindow(QtWidgets.QWidget):
             do_menu=self.sw_menu.switch.isChecked(),
             do_shortcut=self.sw_shortcut.switch.isChecked(),
             do_default=self.sw_default.switch.isChecked(),
+            is_fresh_install=not self._is_updating,
             lang=self.lang,
             parent=self,
         )

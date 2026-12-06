@@ -536,11 +536,19 @@ if [[ "$SCOPE" == "system" && "${EUID:-$(id -u)}" -ne 0 ]]; then
     # shellcheck disable=SC2059
     done_txt="$(printf "$(msg done_launch)" "$INSTALL_DIR" "$LAUNCHER_PATH")"
     if ui_yesno "$TITLE" "$done_txt" "yes"; then
-      LOOM_SHOW_ONBOARDING=1 nohup "$LAUNCHER_PATH" >/dev/null 2>&1 &
+      if [[ ! -d "$INSTALL_DIR" || "${IS_FRESH_INSTALL:-false}" == "true" ]]; then
+        LOOM_SHOW_ONBOARDING=1 nohup "$LAUNCHER_PATH" >/dev/null 2>&1 &
+      else
+        nohup "$LAUNCHER_PATH" >/dev/null 2>&1 &
+      fi
       disown || true
     fi
   elif [[ "$DO_LAUNCH" == "yes" ]]; then
-    LOOM_SHOW_ONBOARDING=1 nohup "$LAUNCHER_PATH" >/dev/null 2>&1 &
+    if [[ "${IS_FRESH_INSTALL:-false}" == "true" ]]; then
+      LOOM_SHOW_ONBOARDING=1 nohup "$LAUNCHER_PATH" >/dev/null 2>&1 &
+    else
+      nohup "$LAUNCHER_PATH" >/dev/null 2>&1 &
+    fi
     disown || true
   fi
   exit 0
@@ -609,7 +617,9 @@ PYEOF
   # Swap atomically as closely as possible
   local old_dir="${INSTALL_DIR}.old.$$"
   rm -rf "$old_dir"
+  IS_FRESH_INSTALL="true"
   if [[ -d "$INSTALL_DIR" ]]; then
+    IS_FRESH_INSTALL="false"
     mv "$INSTALL_DIR" "$old_dir"
   fi
   mkdir -p "$(dirname "$INSTALL_DIR")"
@@ -620,8 +630,10 @@ PYEOF
   if [[ -d "${INSTALL_DIR}/browser" ]]; then
     touch "${INSTALL_DIR}/browser/.purgecaches"
   fi
-  # One-shot marker so first launch after install opens the in-browser customization wizard
-  printf "1\n" > "${INSTALL_DIR}/.loom-show-onboarding" 2>/dev/null || true
+  # One-shot marker ONLY for fresh user installs (never on updates)
+  if [[ "$SCOPE" == "user" && "$IS_FRESH_INSTALL" == "true" ]]; then
+    printf "1\n" > "${INSTALL_DIR}/.loom-show-onboarding" 2>/dev/null || true
+  fi
 
   # Copy self + studio GUI into install dir so uninstall.sh launches the sleek UI too
   cp -f "$0" "${INSTALL_DIR}/uninstall.sh"
@@ -688,8 +700,8 @@ Type=Application
 Name=${APP_NAME}
 GenericName=Web Browser
 GenericName[tr]=Web Tarayıcısı
-Comment=Calm, fast, memory-conscious browser by Edap Digital
-Comment[tr]=Edap Digital tarafından geliştirilen sade, hızlı ve düşük RAM'li tarayıcı
+Comment=Browser developed by Edap Digital
+Comment[tr]=Edap Digital tarafından geliştirilen tarayıcı
 Exec=${LAUNCHER_PATH} %u
 Icon=loom
 Terminal=false
@@ -762,7 +774,11 @@ fi
 # -----------------------------------------------------------------------------
 if [[ "$DO_LAUNCH" == "no" || "$ASSUME_YES" == "true" ]]; then
   if [[ "$DO_LAUNCH" == "yes" ]]; then
-    LOOM_SHOW_ONBOARDING=1 nohup "$LAUNCHER_PATH" >/dev/null 2>&1 &
+    if [[ "${IS_FRESH_INSTALL:-false}" == "true" ]]; then
+      LOOM_SHOW_ONBOARDING=1 nohup "$LAUNCHER_PATH" >/dev/null 2>&1 &
+    else
+      nohup "$LAUNCHER_PATH" >/dev/null 2>&1 &
+    fi
     disown || true
   fi
   # shellcheck disable=SC2059
@@ -771,7 +787,11 @@ else
   # shellcheck disable=SC2059
   done_txt="$(printf "$(msg done_launch)" "$INSTALL_DIR" "$LAUNCHER_PATH")"
   if ui_yesno "$TITLE" "$done_txt" "yes"; then
-    LOOM_SHOW_ONBOARDING=1 nohup "$LAUNCHER_PATH" >/dev/null 2>&1 &
+    if [[ "${IS_FRESH_INSTALL:-false}" == "true" ]]; then
+      LOOM_SHOW_ONBOARDING=1 nohup "$LAUNCHER_PATH" >/dev/null 2>&1 &
+    else
+      nohup "$LAUNCHER_PATH" >/dev/null 2>&1 &
+    fi
     disown || true
   fi
 fi
