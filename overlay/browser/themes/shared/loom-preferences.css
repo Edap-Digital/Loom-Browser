@@ -2638,3 +2638,29 @@ setting-pane[data-category="paneAbout"] setting-group,
     border-color: HighlightText !important;
   }
 }
+
+/* Editable Shortcut Recorder & Container Select */
+#loomStudioPane .loom-shortcut-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#loomStudioPane .loom-kbd-btn {
+  appearance: none;
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--loom-pref-border-strong);
+    color: #ffffff;
+  }
+
+  &.is-recording {
+    border-color: var(--loom-pref-accent);
+    color: var(--loom-pref-accent);
+  }
+}
+
+#loomStudioPane .loom-select {
+  cursor: pointer;
+}

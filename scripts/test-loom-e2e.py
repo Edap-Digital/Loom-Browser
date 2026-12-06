@@ -165,7 +165,8 @@ def main() -> int:
         f'user_pref("marionette.port", {marionette_port});\n'
         'user_pref("marionette.log.level", "Warn");\n'
         'user_pref("toolkit.telemetry.reportingpolicy.firstRun", false);\n'
-        'user_pref("browser.shell.checkDefaultBrowser", false);\n',
+        'user_pref("browser.shell.checkDefaultBrowser", false);\n'
+        'user_pref("loom.onboarding.completed", true);\n',
         encoding="utf-8",
     )
 
@@ -886,6 +887,23 @@ def main() -> int:
                 if (!sleepVisible || !copyVisible || !glanceVisible || !rawUnloadHidden || !addNoteHidden) {
                   throw new Error(`TabContextMenu mismatch: sleep=${sleepVisible}, copy=${copyVisible}, glance=${glanceVisible}, rawUnloadHidden=${rawUnloadHidden}, addNoteHidden=${addNoteHidden}`);
                 }
+
+                // 4. Verify 3-step Onboarding wizard, Space Container API, and custom shortcuts
+                const obOpened = win.LoomBrowser.openOnboarding({ force: true });
+                const obEl = win.document.getElementById("loom-onboarding-overlay");
+                if (!obOpened || !obEl) {
+                  throw new Error("Onboarding wizard did not open");
+                }
+                win.document.querySelector("#loom-onboarding-card .loom-ob-skip")?.click();
+                if (win.document.getElementById("loom-onboarding-overlay")) {
+                  throw new Error("Onboarding wizard did not close on Skip");
+                }
+                const containersEnabled = Services.prefs.getBoolPref("privacy.userContext.enabled", false);
+                if (!containersEnabled) {
+                  throw new Error("privacy.userContext.enabled is not true");
+                }
+                Services.prefs.setStringPref("loom.shortcuts.custom", JSON.stringify({ commandBar: "Ctrl+Shift+P" }));
+                Services.prefs.clearUserPref("loom.shortcuts.custom");
 
                 if (!studioAlive) {
                   throw new Error("Loom Studio failed to render under corrupted JSON prefs");

@@ -259,6 +259,87 @@
     showSpaceName: true,
   };
 
+  const DEFAULT_SHORTCUTS = Object.freeze({
+    commandBar: "Ctrl+K",
+    focusMode: "Alt+Z",
+    splitView: "Ctrl+Shift+S",
+    cleanCopy: "Ctrl+Shift+C",
+    devKit: "Ctrl+Shift+D",
+  });
+
+  function parseShortcutSpec(spec, fallbackSpec) {
+    const raw = String(spec || fallbackSpec || "").trim();
+    const parts = raw
+      .split("+")
+      .map(p => p.trim().toLowerCase())
+      .filter(Boolean);
+    if (!parts.length) {
+      return null;
+    }
+    const key = parts[parts.length - 1];
+    const mods = new Set(parts.slice(0, -1));
+    const accel = mods.has("ctrl") || mods.has("cmd") || mods.has("meta");
+    const alt = mods.has("alt") || mods.has("option");
+    const shift = mods.has("shift");
+    if (!accel && !alt) {
+      return null;
+    }
+    return { accel, alt, shift, key };
+  }
+
+  function loadHotShortcuts() {
+    let custom = {};
+    try {
+      const parsed = JSON.parse(getPref("loom.shortcuts.custom", "string", "{}"));
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        custom = parsed;
+      }
+    } catch {}
+    const out = {};
+    for (const [id, def] of Object.entries(DEFAULT_SHORTCUTS)) {
+      out[id] =
+        parseShortcutSpec(custom[id], def) || parseShortcutSpec(def, def);
+    }
+    return out;
+  }
+
+  let hotShortcuts = {
+    commandBar: parseShortcutSpec(DEFAULT_SHORTCUTS.commandBar),
+    focusMode: parseShortcutSpec(DEFAULT_SHORTCUTS.focusMode),
+    splitView: parseShortcutSpec(DEFAULT_SHORTCUTS.splitView),
+    cleanCopy: parseShortcutSpec(DEFAULT_SHORTCUTS.cleanCopy),
+    devKit: parseShortcutSpec(DEFAULT_SHORTCUTS.devKit),
+  };
+
+  function matchesShortcut(e, binding) {
+    if (!binding) {
+      return false;
+    }
+    const accel = e.ctrlKey || e.metaKey;
+    if (
+      accel !== binding.accel ||
+      e.altKey !== binding.alt ||
+      e.shiftKey !== binding.shift
+    ) {
+      return false;
+    }
+    const evKey = (e.key || "").toLowerCase();
+    if (evKey === binding.key) {
+      return true;
+    }
+    if (
+      binding.key.length === 1 &&
+      /^[a-z]$/.test(binding.key) &&
+      e.code === `Key${binding.key.toUpperCase()}`
+    ) {
+      return true;
+    }
+    return false;
+  }
+
+  let onboardingOverlayEl = null;
+  let onboardingTimer = null;
+
   function safeRun(label, fn, fallback = undefined) {
     try {
       return fn();
@@ -512,6 +593,12 @@
               ? item.color
               : "#d4d7df",
           homeUrl: sanitizeSpaceHomeUrl(item.homeUrl),
+          userContextId:
+            Number.isInteger(item.userContextId) &&
+            item.userContextId >= 0 &&
+            item.userContextId <= 4
+              ? item.userContextId
+              : 0,
         });
       }
       return cleaned.length ? cleaned : getDefaultSpacesForLocale();
@@ -527,6 +614,13 @@
   function getActiveSpaceHomeUrl() {
     const space = getActiveSpace();
     return sanitizeSpaceHomeUrl(space?.homeUrl);
+  }
+
+  function getActiveSpaceContainerId() {
+    const space = getActiveSpace();
+    return Number.isInteger(space?.userContextId) && space.userContextId > 0
+      ? space.userContextId
+      : 0;
   }
 
   function getMoodAccentRgb() {
@@ -755,6 +849,7 @@
       hotPrefs.cleanCopy = cleanCopyEnabled;
       hotPrefs.devkit = devkitEnabled;
       hotPrefs.showSpaceName = showSpaceName;
+      hotShortcuts = loadHotShortcuts();
 
       root.setAttribute("data-loom-mood", mood);
       root.setAttribute("data-loom-accent", accent);
@@ -1222,12 +1317,17 @@
     }
     const space = spacesList.find(s => s.id === spaceId);
     const safeUrl = sanitizeSpaceHomeUrl(space?.homeUrl) || "about:newtab";
+    const userContextId =
+      Number.isInteger(space?.userContextId) && space.userContextId > 0
+        ? space.userContextId
+        : 0;
+    const opts = userContextId > 0 ? { userContextId } : undefined;
     let created = null;
     try {
       if (/^https?:\/\//i.test(safeUrl)) {
-        created = gBrowser.addWebTab(safeUrl);
+        created = gBrowser.addWebTab(safeUrl, opts);
       } else {
-        created = gBrowser.addTrustedTab(safeUrl);
+        created = gBrowser.addTrustedTab(safeUrl, opts);
       }
     } catch {
       created = gBrowser.addTrustedTab("about:newtab");
@@ -4244,6 +4344,277 @@
     }
   }
 
+  /* ------------------------------------------------------------------------
+   * 13b. First-Run 3-Step Loom Onboarding Wizard (Optional Re-run from Studio)
+   * ------------------------------------------------------------------------ */
+
+  function closeOnboarding(markComplete = true) {
+    if (onboardingTimer) {
+      window.clearTimeout(onboardingTimer);
+      onboardingTimer = null;
+    }
+    if (markComplete) {
+      try {
+        Services.prefs.setBoolPref("loom.onboarding.completed", true);
+      } catch {}
+    }
+    if (onboardingOverlayEl) {
+      onboardingOverlayEl.remove();
+      onboardingOverlayEl = null;
+    }
+  }
+
+  function openOnboarding({ force = false } = {}) {
+    if (window.closed || isPopupOrChromelessWindow()) {
+      return false;
+    }
+    if (!force && getPref("loom.onboarding.completed", "bool", false)) {
+      return false;
+    }
+    if (onboardingOverlayEl) {
+      onboardingOverlayEl.remove();
+      onboardingOverlayEl = null;
+    }
+
+    let step = 1;
+    const overlay = el("div", {
+      id: "loom-onboarding-overlay",
+      role: "dialog",
+      "aria-modal": "true",
+    });
+    const card = el("div", { id: "loom-onboarding-card" });
+    overlay.appendChild(card);
+
+    const MOOD_CHOICES = [
+      { id: "obsidian", label: "Obsidian", bg: "#0c0d10" },
+      { id: "slate", label: "Slate", bg: "#0c1015" },
+      { id: "noir", label: "Noir", bg: "#100e0e" },
+      { id: "pine", label: "Pine", bg: "#0b100e" },
+      { id: "graphite", label: "Graphite", bg: "#09090a" },
+    ];
+    const ACCENT_CHOICES = [
+      { id: "mono", hex: "#e5e7ec" },
+      { id: "slate", hex: "#a6bdd8" },
+      { id: "pine", hex: "#95c5aa" },
+      { id: "sand", hex: "#d3bfa7" },
+      { id: "indigo", hex: "#adb5e2" },
+      { id: "amber", hex: "#d9b485" },
+    ];
+
+    const renderStep = () => {
+      card.textContent = "";
+      const stepBadge = el(
+        "span",
+        { className: "loom-ob-step-pill" },
+        t("onboarding.step", { n: step })
+      );
+      const skipBtn = el(
+        "button",
+        { type: "button", className: "loom-ob-skip" },
+        t("onboarding.skip")
+      );
+      skipBtn.addEventListener("click", () => closeOnboarding(true));
+      const head = el("div", { className: "loom-ob-head" }, stepBadge, skipBtn);
+
+      const titleKey =
+        step === 1
+          ? "onboarding.s1Title"
+          : step === 2
+            ? "onboarding.s2Title"
+            : "onboarding.s3Title";
+      const descKey =
+        step === 1
+          ? "onboarding.s1Desc"
+          : step === 2
+            ? "onboarding.s2Desc"
+            : "onboarding.s3Desc";
+
+      const titleEl = el("h2", { className: "loom-ob-title" }, t(titleKey));
+      const descEl = el("p", { className: "loom-ob-desc" }, t(descKey));
+      const body = el("div", { className: "loom-ob-body" });
+
+      if (step === 1) {
+        // Language pills
+        const curLoc = getActiveLocale();
+        const langRow = el("div", { className: "loom-ob-row" });
+        for (const loc of LOOM_LOCALES) {
+          const installed = isLocaleInstalled(loc.code);
+          const b = el(
+            "button",
+            {
+              type: "button",
+              className: `loom-ob-chip${curLoc === loc.code ? " is-active" : ""}`,
+              disabled: installed ? null : "",
+            },
+            loc.nativeName
+          );
+          b.addEventListener("click", () => {
+            if (installed && loc.code !== getActiveLocale()) {
+              setBrowserLocale(loc.code);
+              window.setTimeout(renderStep, 80);
+            }
+          });
+          langRow.appendChild(b);
+        }
+
+        // Mood pills
+        const curMood = getPref("loom.ui.mood", "string", "obsidian");
+        const moodRow = el("div", { className: "loom-ob-row" });
+        for (const m of MOOD_CHOICES) {
+          const b = el(
+            "button",
+            {
+              type: "button",
+              className: `loom-ob-chip${curMood === m.id ? " is-active" : ""}`,
+            },
+            el("span", {
+              className: "loom-ob-dot",
+              style: `background-color: ${m.bg}`,
+            }),
+            m.label
+          );
+          b.addEventListener("click", () => {
+            try {
+              Services.prefs.setStringPref("loom.ui.mood", m.id);
+            } catch {}
+            renderStep();
+          });
+          moodRow.appendChild(b);
+        }
+
+        // Accent dots
+        const curAccent = getPref("loom.ui.accent", "string", "mono");
+        const accRow = el("div", { className: "loom-ob-row" });
+        for (const a of ACCENT_CHOICES) {
+          const b = el("button", {
+            type: "button",
+            className: `loom-ob-swatch${curAccent === a.id ? " is-active" : ""}`,
+            style: `background-color: ${a.hex}`,
+            "aria-label": a.id,
+          });
+          b.addEventListener("click", () => {
+            try {
+              Services.prefs.setStringPref("loom.ui.accent", a.id);
+            } catch {}
+            renderStep();
+          });
+          accRow.appendChild(b);
+        }
+
+        body.append(langRow, moodRow, accRow);
+      } else if (step === 2) {
+        const curSearch = getPref("loom.newtab.searchStyle", "string", "rounded");
+        const searchRow = el("div", { className: "loom-ob-row" });
+        for (const s of [
+          { id: "rounded", label: t("newtab.searchStyle.rounded") },
+          { id: "pill", label: t("newtab.searchStyle.pill") },
+          { id: "minimal", label: t("newtab.searchStyle.minimal") },
+        ]) {
+          const b = el(
+            "button",
+            {
+              type: "button",
+              className: `loom-ob-chip${curSearch === s.id ? " is-active" : ""}`,
+            },
+            s.label
+          );
+          b.addEventListener("click", () => {
+            try {
+              Services.prefs.setStringPref("loom.newtab.searchStyle", s.id);
+            } catch {}
+            renderStep();
+          });
+          searchRow.appendChild(b);
+        }
+
+        const curClock = getPref("loom.newtab.clockStyle", "string", "minimal");
+        const clockRow = el("div", { className: "loom-ob-row" });
+        for (const c of [
+          { id: "minimal", label: t("newtab.clockStyle.minimal") },
+          { id: "editorial", label: t("newtab.clockStyle.editorial") },
+          { id: "mono", label: t("newtab.clockStyle.mono") },
+          { id: "split", label: t("newtab.clockStyle.split") },
+        ]) {
+          const b = el(
+            "button",
+            {
+              type: "button",
+              className: `loom-ob-chip${curClock === c.id ? " is-active" : ""}`,
+            },
+            c.label
+          );
+          b.addEventListener("click", () => {
+            try {
+              Services.prefs.setStringPref("loom.newtab.clockStyle", c.id);
+            } catch {}
+            renderStep();
+          });
+          clockRow.appendChild(b);
+        }
+
+        const animOn = getPref("loom.ui.startupAnimation.enabled", "bool", true);
+        const animBtn = el(
+          "button",
+          {
+            type: "button",
+            className: `loom-ob-chip${animOn ? " is-active" : ""}`,
+          },
+          `${t("onboarding.animLabel")}: ${animOn ? "ON" : "OFF"}`
+        );
+        animBtn.addEventListener("click", () => {
+          try {
+            Services.prefs.setBoolPref("loom.ui.startupAnimation.enabled", !animOn);
+          } catch {}
+          renderStep();
+        });
+
+        body.append(searchRow, clockRow, el("div", { className: "loom-ob-row" }, animBtn));
+      } else {
+        const list = el(
+          "ul",
+          { className: "loom-ob-list" },
+          el("li", {}, t("onboarding.s3Spaces")),
+          el("li", {}, t("onboarding.s3Ram")),
+          el("li", {}, t("onboarding.s3Shortcuts"))
+        );
+        body.appendChild(list);
+      }
+
+      const backBtn =
+        step > 1
+          ? el("button", { type: "button", className: "loom-ob-btn" }, t("onboarding.back"))
+          : el("span");
+      if (step > 1) {
+        backBtn.addEventListener("click", () => {
+          step--;
+          renderStep();
+        });
+      }
+
+      const primaryBtn = el(
+        "button",
+        { type: "button", className: "loom-ob-btn loom-ob-btn-primary" },
+        step < 3 ? t("onboarding.next") : t("onboarding.finish")
+      );
+      primaryBtn.addEventListener("click", () => {
+        if (step < 3) {
+          step++;
+          renderStep();
+        } else {
+          closeOnboarding(true);
+        }
+      });
+
+      const foot = el("div", { className: "loom-ob-foot" }, backBtn, primaryBtn);
+      card.append(head, titleEl, descEl, body, foot);
+    };
+
+    renderStep();
+    document.body.appendChild(overlay);
+    onboardingOverlayEl = overlay;
+    return true;
+  }
+
   function setup() {
     const gBrowser = window.gBrowser;
     if (!gBrowser?.tabContainer) {
@@ -4291,6 +4662,8 @@
         safeRun("api.setTabSpace", () => setTabSpace(tab, spaceId, notify)),
       getActiveSpaceHomeUrl: () =>
         safeRun("api.getActiveSpaceHomeUrl", getActiveSpaceHomeUrl, ""),
+      getActiveSpaceContainerId: () =>
+        safeRun("api.getActiveSpaceContainerId", getActiveSpaceContainerId, 0),
       openStudioTab: tab =>
         safeRun("api.openStudioTab", () => openStudioTab(tab)),
       cleanCopyUrl: () => safeRun("api.cleanCopyUrl", cleanCopyUrl),
@@ -4303,6 +4676,8 @@
           }),
       playStartupAnimation: opts =>
         safeRun("api.playStartupAnimation", () => playStartupAnimation(opts), false),
+      openOnboarding: opts =>
+        safeRun("api.openOnboarding", () => openOnboarding(opts), false),
     };
 
     safeRun("syncLocale", syncLoomLocalePref);
@@ -4315,6 +4690,18 @@
     safeRun("mountFocusEdges", mountFocusEdges);
     safeRun("mountTabContextSpaceMenu", mountTabContextSpaceMenu);
     safeRun("applyAllPrefs", () => applyAllPrefs());
+
+    if (!getPref("loom.onboarding.completed", "bool", false)) {
+      const delay = getPref("loom.ui.startupAnimation.enabled", "bool", true)
+        ? 1120
+        : 220;
+      onboardingTimer = window.setTimeout(() => {
+        onboardingTimer = null;
+        if (!window.closed) {
+          safeRun("onboardingAuto", () => openOnboarding({ force: false }));
+        }
+      }, delay);
+    }
 
     const tc = gBrowser.tabContainer;
     const sig = { signal: lifecycleAC.signal };
@@ -4480,6 +4867,12 @@
           e.getModifierState("AltGraph");
 
         if (key === "escape") {
+          if (onboardingOverlayEl) {
+            e.preventDefault();
+            e.stopPropagation();
+            closeOnboarding(true);
+            return;
+          }
           if (glanceOverlayEl && !glanceOverlayEl.hidden) {
             e.preventDefault();
             e.stopPropagation();
@@ -4503,56 +4896,35 @@
 
         const inEditableChrome = isEditableChromeElement(document.activeElement);
 
-        if (
-          accel &&
-          !e.altKey &&
-          !e.shiftKey &&
-          key === "k" &&
-          hotPrefs.commandBar
-        ) {
+        if (hotPrefs.commandBar && matchesShortcut(e, hotShortcuts.commandBar)) {
           e.preventDefault();
           e.stopPropagation();
           toggleCommandBar();
         } else if (
-          e.altKey &&
-          !accel &&
-          !e.shiftKey &&
           !isAltGraph &&
           !inEditableChrome &&
-          (key === "z" || e.code === "KeyZ") &&
-          hotPrefs.focusMode
+          hotPrefs.focusMode &&
+          matchesShortcut(e, hotShortcuts.focusMode)
         ) {
           e.preventDefault();
           e.stopPropagation();
           toggleFocusMode();
         } else if (
-          accel &&
-          e.shiftKey &&
-          !e.altKey &&
-          key === "s" &&
-          getPref("browser.tabs.splitView.enabled", "bool", true)
+          getPref("browser.tabs.splitView.enabled", "bool", true) &&
+          matchesShortcut(e, hotShortcuts.splitView)
         ) {
           e.preventDefault();
           e.stopPropagation();
           toggleSplitView();
         } else if (
-          accel &&
-          e.shiftKey &&
-          !e.altKey &&
-          key === "c" &&
           !inEditableChrome &&
-          hotPrefs.cleanCopy
+          hotPrefs.cleanCopy &&
+          matchesShortcut(e, hotShortcuts.cleanCopy)
         ) {
           e.preventDefault();
           e.stopPropagation();
           cleanCopyUrl();
-        } else if (
-          accel &&
-          e.shiftKey &&
-          !e.altKey &&
-          key === "d" &&
-          hotPrefs.devkit
-        ) {
+        } else if (hotPrefs.devkit && matchesShortcut(e, hotShortcuts.devKit)) {
           e.preventDefault();
           e.stopPropagation();
           toggleDevKit();
@@ -4683,6 +5055,9 @@
 
         try {
           setPerfHudActive(false);
+        } catch {}
+        try {
+          closeOnboarding(false);
         } catch {}
         try {
           closeGlance();

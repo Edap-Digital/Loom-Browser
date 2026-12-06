@@ -52,7 +52,7 @@ index c06993a8f543..15a851e44551 100644
      var where = lazy.BrowserUtils.whereToOpenLink(data);
      if (where == "current") {
 diff --git a/browser/app/profile/firefox.js b/browser/app/profile/firefox.js
-index 58b364b49e21..873d0718e189 100644
+index 58b364b49e21..662eda12464a 100644
 --- a/browser/app/profile/firefox.js
 +++ b/browser/app/profile/firefox.js
 @@ -82,10 +82,8 @@ pref("extensions.dataCollectionPermissions.enabled", true);
@@ -79,7 +79,7 @@ index 58b364b49e21..873d0718e189 100644
  pref("browser.startup.homepage.abouthome_cache.loglevel", "Warn");
  
  // Whether we should skip the homepage when opening the first-run page
-@@ -2354,22 +2352,134 @@ pref("pdfjs.handleOctetStream", true);
+@@ -2354,22 +2352,136 @@ pref("pdfjs.handleOctetStream", true);
  pref("sidebar.position_start", true);
  pref("sidebar.revamp", true);
  pref("sidebar.animation.enabled", true);
@@ -173,6 +173,8 @@ index 58b364b49e21..873d0718e189 100644
 +pref("loom.ui.dimDiscardedTabs", true);
 +pref("loom.ui.showRamPill", true);
 +pref("loom.ui.startupAnimation.enabled", true);
++pref("loom.onboarding.completed", false);
++pref("loom.shortcuts.custom", "{}");
 +pref("loom.sidebar.toolsPosition", "top");
 +pref("loom.sidebar.statusPosition", "bottom");
 +pref("loom.sidebar.showSettingsBtn", true);
@@ -218,7 +220,7 @@ index 58b364b49e21..873d0718e189 100644
  // Sidebar UI state is stored per-window via session restore. Use this pref
  // as a backup to restore the sidebar UI state when a user has PPB mode on
  // or has history cleared on browser close.
-@@ -2407,7 +2517,7 @@ pref(
+@@ -2407,7 +2519,7 @@ pref(
    '{"visibilityPref":"browser.resourceMonitor.enabled"}'
  );
  
@@ -227,7 +229,7 @@ index 58b364b49e21..873d0718e189 100644
  pref("browser.ml.chat.hideLocalhost", true);
  pref("browser.ml.chat.maxLength", 7000);
  pref("browser.ml.chat.menu", true);
-@@ -4005,3 +4115,47 @@ pref("distribution.mozillaonline.ignore", true);
+@@ -4005,3 +4117,50 @@ pref("distribution.mozillaonline.ignore", true);
  #ifdef XP_MACOSX
    pref("browser.macAppMenu.setAsDefaultShown", false);
  #endif
@@ -275,6 +277,9 @@ index 58b364b49e21..873d0718e189 100644
 +// Keep Passwords sidebar panel opt-in (never auto-injected into sidebar.main.tools);
 +// users can toggle it anytime from Loom Studio -> Sidebar.
 +pref("sidebar.newTool.migration.passwords", '{"visibilityPref":"browser.contextual-password-manager.enabled","alreadyShown":true}');
++
++// Enable Gecko Multi-Account Containers for optional per-Workspace session isolation.
++pref("privacy.userContext.enabled", true);
 diff --git a/browser/base/content/browser.xhtml b/browser/base/content/browser.xhtml
 index 3c0ca972d183..75d10631cca7 100644
 --- a/browser/base/content/browser.xhtml
@@ -3117,7 +3122,7 @@ index 94e3a232cd31..57044bd7cbed 100644
      `;
    }
 diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/components/tabbrowser/Tabbrowser.sys.mjs
-index c9438c1d7d1c..298d37277459 100644
+index c9438c1d7d1c..edcdb9932014 100644
 --- a/browser/components/tabbrowser/Tabbrowser.sys.mjs
 +++ b/browser/components/tabbrowser/Tabbrowser.sys.mjs
 @@ -12,6 +12,18 @@ const lazy = XPCOMUtils.declareLazy({
@@ -3171,7 +3176,7 @@ index c9438c1d7d1c..298d37277459 100644
  
        if (closeWindow) {
          // We've already called beforeunload on all the relevant tabs if we get here,
-@@ -6862,13 +6888,30 @@ export class Tabbrowser {
+@@ -6862,13 +6888,35 @@ export class Tabbrowser {
      }
  
      if (newTab) {
@@ -3183,9 +3188,12 @@ index c9438c1d7d1c..298d37277459 100644
 -        tabIndex: 0,
 -      });
 +      let spaceHomeUrl = "";
++      let spaceContainerId = 0;
 +      try {
 +        spaceHomeUrl =
 +          this.documentGlobal.LoomBrowser?.getActiveSpaceHomeUrl?.() || "";
++        spaceContainerId =
++          this.documentGlobal.LoomBrowser?.getActiveSpaceContainerId?.() || 0;
 +      } catch (ex) {
 +        console.error("Loom space home URL lookup failed:", ex);
 +      }
@@ -3193,6 +3201,7 @@ index c9438c1d7d1c..298d37277459 100644
 +        this.addWebTab(spaceHomeUrl, {
 +          skipAnimation: true,
 +          tabIndex: 0,
++          ...(spaceContainerId > 0 ? { userContextId: spaceContainerId } : {}),
 +        });
 +      } else {
 +        this.addTrustedTab(
@@ -3203,13 +3212,14 @@ index c9438c1d7d1c..298d37277459 100644
 +            // inside a group that is being closed we want to avoid creating the
 +            // new tab inside that group.
 +            tabIndex: 0,
++            ...(spaceContainerId > 0 ? { userContextId: spaceContainerId } : {}),
 +          }
 +        );
 +      }
      } else {
        this.documentGlobal.TabBarVisibility.update();
      }
-@@ -9864,7 +9907,188 @@ export class Tabbrowser {
+@@ -9864,7 +9912,188 @@ export class Tabbrowser {
      return "tabpanel-" + ++Tabbrowser.#uniquePanelIDCounter;
    }
  

@@ -434,6 +434,12 @@ function readSpaces() {
               ? item.color
               : "#d4d7df",
           homeUrl: validateSpaceHomeUrl(item.homeUrl),
+          userContextId:
+            Number.isInteger(item.userContextId) &&
+            item.userContextId >= 0 &&
+            item.userContextId <= 4
+              ? item.userContextId
+              : 0,
         });
       }
       if (cleaned.length) {
@@ -2550,6 +2556,38 @@ export const gLoomPane = {
           t("spaces.saveBtn")
         );
 
+        const containerSelect = el(
+          "select",
+          { className: "loom-text-input loom-select" },
+          ...[
+            { id: 0, label: t("spaces.containerDefault") },
+            { id: 1, label: t("spaces.containerPersonal") },
+            { id: 2, label: t("spaces.containerWork") },
+            { id: 3, label: t("spaces.containerBanking") },
+            { id: 4, label: t("spaces.containerShopping") },
+          ].map(opt =>
+            el(
+              "option",
+              {
+                value: String(opt.id),
+                selected: (space.userContextId || 0) === opt.id ? "" : null,
+              },
+              opt.label
+            )
+          )
+        );
+        containerSelect.addEventListener("change", () => {
+          safeStudio("spaceContainerChange", () => {
+            const nextId = Math.max(0, Math.min(4, Number(containerSelect.value) || 0));
+            const next = readSpaces();
+            const target = next.find(s => s.id === space.id);
+            if (target) {
+              target.userContextId = nextId;
+              writeSpaces(next);
+            }
+          });
+        });
+
         const details = el(
           "div",
           { className: "loom-space-editor-body" },
@@ -2568,6 +2606,12 @@ export const gLoomPane = {
               el("span", { className: "loom-field-label" }, t("spaces.homeLabel")),
               urlInput
             )
+          ),
+          el(
+            "label",
+            { className: "loom-field" },
+            el("span", { className: "loom-field-label" }, t("spaces.containerLabel")),
+            containerSelect
           ),
           el(
             "div",
@@ -3537,17 +3581,311 @@ export const gLoomPane = {
       shieldGroup
     );
 
+    const DEFAULT_CUSTOM_SHORTCUTS = {
+      commandBar: "Ctrl+K",
+      focusMode: "Alt+Z",
+      splitView: "Ctrl+Shift+S",
+      cleanCopy: "Ctrl+Shift+C",
+      devKit: "Ctrl+Shift+D",
+    };
+
+    const readCustomShortcutsMap = () => {
+      try {
+        const parsed = JSON.parse(getPref("loom.shortcuts.custom", "string", "{}"));
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          return parsed;
+        }
+      } catch {}
+      return {};
+    };
+
+    const writeCustomShortcutsMap = map => {
+      setPref("loom.shortcuts.custom", "string", JSON.stringify(map));
+    };
+
+    const makeEditableShortcutRow = (id, label) => {
+      const defSpec = DEFAULT_CUSTOM_SHORTCUTS[id];
+      const keyBtn = el(
+        "button",
+        {
+          type: "button",
+          className: "loom-kbd loom-kbd-btn",
+          title: t("system.shortcutsHint"),
+        },
+        formatShortcut(defSpec)
+      );
+      const resetBtn = el(
+        "button",
+        {
+          type: "button",
+          className: "loom-btn-secondary loom-btn-xs",
+          hidden: "",
+          onClick: () => {
+            const cur = readCustomShortcutsMap();
+            delete cur[id];
+            writeCustomShortcutsMap(cur);
+          },
+        },
+        t("system.shortcutReset")
+      );
+
+      let recording = false;
+      const syncBtn = () => {
+        if (recording) {
+          return;
+        }
+        const cur = readCustomShortcutsMap();
+        const activeSpec = typeof cur[id] === "string" && cur[id] ? cur[id] : defSpec;
+        keyBtn.textContent = formatShortcut(activeSpec);
+        keyBtn.classList.remove("is-recording");
+        resetBtn.hidden = !cur[id] || cur[id] === defSpec;
+      };
+      this._syncCallbacks.push(syncBtn);
+
+      keyBtn.addEventListener("click", () => {
+        if (recording) {
+          return;
+        }
+        recording = true;
+        keyBtn.textContent = t("system.shortcutPress");
+        keyBtn.classList.add("is-recording");
+
+        const onCapture = ev => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          const k = ev.key;
+          if (k === "Escape") {
+            cleanup();
+            return;
+          }
+          if (
+            k === "Control" ||
+            k === "Shift" ||
+            k === "Alt" ||
+            k === "Meta" ||
+            k === "AltGraph"
+          ) {
+            return;
+          }
+          const accel = ev.ctrlKey || ev.metaKey;
+          if (!accel && !ev.altKey) {
+            return;
+          }
+          const parts = [];
+          if (accel) {
+            parts.push("Ctrl");
+          }
+          if (ev.altKey) {
+            parts.push("Alt");
+          }
+          if (ev.shiftKey) {
+            parts.push("Shift");
+          }
+          const keyLabel = k.length === 1 ? k.toUpperCase() : k;
+          parts.push(keyLabel);
+          const next = readCustomShortcutsMap();
+          next[id] = parts.join("+");
+          cleanup();
+          writeCustomShortcutsMap(next);
+        };
+
+        const cleanup = () => {
+          recording = false;
+          window.removeEventListener("keydown", onCapture, true);
+          keyBtn.removeEventListener("blur", cleanup);
+          syncBtn();
+        };
+
+        window.addEventListener("keydown", onCapture, true);
+        keyBtn.addEventListener("blur", cleanup, { once: true });
+      });
+
+      return el(
+        "div",
+        { className: "loom-shortcut-item" },
+        el("span", { className: "loom-shortcut-label" }, label),
+        el("div", { className: "loom-shortcut-actions" }, resetBtn, keyBtn)
+      );
+    };
+
+    const shortcutsHint = el(
+      "div",
+      { className: "loom-row-desc", style: { marginBottom: "10px" } },
+      t("system.shortcutsHint")
+    );
+
     const shortcuts = el(
       "div",
       { className: "loom-shortcuts-grid" },
-      this._makeShortcutRow(formatShortcut("Ctrl + K"), t("shortcut.cmdBar")),
-      this._makeShortcutRow(formatShortcut("Alt + Z"), t("shortcut.focus")),
-      this._makeShortcutRow(formatShortcut("Ctrl + Shift + S"), t("shortcut.split")),
+      makeEditableShortcutRow("commandBar", t("shortcut.cmdBar")),
+      makeEditableShortcutRow("focusMode", t("shortcut.focus")),
+      makeEditableShortcutRow("splitView", t("shortcut.split")),
       this._makeShortcutRow(formatShortcut(t("shortcut.altClick")), t("shortcut.glance")),
-      this._makeShortcutRow(formatShortcut("Ctrl + Shift + C"), t("shortcut.cleanCopy")),
-      this._makeShortcutRow(formatShortcut("Ctrl + Shift + D"), t("shortcut.devKit")),
+      makeEditableShortcutRow("cleanCopy", t("shortcut.cleanCopy")),
+      makeEditableShortcutRow("devKit", t("shortcut.devKit")),
       this._makeShortcutRow(formatShortcut("Alt + Shift + 1..9"), t("shortcut.spaces")),
       this._makeShortcutRow(formatShortcut("Ctrl + L"), t("shortcut.urlbar"))
+    );
+
+    // JSON Backup & Restore (strictly scoped to loom.* prefs)
+    const backupStatus = el("span", { className: "loom-row-desc" }, "");
+    const importInput = el("input", {
+      type: "file",
+      accept: "application/json,.json",
+      hidden: "",
+    });
+
+    const exportLoomBackup = () => {
+      safeStudio("exportBackup", () => {
+        const names = Services.prefs.getChildList("loom.");
+        const prefs = {};
+        for (const name of names) {
+          if (name.startsWith("loom.studio.")) {
+            continue;
+          }
+          const prefType = Services.prefs.getPrefType(name);
+          if (prefType === Services.prefs.PREF_BOOL) {
+            prefs[name] = Services.prefs.getBoolPref(name);
+          } else if (prefType === Services.prefs.PREF_INT) {
+            prefs[name] = Services.prefs.getIntPref(name);
+          } else if (prefType === Services.prefs.PREF_STRING) {
+            prefs[name] = Services.prefs.getStringPref(name);
+          }
+        }
+        const payload = JSON.stringify(
+          {
+            app: "Loom Browser",
+            version: 1,
+            exportedAt: new Date().toISOString(),
+            prefs,
+          },
+          null,
+          2
+        );
+        const blob = new Blob([payload], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = el("a", {
+          href: url,
+          download: "loom-settings-backup.json",
+        });
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+        backupStatus.textContent = t("system.exportDone");
+      });
+    };
+
+    importInput.addEventListener("change", () => {
+      safeStudio("importBackup", () => {
+        const file = importInput.files?.[0];
+        importInput.value = "";
+        if (!file) {
+          return;
+        }
+        file
+          .text()
+          .then(text => {
+            const parsed = JSON.parse(text);
+            if (
+              !parsed ||
+              parsed.app !== "Loom Browser" ||
+              !parsed.prefs ||
+              typeof parsed.prefs !== "object" ||
+              Array.isArray(parsed.prefs)
+            ) {
+              backupStatus.textContent = t("system.importInvalid");
+              return;
+            }
+            let applied = 0;
+            this._batching = true;
+            try {
+              for (const [k, v] of Object.entries(parsed.prefs)) {
+                if (!k.startsWith("loom.") || k.startsWith("loom.studio.")) {
+                  continue;
+                }
+                if (typeof v === "boolean") {
+                  Services.prefs.setBoolPref(k, v);
+                  applied++;
+                } else if (typeof v === "number" && Number.isInteger(v)) {
+                  Services.prefs.setIntPref(k, v);
+                  applied++;
+                } else if (typeof v === "string") {
+                  Services.prefs.setStringPref(k, v);
+                  applied++;
+                }
+              }
+            } finally {
+              this._batching = false;
+            }
+            this._refreshAll();
+            backupStatus.textContent = t("system.importDone", { count: applied });
+          })
+          .catch(() => {
+            backupStatus.textContent = t("system.importInvalid");
+          });
+      });
+    });
+
+    const backupRow = el(
+      "div",
+      { className: "loom-row loom-row-wrap" },
+      el(
+        "div",
+        { className: "loom-row-copy" },
+        el("div", { className: "loom-row-title" }, t("system.backupTitle")),
+        el("div", { className: "loom-row-desc" }, t("system.backupDesc")),
+        backupStatus
+      ),
+      el(
+        "div",
+        { className: "loom-btn-group" },
+        el(
+          "button",
+          {
+            type: "button",
+            className: "loom-btn-secondary",
+            onClick: exportLoomBackup,
+          },
+          t("system.exportBtn")
+        ),
+        el(
+          "button",
+          {
+            type: "button",
+            className: "loom-btn-primary",
+            onClick: () => importInput.click(),
+          },
+          t("system.importBtn")
+        ),
+        importInput
+      )
+    );
+
+    const onboardingRow = el(
+      "div",
+      { className: "loom-row" },
+      el(
+        "div",
+        { className: "loom-row-copy" },
+        el("div", { className: "loom-row-title" }, t("system.onboardingTitle")),
+        el("div", { className: "loom-row-desc" }, t("system.onboardingDesc"))
+      ),
+      el(
+        "button",
+        {
+          type: "button",
+          className: "loom-btn-secondary",
+          onClick: () => {
+            safeStudio("launchOnboarding", () => {
+              window.browsingContext?.topChromeWindow?.LoomBrowser?.openOnboarding?.({
+                force: true,
+              });
+            });
+          },
+        },
+        t("system.onboardingBtn")
+      )
     );
 
     return el(
@@ -3629,8 +3967,14 @@ export const gLoomPane = {
             pref: "loom.devkit.perfHud",
             defaultValue: false,
           }),
-          el("div", { className: "loom-panel-pad" }, shortcuts)
+          el("div", { className: "loom-panel-pad" }, shortcutsHint, shortcuts)
         )
+      ),
+      el(
+        "section",
+        { className: "loom-group" },
+        el("h2", { className: "loom-group-title" }, t("system.backupGroup")),
+        el("div", { className: "loom-surface-panel" }, backupRow, onboardingRow)
       )
     );
   },

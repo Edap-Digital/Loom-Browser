@@ -2307,3 +2307,189 @@
   opacity: 0;
   will-change: transform, opacity;
 }
+
+/* --------------------------------------------------------------------------
+ * 13. 3-Step First-Run Loom Onboarding Wizard (Matte Studio Modal)
+ * -------------------------------------------------------------------------- */
+
+#loom-onboarding-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483640;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background-color: rgba(7, 8, 12, 0.78);
+  color-scheme: dark;
+}
+
+#loom-onboarding-card {
+  width: min(500px, calc(100vw - 32px));
+  padding: 24px 26px;
+  border-radius: 16px;
+  background-color: #13151b;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.62);
+  color: #eef0f4;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  font-family: system-ui, -apple-system, "Segoe UI", Inter, sans-serif;
+}
+
+.loom-ob-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.loom-ob-step-pill {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #a5aab5;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.loom-ob-skip {
+  appearance: none;
+  background: transparent;
+  border: none;
+  color: #8e94a0;
+  font-size: 12px;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 6px;
+
+  &:hover {
+    color: #eef0f4;
+    background-color: rgba(255, 255, 255, 0.06);
+  }
+}
+
+.loom-ob-title {
+  margin: 2px 0 0;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: #f4f6fa;
+}
+
+.loom-ob-desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #a5aab5;
+}
+
+.loom-ob-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-block: 6px;
+}
+
+.loom-ob-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.loom-ob-chip {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background-color: rgba(255, 255, 255, 0.04);
+  color: #cfd4de;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+
+  &:hover:enabled {
+    background-color: rgba(255, 255, 255, 0.09);
+    color: #ffffff;
+  }
+
+  &.is-active {
+    background-color: color-mix(in srgb, var(--loom-accent, #e5e7ec) 16%, transparent);
+    border-color: var(--loom-accent, #e5e7ec);
+    color: #ffffff;
+  }
+}
+
+.loom-ob-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.loom-ob-swatch {
+  appearance: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+
+  &.is-active {
+    border-color: #ffffff;
+    box-shadow: 0 0 0 2px #13151b;
+  }
+}
+
+.loom-ob-list {
+  margin: 0;
+  padding-inline-start: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: #d8dce5;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.loom-ob-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.loom-ob-btn {
+  appearance: none;
+  padding: 8px 14px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background-color: rgba(255, 255, 255, 0.05);
+  color: #e6e8ee;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+
+  &:hover {
+    background-color: rgba(255, 255, 255, 0.1);
+  }
+}
+
+.loom-ob-btn-primary {
+  background-color: var(--loom-accent, #e5e7ec);
+  color: var(--loom-accent-ink, #0c0d10);
+  border-color: transparent;
+  font-weight: 600;
+
+  &:hover {
+    filter: brightness(1.06);
+  }
+}
