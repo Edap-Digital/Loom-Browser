@@ -4345,7 +4345,7 @@
   }
 
   /* ------------------------------------------------------------------------
-   * 13b. First-Run 3-Step Loom Onboarding Wizard (Optional Re-run from Studio)
+   * 13b. Full-Screen 4-Step Loom Setup & Data Import Studio
    * ------------------------------------------------------------------------ */
 
   function closeOnboarding(markComplete = true) {
@@ -4377,13 +4377,16 @@
     }
 
     let step = 1;
+    let importFeedback = "";
+    const TOTAL_STEPS = 4;
+
     const overlay = el("div", {
       id: "loom-onboarding-overlay",
       role: "dialog",
       "aria-modal": "true",
     });
-    const card = el("div", { id: "loom-onboarding-card" });
-    overlay.appendChild(card);
+    const shell = el("div", { id: "loom-onboarding-card" });
+    overlay.appendChild(shell);
 
     const MOOD_CHOICES = [
       { id: "obsidian", label: "Obsidian", bg: "#0c0d10" },
@@ -4401,36 +4404,78 @@
       { id: "amber", hex: "#d9b485" },
     ];
 
-    const renderStep = () => {
-      card.textContent = "";
-      const stepBadge = el(
-        "span",
-        { className: "loom-ob-step-pill" },
-        t("onboarding.step", { n: step })
+    const makeSectionBlock = (labelText, contentEl) =>
+      el(
+        "div",
+        { className: "loom-ob-section" },
+        el("div", { className: "loom-ob-section-label" }, labelText),
+        contentEl
       );
+
+    const renderStep = () => {
+      shell.textContent = "";
+
+      // Full-screen top bar: Aperture Loom brand + 4-step progress pills + Skip
+      const brandLogo = el("img", {
+        className: "loom-ob-brand-logo",
+        src: "chrome://branding/content/about-logo.svg",
+        alt: "Loom",
+        width: "26",
+        height: "26",
+      });
+      const brandGroup = el(
+        "div",
+        { className: "loom-ob-brand" },
+        brandLogo,
+        el("span", { className: "loom-ob-brand-name" }, "Loom"),
+        el("span", { className: "loom-ob-brand-tag" }, "Edap Digital")
+      );
+
+      const progressBar = el("div", { className: "loom-ob-progress" });
+      for (let i = 1; i <= TOTAL_STEPS; i++) {
+        const dot = el("button", {
+          type: "button",
+          className: `loom-ob-step-bar${i === step ? " is-active" : i < step ? " is-done" : ""}`,
+          "aria-label": t("onboarding.step", { n: i }),
+        });
+        dot.addEventListener("click", () => {
+          step = i;
+          renderStep();
+        });
+        progressBar.appendChild(dot);
+      }
+
       const skipBtn = el(
         "button",
         { type: "button", className: "loom-ob-skip" },
         t("onboarding.skip")
       );
       skipBtn.addEventListener("click", () => closeOnboarding(true));
-      const head = el("div", { className: "loom-ob-head" }, stepBadge, skipBtn);
 
-      const titleKey =
-        step === 1
-          ? "onboarding.s1Title"
-          : step === 2
-            ? "onboarding.s2Title"
-            : "onboarding.s3Title";
-      const descKey =
-        step === 1
-          ? "onboarding.s1Desc"
-          : step === 2
-            ? "onboarding.s2Desc"
-            : "onboarding.s3Desc";
+      const topBar = el(
+        "header",
+        { className: "loom-ob-topbar" },
+        brandGroup,
+        progressBar,
+        skipBtn
+      );
 
-      const titleEl = el("h2", { className: "loom-ob-title" }, t(titleKey));
-      const descEl = el("p", { className: "loom-ob-desc" }, t(descKey));
+      const stepBadge = el(
+        "span",
+        { className: "loom-ob-step-pill" },
+        t("onboarding.step", { n: step })
+      );
+
+      const titleKey = `onboarding.s${step}Title`;
+      const descKey = `onboarding.s${step}Desc`;
+      const heroBlock = el(
+        "div",
+        { className: "loom-ob-hero" },
+        stepBadge,
+        el("h1", { className: "loom-ob-title" }, t(titleKey)),
+        el("p", { className: "loom-ob-desc" }, t(descKey))
+      );
+
       const body = el("div", { className: "loom-ob-body" });
 
       if (step === 1) {
@@ -4501,8 +4546,163 @@
           accRow.appendChild(b);
         }
 
-        body.append(langRow, moodRow, accRow);
+        body.append(
+          makeSectionBlock(t("onboarding.s1Lang"), langRow),
+          makeSectionBlock(t("onboarding.s1Mood"), moodRow),
+          makeSectionBlock(t("onboarding.s1Accent"), accRow)
+        );
       } else if (step === 2) {
+        // Step 2: Import Browser Data (Passwords, Bookmarks, History), Passwords CSV, & Loom JSON Backup
+        const statusEl = el(
+          "div",
+          { className: "loom-ob-import-status", hidden: importFeedback ? null : "" },
+          importFeedback
+        );
+
+        const openBrowserImporter = () => {
+          safeRun("onboarding.browserImport", () => {
+            const mig =
+              window.MigrationUtils ||
+              ChromeUtils.importESModule(
+                "moz-src:///browser/components/migration/MigrationUtils.sys.mjs"
+              ).MigrationUtils;
+            mig?.showMigrationWizard?.(window, {
+              entrypoint:
+                mig.MIGRATION_ENTRYPOINTS?.FIRSTRUN ||
+                mig.MIGRATION_ENTRYPOINTS?.FILE_MENU,
+            });
+            importFeedback = t("onboarding.importBrowserOpened");
+            statusEl.textContent = importFeedback;
+            statusEl.hidden = false;
+          });
+        };
+
+        const openPasswordsManager = () => {
+          safeRun("onboarding.openLogins", () => {
+            closeOnboarding(true);
+            const gBrowser = window.gBrowser;
+            if (gBrowser) {
+              const tab = gBrowser.addTrustedTab("about:logins");
+              gBrowser.selectedTab = tab;
+            }
+          });
+        };
+
+        const jsonInput = el("input", {
+          type: "file",
+          accept: "application/json,.json",
+          hidden: "",
+        });
+        jsonInput.addEventListener("change", () => {
+          safeRun("onboarding.importJson", () => {
+            const file = jsonInput.files?.[0];
+            jsonInput.value = "";
+            if (!file) {
+              return;
+            }
+            file
+              .text()
+              .then(text => {
+                const parsed = JSON.parse(text);
+                if (
+                  !parsed ||
+                  parsed.app !== "Loom Browser" ||
+                  !parsed.prefs ||
+                  typeof parsed.prefs !== "object" ||
+                  Array.isArray(parsed.prefs)
+                ) {
+                  importFeedback = t("system.importInvalid");
+                  statusEl.textContent = importFeedback;
+                  statusEl.hidden = false;
+                  return;
+                }
+                let applied = 0;
+                for (const [k, v] of Object.entries(parsed.prefs)) {
+                  if (
+                    !k.startsWith("loom.") ||
+                    k.startsWith("loom.studio.") ||
+                    k.startsWith("loom.onboarding.")
+                  ) {
+                    continue;
+                  }
+                  if (typeof v === "boolean") {
+                    Services.prefs.setBoolPref(k, v);
+                    applied++;
+                  } else if (typeof v === "number" && Number.isInteger(v)) {
+                    Services.prefs.setIntPref(k, v);
+                    applied++;
+                  } else if (typeof v === "string") {
+                    Services.prefs.setStringPref(k, v);
+                    applied++;
+                  }
+                }
+                applyAllPrefs();
+                importFeedback = t("system.importDone", { count: applied });
+                renderStep();
+              })
+              .catch(() => {
+                importFeedback = t("system.importInvalid");
+                statusEl.textContent = importFeedback;
+                statusEl.hidden = false;
+              });
+          });
+        });
+
+        const makeImportCard = (iconName, titleTxt, descTxt, btnTxt, onClick) => {
+          const btn = el(
+            "button",
+            { type: "button", className: "loom-ob-btn" },
+            btnTxt
+          );
+          btn.addEventListener("click", onClick);
+          return el(
+            "div",
+            { className: "loom-ob-import-card" },
+            el(
+              "div",
+              { className: "loom-ob-import-left" },
+              el("div", { className: "loom-ob-import-icon" }, svgIcon(iconName, 16)),
+              el(
+                "div",
+                { className: "loom-ob-import-copy" },
+                el("div", { className: "loom-ob-import-title" }, titleTxt),
+                el("div", { className: "loom-ob-import-desc" }, descTxt)
+              )
+            ),
+            btn
+          );
+        };
+
+        const importStack = el(
+          "div",
+          { className: "loom-ob-import-stack" },
+          makeImportCard(
+            "globe",
+            t("onboarding.importBrowserTitle"),
+            t("onboarding.importBrowserDesc"),
+            t("onboarding.importBrowserBtn"),
+            openBrowserImporter
+          ),
+          makeImportCard(
+            "shield",
+            t("onboarding.importPasswordsTitle"),
+            t("onboarding.importPasswordsDesc"),
+            t("onboarding.importPasswordsBtn"),
+            openPasswordsManager
+          ),
+          makeImportCard(
+            "sliders",
+            t("onboarding.importJsonTitle"),
+            t("onboarding.importJsonDesc"),
+            t("onboarding.importJsonBtn"),
+            () => jsonInput.click()
+          ),
+          jsonInput,
+          statusEl
+        );
+
+        body.appendChild(importStack);
+      } else if (step === 3) {
         const curSearch = getPref("loom.newtab.searchStyle", "string", "rounded");
         const searchRow = el("div", { className: "loom-ob-row" });
         for (const s of [
@@ -4568,16 +4768,41 @@
           renderStep();
         });
 
-        body.append(searchRow, clockRow, el("div", { className: "loom-ob-row" }, animBtn));
-      } else {
-        const list = el(
-          "ul",
-          { className: "loom-ob-list" },
-          el("li", {}, t("onboarding.s3Spaces")),
-          el("li", {}, t("onboarding.s3Ram")),
-          el("li", {}, t("onboarding.s3Shortcuts"))
+        body.append(
+          makeSectionBlock(t("onboarding.s3Search"), searchRow),
+          makeSectionBlock(t("onboarding.s3Clock"), clockRow),
+          el("div", { className: "loom-ob-row" }, animBtn)
         );
-        body.appendChild(list);
+      } else {
+        const makeFeatureCard = (iconName, titleTxt, descTxt) =>
+          el(
+            "div",
+            { className: "loom-ob-feature-card" },
+            el("div", { className: "loom-ob-import-icon" }, svgIcon(iconName, 16)),
+            el("div", { className: "loom-ob-import-title" }, titleTxt),
+            el("div", { className: "loom-ob-import-desc" }, descTxt)
+          );
+
+        const grid = el(
+          "div",
+          { className: "loom-ob-feature-grid" },
+          makeFeatureCard(
+            "layers",
+            t("onboarding.s4SpacesTitle"),
+            t("onboarding.s4Spaces")
+          ),
+          makeFeatureCard(
+            "sleep",
+            t("onboarding.s4RamTitle"),
+            t("onboarding.s4Ram")
+          ),
+          makeFeatureCard(
+            "command",
+            t("onboarding.s4ShortcutsTitle"),
+            t("onboarding.s4Shortcuts")
+          )
+        );
+        body.appendChild(grid);
       }
 
       const backBtn =
@@ -4594,10 +4819,10 @@
       const primaryBtn = el(
         "button",
         { type: "button", className: "loom-ob-btn loom-ob-btn-primary" },
-        step < 3 ? t("onboarding.next") : t("onboarding.finish")
+        step < TOTAL_STEPS ? t("onboarding.next") : t("onboarding.finish")
       );
       primaryBtn.addEventListener("click", () => {
-        if (step < 3) {
+        if (step < TOTAL_STEPS) {
           step++;
           renderStep();
         } else {
@@ -4605,8 +4830,14 @@
         }
       });
 
-      const foot = el("div", { className: "loom-ob-foot" }, backBtn, primaryBtn);
-      card.append(head, titleEl, descEl, body, foot);
+      const stage = el(
+        "main",
+        { className: "loom-ob-stage" },
+        heroBlock,
+        body,
+        el("footer", { className: "loom-ob-foot" }, backBtn, primaryBtn)
+      );
+      shell.append(topBar, stage);
     };
 
     renderStep();
