@@ -342,7 +342,7 @@ test("No broken legacy selectors (#urlbar-background, html|h1, [focused=\"true\"
   assert.ok(!ntCss.includes('moz-urlbar[focused="true"]'), 'Broken [focused="true"] found');
   assert.ok(ntCss.includes("moz-urlbar:is([focused], :focus-within)"), "Missing fixed focus selector");
 
-  // Guard against invalid CSS Media Queries Level 4 `@media not (...) and (...)` grammar (parsed as `not all`!)
+  // Guard against invalid CSS Media Queries Level 4 `@media not (...) and (...)` grammar & unbalanced braces
   for (const [cssName, cssSrc] of [
     ["loom-ui.css", uiCss],
     ["loom-preferences.css", prefCss],
@@ -351,6 +351,14 @@ test("No broken legacy selectors (#urlbar-background, html|h1, [focused=\"true\"
     assert.ok(
       !/@media\s+not\s+\([^)]+\)\s+and\s+/i.test(cssSrc),
       `Invalid CSS @media not (...) and (...) syntax in ${cssName}`
+    );
+    const stripped = cssSrc.replace(/\/\*[\s\S]*?\*\//g, "");
+    const opens = (stripped.match(/\{/g) || []).length;
+    const closes = (stripped.match(/\}/g) || []).length;
+    assert.equal(
+      opens,
+      closes,
+      `Unbalanced CSS braces in ${cssName}: ${opens} '{' vs ${closes} '}'`
     );
   }
 
