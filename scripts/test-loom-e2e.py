@@ -740,8 +740,34 @@ def main() -> int:
                 const win = Services.wm.getMostRecentWindow("navigator:browser");
                 const dlTab = win.gBrowser.addTrustedTab("about:downloads");
                 win.gBrowser.selectedTab = dlTab;
-                await new Promise(r => win.setTimeout(r, 450));
-                const hasDlHeader = Boolean(dlTab.linkedBrowser.contentDocument?.getElementById("loom-downloads-page-header"));
+                const dlDeadline = Date.now() + 6000;
+                let dlDoc = null;
+                while (Date.now() < dlDeadline) {
+                  const d = dlTab.linkedBrowser.contentDocument;
+                  if (d && d.readyState === "complete" && d.getElementById("loom-downloads-page-header")) {
+                    dlDoc = d;
+                    break;
+                  }
+                  await new Promise(r => win.setTimeout(r, 100));
+                }
+                await new Promise(r => win.setTimeout(r, 150));
+                const hasDlHeader = Boolean(dlDoc?.getElementById("loom-downloads-page-header"));
+                const hasDlStats = Boolean(dlDoc?.getElementById("loom-dl-stats"));
+                const hasDlSearch = Boolean(dlDoc?.getElementById("loom-dl-search"));
+                const hasDlFolder = Boolean(dlDoc?.getElementById("loom-dl-open-folder"));
+                const hasDlClear = Boolean(dlDoc?.getElementById("loom-dl-clear-btn"));
+                const dlCatBtns = [...(dlDoc?.querySelectorAll("#loom-dl-cats .loom-dl-cat") || [])];
+                let dlCatSwitchOk = false;
+                if (dlCatBtns.length === 7) {
+                  dlCatBtns[1].click();
+                  dlCatSwitchOk =
+                    dlCatBtns[1].classList.contains("is-active") &&
+                    dlCatBtns[1].getAttribute("aria-selected") === "true" &&
+                    !dlCatBtns[0].classList.contains("is-active");
+                }
+                const dlLabelOk = Boolean(
+                  dlDoc?.getElementById("loom-dl-open-folder-label")?.textContent?.trim()
+                );
                 win.gBrowser.removeTab(dlTab);
 
                 const loginsTab = win.gBrowser.addTrustedTab("about:logins");
@@ -750,11 +776,35 @@ def main() -> int:
                 const loginsLoaded = loginsTab.linkedBrowser.currentURI?.spec?.startsWith("about:logins");
                 win.gBrowser.removeTab(loginsTab);
 
-                return { bmOk: true, histOk: true, hasDlHeader, loginsLoaded };
+                return {
+                  bmOk: true,
+                  histOk: true,
+                  hasDlHeader,
+                  hasDlStats,
+                  hasDlSearch,
+                  hasDlFolder,
+                  hasDlClear,
+                  dlCatsCount: dlCatBtns.length,
+                  dlCatSwitchOk,
+                  dlLabelOk,
+                  loginsLoaded,
+                };
                 """
             )
-            assert res["bmOk"] and res["histOk"] and res["hasDlHeader"] and res["loginsLoaded"]
-            return "Bookmarks CRUD, History CRUD, about:downloads, about:logins OK"
+            assert (
+                res["bmOk"]
+                and res["histOk"]
+                and res["hasDlHeader"]
+                and res["hasDlStats"]
+                and res["hasDlSearch"]
+                and res["hasDlFolder"]
+                and res["hasDlClear"]
+                and res["dlCatsCount"] == 7
+                and res["dlCatSwitchOk"]
+                and res["dlLabelOk"]
+                and res["loginsLoaded"]
+            ), f"Builtin pages assertion failed: {res}"
+            return "Bookmarks CRUD, History CRUD, about:downloads (7 cats + stats + search), about:logins OK"
 
         run_test("Bookmarks & History (PlacesUtils) CRUD + about:downloads & about:logins", test_places_and_builtin_pages)
 
@@ -888,11 +938,40 @@ def main() -> int:
                   throw new Error(`TabContextMenu mismatch: sleep=${sleepVisible}, copy=${copyVisible}, glance=${glanceVisible}, rawUnloadHidden=${rawUnloadHidden}, addNoteHidden=${addNoteHidden}`);
                 }
 
-                // 4. Verify 3-step Onboarding wizard, Space Container API, and custom shortcuts
+                // 4. Verify 4-step Onboarding wizard, hardened Step 2 imports (stays in wizard!), Space Container API, and custom shortcuts
+                const tabSpecBeforeOb = win.gBrowser.selectedTab.linkedBrowser?.currentURI?.spec || "";
                 const obOpened = win.LoomBrowser.openOnboarding({ force: true });
                 const obEl = win.document.getElementById("loom-onboarding-overlay");
                 if (!obOpened || !obEl) {
                   throw new Error("Onboarding wizard did not open");
+                }
+                // Advance from Step 1 -> Step 2
+                win.document.querySelector("#loom-onboarding-card .loom-ob-btn-primary")?.click();
+                await new Promise(r => win.setTimeout(r, 80));
+                const importCards = [...win.document.querySelectorAll("#loom-onboarding-card .loom-ob-import-card")];
+                if (importCards.length !== 4) {
+                  throw new Error(`Expected 4 import cards on Onboarding Step 2, got ${importCards.length}`);
+                }
+                // Open standalone Browser Importer dialog and confirm onboarding stays open & tab does NOT jump to about:preferences
+                const browserImportBtn = importCards[0].querySelector(".loom-ob-btn");
+                browserImportBtn?.click();
+                await new Promise(r => win.setTimeout(r, 350));
+                const migWin = Services.ww.getWindowByName("loom-migration-wizard", null);
+                const stayedInWizard = Boolean(win.document.getElementById("loom-onboarding-overlay"));
+                const tabSpecAfterMig = win.gBrowser.selectedTab.linkedBrowser?.currentURI?.spec || "";
+                if (!migWin || !stayedInWizard || tabSpecAfterMig.startsWith("about:preferences")) {
+                  try { migWin?.close(); } catch {}
+                  throw new Error(
+                    `Onboarding Step 2 browser importer regressed: migWin=${Boolean(migWin)}, stayed=${stayedInWizard}, tab=${tabSpecBeforeOb}->${tabSpecAfterMig}`
+                  );
+                }
+                migWin.close();
+                await new Promise(r => win.setTimeout(r, 200));
+                const doneBadgeOk = Boolean(
+                  win.document.querySelector("#loom-onboarding-card .loom-ob-card-badge.is-ok")
+                );
+                if (!doneBadgeOk) {
+                  throw new Error("Onboarding Step 2 browser importer close did not show .is-ok completion badge");
                 }
                 win.document.querySelector("#loom-onboarding-card .loom-ob-skip")?.click();
                 if (win.document.getElementById("loom-onboarding-overlay")) {
@@ -944,7 +1023,7 @@ def main() -> int:
                       !(m.flags & (Ci.nsIScriptError.warningFlag | Ci.nsIScriptError.infoFlag));
                     if (
                       isError &&
-                      /loom-(experience|newtab|studio|i18n)|AsyncPrefs|Tabbrowser|ClickHandlerParent/i.test(
+                      /loom-(experience|newtab|studio|i18n)|contentAreaDownloadsView|AsyncPrefs|Tabbrowser|ClickHandlerParent/i.test(
                         (m.sourceName || "") + " " + txt
                       )
                     ) {

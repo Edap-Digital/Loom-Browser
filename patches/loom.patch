@@ -2501,11 +2501,603 @@ index 7d6462dfd2eb..8ccac8e89b71 100644
  }
  
  .menuitem-preferences {
+diff --git a/browser/components/downloads/content/contentAreaDownloadsView.js b/browser/components/downloads/content/contentAreaDownloadsView.js
+index 3f9c4ad956d7..e44f2b8bb8a4 100644
+--- a/browser/components/downloads/content/contentAreaDownloadsView.js
++++ b/browser/components/downloads/content/contentAreaDownloadsView.js
+@@ -7,6 +7,555 @@
+ const { PrivateBrowsingUtils } = ChromeUtils.importESModule(
+   "resource://gre/modules/PrivateBrowsingUtils.sys.mjs"
+ );
++const { Downloads } = ChromeUtils.importESModule(
++  "resource://gre/modules/Downloads.sys.mjs"
++);
++
++const LOOM_DL_FALLBACK_TEXT = Object.assign(Object.create(null), {
++  "downloads.openFolder": "Open Folder",
++  "downloads.clearList": "Clear Completed",
++  "downloads.searchPlaceholder": "Search downloads by name or site…",
++  "downloads.statTotal": "Total",
++  "downloads.statActive": "Active",
++  "downloads.statSize": "Total Size",
++  "downloads.catAll": "All",
++  "downloads.catImages": "Images",
++  "downloads.catDocs": "Documents",
++  "downloads.catArchives": "Archives",
++  "downloads.catMedia": "Media",
++  "downloads.catApps": "Apps",
++  "downloads.catOther": "Other",
++  "downloads.noMatch": "No downloads match this filter.",
++});
++
++let loomTranslate = key => LOOM_DL_FALLBACK_TEXT[key] || key;
++try {
++  const i18n = ChromeUtils.importESModule(
++    "chrome://browser/content/loom-i18n.mjs"
++  );
++  if (typeof i18n?.t === "function") {
++    loomTranslate = key => i18n.t(key);
++  }
++} catch (err) {
++  console.error("[Loom:downloads.i18n]", err);
++}
++
++const LOOM_DL_CAT_KEYS = Object.assign(Object.create(null), {
++  all: "downloads.catAll",
++  images: "downloads.catImages",
++  docs: "downloads.catDocs",
++  archives: "downloads.catArchives",
++  media: "downloads.catMedia",
++  apps: "downloads.catApps",
++  other: "downloads.catOther",
++});
++
++const LOOM_DL_EXT_MAP = (() => {
++  const map = Object.create(null);
++  const groups = {
++    images: [
++      "png", "jpg", "jpeg", "gif", "webp", "avif", "svg", "ico",
++      "bmp", "tif", "tiff", "heic", "heif", "psd", "raw", "cr2", "nef",
++    ],
++    docs: [
++      "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods",
++      "odp", "txt", "md", "rtf", "csv", "tsv", "json", "xml", "yaml",
++      "yml", "epub", "html", "htm", "tex", "log", "ini", "conf",
++    ],
++    archives: [
++      "zip", "rar", "7z", "tar", "gz", "tgz", "bz2", "tbz2", "xz",
++      "txz", "zst", "lz4", "cab", "iso", "img", "dmg",
++    ],
++    media: [
++      "mp4", "mkv", "webm", "mov", "avi", "wmv", "flv", "m4v",
++      "mp3", "flac", "wav", "ogg", "opus", "m4a", "aac", "wma", "mid", "midi",
++    ],
++    apps: [
++      "appimage", "deb", "rpm", "flatpak", "snap", "apk", "exe", "msi",
++      "pkg", "run", "sh", "bin", "jar", "xpi", "wasm", "so", "dll",
++    ],
++  };
++  for (const [cat, exts] of Object.entries(groups)) {
++    for (const ext of exts) {
++      map[ext] = cat;
++    }
++  }
++  return map;
++})();
++
++function loomSafeDl(label, fn) {
++  try {
++    return fn();
++  } catch (err) {
++    console.error(`[Loom:downloads.${label}]`, err);
++    return undefined;
++  }
++}
++
++function loomClassifyDownload(filename) {
++  if (!filename || typeof filename !== "string") {
++    return "other";
++  }
++  const base = filename.split(/[\\/]/).pop() || "";
++  const lower = base.toLowerCase();
++  if (
++    lower.endsWith(".tar.gz") ||
++    lower.endsWith(".tar.xz") ||
++    lower.endsWith(".tar.bz2") ||
++    lower.endsWith(".tar.zst")
++  ) {
++    return "archives";
++  }
++  const dot = lower.lastIndexOf(".");
++  if (dot <= 0 || dot === lower.length - 1) {
++    return "other";
++  }
++  const ext = lower.slice(dot + 1).trim();
++  return LOOM_DL_EXT_MAP[ext] || "other";
++}
++
++function loomFormatBytes(bytes) {
++  const n = Number(bytes);
++  if (!Number.isFinite(n) || n <= 0) {
++    return "0 B";
++  }
++  const units = ["B", "KB", "MB", "GB", "TB"];
++  let value = n;
++  let idx = 0;
++  while (value >= 1024 && idx < units.length - 1) {
++    value /= 1024;
++    idx++;
++  }
++  const decimals = idx === 0 ? 0 : value >= 100 ? 0 : 1;
++  return `${value.toFixed(decimals)} ${units[idx]}`;
++}
++
++function loomParseSizeFallback(detailsText) {
++  if (!detailsText || typeof detailsText !== "string") {
++    return 0;
++  }
++  const match = detailsText.match(
++    /(\d+(?:[.,]\d+)?)\s*(TB|GB|MB|KB|TiB|GiB|MiB|KiB|B|Bayt)\b/i
++  );
++  if (!match) {
++    return 0;
++  }
++  const num = parseFloat(match[1].replace(",", "."));
++  if (!Number.isFinite(num) || num <= 0) {
++    return 0;
++  }
++  const unit = match[2].toUpperCase();
++  if (unit === "TB" || unit === "TIB") return num * 1024 ** 4;
++  if (unit === "GB" || unit === "GIB") return num * 1024 ** 3;
++  if (unit === "MB" || unit === "MIB") return num * 1024 ** 2;
++  if (unit === "KB" || unit === "KIB") return num * 1024;
++  return num;
++}
++
++const LoomDownloadsHub = {
++  activeCat: "all",
++  query: "",
++  rafId: 0,
++  observer: null,
++  box: null,
++  prefObserver: null,
++  localeObserver: null,
++  ac: null,
++
++  init(box) {
++    this.box = box;
++    this.ac = new AbortController();
++    const sig = { signal: this.ac.signal };
++
++    this.syncTheme();
++    this.localize();
++
++    this.prefObserver = {
++      observe: (_sub, _topic, data) => {
++        if (data === "loom.ui.mood" || data === "loom.ui.accent") {
++          loomSafeDl("syncTheme", () => this.syncTheme());
++        }
++      },
++    };
++    Services.prefs.addObserver("loom.ui.", this.prefObserver);
++
++    this.localeObserver = {
++      observe: () => {
++        loomSafeDl("localize", () => this.localize());
++      },
++    };
++    Services.obs.addObserver(this.localeObserver, "intl:app-locales-changed");
++
++    const openBtn = document.getElementById("loom-dl-open-folder");
++    if (openBtn) {
++      openBtn.addEventListener(
++        "click",
++        () => {
++          this.openDownloadsFolder().catch(err =>
++            console.error("[Loom:downloads.openFolder]", err)
++          );
++        },
++        sig
++      );
++    }
++
++    const clearBtn = document.getElementById("loom-dl-clear-btn");
++    if (clearBtn) {
++      clearBtn.addEventListener(
++        "click",
++        () => {
++          loomSafeDl("clearDownloads", () => {
++            if (typeof window.goDoCommand === "function") {
++              window.goDoCommand("downloadsCmd_clearDownloads");
++            }
++            this.scheduleRefresh();
++          });
++        },
++        sig
++      );
++    }
++
++    const searchInput = document.getElementById("loom-dl-search");
++    const searchClear = document.getElementById("loom-dl-search-clear");
++    if (searchInput) {
++      searchInput.addEventListener(
++        "input",
++        () => {
++          this.query = (searchInput.value || "").trim().toLowerCase();
++          if (searchClear) {
++            searchClear.hidden = this.query.length === 0;
++          }
++          this.scheduleRefresh();
++        },
++        sig
++      );
++      searchInput.addEventListener(
++        "keydown",
++        e => {
++          if (e.key === "Escape" && searchInput.value) {
++            e.preventDefault();
++            searchInput.value = "";
++            this.query = "";
++            if (searchClear) {
++              searchClear.hidden = true;
++            }
++            this.scheduleRefresh();
++          }
++        },
++        sig
++      );
++    }
++
++    if (searchClear && searchInput) {
++      searchClear.addEventListener(
++        "click",
++        () => {
++          searchInput.value = "";
++          this.query = "";
++          searchClear.hidden = true;
++          searchInput.focus();
++          this.scheduleRefresh();
++        },
++        sig
++      );
++    }
++
++    const catsWrap = document.getElementById("loom-dl-cats");
++    if (catsWrap) {
++      const catBtns = [...catsWrap.querySelectorAll(".loom-dl-cat")];
++      for (let i = 0; i < catBtns.length; i++) {
++        const btn = catBtns[i];
++        btn.addEventListener(
++          "click",
++          () => {
++            this.selectCategory(btn.dataset.cat || "all");
++          },
++          sig
++        );
++        btn.addEventListener(
++          "keydown",
++          e => {
++            if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
++              e.preventDefault();
++              const dir = e.key === "ArrowRight" ? 1 : -1;
++              const next = catBtns[(i + dir + catBtns.length) % catBtns.length];
++              if (next) {
++                next.focus();
++                this.selectCategory(next.dataset.cat || "all");
++              }
++            }
++          },
++          sig
++        );
++      }
++    }
++
++    window.addEventListener(
++      "keydown",
++      e => {
++        if (
++          (e.ctrlKey || e.metaKey) &&
++          !e.altKey &&
++          !e.shiftKey &&
++          e.key.toLowerCase() === "f" &&
++          searchInput
++        ) {
++          e.preventDefault();
++          searchInput.focus();
++          searchInput.select();
++        }
++      },
++      sig
++    );
++
++    if (box) {
++      this.observer = new MutationObserver(() => this.scheduleRefresh());
++      this.observer.observe(box, {
++        childList: true,
++        subtree: true,
++        attributes: true,
++        attributeFilter: ["value", "state", "progress", "displayName"],
++      });
++    }
++
++    window.addEventListener("unload", () => this.destroy(), { once: true });
++    this.scheduleRefresh();
++  },
++
++  syncTheme() {
++    const mood = Services.prefs.getStringPref("loom.ui.mood", "obsidian");
++    const accent = Services.prefs.getStringPref("loom.ui.accent", "mono");
++    document.documentElement.setAttribute("data-loom-mood", mood || "obsidian");
++    document.documentElement.setAttribute("data-loom-accent", accent || "mono");
++  },
++
++  localize() {
++    const setText = (id, key) => {
++      const el = document.getElementById(id);
++      if (el) {
++        el.textContent = loomTranslate(key);
++      }
++    };
++    setText("loom-dl-open-folder-label", "downloads.openFolder");
++    setText("loom-dl-clear-btn-label", "downloads.clearList");
++    setText("loom-dl-stat-total-label", "downloads.statTotal");
++    setText("loom-dl-stat-active-label", "downloads.statActive");
++    setText("loom-dl-stat-size-label", "downloads.statSize");
++    setText("loom-dl-no-match", "downloads.noMatch");
++
++    const searchInput = document.getElementById("loom-dl-search");
++    if (searchInput) {
++      const ph = loomTranslate("downloads.searchPlaceholder");
++      searchInput.setAttribute("placeholder", ph);
++      searchInput.setAttribute("aria-label", ph);
++    }
++
++    for (const btn of document.querySelectorAll("#loom-dl-cats .loom-dl-cat")) {
++      const cat = btn.dataset.cat || "all";
++      const labelEl = btn.querySelector(".loom-dl-cat-label");
++      const key = LOOM_DL_CAT_KEYS[cat];
++      if (labelEl && key) {
++        labelEl.textContent = loomTranslate(key);
++      }
++    }
++  },
++
++  selectCategory(cat) {
++    if (!LOOM_DL_CAT_KEYS[cat]) {
++      cat = "all";
++    }
++    this.activeCat = cat;
++    for (const btn of document.querySelectorAll("#loom-dl-cats .loom-dl-cat")) {
++      const active = btn.dataset.cat === cat;
++      btn.classList.toggle("is-active", active);
++      btn.setAttribute("aria-selected", active ? "true" : "false");
++    }
++    this.scheduleRefresh();
++  },
++
++  async openDownloadsFolder() {
++    const dirPath = await Downloads.getPreferredDownloadsDirectory();
++    if (!dirPath) {
++      return;
++    }
++    const dir = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
++    dir.initWithPath(dirPath);
++    if (!dir.exists()) {
++      dir.create(Ci.nsIFile.DIRECTORY_TYPE, 0o755);
++    }
++    dir.launch();
++  },
++
++  scheduleRefresh() {
++    if (this.rafId) {
++      return;
++    }
++    this.rafId = window.requestAnimationFrame(() => {
++      this.rafId = 0;
++      loomSafeDl("refresh", () => this.refresh());
++    });
++  },
++
++  readItemInfo(item) {
++    const dl = item._shell?.download || null;
++    const targetNode = item.querySelector(".downloadTarget");
++    const detailsNode = item.querySelector(".downloadDetails");
++    const rawTarget =
++      targetNode?.getAttribute("value") ||
++      targetNode?.value ||
++      targetNode?.textContent ||
++      item.getAttribute("displayName") ||
++      "";
++    const pathName = dl?.target?.path || "";
++    const fileName = (pathName.split(/[\\/]/).pop() || rawTarget || "").trim();
++    const detailsText = (
++      detailsNode?.getAttribute("value") ||
++      detailsNode?.value ||
++      detailsNode?.textContent ||
++      ""
++    ).trim();
++    const sourceUrl = dl?.source?.url || "";
++    const stateAttr = item.getAttribute("state");
++    const isActive = dl
++      ? !dl.stopped && !dl.succeeded && !dl.canceled && !dl.error
++      : stateAttr === "0" || stateAttr === "5";
++
++    let bytes = 0;
++    if (dl && typeof dl.totalBytes === "number" && dl.totalBytes > 0) {
++      bytes = dl.totalBytes;
++    } else if (dl && typeof dl.currentBytes === "number" && dl.currentBytes > 0) {
++      bytes = dl.currentBytes;
++    } else if (
++      item._shell?._metaData &&
++      typeof item._shell._metaData.fileSize === "number" &&
++      item._shell._metaData.fileSize > 0
++    ) {
++      bytes = item._shell._metaData.fileSize;
++    } else {
++      bytes = loomParseSizeFallback(detailsText);
++    }
++
++    return {
++      fileName,
++      category: loomClassifyDownload(fileName),
++      searchHaystack: `${fileName} ${rawTarget} ${sourceUrl} ${detailsText}`.toLowerCase(),
++      isActive,
++      bytes,
++    };
++  },
++
++  refresh() {
++    if (!this.box) {
++      return;
++    }
++    const items = [...this.box.children].filter(
++      node => node.localName === "richlistitem"
++    );
++    const counts = Object.assign(Object.create(null), {
++      all: 0,
++      images: 0,
++      docs: 0,
++      archives: 0,
++      media: 0,
++      apps: 0,
++      other: 0,
++    });
++
++    let activeCount = 0;
++    let totalBytes = 0;
++    let visibleCount = 0;
++
++    for (const item of items) {
++      const info = this.readItemInfo(item);
++      counts.all++;
++      counts[info.category] = (counts[info.category] || 0) + 1;
++      if (info.isActive) {
++        activeCount++;
++      }
++      totalBytes += info.bytes;
++
++      const catOk =
++        this.activeCat === "all" || info.category === this.activeCat;
++      const qOk = !this.query || info.searchHaystack.includes(this.query);
++      const show = catOk && qOk;
++      if (item.hidden !== !show) {
++        item.hidden = !show;
++      }
++      if (show) {
++        visibleCount++;
++      }
++    }
++
++    const totalEl = document.getElementById("loom-dl-stat-total-val");
++    const activeEl = document.getElementById("loom-dl-stat-active-val");
++    const activeCard = document.getElementById("loom-dl-stat-active-card");
++    const sizeEl = document.getElementById("loom-dl-stat-size-val");
++    if (totalEl) totalEl.textContent = String(counts.all);
++    if (activeEl) activeEl.textContent = String(activeCount);
++    if (activeCard) activeCard.classList.toggle("is-active", activeCount > 0);
++    if (sizeEl) sizeEl.textContent = loomFormatBytes(totalBytes);
++
++    for (const btn of document.querySelectorAll("#loom-dl-cats .loom-dl-cat")) {
++      const cat = btn.dataset.cat || "all";
++      const badge = btn.querySelector(".loom-dl-cat-count");
++      if (badge) {
++        const c = counts[cat] || 0;
++        badge.textContent = String(c);
++        badge.hidden = c === 0;
++      }
++    }
++
++    const clearBtn = document.getElementById("loom-dl-clear-btn");
++    if (clearBtn) {
++      clearBtn.disabled = counts.all === 0 || counts.all === activeCount;
++    }
++
++    const filteredEmpty = counts.all > 0 && visibleCount === 0;
++    if (filteredEmpty) {
++      this.box.setAttribute("data-loom-filtered-empty", "true");
++    } else {
++      this.box.removeAttribute("data-loom-filtered-empty");
++    }
++    const noMatchEl = document.getElementById("loom-dl-no-match");
++    if (noMatchEl) {
++      noMatchEl.hidden = !filteredEmpty;
++    }
++  },
++
++  destroy() {
++    if (this.rafId) {
++      window.cancelAnimationFrame(this.rafId);
++      this.rafId = 0;
++    }
++    if (this.observer) {
++      try {
++        this.observer.disconnect();
++      } catch {}
++      this.observer = null;
++    }
++    if (this.prefObserver) {
++      try {
++        Services.prefs.removeObserver("loom.ui.", this.prefObserver);
++      } catch {}
++      this.prefObserver = null;
++    }
++    if (this.localeObserver) {
++      try {
++        Services.obs.removeObserver(
++          this.localeObserver,
++          "intl:app-locales-changed"
++        );
++      } catch {}
++      this.localeObserver = null;
++    }
++    if (this.ac) {
++      try {
++        this.ac.abort();
++      } catch {}
++      this.ac = null;
++    }
++  },
++};
+ 
+ var ContentAreaDownloadsView = {
+   init() {
+@@ -15,16 +564,18 @@ var ContentAreaDownloadsView = {
+     box.addEventListener(
+       "InitialDownloadsLoaded",
+       () => {
+-        // Set focus to Downloads list once it is created
+-        // And prevent it from showing the focus ring around the richlistbox (Bug 1702694)
+-        document
+-          .getElementById("downloadsListBox")
+-          .focus({ focusVisible: false });
++        // Set focus to Downloads list once it is created unless user is already typing in search
++        if (document.activeElement?.id !== "loom-dl-search") {
++          document
++            .getElementById("downloadsListBox")
++            .focus({ focusVisible: false });
++        }
+         // Pause the indicator if the browser is active.
+         if (document.visibilityState === "visible") {
+           DownloadsCommon.getIndicatorData(window).attentionSuppressed |=
+             suppressionFlag;
+         }
++        loomSafeDl("initialRefresh", () => LoomDownloadsHub.scheduleRefresh());
+       },
+       { once: true }
+     );
+@@ -41,6 +592,7 @@ var ContentAreaDownloadsView = {
+     if (!PrivateBrowsingUtils.isContentWindowPrivate(window)) {
+       view.place = "place:transition=7&sort=4";
+     }
++    loomSafeDl("init", () => LoomDownloadsHub.init(box));
+   },
+ };
+ 
 diff --git a/browser/components/downloads/content/contentAreaDownloadsView.xhtml b/browser/components/downloads/content/contentAreaDownloadsView.xhtml
-index f930f32ca98b..987f867cfe25 100644
+index f930f32ca98b..bb6cab6189cd 100644
 --- a/browser/components/downloads/content/contentAreaDownloadsView.xhtml
 +++ b/browser/components/downloads/content/contentAreaDownloadsView.xhtml
-@@ -49,6 +49,22 @@
+@@ -49,6 +49,94 @@
    </keyset>
  #endif
  
@@ -2523,11 +3115,91 @@ index f930f32ca98b..987f867cfe25 100644
 +        <html:span class="loom-dlp-sub" data-l10n-id="loom-downloads-subtitle"/>
 +      </html:div>
 +    </html:div>
++    <html:div class="loom-dlp-actions">
++      <html:button type="button" id="loom-dl-open-folder" class="loom-dlp-btn">
++        <html:svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
++          <html:path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h2.8l1.4 1.6h4.8A1.5 1.5 0 0 1 14 6.1v5.9a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12z"/>
++        </html:svg>
++        <html:span id="loom-dl-open-folder-label"/>
++      </html:button>
++      <html:button type="button" id="loom-dl-clear-btn" class="loom-dlp-btn loom-dlp-btn-subtle" disabled="true">
++        <html:svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
++          <html:path d="M3 4.5h10"/>
++          <html:path d="M6 4.5V3.2A1.2 1.2 0 0 1 7.2 2h1.6A1.2 1.2 0 0 1 10 3.2v1.3"/>
++          <html:path d="M4.5 4.5 5.2 13a1.3 1.3 0 0 0 1.3 1.2h3a1.3 1.3 0 0 0 1.3-1.2l.7-8.5"/>
++        </html:svg>
++        <html:span id="loom-dl-clear-btn-label"/>
++      </html:button>
++    </html:div>
++  </html:div>
++
++  <html:div id="loom-dl-stats" role="region">
++    <html:div class="loom-dl-stat-card">
++      <html:span id="loom-dl-stat-total-val" class="loom-dl-stat-val">0</html:span>
++      <html:span id="loom-dl-stat-total-label" class="loom-dl-stat-label"/>
++    </html:div>
++    <html:div class="loom-dl-stat-card" id="loom-dl-stat-active-card">
++      <html:span id="loom-dl-stat-active-val" class="loom-dl-stat-val">0</html:span>
++      <html:span id="loom-dl-stat-active-label" class="loom-dl-stat-label"/>
++    </html:div>
++    <html:div class="loom-dl-stat-card">
++      <html:span id="loom-dl-stat-size-val" class="loom-dl-stat-val">0 B</html:span>
++      <html:span id="loom-dl-stat-size-label" class="loom-dl-stat-label"/>
++    </html:div>
++  </html:div>
++
++  <html:div id="loom-dl-toolbar">
++    <html:div class="loom-dl-search-wrap">
++      <html:svg class="loom-dl-search-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
++        <html:circle cx="7.2" cy="7.2" r="4.6"/>
++        <html:path d="m10.7 10.7 3 3"/>
++      </html:svg>
++      <html:input type="search" id="loom-dl-search" autocomplete="off" spellcheck="false"/>
++      <html:button type="button" id="loom-dl-search-clear" class="loom-dl-search-clear" hidden="true" aria-label="Clear">&#x00D7;</html:button>
++    </html:div>
++    <html:div id="loom-dl-cats" role="tablist">
++      <html:button type="button" role="tab" class="loom-dl-cat is-active" data-cat="all" aria-selected="true">
++        <html:span class="loom-dl-cat-label"/>
++        <html:span class="loom-dl-cat-count" hidden="true"/>
++      </html:button>
++      <html:button type="button" role="tab" class="loom-dl-cat" data-cat="images" aria-selected="false">
++        <html:span class="loom-dl-cat-label"/>
++        <html:span class="loom-dl-cat-count" hidden="true"/>
++      </html:button>
++      <html:button type="button" role="tab" class="loom-dl-cat" data-cat="docs" aria-selected="false">
++        <html:span class="loom-dl-cat-label"/>
++        <html:span class="loom-dl-cat-count" hidden="true"/>
++      </html:button>
++      <html:button type="button" role="tab" class="loom-dl-cat" data-cat="archives" aria-selected="false">
++        <html:span class="loom-dl-cat-label"/>
++        <html:span class="loom-dl-cat-count" hidden="true"/>
++      </html:button>
++      <html:button type="button" role="tab" class="loom-dl-cat" data-cat="media" aria-selected="false">
++        <html:span class="loom-dl-cat-label"/>
++        <html:span class="loom-dl-cat-count" hidden="true"/>
++      </html:button>
++      <html:button type="button" role="tab" class="loom-dl-cat" data-cat="apps" aria-selected="false">
++        <html:span class="loom-dl-cat-label"/>
++        <html:span class="loom-dl-cat-count" hidden="true"/>
++      </html:button>
++      <html:button type="button" role="tab" class="loom-dl-cat" data-cat="other" aria-selected="false">
++        <html:span class="loom-dl-cat-label"/>
++        <html:span class="loom-dl-cat-count" hidden="true"/>
++      </html:button>
++    </html:div>
 +  </html:div>
 +
    <richlistbox flex="1"
                 seltype="multiple"
                 id="downloadsListBox"
+@@ -56,6 +144,7 @@
+                context="downloadsContextMenu"/>
+   <description id="downloadsListEmptyDescription"
+                data-l10n-id="downloads-list-empty"/>
++  <html:div id="loom-dl-no-match" hidden="true"/>
+ #include downloadsCommands.inc.xhtml
+ #include downloadsContextMenu.inc.xhtml
+ </window>
 diff --git a/browser/components/downloads/content/downloadsPanel.inc.xhtml b/browser/components/downloads/content/downloadsPanel.inc.xhtml
 index 3b1f6683bdbe..939221ca29de 100644
 --- a/browser/components/downloads/content/downloadsPanel.inc.xhtml
@@ -3617,10 +4289,10 @@ index c9da6610fc32..38e2506e5dc7 100644
  :root,
  body {
 diff --git a/browser/themes/shared/downloads/contentAreaDownloadsView.css b/browser/themes/shared/downloads/contentAreaDownloadsView.css
-index 57d8b74cbbac..494cb26b0f26 100644
+index 57d8b74cbbac..bc570d0eba0c 100644
 --- a/browser/themes/shared/downloads/contentAreaDownloadsView.css
 +++ b/browser/themes/shared/downloads/contentAreaDownloadsView.css
-@@ -2,10 +2,91 @@
+@@ -2,10 +2,394 @@
   * License, v. 2.0. If a copy of the MPL was not distributed with this
   * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
  
@@ -3631,34 +4303,99 @@ index 57d8b74cbbac..494cb26b0f26 100644
  #contentAreaDownloadsView {
 -  padding: var(--space-xlarge);
 +  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
++  --loom-dl-bg: #0b0c0f;
++  --loom-dl-surface: #13151b;
++  --loom-dl-surface-elevated: #181b23;
++  --loom-dl-surface-hover: #1d212b;
++  --loom-dl-well: #090a0d;
++  --loom-dl-border: rgba(255, 255, 255, 0.08);
++  --loom-dl-border-strong: rgba(255, 255, 255, 0.16);
++  --loom-dl-text: #f0f2f6;
++  --loom-dl-muted: #8b91a0;
++  --loom-dl-accent: #e5e7ec;
++  --loom-dl-accent-ink: #0b0c0f;
++}
++
++:root[data-loom-mood="slate"] {
++  --loom-dl-bg: #0b0f14;
++  --loom-dl-surface: #121821;
++  --loom-dl-surface-elevated: #18202c;
++  --loom-dl-surface-hover: #1e2836;
++  --loom-dl-well: #080b0f;
++}
++
++:root[data-loom-mood="noir"] {
++  --loom-dl-bg: #100e0d;
++  --loom-dl-surface: #181514;
++  --loom-dl-surface-elevated: #201c1a;
++  --loom-dl-surface-hover: #282321;
++  --loom-dl-well: #0b0a09;
++}
++
++:root[data-loom-mood="pine"] {
++  --loom-dl-bg: #0a0f0d;
++  --loom-dl-surface: #121a16;
++  --loom-dl-surface-elevated: #17221d;
++  --loom-dl-surface-hover: #1d2b24;
++  --loom-dl-well: #070b09;
++}
++
++:root[data-loom-mood="graphite"] {
++  --loom-dl-bg: #080809;
++  --loom-dl-surface: #111114;
++  --loom-dl-surface-elevated: #17171b;
++  --loom-dl-surface-hover: #1d1d22;
++  --loom-dl-well: #060607;
++}
++
++:root[data-loom-accent="slate"] {
++  --loom-dl-accent: #a6bdd8;
++}
++
++:root[data-loom-accent="pine"] {
++  --loom-dl-accent: #95c5aa;
++}
++
++:root[data-loom-accent="sand"] {
++  --loom-dl-accent: #d3bfa7;
++}
++
++:root[data-loom-accent="indigo"] {
++  --loom-dl-accent: #adb5e2;
++}
++
++:root[data-loom-accent="amber"] {
++  --loom-dl-accent: #d9b485;
 +}
 +
 +@media not (forced-colors: active) {
 +  :root,
 +  #contentAreaDownloadsView {
 +    color-scheme: dark;
-+    background-color: #0c0d10;
-+    color: #f0f2f6;
++    background-color: var(--loom-dl-bg);
++    color: var(--loom-dl-text);
 +  }
 +}
 +
 +#contentAreaDownloadsView {
-+  padding: 36px clamp(20px, 6vw, 72px) 48px;
++  padding: 32px clamp(20px, 6vw, 72px) 48px;
 +  background-image: radial-gradient(
-+    ellipse 55% 40% at 50% 0%,
-+    rgba(229, 231, 236, 0.035) 0%,
++    ellipse 55% 38% at 50% 0%,
++    color-mix(in srgb, var(--loom-dl-accent) 4.5%, transparent) 0%,
 +    transparent 70%
 +  );
 +}
 +
 +#loom-downloads-page-header {
-+  width: min(820px, 100%);
-+  margin: 0 auto 22px;
-+  padding-bottom: 18px;
-+  border-bottom: 1px solid rgba(255, 255, 255, 0.075);
++  width: min(860px, 100%);
++  margin: 0 auto 18px;
++  padding-bottom: 16px;
++  border-bottom: 1px solid var(--loom-dl-border);
 +  display: flex;
++  flex-wrap: wrap;
 +  align-items: center;
 +  justify-content: space-between;
++  gap: 14px;
 +}
 +
 +.loom-dlp-left {
@@ -3668,13 +4405,13 @@ index 57d8b74cbbac..494cb26b0f26 100644
 +}
 +
 +.loom-dlp-mark {
-+  width: 34px;
-+  height: 34px;
++  width: 36px;
++  height: 36px;
 +  border-radius: 10px;
-+  background: linear-gradient(180deg, #1d2028 0%, #14161c 100%);
-+  border: 1px solid rgba(255, 255, 255, 0.11);
++  background: linear-gradient(180deg, var(--loom-dl-surface-elevated) 0%, var(--loom-dl-surface) 100%);
++  border: 1px solid var(--loom-dl-border-strong);
 +  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
-+  color: #eceff5;
++  color: var(--loom-dl-accent);
 +  display: inline-flex;
 +  align-items: center;
 +  justify-content: center;
@@ -3697,61 +4434,307 @@ index 57d8b74cbbac..494cb26b0f26 100644
 +
 +.loom-dlp-sub {
 +  font-size: 12px;
-+  color: #8b91a0;
++  color: var(--loom-dl-muted);
++}
++
++.loom-dlp-actions {
++  display: flex;
++  align-items: center;
++  gap: 8px;
++  flex-wrap: wrap;
++}
++
++.loom-dlp-btn {
++  appearance: none;
++  margin: 0;
++  padding: 7px 12px;
++  min-height: 32px;
++  border-radius: 9px;
++  border: 1px solid var(--loom-dl-border-strong);
++  background-color: var(--loom-dl-surface-elevated);
++  color: var(--loom-dl-text);
++  font-family: inherit;
++  font-size: 12px;
++  font-weight: 500;
++  line-height: 1;
++  display: inline-flex;
++  align-items: center;
++  gap: 7px;
++  cursor: pointer;
++}
++
++.loom-dlp-btn-subtle {
++  background-color: var(--loom-dl-surface);
++  border-color: var(--loom-dl-border);
++  color: #cfd4de;
++}
++
++.loom-dlp-btn:not(:disabled):hover {
++  background-color: var(--loom-dl-surface-hover);
++  border-color: rgba(255, 255, 255, 0.24);
++  color: #ffffff;
++}
++
++.loom-dlp-btn:focus-visible {
++  outline: 2px solid var(--loom-dl-accent);
++  outline-offset: 2px;
++}
++
++.loom-dlp-btn:disabled {
++  opacity: 0.42;
++  cursor: default;
++}
++
++#loom-dl-stats {
++  width: min(860px, 100%);
++  margin: 0 auto 14px;
++  display: grid;
++  grid-template-columns: repeat(3, minmax(0, 1fr));
++  gap: 10px;
++}
++
++.loom-dl-stat-card {
++  padding: 12px 14px;
++  border-radius: 12px;
++  background-color: var(--loom-dl-surface);
++  border: 1px solid var(--loom-dl-border);
++  display: flex;
++  flex-direction: column;
++  gap: 3px;
++}
++
++.loom-dl-stat-card.is-active {
++  border-color: color-mix(in srgb, var(--loom-dl-accent) 45%, transparent);
++  background-color: color-mix(in srgb, var(--loom-dl-accent) 7%, var(--loom-dl-surface));
++}
++
++.loom-dl-stat-val {
++  font-size: 17px;
++  font-weight: 620;
++  letter-spacing: -0.02em;
++  color: #f5f7fb;
++  font-variant-numeric: tabular-nums;
++}
++
++.loom-dl-stat-card.is-active .loom-dl-stat-val {
++  color: var(--loom-dl-accent);
++}
++
++.loom-dl-stat-label {
++  font-size: 11.5px;
++  color: var(--loom-dl-muted);
++}
++
++#loom-dl-toolbar {
++  width: min(860px, 100%);
++  margin: 0 auto 16px;
++  display: flex;
++  flex-direction: column;
++  gap: 10px;
++}
++
++.loom-dl-search-wrap {
++  position: relative;
++  display: flex;
++  align-items: center;
++}
++
++.loom-dl-search-icon {
++  position: absolute;
++  inset-inline-start: 12px;
++  color: var(--loom-dl-muted);
++  pointer-events: none;
++}
++
++#loom-dl-search {
++  width: 100%;
++  box-sizing: border-box;
++  margin: 0;
++  padding: 9px 34px 9px 36px;
++  border-radius: 11px;
++  border: 1px solid var(--loom-dl-border);
++  background-color: var(--loom-dl-well);
++  color: var(--loom-dl-text);
++  font-family: inherit;
++  font-size: 13px;
++  outline: none;
++}
++
++#loom-dl-search::placeholder {
++  color: #6f7685;
++}
++
++#loom-dl-search:hover {
++  border-color: var(--loom-dl-border-strong);
++}
++
++#loom-dl-search:focus {
++  border-color: color-mix(in srgb, var(--loom-dl-accent) 55%, transparent);
++  box-shadow: 0 0 0 2px color-mix(in srgb, var(--loom-dl-accent) 16%, transparent);
++}
++
++.loom-dl-search-clear {
++  position: absolute;
++  inset-inline-end: 8px;
++  width: 22px;
++  height: 22px;
++  min-width: 22px;
++  min-height: 22px;
++  padding: 0;
++  margin: 0;
++  border: none;
++  border-radius: 6px;
++  background: transparent;
++  color: var(--loom-dl-muted);
++  font-size: 16px;
++  line-height: 1;
++  display: inline-flex;
++  align-items: center;
++  justify-content: center;
++  cursor: pointer;
++}
++
++.loom-dl-search-clear[hidden] {
++  display: none;
++}
++
++.loom-dl-search-clear:hover {
++  background-color: rgba(255, 255, 255, 0.09);
++  color: #ffffff;
++}
++
++#loom-dl-cats {
++  display: flex;
++  flex-wrap: wrap;
++  align-items: center;
++  gap: 6px;
++}
++
++.loom-dl-cat {
++  appearance: none;
++  margin: 0;
++  padding: 6px 11px;
++  min-height: 29px;
++  border-radius: 999px;
++  border: 1px solid var(--loom-dl-border);
++  background-color: var(--loom-dl-surface);
++  color: #b7becb;
++  font-family: inherit;
++  font-size: 12px;
++  font-weight: 500;
++  line-height: 1;
++  display: inline-flex;
++  align-items: center;
++  gap: 6px;
++  cursor: pointer;
++}
++
++.loom-dl-cat:hover {
++  background-color: var(--loom-dl-surface-elevated);
++  border-color: var(--loom-dl-border-strong);
++  color: #f4f6fa;
++}
++
++.loom-dl-cat.is-active {
++  background-color: var(--loom-dl-accent);
++  border-color: var(--loom-dl-accent);
++  color: var(--loom-dl-accent-ink);
++  font-weight: 600;
++}
++
++.loom-dl-cat:focus-visible {
++  outline: 2px solid var(--loom-dl-accent);
++  outline-offset: 2px;
++}
++
++.loom-dl-cat-count {
++  padding: 1px 6px;
++  border-radius: 999px;
++  font-size: 10.5px;
++  font-weight: 600;
++  font-variant-numeric: tabular-nums;
++  background-color: rgba(255, 255, 255, 0.09);
++  color: #cfd4de;
++}
++
++.loom-dl-cat.is-active .loom-dl-cat-count {
++  background-color: rgba(0, 0, 0, 0.16);
++  color: var(--loom-dl-accent-ink);
++}
++
++.loom-dl-cat-count[hidden] {
++  display: none;
 +}
 +
 +#downloadsListBox,
 +#downloadsListBox.allDownloadsListBox {
-+  width: min(820px, 100%);
++  width: min(860px, 100%);
 +  margin-block: 0;
 +  margin-inline: auto;
 +  background-color: transparent;
 +  border: none;
-+  color: #f0f2f6;
++  color: var(--loom-dl-text);
 +  scrollbar-width: thin;
 +  scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
++}
++
++#downloadsListBox[data-loom-filtered-empty="true"] {
++  flex: 0 0 auto;
++  min-height: 0;
++  max-height: 0;
++  overflow: hidden;
++  padding: 0;
++  margin-block: 0;
  }
  
  #downloadsListBox:empty {
-@@ -13,14 +94,114 @@
+@@ -13,14 +397,140 @@
    background-color: transparent;
  }
  
++#downloadsListBox.allDownloadsListBox > richlistitem[hidden] {
++  display: none;
++}
++
 +#downloadsListBox.allDownloadsListBox > richlistitem {
 +  min-height: 62px;
 +  margin: 0 0 8px;
 +  padding: 6px 10px;
 +  border-radius: 12px;
-+  background-color: #13151a;
++  background-color: var(--loom-dl-surface);
 +  background-image: none;
-+  border: 1px solid rgba(255, 255, 255, 0.08);
-+  color: #f0f2f6;
++  border: 1px solid var(--loom-dl-border);
++  color: var(--loom-dl-text);
 +}
 +
 +@media (prefers-reduced-motion: no-preference) {
-+  #downloadsListBox.allDownloadsListBox > richlistitem {
++  #downloadsListBox.allDownloadsListBox > richlistitem,
++  .loom-dlp-btn,
++  .loom-dl-cat,
++  #loom-dl-search {
 +    transition:
 +      background-color 140ms cubic-bezier(0.2, 0.8, 0.2, 1),
-+      border-color 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
++      border-color 140ms cubic-bezier(0.2, 0.8, 0.2, 1),
++      color 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
 +  }
 +}
 +
 +#downloadsListBox.allDownloadsListBox > richlistitem:hover {
-+  background-color: #181b22;
-+  border-color: rgba(255, 255, 255, 0.14);
++  background-color: var(--loom-dl-surface-elevated);
++  border-color: var(--loom-dl-border-strong);
 +}
 +
 +#downloadsListBox.allDownloadsListBox:is(:focus, :not(:focus)) > richlistitem[selected] {
-+  background-color: #1c2029;
++  background-color: var(--loom-dl-surface-hover);
 +  background-image: none;
-+  border-color: rgba(229, 231, 236, 0.28);
++  border-color: color-mix(in srgb, var(--loom-dl-accent) 42%, transparent);
 +  color: #ffffff;
 +  outline: none;
 +}
 +
 +#downloadsListBox.allDownloadsListBox:focus-visible > richlistitem[selected],
 +#downloadsListBox.allDownloadsListBox > richlistitem:focus-visible {
-+  outline: 2px solid #e5e7ec;
++  outline: 2px solid var(--loom-dl-accent);
 +  outline-offset: 2px;
 +}
 +
@@ -3774,6 +4757,8 @@ index 57d8b74cbbac..494cb26b0f26 100644
    border: none;
  }
  
+-#downloadsListEmptyDescription {
+-  margin: 1em;
 +#downloadsListBox.allDownloadsListBox .downloadButton > .button-box {
 +  padding: 7px;
 +  border-radius: 8px;
@@ -3801,29 +4786,46 @@ index 57d8b74cbbac..494cb26b0f26 100644
 +  transform: scale(0.93);
 +}
 +
- #downloadsListEmptyDescription {
--  margin: 1em;
-+  width: min(820px, 100%);
-+  margin: 48px auto;
++#downloadsListEmptyDescription,
++#loom-dl-no-match {
++  width: min(860px, 100%);
++  box-sizing: border-box;
++  margin: 28px auto;
 +  padding: 36px 24px;
 +  border-radius: 14px;
-+  background-color: #13151a;
-+  border: 1px solid rgba(255, 255, 255, 0.08);
++  background-color: var(--loom-dl-surface);
++  border: 1px solid var(--loom-dl-border);
    text-align: center;
 -  color: var(--text-color-deemphasized);
 +  font-size: 13px;
-+  color: #8c92a0;
++  color: var(--loom-dl-muted);
++}
++
++#loom-dl-no-match[hidden] {
++  display: none;
++}
++
++@media (max-width: 560px) {
++  #loom-dl-stats {
++    grid-template-columns: 1fr;
++  }
 +}
 +
 +@media (forced-colors: active) {
 +  #downloadsListBox.allDownloadsListBox > richlistitem,
 +  #downloadsListEmptyDescription,
++  #loom-dl-no-match,
++  .loom-dl-stat-card,
++  .loom-dlp-btn,
++  .loom-dl-cat,
++  #loom-dl-search,
 +  .loom-dlp-mark {
 +    background-color: Canvas;
 +    color: CanvasText;
 +    border-color: ButtonBorder;
 +  }
 +
++  .loom-dl-cat.is-active,
 +  #downloadsListBox.allDownloadsListBox:is(:focus, :not(:focus)) > richlistitem[selected] {
 +    background-color: Highlight;
 +    color: HighlightText;

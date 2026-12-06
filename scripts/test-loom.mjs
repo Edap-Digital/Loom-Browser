@@ -309,11 +309,16 @@ test("Clean Copy strips global trackers and domain-scoped trackers cleanly", () 
 // ---------------------------------------------------------------------------
 console.log("\n[4/5] Chrome Security & CSS Regression Checks");
 
-test("Zero innerHTML usage in loom-experience.js, loom-newtab.js, loom-studio.mjs", () => {
+test("Zero innerHTML usage in loom-experience.js, loom-newtab.js, loom-studio.mjs, contentAreaDownloadsView.js", () => {
+  const dlJsSrc = fs.readFileSync(
+    path.join(FF, "browser/components/downloads/content/contentAreaDownloadsView.js"),
+    "utf8"
+  );
   for (const [name, src] of [
     ["loom-experience.js", expSrc],
     ["loom-newtab.js", ntSrc],
     ["loom-studio.mjs", studioSrc],
+    ["contentAreaDownloadsView.js", dlJsSrc],
   ]) {
     assert.ok(!src.includes("innerHTML"), `Found innerHTML in ${name}`);
   }
@@ -342,11 +347,17 @@ test("No broken legacy selectors (#urlbar-background, html|h1, [focused=\"true\"
   assert.ok(!ntCss.includes('moz-urlbar[focused="true"]'), 'Broken [focused="true"] found');
   assert.ok(ntCss.includes("moz-urlbar:is([focused], :focus-within)"), "Missing fixed focus selector");
 
+  const dlCss = fs.readFileSync(
+    path.join(FF, "browser/themes/shared/downloads/contentAreaDownloadsView.css"),
+    "utf8"
+  );
+
   // Guard against invalid CSS Media Queries Level 4 `@media not (...) and (...)` grammar & unbalanced braces
   for (const [cssName, cssSrc] of [
     ["loom-ui.css", uiCss],
     ["loom-preferences.css", prefCss],
     ["loom-newtab.css", ntCss],
+    ["contentAreaDownloadsView.css", dlCss],
   ]) {
     assert.ok(
       !/@media\s+not\s+\([^)]+\)\s+and\s+/i.test(cssSrc),
@@ -361,6 +372,7 @@ test("No broken legacy selectors (#urlbar-background, html|h1, [focused=\"true\"
       `Unbalanced CSS braces in ${cssName}: ${opens} '{' vs ${closes} '}'`
     );
   }
+  assert.ok(!dlCss.includes("backdrop-filter:"), "Avoid backdrop-filter in contentAreaDownloadsView.css");
 
   // Guard against regressions: no 999px urlbar semicircle, no clobbered vertical tab animation, no stuttery blur/pane animations
   assert.ok(

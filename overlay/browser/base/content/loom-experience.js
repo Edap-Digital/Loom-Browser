@@ -4377,8 +4377,34 @@
     }
 
     let step = 1;
-    let importFeedback = "";
+    const importStates = {
+      browser: null,
+      passwords: null,
+      bookmarks: null,
+      json: null,
+    };
     const TOTAL_STEPS = 4;
+
+    const pickLocalFile = (title, filterLabel, filterPattern) =>
+      new Promise(resolve => {
+        try {
+          const fp = Cc["@mozilla.org/filepicker;1"].createInstance(
+            Ci.nsIFilePicker
+          );
+          fp.init(window.browsingContext, title, Ci.nsIFilePicker.modeOpen);
+          fp.appendFilter(filterLabel, filterPattern);
+          fp.open(res => {
+            if (res === Ci.nsIFilePicker.returnOK && fp.file?.path) {
+              resolve(fp.file.path);
+            } else {
+              resolve(null);
+            }
+          });
+        } catch (err) {
+          console.error("[Loom:onboarding.filePicker]", err);
+          resolve(null);
+        }
+      });
 
     const overlay = el("div", {
       id: "loom-onboarding-overlay",
@@ -4552,12 +4578,13 @@
           makeSectionBlock(t("onboarding.s1Accent"), accRow)
         );
       } else if (step === 2) {
-        // Step 2: Import Browser Data (Passwords, Bookmarks, History), Passwords CSV, & Loom JSON Backup
-        const statusEl = el(
-          "div",
-          { className: "loom-ob-import-status", hidden: importFeedback ? null : "" },
-          importFeedback
-        );
+        // Step 2: Rock-solid in-place data importers (NEVER kicks user out of onboarding!)
+        const setCardState = (key, kind, text) => {
+          importStates[key] = text ? { kind, text } : null;
+          if (!window.closed && onboardingOverlayEl === overlay && step === 2) {
+            renderStep();
+          }
+        };
 
         const openBrowserImporter = () => {
           safeRun("onboarding.browserImport", () => {
@@ -4566,98 +4593,219 @@
               ChromeUtils.importESModule(
                 "moz-src:///browser/components/migration/MigrationUtils.sys.mjs"
               ).MigrationUtils;
-            mig?.showMigrationWizard?.(window, {
-              entrypoint:
-                mig.MIGRATION_ENTRYPOINTS?.FIRSTRUN ||
-                mig.MIGRATION_ENTRYPOINTS?.FILE_MENU,
-            });
-            importFeedback = t("onboarding.importBrowserOpened");
-            statusEl.textContent = importFeedback;
-            statusEl.hidden = false;
-          });
-        };
-
-        const openPasswordsManager = () => {
-          safeRun("onboarding.openLogins", () => {
-            closeOnboarding(true);
-            const gBrowser = window.gBrowser;
-            if (gBrowser) {
-              const tab = gBrowser.addTrustedTab("about:logins");
-              gBrowser.selectedTab = tab;
-            }
-          });
-        };
-
-        const jsonInput = el("input", {
-          type: "file",
-          accept: "application/json,.json",
-          hidden: "",
-        });
-        jsonInput.addEventListener("change", () => {
-          safeRun("onboarding.importJson", () => {
-            const file = jsonInput.files?.[0];
-            jsonInput.value = "";
-            if (!file) {
+            const entrypoint =
+              mig?.MIGRATION_ENTRYPOINTS?.FIRSTRUN || "firstrun";
+            const existingMig = Services.ww.getWindowByName(
+              "loom-migration-wizard",
+              null
+            );
+            if (existingMig && !existingMig.closed) {
+              try {
+                existingMig.focus();
+              } catch {}
+              setCardState("browser", "info", t("onboarding.importBrowserOpened"));
               return;
             }
-            file
-              .text()
-              .then(text => {
-                const parsed = JSON.parse(text);
-                if (
-                  !parsed ||
-                  parsed.app !== "Loom Browser" ||
-                  !parsed.prefs ||
-                  typeof parsed.prefs !== "object" ||
-                  Array.isArray(parsed.prefs)
-                ) {
-                  importFeedback = t("system.importInvalid");
-                  statusEl.textContent = importFeedback;
-                  statusEl.hidden = false;
-                  return;
-                }
-                let applied = 0;
-                for (const [k, v] of Object.entries(parsed.prefs)) {
-                  if (
-                    !k.startsWith("loom.") ||
-                    k.startsWith("loom.studio.") ||
-                    k.startsWith("loom.onboarding.")
-                  ) {
-                    continue;
-                  }
-                  if (typeof v === "boolean") {
-                    Services.prefs.setBoolPref(k, v);
-                    applied++;
-                  } else if (typeof v === "number" && Number.isInteger(v)) {
-                    Services.prefs.setIntPref(k, v);
-                    applied++;
-                  } else if (typeof v === "string") {
-                    Services.prefs.setStringPref(k, v);
-                    applied++;
-                  }
-                }
-                applyAllPrefs();
-                importFeedback = t("system.importDone", { count: applied });
-                renderStep();
-              })
-              .catch(() => {
-                importFeedback = t("system.importInvalid");
-                statusEl.textContent = importFeedback;
-                statusEl.hidden = false;
-              });
+            // Open as a true standalone top-level dialog window so it floats cleanly ON TOP
+            // of the full-screen onboarding studio without switching tabs to about:preferences!
+            const migWin = Services.ww.openWindow(
+              window,
+              "chrome://browser/content/migration/migration-dialog-window.html",
+              "loom-migration-wizard",
+              "dialog,centerscreen,resizable=no",
+              {
+                options: {
+                  entrypoint,
+                },
+              }
+            );
+            if (!migWin) {
+              setCardState("browser", "error", t("onboarding.importBrowserError"));
+              return;
+            }
+            setCardState("browser", "info", t("onboarding.importBrowserOpened"));
+            try {
+              migWin.focus();
+            } catch {}
+            // Track true outer-window close via domwindowclosed (survives initial about:blank swap)
+            const onMigClosed = subject => {
+              if (subject !== migWin) {
+                return;
+              }
+              try {
+                Services.obs.removeObserver(onMigClosed, "domwindowclosed");
+              } catch {}
+              if (!window.closed) {
+                setCardState("browser", "ok", t("onboarding.importBrowserDone"));
+                try {
+                  window.focus();
+                } catch {}
+              }
+            };
+            Services.obs.addObserver(onMigClosed, "domwindowclosed");
+            window.addEventListener(
+              "unload",
+              () => {
+                try {
+                  Services.obs.removeObserver(onMigClosed, "domwindowclosed");
+                } catch {}
+              },
+              { once: true }
+            );
           });
-        });
+        };
 
-        const makeImportCard = (iconName, titleTxt, descTxt, btnTxt, onClick) => {
+        const importPasswordsCsv = async () => {
+          const filePath = await pickLocalFile(
+            t("onboarding.importPasswordsTitle"),
+            "CSV (*.csv; *.tsv)",
+            "*.csv; *.tsv"
+          );
+          if (!filePath || window.closed) {
+            return;
+          }
+          setCardState("passwords", "info", t("onboarding.importing"));
+          try {
+            const { LoginCSVImport } = ChromeUtils.importESModule(
+              "resource://gre/modules/LoginCSVImport.sys.mjs"
+            );
+            const report = await LoginCSVImport.importFromCSV(filePath);
+            let added = 0;
+            let updated = 0;
+            let skipped = 0;
+            if (Array.isArray(report)) {
+              for (const row of report) {
+                if (row?.result === "added") {
+                  added++;
+                } else if (row?.result === "modified") {
+                  updated++;
+                } else {
+                  skipped++;
+                }
+              }
+            }
+            if (added > 0 || updated > 0) {
+              setCardState(
+                "passwords",
+                "ok",
+                t("onboarding.importPasswordsDone", { added, updated })
+              );
+            } else {
+              setCardState(
+                "passwords",
+                "info",
+                t("onboarding.importPasswordsNone", { skipped })
+              );
+            }
+          } catch (err) {
+            console.error("[Loom:onboarding.importCsv]", err);
+            setCardState(
+              "passwords",
+              "error",
+              t("onboarding.importPasswordsInvalid")
+            );
+          }
+        };
+
+        const importBookmarksHtml = async () => {
+          const filePath = await pickLocalFile(
+            t("onboarding.importBookmarksTitle"),
+            "HTML (*.html; *.htm)",
+            "*.html; *.htm"
+          );
+          if (!filePath || window.closed) {
+            return;
+          }
+          setCardState("bookmarks", "info", t("onboarding.importing"));
+          try {
+            const { BookmarkHTMLUtils } = ChromeUtils.importESModule(
+              "resource://gre/modules/BookmarkHTMLUtils.sys.mjs"
+            );
+            await BookmarkHTMLUtils.importFromFile(filePath);
+            setCardState("bookmarks", "ok", t("onboarding.importBookmarksDone"));
+          } catch (err) {
+            console.error("[Loom:onboarding.importBookmarks]", err);
+            setCardState(
+              "bookmarks",
+              "error",
+              t("onboarding.importBookmarksError")
+            );
+          }
+        };
+
+        const importLoomJson = async () => {
+          const filePath = await pickLocalFile(
+            t("onboarding.importJsonTitle"),
+            "JSON (*.json)",
+            "*.json"
+          );
+          if (!filePath || window.closed) {
+            return;
+          }
+          setCardState("json", "info", t("onboarding.importing"));
+          try {
+            const text = await IOUtils.readUTF8(filePath);
+            const parsed = JSON.parse(text);
+            if (
+              !parsed ||
+              parsed.app !== "Loom Browser" ||
+              !parsed.prefs ||
+              typeof parsed.prefs !== "object" ||
+              Array.isArray(parsed.prefs)
+            ) {
+              setCardState("json", "error", t("system.importInvalid"));
+              return;
+            }
+            let applied = 0;
+            for (const [k, v] of Object.entries(parsed.prefs)) {
+              if (
+                !k.startsWith("loom.") ||
+                k.startsWith("loom.studio.") ||
+                k.startsWith("loom.onboarding.")
+              ) {
+                continue;
+              }
+              if (typeof v === "boolean") {
+                Services.prefs.setBoolPref(k, v);
+                applied++;
+              } else if (typeof v === "number" && Number.isInteger(v)) {
+                Services.prefs.setIntPref(k, v);
+                applied++;
+              } else if (typeof v === "string") {
+                Services.prefs.setStringPref(k, v);
+                applied++;
+              }
+            }
+            applyAllPrefs();
+            setCardState("json", "ok", t("system.importDone", { count: applied }));
+          } catch (err) {
+            console.error("[Loom:onboarding.importJson]", err);
+            setCardState("json", "error", t("system.importInvalid"));
+          }
+        };
+
+        const makeImportCard = (key, iconName, titleTxt, descTxt, btnTxt, onClick) => {
+          const st = importStates[key];
           const btn = el(
             "button",
             { type: "button", className: "loom-ob-btn" },
             btnTxt
           );
-          btn.addEventListener("click", onClick);
+          btn.addEventListener("click", () => {
+            Promise.resolve()
+              .then(() => onClick())
+              .catch(err => console.error(`[Loom:onboarding.${key}]`, err));
+          });
+          const badge = st
+            ? el(
+                "div",
+                { className: `loom-ob-card-badge is-${st.kind}` },
+                st.kind === "ok" ? `✓ ${st.text}` : st.text
+              )
+            : null;
           return el(
             "div",
-            { className: "loom-ob-import-card" },
+            { className: `loom-ob-import-card${st?.kind === "ok" ? " is-done" : ""}` },
             el(
               "div",
               { className: "loom-ob-import-left" },
@@ -4666,7 +4814,8 @@
                 "div",
                 { className: "loom-ob-import-copy" },
                 el("div", { className: "loom-ob-import-title" }, titleTxt),
-                el("div", { className: "loom-ob-import-desc" }, descTxt)
+                el("div", { className: "loom-ob-import-desc" }, descTxt),
+                badge
               )
             ),
             btn
@@ -4677,6 +4826,7 @@
           "div",
           { className: "loom-ob-import-stack" },
           makeImportCard(
+            "browser",
             "globe",
             t("onboarding.importBrowserTitle"),
             t("onboarding.importBrowserDesc"),
@@ -4684,21 +4834,29 @@
             openBrowserImporter
           ),
           makeImportCard(
+            "passwords",
             "shield",
             t("onboarding.importPasswordsTitle"),
             t("onboarding.importPasswordsDesc"),
             t("onboarding.importPasswordsBtn"),
-            openPasswordsManager
+            importPasswordsCsv
           ),
           makeImportCard(
+            "bookmarks",
+            "star",
+            t("onboarding.importBookmarksTitle"),
+            t("onboarding.importBookmarksDesc"),
+            t("onboarding.importBookmarksBtn"),
+            importBookmarksHtml
+          ),
+          makeImportCard(
+            "json",
             "sliders",
             t("onboarding.importJsonTitle"),
             t("onboarding.importJsonDesc"),
             t("onboarding.importJsonBtn"),
-            () => jsonInput.click()
-          ),
-          jsonInput,
-          statusEl
+            importLoomJson
+          )
         );
 
         body.appendChild(importStack);

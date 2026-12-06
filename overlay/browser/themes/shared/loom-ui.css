@@ -2552,10 +2552,34 @@
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
-  padding: 16px 18px;
+  padding: 15px 18px;
   border-radius: 13px;
   background-color: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.08);
+
+  &.is-done {
+    border-color: rgba(114, 211, 159, 0.34);
+    background-color: rgba(114, 211, 159, 0.05);
+  }
+}
+
+.loom-ob-card-badge {
+  margin-top: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+
+  &.is-ok {
+    color: #8be0b2;
+  }
+
+  &.is-info {
+    color: var(--loom-accent, #d3bfa7);
+  }
+
+  &.is-error {
+    color: #f09090;
+  }
 }
 
 .loom-ob-import-left {
