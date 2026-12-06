@@ -161,6 +161,30 @@ has_display() {
   [[ -n "${DISPLAY:-}" || -n "${WAYLAND_DISPLAY:-}" ]]
 }
 
+# Launch bespoke Qt6 (PySide6/PyQt6) Loom Studio Installer GUI when available
+if [[ "$ASSUME_YES" != "true" && "$UI_BACKEND" == "auto" ]] && has_display; then
+  GUI_SCRIPT="${SCRIPT_DIR}/loom-installer-gui.py"
+  if [[ -f "$GUI_SCRIPT" ]] && command -v python3 >/dev/null 2>&1; then
+    gui_args=(--lang "$LANG_CODE")
+    [[ "$MODE" == "uninstall" ]] && gui_args+=(--uninstall) || gui_args+=(--install)
+    [[ "$SCOPE" == "system" ]] && gui_args+=(--system) || gui_args+=(--user)
+    [[ -n "$CUSTOM_PREFIX" ]] && gui_args+=(--prefix "$CUSTOM_PREFIX")
+    [[ -n "$SOURCE_DIR" ]] && gui_args+=(--source "$SOURCE_DIR")
+    [[ "$DO_SHORTCUT" == "no" ]] && gui_args+=(--no-shortcut)
+    [[ "$DO_SHORTCUT" == "yes" ]] && gui_args+=(--shortcut)
+    [[ "$DO_DEFAULT" == "yes" ]] && gui_args+=(--default-browser)
+
+    set +e
+    python3 "$GUI_SCRIPT" "${gui_args[@]}"
+    gui_rc=$?
+    set -e
+    # Exit code 42 means Qt6 Python binding isn't installed -> fall back gracefully
+    if [[ "$gui_rc" -ne 42 ]]; then
+      exit "$gui_rc"
+    fi
+  fi
+fi
+
 if [[ "$ASSUME_YES" == "true" ]]; then
   UI_BACKEND="cli"
 elif [[ "$UI_BACKEND" == "auto" ]]; then
@@ -597,9 +621,13 @@ PYEOF
     touch "${INSTALL_DIR}/browser/.purgecaches"
   fi
 
-  # Copy self into install dir as uninstall.sh
+  # Copy self + studio GUI into install dir so uninstall.sh launches the sleek UI too
   cp -f "$0" "${INSTALL_DIR}/uninstall.sh"
   chmod +x "${INSTALL_DIR}/uninstall.sh"
+  if [[ -f "${SCRIPT_DIR}/loom-installer-gui.py" ]]; then
+    cp -f "${SCRIPT_DIR}/loom-installer-gui.py" "${INSTALL_DIR}/loom-installer-gui.py"
+    chmod +x "${INSTALL_DIR}/loom-installer-gui.py"
+  fi
 
   # Create launcher wrapper
   mkdir -p "$BIN_DIR"

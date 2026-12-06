@@ -9,6 +9,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OBJ_BIN="${ROOT_DIR}/obj-loom/dist/bin"
 DIST_DIR="${ROOT_DIR}/dist"
 WIZARD_SRC="${ROOT_DIR}/scripts/install-loom-wizard.sh"
+GUI_SRC="${ROOT_DIR}/scripts/loom-installer-gui.py"
 ARCH="x86_64"
 
 BUILD_TAR="true"
@@ -101,20 +102,54 @@ mkdir -p "${DIST_DIR}"
 rm -rf "${STAGE_ROOT}"
 mkdir -p "${STAGE_LOOM}" "${STAGE_ICONS}"
 
-echo "[2/5] Derlenmiş dosyalar kopyalanıyor (kırık sembolik bağlar güvenle atlanır)…"
+echo "[2/5] Derlenmiş dosyalar kopyalanıyor (test ikilileri ve kırık bağlar filtrelenir)…"
 python3 - "${OBJ_BIN}" "${STAGE_LOOM}" <<'PYEOF'
 import os, shutil, sys
 
 src_root, dst_root = sys.argv[1], sys.argv[2]
-SKIP_DIRS = {"gtest", "__pycache__"}
+SKIP_DIRS = {"gtest", "__pycache__", "gmp-fake", "gmp-fakeopenh264"}
+SKIP_TOP_FILES = {
+    "http3server",
+    "BadCertAndPinningServer",
+    "DelegatedCredentialsServer",
+    "EncryptedClientHelloServer",
+    "FaultyServer",
+    "GenerateOCSPResponse",
+    "OCSPStaplingServer",
+    "SanctionsTestServer",
+    "ZeroRttAcceptServer",
+    "ssltunnel",
+    "xpcshell",
+    "SmokeDMD",
+    "ShowSSEConfig",
+    "WriteArgument",
+    "logalloc-replay",
+    "rapl",
+    "screentopng",
+    "gfxtest",
+    "certutil",
+    "pk12util",
+    "modutil",
+    "dmd.py",
+    "fix_stacks.py",
+    "libxul.so-gdb.py",
+    ".lldbinit",
+    "dependentlibs.list.gtest",
+    ".mkdir.done",
+}
 skipped_links = []
+skipped_tests = 0
 
 for dirpath, dirnames, filenames in os.walk(src_root, followlinks=True):
     dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
     rel = os.path.relpath(dirpath, src_root)
-    dst_dir = dst_root if rel == "." else os.path.join(dst_root, rel)
+    is_top = rel == "."
+    dst_dir = dst_root if is_top else os.path.join(dst_root, rel)
     os.makedirs(dst_dir, exist_ok=True)
     for name in filenames:
+        if is_top and (name in SKIP_TOP_FILES or (name.startswith("Test") and "." not in name)):
+            skipped_tests += 1
+            continue
         s = os.path.join(dirpath, name)
         d = os.path.join(dst_dir, name)
         if not os.path.exists(s):
@@ -122,6 +157,8 @@ for dirpath, dirnames, filenames in os.walk(src_root, followlinks=True):
             continue
         shutil.copy2(s, d, follow_symlinks=True)
 
+if skipped_tests:
+    print(f"  [Bilgi] {skipped_tests} derleme/test ikilisi hariç tutuldu.")
 if skipped_links:
     print(f"  [Uyarı] {len(skipped_links)} kırık sembolik bağ atlandı: {', '.join(skipped_links)}")
 PYEOF
@@ -164,9 +201,13 @@ else
   echo "[3/5] --no-strip etkin; semboller korundu (${raw_size})."
 fi
 
-# Stage interactive setup wizard, uninstaller, double-click launcher & README
+# Stage interactive studio GUI + CLI setup wizard, uninstaller, double-click launcher & README
 cp -f "${WIZARD_SRC}" "${STAGE_ROOT}/install.sh"
 chmod +x "${STAGE_ROOT}/install.sh"
+if [[ -f "${GUI_SRC}" ]]; then
+  cp -f "${GUI_SRC}" "${STAGE_ROOT}/loom-installer-gui.py"
+  chmod +x "${STAGE_ROOT}/loom-installer-gui.py"
+fi
 printf "%s\n" "${VERSION}" > "${STAGE_ROOT}/VERSION"
 
 cat > "${STAGE_ROOT}/uninstall.sh" <<'EOF'
@@ -201,7 +242,7 @@ cat > "${STAGE_ROOT}/README-KURULUM.txt" <<EOF
 1. Bu arşivi bir klasöre çıkarın.
 2. Etkileşimli kurulum sihirbazını başlatın:
      ./install.sh
-   (KDE Plasma'da kdialog, GNOME'da zenity, terminalde CLI sihirbazı açılır.)
+   (Özel Loom Studio Qt6 kurulum penceresi açılır; yoksa kdialog/zenity/CLI'a geçer.)
    Ayrıca dosya yöneticisinde "Loom-Kurulum.desktop" dosyasına çift tıklayabilirsiniz.
 3. Kurulumsuz doğrudan çalıştırmak için:
      ./loom/loom
@@ -217,7 +258,7 @@ Otomatik / Sessiz kurulum örneği:
 1. Extract this archive to any folder.
 2. Launch the interactive setup wizard:
      ./install.sh
-   (Automatically uses kdialog on KDE, zenity on GNOME, or ANSI CLI.)
+   (Opens the bespoke Loom Studio Qt6 installer; falls back to kdialog/zenity/CLI.)
 3. To run portable without installing:
      ./loom/loom
 4. To uninstall (your profile, bookmarks & passwords are preserved):
