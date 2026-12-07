@@ -45,7 +45,15 @@ if [[ ! -d "$ROOT_DIR/firefox/.git" ]]; then
     git clone --depth 1 "$GECKO_REPO" "$ROOT_DIR/firefox"
   fi
 else
-  echo "[2/4] firefox/ dizini zaten mevcut, klonlama atlandı."
+  CURRENT_HEAD="$(git -C "$ROOT_DIR/firefox" rev-parse HEAD 2>/dev/null || true)"
+  if [[ -n "${GECKO_COMMIT:-}" && "$CURRENT_HEAD" != "$GECKO_COMMIT" ]]; then
+    echo "[2/4] firefox/ farklı commit'te (${CURRENT_HEAD:-unknown}); beklenen Gecko sürümü ($GECKO_COMMIT) çekiliyor..."
+    git -C "$ROOT_DIR/firefox" reset --hard HEAD
+    git -C "$ROOT_DIR/firefox" fetch --depth 1 origin "$GECKO_COMMIT"
+    git -C "$ROOT_DIR/firefox" checkout --force FETCH_HEAD
+  else
+    echo "[2/4] firefox/ dizini zaten doğru Gecko sürümünde, klonlama atlandı."
+  fi
 fi
 
 echo "[3/4] Loom overlay dosyaları, yama ve mozconfig uygulanıyor..."
@@ -61,7 +69,7 @@ if [[ "$IS_WINDOWS" == true ]]; then
   if [[ "$ARTIFACT_MODE" == true ]]; then
     echo "Windows Hızlı Kurulum (Artifact Build - 3-5 dk):"
     echo "  cd firefox"
-    echo "  ./mach bootstrap --no-interactive --application-choice=browser_artifact_mode"
+    echo "  ./mach --no-interactive bootstrap --application-choice=browser_artifact_mode"
     echo "  ./mach build"
     echo "  cd .. && ./scripts/install-locales.sh"
     echo "  cd firefox && ./mach run"
@@ -69,14 +77,14 @@ if [[ "$IS_WINDOWS" == true ]]; then
     echo "Windows Derleme:"
     echo "  (Önerilen hızlı UI geliştirme için: ./scripts/setup.sh --artifact)"
     echo "  cd firefox"
-    echo "  ./mach bootstrap --no-interactive --application-choice=browser"
+    echo "  ./mach --no-interactive bootstrap --application-choice=browser"
     echo "  ./mach build"
     echo "  cd .. && ./scripts/install-locales.sh"
     echo "  cd firefox && ./mach run"
   fi
 else
   echo "İlk tam derleme için:"
-  echo "  cd firefox && \$(uv python find 3.12) ./mach bootstrap --no-interactive --application-choice=browser"
+  echo "  cd firefox && \$(uv python find 3.12) ./mach --no-interactive bootstrap --application-choice=browser"
   echo "  cd firefox && \$(uv python find 3.12) ./mach build"
   echo "  ./scripts/install-locales.sh"
   echo ""

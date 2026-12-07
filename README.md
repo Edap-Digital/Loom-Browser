@@ -62,7 +62,7 @@ Bu depo **overlay + patch** mimarisini kullanır. Tüm Loom dosyaları `overlay/
    cd loom
    ./scripts/setup.sh --artifact
    cd firefox
-   ./mach bootstrap --no-interactive --application-choice=browser_artifact_mode
+   ./mach --no-interactive bootstrap --application-choice=browser_artifact_mode
    ./mach build
    cd .. && ./scripts/install-locales.sh
    cd firefox && ./mach run
@@ -76,7 +76,7 @@ git clone https://github.com/Edap-Digital/loom-browser.git
 cd loom-browser
 ./scripts/setup.sh
 cd firefox
-$(uv python find 3.12) ./mach bootstrap --no-interactive --application-choice=browser
+$(uv python find 3.12) ./mach --no-interactive bootstrap --application-choice=browser
 $(uv python find 3.12) ./mach build
 cd .. && ./scripts/install-locales.sh
 cd firefox && $(uv python find 3.12) ./mach run

@@ -19,8 +19,8 @@ if [[ -f "$FIREFOX_DIR/mozconfig" ]]; then
   grep -v -- "--enable-artifact-builds" "$FIREFOX_DIR/mozconfig" > "$ROOT_DIR/mozconfig"
 fi
 
-# Record exact upstream base commit
-BASE_COMMIT="$(git -C "$FIREFOX_DIR" rev-parse --short HEAD)"
+# Record exact upstream base commit (full 40-char SHA required by GitHub shallow fetch)
+BASE_COMMIT="$(git -C "$FIREFOX_DIR" rev-parse HEAD)"
 cat > "$ROOT_DIR/gecko.env" <<EOF
 GECKO_REPO="https://github.com/mozilla-firefox/firefox.git"
 GECKO_COMMIT="$BASE_COMMIT"
