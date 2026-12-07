@@ -23,10 +23,13 @@ if [[ -f "$FIREFOX_DIR/mozconfig" ]] && grep -q -- "--enable-artifact-builds" "$
 fi
 
 if [[ -f "$ROOT_DIR/mozconfig" ]]; then
-  cp "$ROOT_DIR/mozconfig" "$FIREFOX_DIR/mozconfig"
   if [[ "$KEEP_ARTIFACT" == true ]]; then
+    # --enable-optimize is a C++ compiler flag rejected by --enable-artifact-builds
+    grep -v -- "--enable-optimize" "$ROOT_DIR/mozconfig" > "$FIREFOX_DIR/mozconfig"
     echo "ac_add_options --enable-artifact-builds" >> "$FIREFOX_DIR/mozconfig"
     echo "Not: Artifact build modu (hızlı arayüz derlemesi) korundu."
+  else
+    cp "$ROOT_DIR/mozconfig" "$FIREFOX_DIR/mozconfig"
   fi
 fi
 

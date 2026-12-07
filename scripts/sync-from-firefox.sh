@@ -14,9 +14,9 @@ fi
 rm -rf "$OVERLAY_DIR"
 mkdir -p "$OVERLAY_DIR" "$PATCH_DIR"
 
-# Export mozconfig (strip machine-local artifact-build flag so full & artifact devs don't collide)
-if [[ -f "$FIREFOX_DIR/mozconfig" ]]; then
-  grep -v -- "--enable-artifact-builds" "$FIREFOX_DIR/mozconfig" > "$ROOT_DIR/mozconfig"
+# Export mozconfig only from full builds (don't overwrite root mozconfig from artifact-mode machines)
+if [[ -f "$FIREFOX_DIR/mozconfig" ]] && ! grep -q -- "--enable-artifact-builds" "$FIREFOX_DIR/mozconfig"; then
+  cp "$FIREFOX_DIR/mozconfig" "$ROOT_DIR/mozconfig"
 fi
 
 # Record exact upstream base commit (full 40-char SHA required by GitHub shallow fetch)
