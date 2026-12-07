@@ -24,8 +24,8 @@ fi
 
 if [[ -f "$ROOT_DIR/mozconfig" ]]; then
   if [[ "$KEEP_ARTIFACT" == true ]]; then
-    # --enable-optimize is a C++ compiler flag rejected by --enable-artifact-builds
-    grep -v -- "--enable-optimize" "$ROOT_DIR/mozconfig" > "$FIREFOX_DIR/mozconfig"
+    # Artifact builds download prebuilt firefox/firefox.exe and disallow C++ compiler flags
+    grep -Ev -- "--enable-optimize|MOZ_APP_NAME=" "$ROOT_DIR/mozconfig" > "$FIREFOX_DIR/mozconfig"
     echo "ac_add_options --enable-artifact-builds" >> "$FIREFOX_DIR/mozconfig"
     echo "Not: Artifact build modu (hızlı arayüz derlemesi) korundu."
   else
