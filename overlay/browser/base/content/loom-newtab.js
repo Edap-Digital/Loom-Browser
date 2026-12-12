@@ -575,7 +575,14 @@
     addBtn.type = "button";
     addBtn.className = "loom-nt-link-add";
     addBtn.title = msg("addLinkTitle");
-    addBtn.textContent = msg("addLinkBtn");
+    const addTile = document.createElement("span");
+    addTile.className = "loom-nt-link-add-tile";
+    addTile.setAttribute("aria-hidden", "true");
+    addTile.textContent = "+";
+    const addLabel = document.createElement("span");
+    addLabel.className = "loom-nt-link-title";
+    addLabel.textContent = msg("addLinkBtn").replace(/^\+\s*/, "");
+    addBtn.append(addTile, addLabel);
     addBtn.addEventListener("click", () => {
       els.addForm.hidden = !els.addForm.hidden;
       els.addUrlInput.setCustomValidity("");
@@ -982,9 +989,15 @@
 
     const scratchHead = document.createElement("div");
     scratchHead.className = "loom-nt-card-head";
+    const scratchTitleWrap = document.createElement("span");
+    scratchTitleWrap.className = "loom-nt-card-title-wrap";
+    const scratchDot = document.createElement("span");
+    scratchDot.className = "loom-nt-card-dot";
+    scratchDot.setAttribute("aria-hidden", "true");
     const scratchTitle = document.createElement("span");
     scratchTitle.textContent = msg("scratchTitle");
-    scratchHead.append(scratchTitle, scratchHeadRight);
+    scratchTitleWrap.append(scratchDot, scratchTitle);
+    scratchHead.append(scratchTitleWrap, scratchHeadRight);
 
     const scratchArea = document.createElement("textarea");
     scratchArea.id = "loom-nt-notes-area";
@@ -1049,31 +1062,67 @@
     scratchCard.className = "loom-nt-card";
     scratchCard.append(scratchHead, scratchArea);
 
-    // Widget B: Focus Timer (Wall-clock accurate, background-safe, composited progress)
+    // Widget B: Focus Timer (Wall-clock accurate, circular SVG progress ring)
     const timerHead = document.createElement("div");
     timerHead.className = "loom-nt-card-head";
+    const timerTitleWrap = document.createElement("span");
+    timerTitleWrap.className = "loom-nt-card-title-wrap";
+    const timerDot = document.createElement("span");
+    timerDot.className = "loom-nt-card-dot";
+    timerDot.setAttribute("aria-hidden", "true");
     const timerTitle = document.createElement("span");
     timerTitle.textContent = msg("timerTitle");
+    timerTitleWrap.append(timerDot, timerTitle);
 
     const presetsWrap = document.createElement("div");
     presetsWrap.className = "loom-nt-timer-presets";
+
+    const RING_CIRC = 2 * Math.PI * 37;
+    const ringSvg = createSvgEl("svg", {
+      class: "loom-nt-timer-ring-svg",
+      width: "88",
+      height: "88",
+      viewBox: "0 0 88 88",
+      "aria-hidden": "true",
+    });
+    ringSvg.append(
+      createSvgEl("circle", {
+        class: "loom-nt-timer-ring-track",
+        cx: "44",
+        cy: "44",
+        r: "37",
+        fill: "none",
+        "stroke-width": "4.5",
+      })
+    );
+    const ringArc = createSvgEl("circle", {
+      class: "loom-nt-timer-ring-arc",
+      cx: "44",
+      cy: "44",
+      r: "37",
+      fill: "none",
+      "stroke-width": "4.5",
+      "stroke-linecap": "round",
+      "stroke-dasharray": RING_CIRC.toFixed(2),
+      "stroke-dashoffset": RING_CIRC.toFixed(2),
+    });
+    ringSvg.append(ringArc);
 
     const timerDisplay = document.createElement("div");
     timerDisplay.className = "loom-nt-timer-display";
     timerDisplay.textContent = formatTimer(focusRemainingSec);
 
-    const timerProgressFill = document.createElement("div");
-    timerProgressFill.className = "loom-nt-timer-progress-fill";
-    const timerProgressTrack = document.createElement("div");
-    timerProgressTrack.className = "loom-nt-timer-progress";
-    timerProgressTrack.appendChild(timerProgressFill);
+    const timerRingWrap = document.createElement("div");
+    timerRingWrap.className = "loom-nt-timer-ring";
+    timerRingWrap.append(ringSvg, timerDisplay);
 
     const updateTimerProgress = () => {
       const ratio =
         focusDurationSec > 0
           ? Math.max(0, Math.min(1, 1 - focusRemainingSec / focusDurationSec))
           : 0;
-      timerProgressFill.style.transform = `scaleX(${ratio.toFixed(4)})`;
+      const offset = RING_CIRC * (1 - ratio);
+      ringArc.setAttribute("stroke-dashoffset", offset.toFixed(2));
     };
 
     const timerToggleBtn = document.createElement("button");
@@ -1179,7 +1228,7 @@
       updateTimerProgress();
     });
 
-    timerHead.append(timerTitle, presetsWrap);
+    timerHead.append(timerTitleWrap, presetsWrap);
 
     const timerControls = document.createElement("div");
     timerControls.className = "loom-nt-timer-controls";
@@ -1187,7 +1236,7 @@
 
     const timerBody = document.createElement("div");
     timerBody.className = "loom-nt-timer-body";
-    timerBody.append(timerDisplay, timerProgressTrack, timerControls);
+    timerBody.append(timerRingWrap, timerControls);
 
     const timerCard = document.createElement("article");
     timerCard.id = "loom-nt-timer";
