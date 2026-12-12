@@ -124,6 +124,23 @@ body.activity-stream {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* Automatic optical vertical centering when bottom widgets or clock are hidden */
+:root:is([data-loom-nt-widgets="0"], [data-loom-nt-has-clock="false"]) body.activity-stream {
+  padding-top: clamp(20px, 3vh, 36px) !important;
+}
+
+:root:is([data-loom-nt-widgets="0"], [data-loom-nt-has-clock="false"]) #loom-nt-hero {
+  margin-top: auto !important;
+}
+
+:root:is([data-loom-nt-widgets="0"], [data-loom-nt-has-clock="false"]) #loom-nt-hero[hidden] + #root {
+  margin-top: auto !important;
+}
+
+:root[data-loom-nt-widgets="0"] #loom-nt-footer {
+  padding-top: clamp(28px, 6vh, 64px);
+}
+
 /* Backdrop: Matte (pure uniform surface) */
 :root[data-loom-nt-backdrop="matte"] body.activity-stream {
   background-image: none !important;

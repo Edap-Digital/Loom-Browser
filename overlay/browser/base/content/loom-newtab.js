@@ -821,6 +821,15 @@
       els.workspace.hidden = !showQuickLinks && visibleCards === 0;
       els.brandCenter.hidden = !showBrandFooter;
 
+      document.documentElement.setAttribute(
+        "data-loom-nt-widgets",
+        String(visibleCards)
+      );
+      document.documentElement.setAttribute(
+        "data-loom-nt-has-clock",
+        String(cachedHeaderSettings.showClock)
+      );
+
       renderClockAndHeaderFromCache();
       scheduleNextClockTick();
     });
