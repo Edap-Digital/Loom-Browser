@@ -218,6 +218,59 @@
       ["path", { d: "m5.2 5.4 2.8-2.8 2.8 2.8" }],
       ["path", { d: "m5.2 10.6 2.8 2.8 2.8-2.8" }],
     ],
+    history: [
+      ["path", { d: "M3.2 8a4.8 4.8 0 1 0 1.4-3.4" }],
+      ["path", { d: "M3.2 3.2v2.4h2.4" }],
+      ["path", { d: "M8 5.4V8l2 1.2" }],
+    ],
+    download: [
+      ["path", { d: "M8 2.8v7.2" }],
+      ["path", { d: "m5.2 7.4 2.8 2.8 2.8-2.8" }],
+      ["path", { d: "M3 12.6h10" }],
+    ],
+    key: [
+      ["circle", { cx: "5.4", cy: "8", r: "2.4" }],
+      ["path", { d: "M7.8 8h5.4" }],
+      ["path", { d: "M11.2 8v2.2" }],
+      ["path", { d: "M13 8v1.6" }],
+    ],
+    puzzle: [
+      [
+        "path",
+        {
+          d: "M6.2 3.4a1.3 1.3 0 1 1 2.6 0h2.8v2.8a1.3 1.3 0 1 1 0 2.6v2.8H8.8a1.3 1.3 0 1 0-2.6 0H3.4V8.8a1.3 1.3 0 1 0 0-2.6V3.4h2.8Z",
+        },
+      ],
+    ],
+    print: [
+      ["path", { d: "M4.5 6V3h7v3" }],
+      ["rect", { x: "2.6", y: "6", width: "10.8", height: "4.6", rx: "1.2" }],
+      ["path", { d: "M4.5 9.2h7v3.8h-7z" }],
+    ],
+    save: [
+      ["path", { d: "M3.2 2.8h7.6l2 2v8.4H3.2z" }],
+      ["path", { d: "M5.2 2.8v3.2h5.2V2.8" }],
+      ["path", { d: "M5 13.2V9.4h6v3.8" }],
+    ],
+    fullscreen: [
+      ["path", { d: "M2.8 6V2.8H6" }],
+      ["path", { d: "M10 2.8h3.2V6" }],
+      ["path", { d: "M13.2 10v3.2H10" }],
+      ["path", { d: "M6 13.2H2.8V10" }],
+    ],
+    info: [
+      ["circle", { cx: "8", cy: "8", r: "5.4" }],
+      ["path", { d: "M8 7.4v3.4" }],
+      ["circle", { cx: "8", cy: "5.2", r: "0.55", fill: "currentColor", stroke: "none" }],
+    ],
+    power: [
+      ["path", { d: "M8 2.6v5" }],
+      ["path", { d: "M4.8 4.6a4.8 4.8 0 1 0 6.4 0" }],
+    ],
+    window: [
+      ["rect", { x: "2.4", y: "3", width: "11.2", height: "10", rx: "1.8" }],
+      ["path", { d: "M2.4 6.2h11.2" }],
+    ],
   });
 
   const HEX_COLOR_RE =
@@ -638,6 +691,12 @@
       }
       if (k === "className") {
         node.className = v;
+      } else if (k.startsWith("on") && typeof v === "function") {
+        node.addEventListener(k.slice(2).toLowerCase(), v);
+      } else if (typeof v === "boolean") {
+        if (v) {
+          node.setAttribute(k, "");
+        }
       } else {
         node.setAttribute(k, String(v));
       }
@@ -1890,6 +1949,12 @@
       "context_openTabInMiniWindow",
       "context_shareSelectedTabs",
       "context_shareSelectedTabsSeparator",
+      "context_sendTabToDevice",
+      "context_sendTabToDeviceSeparator",
+      "context_askChat",
+      "context_askChatSummarize",
+      "context_createAITab",
+      "context_aiSeparator",
     ];
     const TAB_GROUP_ITEMS = [
       "context_moveTabToNewGroup",
@@ -2897,6 +2962,21 @@
     return true;
   }
 
+  function trimMemoryNow() {
+    try {
+      Services.tm.idleDispatchToMainThread(() => {
+        try {
+          Cc["@mozilla.org/memory-reporter-manager;1"]
+            .getService(Ci.nsIMemoryReporterManager)
+            .minimizeMemoryUsage(() => {});
+        } catch {}
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   async function sleepBackgroundTabsNow() {
     const gBrowser = window.gBrowser;
     if (!gBrowser || isSleepingTabs || window.closed) {
@@ -2932,6 +3012,8 @@
           console.error("Loom manual tab sleep failed:", ex);
         }
       }
+
+      trimMemoryNow();
 
       if (!window.closed) {
         if (ramPillEl && discardedCount > 0 && ramLabelEl) {
@@ -3948,6 +4030,7 @@
 
   function updateLocalizedChromeStrings() {
     syncLoomLocalePref();
+    syncLoomToolbarTooltips();
 
     if (headerIdentityEl) {
       headerIdentityEl.setAttribute("title", t("chrome.customizeSpaces"));
@@ -5004,6 +5087,976 @@
     return true;
   }
 
+  /* ------------------------------------------------------------------------
+   * 11. Bespoke Loom App Menu (#loom-app-menu) & Toolbar Button Rewiring
+   * ------------------------------------------------------------------------ */
+
+  let appMenuBackdrop = null;
+  let appMenuEl = null;
+  let appMenuEscHandler = null;
+  let appMenuBlurHandler = null;
+  let appMenuOutsideHandler = null;
+
+  function syncLoomToolbarTooltips() {
+    const allTabsBtn = document.getElementById("alltabs-button");
+    if (allTabsBtn) {
+      const tip = `${t("toolbar.searchTabsTooltip")} (${formatShortcut("Ctrl+K")})`;
+      allTabsBtn.setAttribute("tooltiptext", tip);
+      allTabsBtn.setAttribute("aria-label", tip);
+    }
+    const menuBtn = document.getElementById("PanelUI-menu-button");
+    if (menuBtn) {
+      const mTip = t("toolbar.loomMenuTooltip");
+      menuBtn.setAttribute("tooltiptext", mTip);
+      menuBtn.setAttribute("aria-label", mTip);
+    }
+    const extBtn = document.getElementById("unified-extensions-button");
+    if (extBtn) {
+      const eTip = t("toolbar.extensionsTooltip");
+      extBtn.setAttribute("tooltiptext", eTip);
+      extBtn.setAttribute("aria-label", eTip);
+    }
+  }
+
+  function closeAppMenu() {
+    if (appMenuEscHandler) {
+      window.removeEventListener("keydown", appMenuEscHandler, true);
+      appMenuEscHandler = null;
+    }
+    if (appMenuBlurHandler) {
+      window.removeEventListener("blur", appMenuBlurHandler);
+      appMenuBlurHandler = null;
+    }
+    if (appMenuOutsideHandler) {
+      window.removeEventListener("mousedown", appMenuOutsideHandler, true);
+      appMenuOutsideHandler = null;
+    }
+    if (appMenuBackdrop) {
+      appMenuBackdrop.remove();
+      appMenuBackdrop = null;
+    }
+    appMenuEl = null;
+    const menuBtn = document.getElementById("PanelUI-menu-button");
+    if (menuBtn) {
+      menuBtn.removeAttribute("open");
+    }
+  }
+
+  function runMenuAction(fn) {
+    closeAppMenu();
+    window.setTimeout(() => {
+      safeRun("loomAppMenu.action", fn);
+    }, 0);
+  }
+
+  function isBookmarksBarVisible() {
+    try {
+      const bar = document.getElementById("PersonalToolbar");
+      return Boolean(bar && !bar.collapsed);
+    } catch {
+      return false;
+    }
+  }
+
+  function toggleBookmarksBar() {
+    try {
+      const visible = isBookmarksBarVisible();
+      if (typeof window.setToolbarVisibility === "function") {
+        const bar = document.getElementById("PersonalToolbar");
+        window.setToolbarVisibility(bar, visible ? "never" : "always");
+      } else {
+        Services.prefs.setStringPref(
+          "browser.toolbars.bookmarks.visibility",
+          visible ? "never" : "always"
+        );
+      }
+    } catch (e) {
+      console.error("[Loom:toggleBookmarksBar]", e);
+    }
+  }
+
+  function openAppMenu(anchorEl) {
+    if (appMenuBackdrop) {
+      closeAppMenu();
+      return;
+    }
+    closeCommandBar();
+    closeExtensionsMenu();
+
+    const anchor = anchorEl || document.getElementById("PanelUI-menu-button");
+    if (anchor) {
+      anchor.setAttribute("open", "true");
+    }
+
+    const ramBadge = el("span", { className: "loom-am-ram-badge" }, "—");
+    const ramCleanBtn = el(
+      "button",
+      {
+        type: "button",
+        className: "loom-am-ram-btn",
+        onClick: async e => {
+          e.stopPropagation();
+          ramCleanBtn.disabled = true;
+          ramCleanBtn.textContent = t("appMenu.ramCleaning");
+          try {
+            await sleepBackgroundTabsNow();
+          } catch {}
+          window.setTimeout(async () => {
+            if (!ramBadge.isConnected) {
+              return;
+            }
+            try {
+              const info = await ChromeUtils.requestProcInfo();
+              let bytes = info?.memory || 0;
+              for (const c of info?.children || []) {
+                bytes += c?.memory || 0;
+              }
+              ramBadge.textContent = `${Math.round(bytes / 1048576)} MB`;
+            } catch {}
+            if (ramCleanBtn.isConnected) {
+              ramCleanBtn.textContent = t("appMenu.ramCleanBtn");
+              ramCleanBtn.disabled = false;
+            }
+          }, 450);
+        },
+      },
+      t("appMenu.ramCleanBtn")
+    );
+
+    const header = el(
+      "div",
+      { className: "loom-am-header" },
+      el(
+        "div",
+        { className: "loom-am-brand" },
+        el("img", {
+          className: "loom-am-logo",
+          src: "chrome://branding/content/about-logo.svg",
+          alt: "",
+          width: "20",
+          height: "20",
+        }),
+        el(
+          "div",
+          { className: "loom-am-brand-copy" },
+          el("span", { className: "loom-am-brand-name" }, "Loom Browser"),
+          ramBadge
+        )
+      ),
+      ramCleanBtn
+    );
+
+    const makeTile = (iconName, label, shortcut, onClick) =>
+      el(
+        "button",
+        {
+          type: "button",
+          className: "loom-am-tile",
+          title: shortcut ? `${label} (${formatShortcut(shortcut)})` : label,
+          onClick: () => runMenuAction(onClick),
+        },
+        svgIcon(iconName, 14),
+        el("span", { className: "loom-am-tile-label" }, label)
+      );
+
+    const makeIconAction = (iconName, label, shortcut, onClick) =>
+      el(
+        "button",
+        {
+          type: "button",
+          className: "loom-am-icon-btn",
+          title: shortcut ? `${label} (${formatShortcut(shortcut)})` : label,
+          "aria-label": label,
+          onClick: () => runMenuAction(onClick),
+        },
+        svgIcon(iconName, 14),
+        el("span", { className: "loom-am-icon-lbl" }, label)
+      );
+
+    const makeRow = (iconName, label, shortcut, onClick, opts = {}) =>
+      el(
+        "button",
+        {
+          type: "button",
+          className: `loom-am-row${opts.danger ? " is-danger" : ""}${opts.active ? " is-active" : ""}`,
+          onClick: () => runMenuAction(onClick),
+        },
+        el(
+          "span",
+          { className: "loom-am-row-left" },
+          svgIcon(iconName, 14),
+          el("span", { className: "loom-am-row-label" }, label)
+        ),
+        opts.badge
+          ? el("span", { className: "loom-am-pill" }, opts.badge)
+          : shortcut
+            ? el("span", { className: "loom-am-kbd" }, formatShortcut(shortcut))
+            : null
+      );
+
+    const quickGrid = el(
+      "div",
+      { className: "loom-am-grid" },
+      makeTile("plus", t("appMenu.newTab"), "Ctrl+T", () => {
+        if (window.BrowserCommands?.openTab) {
+          window.BrowserCommands.openTab();
+        } else {
+          document.getElementById("cmd_newNavigatorTab")?.doCommand();
+        }
+      }),
+      makeTile("window", t("appMenu.newWindow"), "Ctrl+N", () => {
+        window.OpenBrowserWindow?.();
+      }),
+      makeTile("shield", t("appMenu.privateWindow"), "Ctrl+Shift+P", () => {
+        window.OpenBrowserWindow?.({ private: true });
+      }),
+      makeTile("split", t("appMenu.splitView"), "Ctrl+Shift+S", () => {
+        toggleSplitView();
+      })
+    );
+
+    const getZoomText = () => {
+      try {
+        return `${Math.round((window.ZoomManager?.zoom || 1) * 100)}%`;
+      } catch {
+        return "100%";
+      }
+    };
+    const zoomResetBtn = el(
+      "button",
+      {
+        type: "button",
+        className: "loom-am-zoom-val",
+        onClick: e => {
+          e.stopPropagation();
+          try {
+            window.FullZoom?.reset?.();
+          } catch {}
+          zoomResetBtn.textContent = getZoomText();
+        },
+      },
+      getZoomText()
+    );
+    const zoomRow = el(
+      "div",
+      { className: "loom-am-zoom-bar" },
+      el("span", { className: "loom-am-zoom-title" }, t("appMenu.zoom")),
+      el(
+        "div",
+        { className: "loom-am-zoom-controls" },
+        el(
+          "button",
+          {
+            type: "button",
+            className: "loom-am-zoom-btn",
+            "aria-label": "-",
+            onClick: e => {
+              e.stopPropagation();
+              try {
+                window.FullZoom?.reduce?.();
+              } catch {}
+              zoomResetBtn.textContent = getZoomText();
+            },
+          },
+          "−"
+        ),
+        zoomResetBtn,
+        el(
+          "button",
+          {
+            type: "button",
+            className: "loom-am-zoom-btn",
+            "aria-label": "+",
+            onClick: e => {
+              e.stopPropagation();
+              try {
+                window.FullZoom?.enlarge?.();
+              } catch {}
+              zoomResetBtn.textContent = getZoomText();
+            },
+          },
+          "+"
+        ),
+        el(
+          "button",
+          {
+            type: "button",
+            className: "loom-am-zoom-btn",
+            title: `${t("appMenu.fullscreen")} (F11)`,
+            "aria-label": t("appMenu.fullscreen"),
+            onClick: () =>
+              runMenuAction(() => {
+                if (window.BrowserCommands?.fullScreen) {
+                  window.BrowserCommands.fullScreen();
+                } else {
+                  document.getElementById("View:FullScreen")?.doCommand();
+                }
+              }),
+          },
+          svgIcon("fullscreen", 13)
+        )
+      )
+    );
+
+    const pageToolsStrip = el(
+      "div",
+      { className: "loom-am-icon-strip" },
+      makeIconAction("search", t("appMenu.find"), "Ctrl+F", () => {
+        if (typeof window.gLazyFindCommand === "function") {
+          window.gLazyFindCommand("onFindCommand");
+        } else {
+          document.getElementById("cmd_find")?.doCommand();
+        }
+      }),
+      makeIconAction("print", t("appMenu.print"), "Ctrl+P", () => {
+        document.getElementById("cmd_print")?.doCommand();
+      }),
+      makeIconAction("save", t("appMenu.savePage"), "Ctrl+S", () => {
+        document.getElementById("Browser:SavePage")?.doCommand();
+      }),
+      makeIconAction("code", "DevTools", "F12", () => {
+        document.getElementById("key_toggleToolboxF12")?.doCommand();
+      })
+    );
+
+    const bookmarksBarOn = isBookmarksBarVisible();
+
+    const menuCard = el(
+      "div",
+      {
+        id: "loom-app-menu",
+        className: "loom-app-menu",
+        role: "menu",
+        "aria-label": t("toolbar.loomMenuTooltip"),
+        onClick: e => e.stopPropagation(),
+        onMousedown: e => e.stopPropagation(),
+      },
+      header,
+      quickGrid,
+      el("div", { className: "loom-am-sep" }),
+      makeRow("history", t("appMenu.history"), "Ctrl+H", () => {
+        if (window.PlacesCommandHook?.showPlacesOrganizer) {
+          window.PlacesCommandHook.showPlacesOrganizer("History");
+        } else {
+          window.SidebarController?.toggle?.("viewHistorySidebar");
+        }
+      }),
+      makeRow("star", t("appMenu.bookmarks"), "Ctrl+Shift+O", () => {
+        if (window.PlacesCommandHook?.showPlacesOrganizer) {
+          window.PlacesCommandHook.showPlacesOrganizer("AllBookmarks");
+        } else {
+          window.SidebarController?.toggle?.("viewBookmarksSidebar");
+        }
+      }),
+      makeRow("download", t("appMenu.downloads"), "Ctrl+J", () => {
+        window.openTrustedLinkIn?.("about:downloads", "tab");
+      }),
+      makeRow("key", t("appMenu.passwords"), "", () => {
+        window.openTrustedLinkIn?.("about:logins", "tab");
+      }),
+      makeRow("puzzle", t("appMenu.addons"), "Ctrl+Shift+A", () => {
+        window.openTrustedLinkIn?.("about:addons", "tab");
+      }),
+      el("div", { className: "loom-am-sep" }),
+      zoomRow,
+      pageToolsStrip,
+      el("div", { className: "loom-am-sep" }),
+      makeRow(
+        "folder",
+        t("appMenu.bookmarksBar"),
+        "Ctrl+Shift+B",
+        () => toggleBookmarksBar(),
+        { active: bookmarksBarOn, badge: bookmarksBarOn ? "ON" : "" }
+      ),
+      makeRow("focus", t("appMenu.focusMode"), "Alt+Z", () => {
+        toggleFocusMode();
+      }),
+      makeRow("settings", t("appMenu.settings"), "", () => {
+        openStudioTab("appearance");
+      }),
+      makeRow(
+        "power",
+        t("appMenu.quit"),
+        "Ctrl+Shift+Q",
+        () => {
+          window.goQuitApplication?.();
+        },
+        { danger: true }
+      )
+    );
+
+    const backdrop = el(
+      "div",
+      {
+        id: "loom-app-menu-backdrop",
+        className: "loom-app-menu-backdrop",
+        onMousedown: () => closeAppMenu(),
+        onClick: () => closeAppMenu(),
+      },
+      menuCard
+    );
+
+    // Position neatly right below #PanelUI-menu-button
+    if (anchor) {
+      const rect = anchor.getBoundingClientRect();
+      const rightOffset = Math.max(8, Math.round(window.innerWidth - rect.right));
+      const topOffset = Math.max(36, Math.round(rect.bottom + 6));
+      menuCard.style.top = `${topOffset}px`;
+      menuCard.style.right = `${rightOffset}px`;
+    }
+
+    document.documentElement.appendChild(backdrop);
+    appMenuBackdrop = backdrop;
+    appMenuEl = menuCard;
+
+    appMenuEscHandler = e => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        closeAppMenu();
+      }
+    };
+    appMenuBlurHandler = () => closeAppMenu();
+    appMenuOutsideHandler = e => {
+      if (!menuCard.contains(e.target) && (!anchor || !anchor.contains(e.target))) {
+        closeAppMenu();
+      }
+    };
+    window.addEventListener("keydown", appMenuEscHandler, true);
+    window.addEventListener("blur", appMenuBlurHandler);
+    window.addEventListener("mousedown", appMenuOutsideHandler, true);
+
+    // Populate live RAM asynchronously
+    ChromeUtils.requestProcInfo()
+      .then(info => {
+        if (!ramBadge.isConnected) {
+          return;
+        }
+        let bytes = info?.memory || 0;
+        for (const c of info?.children || []) {
+          bytes += c?.memory || 0;
+        }
+        ramBadge.textContent = `${Math.round(bytes / 1048576)} MB`;
+      })
+      .catch(() => {});
+  }
+
+  function toggleAppMenu(anchorEl) {
+    if (appMenuBackdrop) {
+      closeAppMenu();
+    } else {
+      openAppMenu(anchorEl);
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+   * 12. Bespoke Loom Extensions Menu (#loom-extensions-menu)
+   * ------------------------------------------------------------------------ */
+
+  let extMenuBackdrop = null;
+  let extMenuEscHandler = null;
+  let extMenuBlurHandler = null;
+  let extMenuOutsideHandler = null;
+  let cachedAddonManager = null;
+
+  function getAddonManager() {
+    if (!cachedAddonManager) {
+      try {
+        ({ AddonManager: cachedAddonManager } = ChromeUtils.importESModule(
+          "resource://gre/modules/AddonManager.sys.mjs"
+        ));
+      } catch {}
+    }
+    return cachedAddonManager;
+  }
+
+  function closeExtensionsMenu() {
+    if (extMenuEscHandler) {
+      window.removeEventListener("keydown", extMenuEscHandler, true);
+      extMenuEscHandler = null;
+    }
+    if (extMenuBlurHandler) {
+      window.removeEventListener("blur", extMenuBlurHandler);
+      extMenuBlurHandler = null;
+    }
+    if (extMenuOutsideHandler) {
+      window.removeEventListener("mousedown", extMenuOutsideHandler, true);
+      extMenuOutsideHandler = null;
+    }
+    if (extMenuBackdrop) {
+      extMenuBackdrop.remove();
+      extMenuBackdrop = null;
+    }
+    const extBtn = document.getElementById("unified-extensions-button");
+    if (extBtn) {
+      extBtn.removeAttribute("open");
+    }
+  }
+
+  async function openExtensionsMenu(anchorEl) {
+    if (extMenuBackdrop) {
+      closeExtensionsMenu();
+      return;
+    }
+    closeCommandBar();
+    closeAppMenu();
+
+    const anchor = anchorEl || document.getElementById("unified-extensions-button");
+    if (anchor) {
+      anchor.setAttribute("open", "true");
+    }
+
+    const countBadge = el("span", { className: "loom-am-ram-badge" }, "");
+    const listWrap = el("div", { className: "loom-ext-list" });
+
+    const header = el(
+      "div",
+      { className: "loom-am-header" },
+      el(
+        "div",
+        { className: "loom-am-brand" },
+        svgIcon("puzzle", 18),
+        el(
+          "div",
+          { className: "loom-am-brand-copy" },
+          el("span", { className: "loom-am-brand-name" }, t("extMenu.title")),
+          countBadge
+        )
+      ),
+      el(
+        "button",
+        {
+          type: "button",
+          className: "loom-am-ram-btn",
+          onClick: () => {
+            closeExtensionsMenu();
+            window.openTrustedLinkIn?.("about:addons", "tab");
+          },
+        },
+        t("extMenu.manageBtn")
+      )
+    );
+
+    const footer = el(
+      "div",
+      { className: "loom-ext-footer" },
+      el(
+        "button",
+        {
+          type: "button",
+          className: "loom-am-row",
+          onClick: () => {
+            closeExtensionsMenu();
+            window.openTrustedLinkIn?.("about:addons", "tab");
+          },
+        },
+        el(
+          "span",
+          { className: "loom-am-row-left" },
+          svgIcon("puzzle", 14),
+          el("span", { className: "loom-am-row-label" }, t("extMenu.manageBtn"))
+        ),
+        el("span", { className: "loom-am-kbd" }, formatShortcut("Ctrl+Shift+A"))
+      ),
+      el(
+        "button",
+        {
+          type: "button",
+          className: "loom-am-row",
+          onClick: () => {
+            closeExtensionsMenu();
+            openStudioTab("appearance");
+          },
+        },
+        el(
+          "span",
+          { className: "loom-am-row-left" },
+          svgIcon("settings", 14),
+          el("span", { className: "loom-am-row-label" }, t("appMenu.settings"))
+        )
+      )
+    );
+
+    const menuCard = el(
+      "div",
+      {
+        id: "loom-extensions-menu",
+        className: "loom-app-menu loom-extensions-menu",
+        role: "menu",
+        "aria-label": t("extMenu.title"),
+        onClick: e => e.stopPropagation(),
+        onMousedown: e => e.stopPropagation(),
+      },
+      header,
+      listWrap,
+      el("div", { className: "loom-am-sep" }),
+      footer
+    );
+
+    const backdrop = el(
+      "div",
+      {
+        id: "loom-extensions-menu-backdrop",
+        className: "loom-app-menu-backdrop",
+        onMousedown: () => closeExtensionsMenu(),
+        onClick: () => closeExtensionsMenu(),
+      },
+      menuCard
+    );
+
+    if (anchor) {
+      const rect = anchor.getBoundingClientRect();
+      const rightOffset = Math.max(8, Math.round(window.innerWidth - rect.right));
+      const topOffset = Math.max(36, Math.round(rect.bottom + 6));
+      menuCard.style.top = `${topOffset}px`;
+      menuCard.style.right = `${rightOffset}px`;
+    }
+
+    document.documentElement.appendChild(backdrop);
+    extMenuBackdrop = backdrop;
+
+    extMenuEscHandler = e => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        closeExtensionsMenu();
+      }
+    };
+    extMenuBlurHandler = () => closeExtensionsMenu();
+    extMenuOutsideHandler = e => {
+      if (!menuCard.contains(e.target) && (!anchor || !anchor.contains(e.target))) {
+        closeExtensionsMenu();
+      }
+    };
+    window.addEventListener("keydown", extMenuEscHandler, true);
+    window.addEventListener("blur", extMenuBlurHandler);
+    window.addEventListener("mousedown", extMenuOutsideHandler, true);
+
+    const renderAddons = async () => {
+      if (!listWrap.isConnected) {
+        return;
+      }
+      const AM = getAddonManager();
+      let addons = [];
+      try {
+        const all = AM ? await AM.getAddonsByTypes(["extension"]) : [];
+        addons = (all || []).filter(
+          a => a && !a.isSystem && !a.hidden && !a.isBuiltin
+        );
+      } catch {}
+
+      if (!listWrap.isConnected) {
+        return;
+      }
+      listWrap.replaceChildren();
+      const activeCount = addons.filter(a => a.isActive).length;
+      countBadge.textContent = t("extMenu.count", { count: activeCount });
+
+      if (addons.length === 0) {
+        listWrap.appendChild(
+          el(
+            "div",
+            { className: "loom-ext-empty" },
+            svgIcon("puzzle", 22),
+            el("div", { className: "loom-ext-empty-title" }, t("extMenu.emptyTitle")),
+            el("div", { className: "loom-ext-empty-desc" }, t("extMenu.emptyDesc"))
+          )
+        );
+        return;
+      }
+
+      addons.sort((a, b) => Number(b.isActive) - Number(a.isActive) || String(a.name || "").localeCompare(String(b.name || "")));
+
+      for (const addon of addons) {
+        const iconNode = addon.iconURL
+          ? el("img", {
+              className: "loom-ext-icon",
+              src: addon.iconURL,
+              alt: "",
+              width: "18",
+              height: "18",
+            })
+          : el("span", { className: "loom-ext-icon-fallback" }, svgIcon("puzzle", 15));
+
+        const toggleBtn = el(
+          "button",
+          {
+            type: "button",
+            className: `loom-ext-toggle${addon.isActive ? " is-on" : ""}`,
+            "aria-pressed": String(Boolean(addon.isActive)),
+            onClick: async e => {
+              e.stopPropagation();
+              toggleBtn.disabled = true;
+              try {
+                if (addon.userDisabled) {
+                  await addon.enable();
+                } else {
+                  await addon.disable();
+                }
+              } catch (err) {
+                console.error("[Loom:extToggle]", err);
+              }
+              await renderAddons();
+            },
+          },
+          addon.isActive ? t("extMenu.enabled") : t("extMenu.disabled")
+        );
+
+        const rowActions = el("div", { className: "loom-ext-actions" });
+        if (addon.optionsURL && addon.isActive) {
+          rowActions.appendChild(
+            el(
+              "button",
+              {
+                type: "button",
+                className: "loom-ext-opt-btn",
+                title: t("extMenu.optionsBtn"),
+                "aria-label": t("extMenu.optionsBtn"),
+                onClick: e => {
+                  e.stopPropagation();
+                  closeExtensionsMenu();
+                  window.openTrustedLinkIn?.(addon.optionsURL, "tab");
+                },
+              },
+              svgIcon("settings", 13)
+            )
+          );
+        }
+        rowActions.appendChild(toggleBtn);
+
+        const item = el(
+          "div",
+          {
+            className: `loom-ext-item${addon.isActive ? "" : " is-disabled"}`,
+            onClick: () => {
+              // Trigger real browser action widget if present, else open options/addons
+              try {
+                const wid = `${window.makeWidgetId?.(addon.id) || ""}-browser-action`;
+                const widget = wid && window.CustomizableUI?.getWidget?.(wid);
+                const node = widget?.forWindow?.(window)?.node;
+                if (node && addon.isActive) {
+                  closeExtensionsMenu();
+                  node.click();
+                  return;
+                }
+              } catch {}
+              if (addon.optionsURL && addon.isActive) {
+                closeExtensionsMenu();
+                window.openTrustedLinkIn?.(addon.optionsURL, "tab");
+              }
+            },
+          },
+          iconNode,
+          el(
+            "div",
+            { className: "loom-ext-copy" },
+            el("span", { className: "loom-ext-name" }, addon.name || addon.id),
+            el("span", { className: "loom-ext-ver" }, `v${addon.version || ""}`)
+          ),
+          rowActions
+        );
+        listWrap.appendChild(item);
+      }
+    };
+
+    renderAddons();
+  }
+
+  function toggleExtensionsMenu(anchorEl) {
+    if (extMenuBackdrop) {
+      closeExtensionsMenu();
+    } else {
+      openExtensionsMenu(anchorEl);
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+   * 13. Right-Click Context Menus Adaptation (#contentAreaContextMenu & #toolbar-context-menu)
+   * ------------------------------------------------------------------------ */
+
+  function mountLoomContextMenus() {
+    const sig = { signal: lifecycleAC.signal };
+
+    // A. Page / Link Context Menu (#contentAreaContextMenu)
+    const contentMenu = document.getElementById("contentAreaContextMenu");
+    if (contentMenu && !document.getElementById("loom-ctx-glance-link")) {
+      const glanceLinkItem = document.createXULElement("menuitem");
+      glanceLinkItem.id = "loom-ctx-glance-link";
+      glanceLinkItem.setAttribute("label", t("ctx.glanceLink"));
+      glanceLinkItem.addEventListener("command", () => {
+        safeRun("ctx.glanceLink", () => {
+          const url = window.gContextMenu?.linkURL;
+          if (url) {
+            openGlance(url);
+          }
+        });
+      });
+
+      const cleanCopyLinkItem = document.createXULElement("menuitem");
+      cleanCopyLinkItem.id = "loom-ctx-clean-copy-link";
+      cleanCopyLinkItem.setAttribute("label", t("ctx.cleanCopyLink"));
+      cleanCopyLinkItem.addEventListener("command", () => {
+        safeRun("ctx.cleanCopyLink", () => {
+          const url = window.gContextMenu?.linkURL;
+          if (url) {
+            cleanCopyUrl(url);
+          }
+        });
+      });
+
+      const sepCopy = document.getElementById("context-sep-copylink");
+      if (sepCopy && sepCopy.parentNode === contentMenu) {
+        contentMenu.insertBefore(glanceLinkItem, sepCopy);
+        contentMenu.insertBefore(cleanCopyLinkItem, sepCopy);
+      } else {
+        contentMenu.append(glanceLinkItem, cleanCopyLinkItem);
+      }
+
+      const PAGE_CLUTTER_IDS = [
+        "context-sendpagetodevice",
+        "context-sep-sendpagetodevice",
+        "context-sendlinktodevice",
+        "context-sep-sendlinktodevice",
+        "context-ask-chat",
+        "context-previewlink",
+        "context-openlinksmartwindow",
+      ];
+
+      contentMenu.addEventListener(
+        "popupshowing",
+        e => {
+          if (e.target !== contentMenu) {
+            return;
+          }
+          safeRun("contentAreaContextMenu.popupshowing", () => {
+            for (const id of PAGE_CLUTTER_IDS) {
+              const node = document.getElementById(id);
+              if (node) {
+                node.hidden = true;
+              }
+            }
+            const onLink = Boolean(
+              window.gContextMenu?.onLink && window.gContextMenu?.linkURL
+            );
+            glanceLinkItem.setAttribute("label", t("ctx.glanceLink"));
+            cleanCopyLinkItem.setAttribute("label", t("ctx.cleanCopyLink"));
+            glanceLinkItem.hidden = !onLink || !hotPrefs.glance;
+            cleanCopyLinkItem.hidden = !onLink;
+          });
+        },
+        sig
+      );
+    }
+
+    // B. Toolbar Right-Click Context Menu (#toolbar-context-menu)
+    const toolbarMenu = document.getElementById("toolbar-context-menu");
+    if (toolbarMenu && !document.getElementById("loom-toolbar-ctx-settings")) {
+      const sep = document.createXULElement("menuseparator");
+      sep.id = "loom-toolbar-ctx-sep";
+
+      const cmdItem = document.createXULElement("menuitem");
+      cmdItem.id = "loom-toolbar-ctx-command";
+      cmdItem.setAttribute("label", t("ctx.loomCommandBar"));
+      cmdItem.addEventListener("command", () => {
+        safeRun("toolbarCtx.commandBar", () => openCommandBar());
+      });
+
+      const settingsItem = document.createXULElement("menuitem");
+      settingsItem.id = "loom-toolbar-ctx-settings";
+      settingsItem.setAttribute("label", t("ctx.loomSettings"));
+      settingsItem.addEventListener("command", () => {
+        safeRun("toolbarCtx.settings", () => openStudioTab("appearance"));
+      });
+
+      toolbarMenu.append(sep, cmdItem, settingsItem);
+      toolbarMenu.addEventListener(
+        "popupshowing",
+        e => {
+          if (e.target !== toolbarMenu) {
+            return;
+          }
+          safeRun("toolbarContextMenu.popupshowing", () => {
+            cmdItem.setAttribute("label", t("ctx.loomCommandBar"));
+            settingsItem.setAttribute("label", t("ctx.loomSettings"));
+          });
+        },
+        sig
+      );
+    }
+  }
+
+  function mountLoomToolbarMenus() {
+    const sig = { capture: true, signal: lifecycleAC.signal };
+
+    // 1. Rewire #PanelUI-menu-button (≡) to open our bespoke Loom App Menu
+    const menuBtn = document.getElementById("PanelUI-menu-button");
+    if (menuBtn) {
+      const interceptMenu = e => {
+        if (e.type === "mousedown" && e.button !== 0) {
+          return;
+        }
+        if (e.type === "keypress" && e.key !== "Enter" && e.key !== " ") {
+          return;
+        }
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (e.type === "mousedown" || e.type === "keypress") {
+          toggleAppMenu(menuBtn);
+        }
+      };
+      menuBtn.addEventListener("mousedown", interceptMenu, sig);
+      menuBtn.addEventListener("click", interceptMenu, sig);
+      menuBtn.addEventListener("keypress", interceptMenu, sig);
+    }
+
+    // 2. Rewire #alltabs-button (folder+search icon) to open Loom Command Bar (Ctrl+K)
+    const allTabsBtn = document.getElementById("alltabs-button");
+    if (allTabsBtn) {
+      const interceptAllTabs = e => {
+        if (e.type === "mousedown" && e.button !== 0) {
+          return;
+        }
+        if (e.type === "keypress" && e.key !== "Enter" && e.key !== " ") {
+          return;
+        }
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (e.type === "mousedown" || e.type === "keypress") {
+          closeAppMenu();
+          toggleCommandBar();
+        }
+      };
+      allTabsBtn.addEventListener("mousedown", interceptAllTabs, sig);
+      allTabsBtn.addEventListener("click", interceptAllTabs, sig);
+      allTabsBtn.addEventListener("keypress", interceptAllTabs, sig);
+      allTabsBtn.addEventListener("command", interceptAllTabs, sig);
+    }
+
+    // 3. Rewire #unified-extensions-button (puzzle icon) to open bespoke Loom Extensions Menu
+    const extBtn = document.getElementById("unified-extensions-button");
+    if (extBtn) {
+      const interceptExt = e => {
+        if (e.type === "mousedown" && e.button !== 0) {
+          return;
+        }
+        if (e.type === "keypress" && e.key !== "Enter" && e.key !== " ") {
+          return;
+        }
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (e.type === "mousedown" || e.type === "keypress") {
+          toggleExtensionsMenu(extBtn);
+        }
+      };
+      extBtn.addEventListener("mousedown", interceptExt, sig);
+      extBtn.addEventListener("click", interceptExt, sig);
+      extBtn.addEventListener("keypress", interceptExt, sig);
+      extBtn.addEventListener("command", interceptExt, sig);
+    }
+
+    syncLoomToolbarTooltips();
+  }
+
   function setup() {
     const gBrowser = window.gBrowser;
     if (!gBrowser?.tabContainer) {
@@ -5044,6 +6097,12 @@
       toggleSplitView: () => safeRun("api.toggleSplitView", toggleSplitView),
       toggleDevKit: () => safeRun("api.toggleDevKit", toggleDevKit),
       toggleCommandBar: () => safeRun("api.toggleCommandBar", toggleCommandBar),
+      toggleAppMenu: () => safeRun("api.toggleAppMenu", () => toggleAppMenu()),
+      closeAppMenu: () => safeRun("api.closeAppMenu", closeAppMenu),
+      toggleExtensionsMenu: () =>
+        safeRun("api.toggleExtensionsMenu", () => toggleExtensionsMenu()),
+      closeExtensionsMenu: () =>
+        safeRun("api.closeExtensionsMenu", closeExtensionsMenu),
       toggleFocusMode: () => safeRun("api.toggleFocusMode", toggleFocusMode),
       switchSpace: (id, notify) =>
         safeRun("api.switchSpace", () => switchSpace(id, notify)),
@@ -5063,6 +6122,8 @@
             console.error("[Loom:api.sleepBackgroundTabsNow]", err);
             return 0;
           }),
+      trimMemoryNow: () =>
+        safeRun("api.trimMemoryNow", trimMemoryNow, false),
       playStartupAnimation: opts =>
         safeRun("api.playStartupAnimation", () => playStartupAnimation(opts), false),
       openOnboarding: opts =>
@@ -5078,6 +6139,8 @@
     safeRun("mountMediaDock", mountMediaDock);
     safeRun("mountFocusEdges", mountFocusEdges);
     safeRun("mountTabContextSpaceMenu", mountTabContextSpaceMenu);
+    safeRun("mountLoomToolbarMenus", mountLoomToolbarMenus);
+    safeRun("mountLoomContextMenus", mountLoomContextMenus);
     safeRun("applyAllPrefs", () => applyAllPrefs());
 
     const triggerPostInstallOnboarding = async () => {
@@ -5483,6 +6546,12 @@
         } catch {}
         try {
           closeCommandBar();
+        } catch {}
+        try {
+          closeAppMenu();
+        } catch {}
+        try {
+          closeExtensionsMenu();
         } catch {}
 
         trackedMediaTab = null;

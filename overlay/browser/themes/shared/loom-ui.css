@@ -59,10 +59,20 @@
 @media not (forced-colors: active) {
   :root[loom-ui="true"] {
     color-scheme: dark;
+    background-color: var(--loom-shell-bg) !important;
 
-    /* Modern Gecko / Nova Chrome & Infobar Tokens (protects OS Light Mode!) */
-    --toolbar-bgcolor: transparent;
-    --toolbar-color: #e6e8ee;
+    /* Modern Gecko / Nova Chrome & Infobar Tokens (protects OS Light Mode & blocks Nova purple/red gradient!) */
+    --toolbox-background-color: var(--loom-shell-bg) !important;
+    --toolbox-background-color-inactive: var(--loom-shell-bg) !important;
+    --toolbox-background-image: none !important;
+    --toolbox-background-gradient: none !important;
+    --toolbox-text-color: #e6e8ee !important;
+    --toolbox-text-color-inactive: #9ea4b2 !important;
+    --toolbar-background-color: transparent !important;
+    --toolbar-bgcolor: transparent !important;
+    --toolbar-color: #e6e8ee !important;
+    --toolbar-text-color: #e6e8ee !important;
+    --tab-border-color-accent: var(--loom-accent) !important;
     --toolbarbutton-icon-fill: #c8cdd8;
     --toolbarbutton-background-color-hover: rgba(255, 255, 255, 0.08);
     --toolbarbutton-background-color-active: rgba(255, 255, 255, 0.14);
@@ -177,13 +187,15 @@
  * 1. Shell & Floating Web Canvas
  * -------------------------------------------------------------------------- */
 
-:root[loom-ui="true"] body {
-  background-color: var(--loom-shell-bg);
+:root[loom-ui="true"] body,
+:root[loom-ui="true"]:not([theme-image-in-toolbox]) body,
+:root[loom-ui="true"] body:-moz-window-inactive {
+  background-color: var(--loom-shell-bg) !important;
   background-image: linear-gradient(
     180deg,
     rgba(var(--loom-ambient-rgb), var(--loom-ambient-bg-alpha)) 0%,
     transparent 38%
-  );
+  ) !important;
   color: var(--loom-tab-text);
   transition: background-color var(--loom-duration-slow) var(--loom-ease-out);
 }
@@ -285,13 +297,20 @@
 
 /* Clean Top Bar & Minimal URL Pill (fixes class .urlbar-background selector!) */
 :root[loom-ui="true"] #navigator-toolbox {
-  background: transparent;
-  border-bottom: none;
+  background: transparent !important;
+  background-image: none !important;
+  border-top: none !important;
+  border-bottom: none !important;
+}
+
+:root[loom-ui="true"] #nav-bar,
+:root[loom-ui="true"] #PersonalToolbar {
+  background-color: transparent !important;
+  background-image: none !important;
+  border-top: none !important;
 }
 
 :root[loom-ui="true"] #nav-bar {
-  background-color: transparent;
-  border-top: none;
   padding-block: 4px;
 }
 
@@ -356,17 +375,60 @@
   }
 }
 
-/* Native Windows window-control placement (top-right, preserving maximized Fitts's Law hit target) */
+/* Native Windows theme parity & window-control placement (top-right, preserving maximized Fitts's Law hit target) */
 @media (-moz-platform: windows) {
+  :root[loom-ui="true"][customtitlebar]:not([lwtheme], [builtintheme]) {
+    background-color: var(--loom-shell-bg) !important;
+    --toolbox-background-color: var(--loom-shell-bg) !important;
+    --toolbox-background-color-inactive: var(--loom-shell-bg) !important;
+    --toolbox-background-image: none !important;
+    --toolbar-background-color: transparent !important;
+  }
+
+  :root[loom-ui="true"][customtitlebar]:not([lwtheme], [builtintheme]) body {
+    --toolbarbutton-icon-fill: #c8cdd8 !important;
+    --toolbar-field-text-color: #eef0f5 !important;
+  }
+
+  :root[loom-ui="true"] .urlbar,
+  :root[loom-ui="true"] #searchbar {
+    font-size: 1em;
+  }
+
   :root[loom-ui="true"][customtitlebar]:not([inFullscreen], [popup-window], [mini-window]) #navigator-toolbox > #nav-bar > .titlebar-buttonbox-container {
     order: 100;
     align-items: stretch;
     padding-inline: 6px 0;
+    margin-block: -4px;
   }
 
   :root[loom-ui="true"] .titlebar-buttonbox {
     align-items: stretch;
     gap: 0;
+  }
+
+  :root[loom-ui="true"] .titlebar-button {
+    color: #d6dae4;
+    border-radius: 0;
+    padding-inline: 14px;
+  }
+
+  :root[loom-ui="true"] .titlebar-button:hover {
+    background-color: rgba(255, 255, 255, 0.09);
+    color: #ffffff;
+  }
+
+  :root[loom-ui="true"] .titlebar-close:hover {
+    background-color: #c42b1c;
+    color: #ffffff;
+  }
+
+  :root[loom-ui="true"][sizemode="maximized"] #navigator-toolbox > #nav-bar {
+    padding-top: 0;
+  }
+
+  :root[loom-ui="true"][sizemode="maximized"][customtitlebar]:not([inFullscreen], [popup-window], [mini-window]) #navigator-toolbox > #nav-bar > .titlebar-buttonbox-container {
+    margin-top: 0;
   }
 }
 
@@ -2689,5 +2751,587 @@
 
   &:hover {
     filter: brightness(1.06);
+  }
+}
+
+/* ==========================================================================
+ * Bespoke Loom App Menu (#loom-app-menu) & Cohesive Extensions Panel
+ * ========================================================================== */
+
+.loom-app-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483640;
+  background: transparent;
+}
+
+.loom-app-menu {
+  position: fixed;
+  top: 44px;
+  right: 10px;
+  width: 274px;
+  max-height: calc(100vh - 58px);
+  overflow-y: auto;
+  padding: 6px;
+  border-radius: 13px;
+  background-color: #121317;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.68),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  color: #eceef2;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
+  animation: loom-panel-in 130ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.loom-am-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  margin-bottom: 6px;
+  border-radius: 10px;
+  background-color: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.loom-am-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.loom-am-logo {
+  border-radius: 5px;
+  flex-shrink: 0;
+}
+
+.loom-am-brand-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.loom-am-brand-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #f3f5f8;
+  letter-spacing: -0.01em;
+}
+
+.loom-am-ram-badge {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 10.5px;
+  color: #8f96a6;
+}
+
+.loom-am-ram-btn {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background-color: rgba(255, 255, 255, 0.06);
+  color: #eceef2;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 120ms ease, border-color 120ms ease;
+
+  &:hover {
+    background-color: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.22);
+    color: #ffffff;
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+}
+
+.loom-am-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  margin-bottom: 4px;
+}
+
+.loom-am-tile {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  background-color: rgba(255, 255, 255, 0.025);
+  color: #e4e7ee;
+  border-radius: 8px;
+  padding: 7px 8px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+
+  > svg {
+    flex-shrink: 0;
+    opacity: 0.82;
+  }
+
+  &:hover {
+    background-color: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.16);
+    color: #ffffff;
+  }
+}
+
+.loom-am-icon-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  padding: 3px 4px 2px;
+}
+
+.loom-am-icon-btn {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background-color: rgba(255, 255, 255, 0.025);
+  color: #cfd4df;
+  border-radius: 8px;
+  padding: 6px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+
+  &:hover {
+    background-color: rgba(255, 255, 255, 0.085);
+    border-color: rgba(255, 255, 255, 0.16);
+    color: #ffffff;
+  }
+}
+
+.loom-am-icon-lbl {
+  font-size: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.loom-am-tile-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  color: #aeb5c4;
+}
+
+.loom-am-tile-label {
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.loom-am-sep {
+  height: 1px;
+  margin: 5px 6px;
+  background-color: rgba(255, 255, 255, 0.075);
+}
+
+.loom-am-sec {
+  padding: 3px 9px 2px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #7c8393;
+  user-select: none;
+}
+
+.loom-am-row {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: #dfe2ea;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 450;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+
+  &:hover {
+    background-color: rgba(255, 255, 255, 0.075);
+    color: #ffffff;
+  }
+
+  &.is-danger {
+    color: #e48b94;
+
+    &:hover {
+      background-color: rgba(212, 118, 128, 0.14);
+      color: #f6b0b7;
+    }
+  }
+}
+
+.loom-am-row-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+
+  > svg {
+    flex-shrink: 0;
+    opacity: 0.8;
+  }
+}
+
+.loom-am-row-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.loom-am-kbd {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 10px;
+  color: #7e8595;
+  white-space: nowrap;
+}
+
+.loom-am-pill {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 9.5px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background-color: var(--loom-accent, #e5e7ec);
+  color: var(--loom-accent-ink, #0c0d10);
+}
+
+.loom-am-zoom-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 9px;
+}
+
+.loom-am-zoom-title {
+  font-size: 12.5px;
+  color: #cfd4df;
+}
+
+.loom-am-zoom-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.loom-am-zoom-btn,
+.loom-am-zoom-val {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background-color: rgba(255, 255, 255, 0.04);
+  color: #e6e8ee;
+  height: 26px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+
+  &:hover {
+    background-color: rgba(255, 255, 255, 0.11);
+    border-color: rgba(255, 255, 255, 0.18);
+    color: #ffffff;
+  }
+}
+
+.loom-am-zoom-btn {
+  width: 28px;
+}
+
+.loom-am-zoom-val {
+  min-width: 48px;
+  padding: 0 7px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+}
+
+/* Keep #unified-extensions-panel visually cohesive with Loom Obsidian */
+:root[loom-ui="true"] #unified-extensions-panel {
+  .panel-header {
+    padding: 8px 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  }
+
+  #unified-extensions-manage-extensions {
+    margin: 6px 8px 8px;
+    border-radius: 8px;
+    background-color: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: #e6e8ee;
+
+    &:hover {
+      background-color: rgba(255, 255, 255, 0.09);
+      border-color: rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+    }
+  }
+}
+
+/* ==========================================================================
+ * Bespoke Loom Extensions Menu (#loom-extensions-menu)
+ * ========================================================================== */
+
+.loom-extensions-menu {
+  width: 316px;
+}
+
+.loom-ext-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 340px;
+  overflow-y: auto;
+  padding: 2px 0 4px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
+}
+
+.loom-ext-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 7px;
+  padding: 22px 16px;
+  border-radius: 10px;
+  background-color: rgba(255, 255, 255, 0.02);
+  border: 1px dashed rgba(255, 255, 255, 0.09);
+  color: #8f96a6;
+}
+
+.loom-ext-empty-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #e4e7ee;
+}
+
+.loom-ext-empty-desc {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: #8b92a2;
+  max-width: 240px;
+}
+
+.loom-ext-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 9px;
+  border-radius: 9px;
+  background-color: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.065);
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+
+  &:hover {
+    background-color: rgba(255, 255, 255, 0.07);
+    border-color: rgba(255, 255, 255, 0.14);
+  }
+
+  &.is-disabled {
+    opacity: 0.62;
+  }
+}
+
+.loom-ext-icon {
+  border-radius: 5px;
+  flex-shrink: 0;
+}
+
+.loom-ext-icon-fallback {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background-color: rgba(255, 255, 255, 0.06);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #aeb5c4;
+  flex-shrink: 0;
+}
+
+.loom-ext-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+
+.loom-ext-name {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #eef0f4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.loom-ext-ver {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 10px;
+  color: #7f8696;
+}
+
+.loom-ext-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.loom-ext-opt-btn {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background-color: rgba(255, 255, 255, 0.04);
+  color: #b7becd;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+
+  &:hover {
+    background-color: rgba(255, 255, 255, 0.11);
+    color: #ffffff;
+  }
+}
+
+.loom-ext-toggle {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background-color: rgba(255, 255, 255, 0.05);
+  color: #b7becd;
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+
+  &.is-on {
+    background-color: var(--loom-accent, #e5e7ec);
+    color: var(--loom-accent-ink, #0c0d10);
+    border-color: transparent;
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+}
+
+.loom-ext-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* ==========================================================================
+ * Bespoke Loom Obsidian Right-Click Context Menus (All menupopups)
+ * ========================================================================== */
+
+:root[loom-ui="true"] {
+  #context-sendpagetodevice,
+  #context-sep-sendpagetodevice,
+  #context-sendlinktodevice,
+  #context-sep-sendlinktodevice,
+  #context-ask-chat,
+  #context-previewlink,
+  #context-openlinksmartwindow,
+  #context_sendTabToDevice,
+  #context_sendTabToDeviceSeparator,
+  #context_askChat,
+  #context_askChatSummarize,
+  #context_createAITab,
+  #context_aiSeparator {
+    display: none !important;
+  }
+}
+
+@media not (forced-colors: active) {
+  :root[loom-ui="true"] menupopup {
+    color-scheme: dark;
+    --panel-background: #121317 !important;
+    --panel-background-color: #121317 !important;
+    --panel-color: #e6e8ee !important;
+    --panel-text-color: #e6e8ee !important;
+    --panel-border-color: rgba(255, 255, 255, 0.11) !important;
+    --panel-border-radius: 12px !important;
+    --panel-padding: 5px !important;
+    --panel-shadow:
+      0 20px 54px rgba(0, 0, 0, 0.66),
+      inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+    --menuitem-hover-background-color: rgba(255, 255, 255, 0.085) !important;
+    --menuitem-disabled-hover-background-color: transparent !important;
+    --menu-color: #e4e7ee !important;
+    --menu-background-color: #121317 !important;
+    --menu-border-color: rgba(255, 255, 255, 0.11) !important;
+    --menu-disabled-color: #6b7180 !important;
+    --panel-separator-color: rgba(255, 255, 255, 0.075) !important;
+  }
+
+  :root[loom-ui="true"] menupopup :is(menuitem, menu) {
+    border-radius: 7px !important;
+    margin-inline: 2px !important;
+    padding-block: 5px !important;
+    color: #e2e5ed !important;
+  }
+
+  :root[loom-ui="true"] menupopup :is(menuitem, menu)[_moz-menuactive="true"]:not([disabled="true"]) {
+    background-color: rgba(255, 255, 255, 0.085) !important;
+    color: #ffffff !important;
+  }
+
+  :root[loom-ui="true"] menupopup menuseparator {
+    margin-block: 4px !important;
+    margin-inline: 6px !important;
+    border-top-color: rgba(255, 255, 255, 0.075) !important;
+  }
+
+  :root[loom-ui="true"] #context-navigation > .menuitem-iconic {
+    border-radius: 8px !important;
+    margin: 2px !important;
+    background-color: rgba(255, 255, 255, 0.03) !important;
+  }
+
+  :root[loom-ui="true"] #context-navigation > .menuitem-iconic[_moz-menuactive="true"]:not([disabled="true"]) {
+    background-color: rgba(255, 255, 255, 0.1) !important;
   }
 }

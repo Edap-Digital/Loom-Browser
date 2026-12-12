@@ -13,6 +13,7 @@ import argparse
 import os
 import re
 import shutil
+import stat
 import sys
 from pathlib import Path
 
@@ -141,10 +142,25 @@ def resolve_upstream_candidates(
     return uniq
 
 
+def _rmtree_safe(path: Path) -> None:
+    def _on_err(func, p, _exc_info):
+        try:
+            os.chmod(p, stat.S_IWRITE | stat.S_IREAD)
+            func(p)
+        except OSError:
+            pass
+
+    shutil.rmtree(path, onerror=_on_err)
+
+
 def copy_file_clean(src: Path, dst: Path) -> None:
     dst.parent.mkdir(parents=True, exist_ok=True)
     if dst.exists() or dst.is_symlink():
-        dst.unlink()
+        try:
+            dst.unlink()
+        except PermissionError:
+            os.chmod(dst, stat.S_IWRITE | stat.S_IREAD)
+            dst.unlink()
     shutil.copyfile(src, dst)
 
 
@@ -161,7 +177,7 @@ def stage_tree(
         return (0, 0)
 
     if dst_root.exists():
-        shutil.rmtree(dst_root)
+        _rmtree_safe(dst_root)
 
     localized_count = 0
     fallback_count = 0
@@ -236,6 +252,7 @@ def apply_loom_overrides(locale: str, overlay_loc_dir: Path, dist_bin: Path) -> 
                 dst_file.write_text(
                     merge_fluent_override(base_text, override_text),
                     encoding="utf-8",
+                    newline="\n",
                 )
             else:
                 dst_file = target_base / sub_rel
@@ -254,14 +271,14 @@ def register_chrome_manifest(base_dir: Path, locale: str) -> None:
     if en_manifest.is_file():
         content = en_manifest.read_text(encoding="utf-8")
         loc_content = content.replace("en-US", locale)
-        loc_manifest.write_text(loc_content, encoding="utf-8")
+        loc_manifest.write_text(loc_content, encoding="utf-8", newline="\n")
 
     if root_manifest.is_file():
         entry = f"manifest chrome/{locale}.manifest"
         lines = root_manifest.read_text(encoding="utf-8").splitlines()
         if entry not in lines:
             lines.append(entry)
-            root_manifest.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            root_manifest.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
 
 
 def update_multilocale(obj_dir: Path, dist_bin: Path, locales: list[str]) -> None:
@@ -270,14 +287,14 @@ def update_multilocale(obj_dir: Path, dist_bin: Path, locales: list[str]) -> Non
 
     tk_multi = obj_dir / "toolkit" / "locales" / "multilocale.txt"
     if tk_multi.parent.exists():
-        tk_multi.write_text(payload, encoding="utf-8")
+        tk_multi.write_text(payload, encoding="utf-8", newline="\n")
 
     res_multi = dist_bin / "res" / "multilocale.txt"
     if res_multi.parent.exists():
         # If it is a symlink to toolkit/locales/multilocale.txt, it's already updated;
         # otherwise write directly (e.g. Windows copy builds).
         if not res_multi.is_symlink():
-            res_multi.write_text(payload, encoding="utf-8")
+            res_multi.write_text(payload, encoding="utf-8", newline="\n")
 
 
 def main() -> int:

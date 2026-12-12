@@ -145,11 +145,18 @@ def find_free_port() -> int:
         return s.getsockname()[1]
 
 
+def find_loom_binary(bin_dir: Path) -> Path | None:
+    names = ("loom.exe", "firefox.exe", "loom", "firefox") if sys.platform == "win32" else ("loom", "firefox")
+    for name in names:
+        cand = bin_dir / name
+        if cand.is_file():
+            return cand
+    return None
+
+
 def main() -> int:
-    binary = BIN_DIR / "loom"
-    if not binary.exists():
-        binary = BIN_DIR / "firefox"
-    if not binary.exists():
+    binary = find_loom_binary(BIN_DIR)
+    if binary is None:
         print(f"ERROR: Loom binary not found in {BIN_DIR}", file=sys.stderr)
         return 1
 
@@ -572,10 +579,14 @@ def main() -> int:
                   throw new Error("CRITICAL C2: #loomStudioPane leaked visibly onto #privacy!");
                 }
 
-                // Switch to paneLoom
+                // Switch to paneLoom (poll up to 1500ms for pane transition)
                 doc.defaultView.gotoPref("loom");
-                await new Promise(r => win.setTimeout(r, 250));
+                const paneDeadline = Date.now() + 1500;
+                while (studioOnPrivacy.hidden && Date.now() < paneDeadline) {
+                  await new Promise(r => win.setTimeout(r, 80));
+                }
                 if (studioOnPrivacy.hidden) {
+                  win.gBrowser.removeTab(prefTab);
                   throw new Error("#loomStudioPane stayed hidden on #loom");
                 }
 
@@ -628,15 +639,20 @@ def main() -> int:
                   throw new Error("Sidebar width pref did not sync expandedLauncherWidth: " + syncedW);
                 }
 
-                // Test ETP Shield UI controls inside System tab (Standard -> Strict -> Standard, H2 fix)
-                const systemTab = doc.getElementById("loom-tab-system");
-                if (!systemTab) throw new Error("#loom-tab-system not found in Studio");
-                systemTab.click();
+                // Verify unified Loom Settings left rail is mounted
+                const unifiedAttr = doc.documentElement.getAttribute("data-loom-unified-settings");
+                const unifiedNavCount = doc.querySelectorAll("#loom-unified-nav .loom-unified-nav-item").length;
+                if (unifiedAttr !== "true" || unifiedNavCount !== 9) {
+                  throw new Error(`Unified rail missing or incomplete: attr=${unifiedAttr}, items=${unifiedNavCount}`);
+                }
+
+                // Test ETP Shield UI controls inside Privacy tab (Standard -> Strict -> Standard, H2 fix)
+                const privacyTab = doc.getElementById("loom-tab-privacy");
+                if (!privacyTab) throw new Error("#loom-tab-privacy not found in Studio");
+                privacyTab.click();
                 await new Promise(r => win.setTimeout(r, 120));
-                const systemPanel = doc.getElementById("loom-tabpanel-system");
-                const segGroups = [...systemPanel.querySelectorAll(".loom-segmented")];
-                // [0] = auto-sleep timeout (5/10/20/30m), [1] = ETP Shield (standard/strict)
-                const shieldBtns = [...(segGroups[1]?.querySelectorAll(".loom-seg-btn") || [])];
+                const etpControl = doc.querySelector('#loomStudioPane [data-loom-control="etp-shield"]');
+                const shieldBtns = [...(etpControl?.querySelectorAll(".loom-seg-btn") || [])];
                 if (shieldBtns.length < 2) throw new Error("Shield buttons not rendered: " + shieldBtns.length);
                 shieldBtns[1].click(); // Strict
                 await new Promise(r => win.setTimeout(r, 180));
@@ -705,7 +721,7 @@ def main() -> int:
                 return { tabsCount, panelsCount, strictCat, stdCat, searchMode };
                 """
             )
-            assert res["tabsCount"] == 5 and res["panelsCount"] == 5
+            assert res["tabsCount"] == 8 and res["panelsCount"] == 8
             return f"hiddenOnPrivacy=OK, tabs={res['tabsCount']}, ETP={res['strictCat']}->{res['stdCat']}, searchMode={res['searchMode']}, BoostCSS=blocked"
 
         run_test("about:preferences Studio isolation (C2), ARIA tabs, ETP Shield (H2) & Boost CSS guard", test_preferences_and_etp)
@@ -840,7 +856,7 @@ def main() -> int:
         # TEST 10: Fault-isolation under corrupted prefs + rapid tab burst + optimized Gecko prefs
         def test_resilience_and_optimizations():
             staged_prefs = (BIN_DIR / "browser" / "defaults" / "preferences" / "firefox.js").read_text(encoding="utf-8")
-            assert 'pref("browser.tabs.unloadOnLowMemory", true);' in staged_prefs.splitlines()[-25:], (
+            assert 'pref("browser.tabs.unloadOnLowMemory", true);' in staged_prefs.splitlines()[-160:], (
                 "Staged firefox.js missing Loom unloadOnLowMemory=true override"
             )
             res = client.exec_chrome(
@@ -860,7 +876,7 @@ def main() -> int:
                 const dataSub = Services.prefs.getBoolPref("datareporting.policy.dataSubmissionEnabled", true);
                 const specLimit = Services.prefs.getIntPref("network.http.speculative-parallel-limit", 20);
                 if (
-                  bfcache !== 4 ||
+                  bfcache !== 2 ||
                   ssInterval !== 30000 ||
                   maxTabsUndo !== 15 ||
                   maxWinUndo !== 3 ||
@@ -1049,7 +1065,15 @@ def main() -> int:
             proc.wait(timeout=8)
         except subprocess.TimeoutExpired:
             proc.kill()
-        shutil.rmtree(profile_dir, ignore_errors=True)
+            try:
+                proc.wait(timeout=4)
+            except subprocess.TimeoutExpired:
+                pass
+        for _ in range(3):
+            shutil.rmtree(profile_dir, ignore_errors=True)
+            if not profile_dir.exists():
+                break
+            time.sleep(0.3)
         # Never steal .purgecaches from the developer's real profile when E2E runs!
         if had_purge_marker and purge_marker.parent.exists():
             purge_marker.touch()

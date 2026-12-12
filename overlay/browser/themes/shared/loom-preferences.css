@@ -569,6 +569,15 @@ setting-pane[data-category="paneAbout"] setting-group,
     padding-inline: 8px !important;
   }
 
+  .loom-unified-nav-label {
+    display: none;
+  }
+
+  .loom-unified-nav-item {
+    justify-content: center;
+    padding: 9px;
+  }
+
   .loom-rail-signature {
     display: none !important;
   }
@@ -2597,6 +2606,162 @@ setting-pane[data-category="paneAbout"] setting-group,
   outline-offset: 2px;
 }
 
+/* ==========================================================================
+ * 9. Firefox-Independent Unified Loom Settings Rail & Native Controls
+ * ========================================================================== */
+
+:root[data-loom-unified-settings="true"] #categories > moz-page-nav-button,
+:root[data-loom-unified-settings="true"] #categories > #nav-separator {
+  display: none !important;
+}
+
+@media (min-width: 951px) {
+  :root[data-loom-unified-settings="true"] #loomStudioPane .loom-studio-tabs {
+    display: none;
+  }
+}
+
+#loom-unified-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  margin-top: 2px;
+}
+
+.loom-unified-nav-item {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--loom-pref-text-secondary);
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 13px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color 140ms var(--loom-pref-ease),
+    color 140ms var(--loom-pref-ease),
+    border-color 140ms var(--loom-pref-ease);
+}
+
+.loom-unified-nav-item:hover {
+  background-color: rgba(255, 255, 255, 0.055);
+  color: var(--loom-pref-text);
+}
+
+.loom-unified-nav-item:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--loom-pref-accent) 75%, white);
+  outline-offset: 2px;
+}
+
+.loom-unified-nav-item.is-active,
+.loom-unified-nav-item.is-active:hover {
+  background-color: var(--loom-pref-accent);
+  color: var(--loom-pref-accent-ink);
+  font-weight: 600;
+}
+
+.loom-unified-nav-item.is-active svg,
+.loom-unified-nav-item.is-active .loom-unified-nav-label {
+  color: var(--loom-pref-accent-ink);
+}
+
+.loom-unified-nav-item.is-secondary {
+  color: var(--loom-pref-muted);
+}
+
+.loom-unified-nav-item svg {
+  flex-shrink: 0;
+  opacity: 0.85;
+}
+
+.loom-unified-nav-item.is-active svg {
+  opacity: 1;
+}
+
+.loom-unified-nav-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.loom-unified-nav-sep {
+  height: 1px;
+  margin: 8px 6px;
+  background-color: var(--loom-pref-border);
+}
+
+#loomStudioPane .loom-metric-inline {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+#loomStudioPane .loom-metric-sub {
+  font-size: 11px;
+  color: var(--loom-pref-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+#loomStudioPane .loom-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+#loomStudioPane .loom-path-pill {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11.5px;
+  color: var(--loom-pref-text-secondary);
+  background-color: var(--loom-pref-surface-elevated);
+  border: 1px solid var(--loom-pref-border);
+  border-radius: 7px;
+  padding: 5px 9px;
+}
+
+#loomStudioPane .loom-select {
+  min-width: 170px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--loom-pref-border);
+  background-color: var(--loom-pref-surface-elevated);
+  color: var(--loom-pref-text);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+#loomStudioPane .loom-select:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--loom-pref-accent) 75%, white);
+  outline-offset: 2px;
+}
+
+#loomStudioPane .loom-about-hero {
+  margin-bottom: 4px;
+}
+
+#loomStudioPane .loom-about-titles {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+#loomStudioPane .loom-link-rows {
+  display: flex;
+  flex-direction: column;
+}
+
 @media (prefers-reduced-motion: reduce) {
   #preferences-body,
   #categories,
@@ -2637,6 +2802,18 @@ setting-pane[data-category="paneAbout"] setting-group,
     background-color: HighlightText !important;
     border-color: HighlightText !important;
   }
+
+  .loom-unified-nav-item.is-active {
+    background-color: SelectedItem !important;
+    color: SelectedItemText !important;
+  }
+
+  #loomStudioPane .loom-select,
+  #loomStudioPane .loom-path-pill {
+    background-color: Canvas !important;
+    color: CanvasText !important;
+    border-color: ButtonBorder !important;
+  }
 }
 
 /* Editable Shortcut Recorder & Container Select */
@@ -2659,8 +2836,4 @@ setting-pane[data-category="paneAbout"] setting-group,
     border-color: var(--loom-pref-accent);
     color: var(--loom-pref-accent);
   }
-}
-
-#loomStudioPane .loom-select {
-  cursor: pointer;
 }

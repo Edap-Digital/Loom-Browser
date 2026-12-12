@@ -15,11 +15,35 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
 const FF = path.join(ROOT, "firefox");
+const OVERLAY = path.join(ROOT, "overlay");
+const PATCH_PATH = path.join(ROOT, "patches", "loom.patch");
+const HAS_FF = fs.existsSync(path.join(FF, "browser", "base", "content", "loom-i18n.mjs"));
+const LOOM_SRC_ROOT = HAS_FF ? FF : OVERLAY;
+const PATCH_TEXT = fs.existsSync(PATCH_PATH) ? fs.readFileSync(PATCH_PATH, "utf8") : "";
+
+function readLoomFile(rel) {
+  return fs.readFileSync(path.join(LOOM_SRC_ROOT, rel), "utf8");
+}
+
+function readGeckoOrPatch(rel) {
+  const ffPath = path.join(FF, rel);
+  if (fs.existsSync(ffPath)) {
+    return { text: fs.readFileSync(ffPath, "utf8"), fromPatch: false };
+  }
+  const marker = `diff --git a/${rel} b/${rel}`;
+  const start = PATCH_TEXT.indexOf(marker);
+  assert.ok(start >= 0, `Could not find ${rel} in firefox/ or patches/loom.patch`);
+  const next = PATCH_TEXT.indexOf("\ndiff --git ", start + marker.length);
+  return {
+    text: next >= 0 ? PATCH_TEXT.slice(start, next) : PATCH_TEXT.slice(start),
+    fromPatch: true,
+  };
+}
 
 let passed = 0;
 let failed = 0;
@@ -60,15 +84,11 @@ globalThis.Services = {
   appinfo: { OS: "Linux" },
 };
 
-const i18n = await import(
-  path.join(FF, "browser/base/content/loom-i18n.mjs")
-);
+const i18nPath = path.join(LOOM_SRC_ROOT, "browser/base/content/loom-i18n.mjs");
+const i18n = await import(pathToFileURL(i18nPath).href);
 
 test("en-US and tr dictionaries have identical key sets with zero duplicates", () => {
-  const src = fs.readFileSync(
-    path.join(FF, "browser/base/content/loom-i18n.mjs"),
-    "utf8"
-  );
+  const src = readLoomFile("browser/base/content/loom-i18n.mjs");
   const enStart = src.indexOf('"en-US": {');
   const trStart = src.indexOf("  tr: {");
   const endIdx = src.indexOf("\n};\n", trStart);
@@ -133,10 +153,12 @@ test("isLocaleInstalled handles null, undefined, empty string, and valid codes",
   assert.equal(i18n.isLocaleInstalled("ja"), false);
 });
 
-test("normalizeLocale & formatShortcut work on Linux and macOS", () => {
+test("normalizeLocale & formatShortcut work on Linux, Windows (WINNT), and macOS", () => {
   assert.equal(i18n.normalizeLocale("tr-TR"), "tr");
   assert.equal(i18n.normalizeLocale("EN-us"), "en-US");
   assert.equal(i18n.normalizeLocale("de"), "en-US");
+  assert.equal(i18n.formatShortcut("Ctrl+Alt+1"), "Ctrl+Alt+1");
+  globalThis.Services.appinfo.OS = "WINNT";
   assert.equal(i18n.formatShortcut("Ctrl+Alt+1"), "Ctrl+Alt+1");
   globalThis.Services.appinfo.OS = "Darwin";
   assert.equal(i18n.formatShortcut("Ctrl+Alt+1"), "⌘+⌥+1");
@@ -148,18 +170,9 @@ test("normalizeLocale & formatShortcut work on Linux and macOS", () => {
 // ---------------------------------------------------------------------------
 console.log("\n[2/5] Security & URL Validator Tests");
 
-const expSrc = fs.readFileSync(
-  path.join(FF, "browser/base/content/loom-experience.js"),
-  "utf8"
-);
-const ntSrc = fs.readFileSync(
-  path.join(FF, "browser/base/content/loom-newtab.js"),
-  "utf8"
-);
-const studioSrc = fs.readFileSync(
-  path.join(FF, "browser/components/preferences/loom-studio.mjs"),
-  "utf8"
-);
+const expSrc = readLoomFile("browser/base/content/loom-experience.js");
+const ntSrc = readLoomFile("browser/base/content/loom-newtab.js");
+const studioSrc = readLoomFile("browser/components/preferences/loom-studio.mjs");
 
 function extractFn(source, name) {
   const start = source.indexOf(`function ${name}(`);
@@ -310,10 +323,7 @@ test("Clean Copy strips global trackers and domain-scoped trackers cleanly", () 
 console.log("\n[4/5] Chrome Security & CSS Regression Checks");
 
 test("Zero innerHTML usage in loom-experience.js, loom-newtab.js, loom-studio.mjs, contentAreaDownloadsView.js", () => {
-  const dlJsSrc = fs.readFileSync(
-    path.join(FF, "browser/components/downloads/content/contentAreaDownloadsView.js"),
-    "utf8"
-  );
+  const dlJsSrc = readGeckoOrPatch("browser/components/downloads/content/contentAreaDownloadsView.js").text;
   for (const [name, src] of [
     ["loom-experience.js", expSrc],
     ["loom-newtab.js", ntSrc],
@@ -325,52 +335,45 @@ test("Zero innerHTML usage in loom-experience.js, loom-newtab.js, loom-studio.mj
 });
 
 test("No broken legacy selectors (#urlbar-background, html|h1, [focused=\"true\"]) in Loom CSS", () => {
-  const uiCss = fs.readFileSync(
-    path.join(FF, "browser/themes/shared/loom-ui.css"),
-    "utf8"
-  );
-  const prefCss = fs.readFileSync(
-    path.join(FF, "browser/themes/shared/loom-preferences.css"),
-    "utf8"
-  );
-  const ntCss = fs.readFileSync(
-    path.join(FF, "browser/themes/shared/loom-newtab.css"),
-    "utf8"
-  );
+  const uiCss = readLoomFile("browser/themes/shared/loom-ui.css");
+  const prefCss = readLoomFile("browser/themes/shared/loom-preferences.css");
+  const ntCss = readLoomFile("browser/themes/shared/loom-newtab.css");
 
   assert.ok(!uiCss.includes("#urlbar-background"), "Dead #urlbar-background found");
   assert.ok(!uiCss.includes("--arrowpanel-background"), "Dead --arrowpanel-background found");
   assert.ok(uiCss.includes("color-scheme: dark;"), "Missing color-scheme: dark in loom-ui.css");
   assert.ok(uiCss.includes(".urlbar-background"), "Missing .urlbar-background in loom-ui.css");
+  assert.ok(uiCss.includes("@media (-moz-platform: windows)"), "Missing Windows titlebar media query in loom-ui.css");
   assert.ok(!prefCss.includes("html|h1"), "Undeclared html|h1 found in loom-preferences.css");
   assert.ok(!prefCss.includes("--in-content-page-background"), "Dead --in-content-* found");
   assert.ok(!ntCss.includes('moz-urlbar[focused="true"]'), 'Broken [focused="true"] found');
   assert.ok(ntCss.includes("moz-urlbar:is([focused], :focus-within)"), "Missing fixed focus selector");
 
-  const dlCss = fs.readFileSync(
-    path.join(FF, "browser/themes/shared/downloads/contentAreaDownloadsView.css"),
-    "utf8"
-  );
+  const dlCssEntry = readGeckoOrPatch("browser/themes/shared/downloads/contentAreaDownloadsView.css");
+  const dlCss = dlCssEntry.text;
 
   // Guard against invalid CSS Media Queries Level 4 `@media not (...) and (...)` grammar & unbalanced braces
-  for (const [cssName, cssSrc] of [
-    ["loom-ui.css", uiCss],
-    ["loom-preferences.css", prefCss],
-    ["loom-newtab.css", ntCss],
-    ["contentAreaDownloadsView.css", dlCss],
-  ]) {
+  const cssList = [
+    ["loom-ui.css", uiCss, true],
+    ["loom-preferences.css", prefCss, true],
+    ["loom-newtab.css", ntCss, true],
+    ["contentAreaDownloadsView.css", dlCss, !dlCssEntry.fromPatch],
+  ];
+  for (const [cssName, cssSrc, checkBraces] of cssList) {
     assert.ok(
       !/@media\s+not\s+\([^)]+\)\s+and\s+/i.test(cssSrc),
       `Invalid CSS @media not (...) and (...) syntax in ${cssName}`
     );
-    const stripped = cssSrc.replace(/\/\*[\s\S]*?\*\//g, "");
-    const opens = (stripped.match(/\{/g) || []).length;
-    const closes = (stripped.match(/\}/g) || []).length;
-    assert.equal(
-      opens,
-      closes,
-      `Unbalanced CSS braces in ${cssName}: ${opens} '{' vs ${closes} '}'`
-    );
+    if (checkBraces) {
+      const stripped = cssSrc.replace(/\/\*[\s\S]*?\*\//g, "");
+      const opens = (stripped.match(/\{/g) || []).length;
+      const closes = (stripped.match(/\}/g) || []).length;
+      assert.equal(
+        opens,
+        closes,
+        `Unbalanced CSS braces in ${cssName}: ${opens} '{' vs ${closes} '}'`
+      );
+    }
   }
   assert.ok(!dlCss.includes("backdrop-filter:"), "Avoid backdrop-filter in contentAreaDownloadsView.css");
 
@@ -390,12 +393,14 @@ test("No broken legacy selectors (#urlbar-background, html|h1, [focused=\"true\"
 console.log("\n[5/5] Gecko Core Patch Invariants");
 
 test("AsyncPrefs uses setStringPref (UTF-8) instead of setCharPref", () => {
-  const asyncPrefsSrc = fs.readFileSync(
-    path.join(FF, "toolkit/modules/AsyncPrefs.sys.mjs"),
-    "utf8"
-  );
+  const { text: asyncPrefsSrc, fromPatch } = readGeckoOrPatch("toolkit/modules/AsyncPrefs.sys.mjs");
   assert.ok(asyncPrefsSrc.includes('string: "setStringPref"'));
-  assert.ok(!asyncPrefsSrc.includes('string: "setCharPref"'));
+  if (!fromPatch) {
+    assert.ok(!asyncPrefsSrc.includes('string: "setCharPref"'));
+  } else {
+    assert.ok(asyncPrefsSrc.includes('-  string: "setCharPref",'));
+    assert.ok(asyncPrefsSrc.includes('+  string: "setStringPref",'));
+  }
 });
 
 test("loom-studio.mjs creates #loomStudioPane with hidden attribute", () => {
@@ -411,10 +416,7 @@ test("Fault-isolation wrappers and anti-freeze guards are active across Loom mod
   assert.ok(studioSrc.includes("function safeStudio("), "Missing safeStudio in loom-studio.mjs");
   assert.ok(ntSrc.includes("function safeNt("), "Missing safeNt in loom-newtab.js");
 
-  const tbSrc = fs.readFileSync(
-    path.join(FF, "browser/components/tabbrowser/Tabbrowser.sys.mjs"),
-    "utf8"
-  );
+  const { text: tbSrc } = readGeckoOrPatch("browser/components/tabbrowser/Tabbrowser.sys.mjs");
   assert.ok(
     tbSrc.includes("MAX_DISCARDS_PER_TICK"),
     "Missing bounded auto-discard batching in Tabbrowser.sys.mjs"
@@ -422,22 +424,25 @@ test("Fault-isolation wrappers and anti-freeze guards are active across Loom mod
 });
 
 test("firefox.js places Loom RAM and telemetry overrides after upstream Normandy defaults", () => {
-  const ffPrefs = fs.readFileSync(
-    path.join(FF, "browser/app/profile/firefox.js"),
-    "utf8"
-  );
-  const upstreamNormandy = ffPrefs.indexOf('pref("app.normandy.enabled", true);');
+  const { text: ffPrefs, fromPatch } = readGeckoOrPatch("browser/app/profile/firefox.js");
   const loomNormandyOff = ffPrefs.lastIndexOf('pref("app.normandy.enabled", false);');
-  const loomBfcacheCap = ffPrefs.lastIndexOf('pref("browser.sessionhistory.max_total_viewers", 4);');
+  const loomBfcacheCap = ffPrefs.lastIndexOf('pref("browser.sessionhistory.max_total_viewers", 2);');
   const loomUnloadLowMem = ffPrefs.lastIndexOf('pref("browser.tabs.unloadOnLowMemory", true);');
 
-  assert.ok(upstreamNormandy > 0, "Expected upstream normandy pref");
-  assert.ok(
-    loomNormandyOff > upstreamNormandy,
-    "Loom app.normandy.enabled=false must appear AFTER upstream true"
-  );
-  assert.ok(loomBfcacheCap > upstreamNormandy, "Missing Loom bfcache cap at EOF");
-  assert.ok(loomUnloadLowMem > upstreamNormandy, "Missing Loom unloadOnLowMemory override at EOF");
+  if (!fromPatch) {
+    const upstreamNormandy = ffPrefs.indexOf('pref("app.normandy.enabled", true);');
+    assert.ok(upstreamNormandy > 0, "Expected upstream normandy pref");
+    assert.ok(
+      loomNormandyOff > upstreamNormandy,
+      "Loom app.normandy.enabled=false must appear AFTER upstream true"
+    );
+    assert.ok(loomBfcacheCap > upstreamNormandy, "Missing Loom bfcache cap at EOF");
+    assert.ok(loomUnloadLowMem > upstreamNormandy, "Missing Loom unloadOnLowMemory override at EOF");
+  } else {
+    assert.ok(loomNormandyOff > 0, "Missing Loom app.normandy.enabled=false in patch");
+    assert.ok(loomBfcacheCap > 0, "Missing Loom bfcache cap in patch");
+    assert.ok(loomUnloadLowMem > 0, "Missing Loom unloadOnLowMemory in patch");
+  }
 });
 
 console.log(`\nSummary: ${passed} passed, ${failed} failed.`);

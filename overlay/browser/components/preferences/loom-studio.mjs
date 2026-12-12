@@ -42,7 +42,10 @@ const STUDIO_TABS = [
   { id: "spaces", labelKey: "studio.tab.spaces", icon: "grid" },
   { id: "sidebar", labelKey: "studio.tab.sidebar", icon: "sidebar" },
   { id: "newtab", labelKey: "studio.tab.newtab", icon: "clock" },
+  { id: "browsing", labelKey: "studio.tab.browsing", icon: "search" },
+  { id: "privacy", labelKey: "studio.tab.privacy", icon: "shield" },
   { id: "system", labelKey: "studio.tab.system", icon: "sliders" },
+  { id: "about", labelKey: "studio.tab.about", icon: "info" },
 ];
 
 const MOODS = [
@@ -193,6 +196,20 @@ const UI_ICONS = Object.assign(Object.create(null), SPACE_ICONS, {
     ["circle", { cx: 10.2, cy: 8, r: 1.2, fill: "currentColor" }],
     ["circle", { cx: 7, cy: 11.5, r: 1.2, fill: "currentColor" }],
   ],
+  search: [
+    ["circle", { cx: 7, cy: 7, r: 4.5 }],
+    ["path", { d: "m10.4 10.4 3.2 3.2" }],
+  ],
+  shield: [
+    ["path", { d: "M8 1.8 13.2 3.8v4c0 3.2-2.2 5.2-5.2 6.4-3-1.2-5.2-3.2-5.2-6.4v-4z" }],
+  ],
+  info: [
+    ["circle", { cx: 8, cy: 8, r: 5.5 }],
+    ["path", { d: "M8 7.3v3.8M8 4.9h.01" }],
+  ],
+  puzzle: [
+    ["path", { d: "M5 3.5h3v1a1.5 1.5 0 0 0 3 0v-1h2v3h-1a1.5 1.5 0 0 0 0 3h1v3.5H3.5V9.5h1a1.5 1.5 0 0 0 0-3h-1V3.5z" }],
+  ],
 });
 
 const DEFAULT_QUICK_LINKS = [
@@ -223,7 +240,7 @@ const SIDEBAR_WIDTHS = [
   { value: 280, label: "280 px" },
 ];
 
-const SLEEP_MINUTES = [5, 10, 15, 30, 60];
+const SLEEP_MINUTES = [2, 3, 5, 10, 30];
 
 function el(tag, attrs = {}, ...children) {
   const node = document.createElementNS(XHTML_NS, tag);
@@ -596,7 +613,73 @@ async function sleepAllBackgroundTabs() {
       }
     }
   }
+  trimMemoryInAllProcesses();
   return count;
+}
+
+function trimMemoryInAllProcesses() {
+  try {
+    Services.tm.idleDispatchToMainThread(() => {
+      try {
+        Cc["@mozilla.org/memory-reporter-manager;1"]
+          .getService(Ci.nsIMemoryReporterManager)
+          .minimizeMemoryUsage(() => {});
+      } catch {}
+    });
+  } catch {}
+}
+
+async function sampleLiveMemory() {
+  try {
+    const info = await ChromeUtils.requestProcInfo();
+    const children = info?.children || [];
+    let bytes = Number(info?.memory) || 0;
+    for (const ch of children) {
+      bytes += Number(ch?.memory) || 0;
+    }
+    return {
+      totalMb: Math.round(bytes / (1024 * 1024)),
+      processCount: 1 + children.length,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function applyPerformanceMode(mode) {
+  const m = mode === "eco" || mode === "performance" ? mode : "balanced";
+  setPref("loom.perf.mode", "string", m);
+  if (m === "eco") {
+    setPref("loom.tabs.autoDiscard.enabled", "bool", true);
+    setPref("loom.tabs.autoDiscard.timeoutMs", "int", 2 * 60 * 1000);
+    setPref("dom.ipc.processCount", "int", 2);
+    setPref("dom.ipc.processCount.webIsolated", "int", 1);
+    setPref("dom.ipc.processPrelaunch.enabled", "bool", false);
+    setPref("dom.ipc.processPrelaunch.fission.number", "int", 0);
+    setPref("browser.cache.memory.capacity", "int", 8192);
+    setPref("image.mem.surfacecache.max_size_kb", "int", 32768);
+    setPref("image.mem.surfacecache.min_expiration_ms", "int", 10000);
+  } else if (m === "performance") {
+    setPref("loom.tabs.autoDiscard.enabled", "bool", true);
+    setPref("loom.tabs.autoDiscard.timeoutMs", "int", 15 * 60 * 1000);
+    setPref("dom.ipc.processCount", "int", 6);
+    setPref("dom.ipc.processCount.webIsolated", "int", 2);
+    setPref("dom.ipc.processPrelaunch.enabled", "bool", true);
+    setPref("dom.ipc.processPrelaunch.fission.number", "int", 1);
+    setPref("browser.cache.memory.capacity", "int", 49152);
+    setPref("image.mem.surfacecache.max_size_kb", "int", 196608);
+    setPref("image.mem.surfacecache.min_expiration_ms", "int", 45000);
+  } else {
+    setPref("loom.tabs.autoDiscard.enabled", "bool", true);
+    setPref("loom.tabs.autoDiscard.timeoutMs", "int", 3 * 60 * 1000);
+    setPref("dom.ipc.processCount", "int", 3);
+    setPref("dom.ipc.processCount.webIsolated", "int", 1);
+    setPref("dom.ipc.processPrelaunch.enabled", "bool", false);
+    setPref("dom.ipc.processPrelaunch.fission.number", "int", 0);
+    setPref("browser.cache.memory.capacity", "int", 16384);
+    setPref("image.mem.surfacecache.max_size_kb", "int", 65536);
+    setPref("image.mem.surfacecache.min_expiration_ms", "int", 15000);
+  }
 }
 
 function applyShieldLevel(level) {
@@ -624,11 +707,14 @@ function syncDocumentThemeAttrs() {
   } catch {}
 }
 
+let syncUnifiedRailState = null;
+
 function initLoomSettingsShell() {
   if (document.documentElement.hasAttribute("data-loom-shell-ready")) {
     return;
   }
   document.documentElement.setAttribute("data-loom-shell-ready", "true");
+  document.documentElement.setAttribute("data-loom-unified-settings", "true");
   syncDocumentThemeAttrs();
 
   // 1. Enhance sticky #search-container with shortcut hint and global TR/EN pill
@@ -746,10 +832,101 @@ function initLoomSettingsShell() {
     onScroll();
   }
 
-  // 3. Subtle Edap Digital signature with Aperture Loom emblem at bottom of left rail
-  safeStudio("railSignature", () => {
+  // 3. Unified Firefox-independent Loom Settings left rail + Edap Digital signature
+  let unifiedNavBtns = [];
+  let unifiedAddonsBtn = null;
+
+  const rebuildUnifiedRailLabels = () => {
+    for (const item of unifiedNavBtns) {
+      if (item.labelEl) {
+        item.labelEl.textContent = t(item.labelKey);
+      }
+    }
+    if (unifiedAddonsBtn) {
+      const lbl = unifiedAddonsBtn.querySelector(".loom-unified-nav-label");
+      if (lbl) {
+        lbl.textContent = t("studio.nav.addons");
+      }
+    }
+  };
+
+  syncUnifiedRailState = activeId => {
+    for (const item of unifiedNavBtns) {
+      const active = item.id === activeId;
+      item.btn.classList.toggle("is-active", active);
+      if (active) {
+        item.btn.setAttribute("aria-current", "page");
+      } else {
+        item.btn.removeAttribute("aria-current");
+      }
+    }
+  };
+
+  safeStudio("unifiedLeftRail", () => {
     const categoriesNav = document.getElementById("categories");
-    if (categoriesNav && !document.getElementById("loom-rail-signature")) {
+    if (!categoriesNav) {
+      return;
+    }
+
+    if (!document.getElementById("loom-unified-nav")) {
+      const navList = el("nav", {
+        id: "loom-unified-nav",
+        className: "loom-unified-nav",
+        "aria-label": t("studio.title"),
+      });
+
+      unifiedNavBtns = STUDIO_TABS.map(tab => {
+        const labelEl = el("span", { className: "loom-unified-nav-label" }, t(tab.labelKey));
+        const btn = el(
+          "button",
+          {
+            type: "button",
+            className: "loom-unified-nav-item",
+            "data-loom-nav": tab.id,
+            onClick: () => {
+              safeStudio("unifiedNavClick", () => {
+                try {
+                  Services.prefs.setStringPref("loom.studio.pendingTab", tab.id);
+                } catch {}
+                if (typeof window.gotoPref === "function") {
+                  window.gotoPref("loom");
+                }
+                gLoomPane._selectTab(tab.id);
+                syncUnifiedRailState?.(tab.id);
+              });
+            },
+          },
+          svgIcon(tab.icon, 15),
+          labelEl
+        );
+        navList.appendChild(btn);
+        return { id: tab.id, labelKey: tab.labelKey, btn, labelEl };
+      });
+
+      const sep = el("div", { className: "loom-unified-nav-sep", role: "separator" });
+      unifiedAddonsBtn = el(
+        "button",
+        {
+          type: "button",
+          className: "loom-unified-nav-item is-secondary",
+          onClick: () => {
+            safeStudio("openAddons", () => {
+              window.browsingContext?.topChromeWindow?.openTrustedLinkIn?.(
+                "about:addons",
+                "tab"
+              );
+            });
+          },
+        },
+        svgIcon("puzzle", 15),
+        el("span", { className: "loom-unified-nav-label" }, t("studio.nav.addons"))
+      );
+      navList.append(sep, unifiedAddonsBtn);
+      categoriesNav.prepend(navList);
+      syncUnifiedRailState(gLoomPane._activeTab || "appearance");
+    }
+
+    if (!document.getElementById("loom-rail-signature")) {
       const railMark = el("img", {
         className: "loom-rail-mark",
         src: "chrome://branding/content/about-logo.svg",
@@ -965,6 +1142,11 @@ function initLoomSettingsShell() {
 
   const onBridgePaneShown = e => {
     const cat = e.detail?.category;
+    if (cat === "paneLoom") {
+      syncUnifiedRailState?.(gLoomPane._activeTab || "appearance");
+    } else if (cat) {
+      syncUnifiedRailState?.("");
+    }
     if (
       cat === "paneHome" ||
       cat === "paneTabsBrowsing" ||
@@ -986,6 +1168,7 @@ function initLoomSettingsShell() {
   const shellLocaleObs = {
     observe() {
       syncTopbarLang();
+      rebuildUnifiedRailLabels();
       syncNativePaneBridges();
     },
   };
@@ -1121,6 +1304,29 @@ export const gLoomPane = {
         },
       };
 
+      const watchedExtraPrefs = [
+        "dom.security.https_only_mode",
+        "privacy.globalprivacycontrol.enabled",
+        "network.trr.mode",
+        "signon.rememberSignons",
+        "extensions.formautofill.addresses.enabled",
+        "extensions.formautofill.creditCards.enabled",
+        "browser.download.dir",
+        "browser.download.folderList",
+        "browser.download.useDownloadDir",
+        "browser.startup.page",
+        "browser.tabs.loadInBackground",
+        "browser.tabs.warnOnClose",
+        "browser.search.suggest.enabled",
+        "browser.urlbar.suggest.searches",
+        "browser.urlbar.suggest.history",
+        "browser.urlbar.suggest.bookmark",
+        "dom.disable_open_during_load",
+        "permissions.default.desktop-notification",
+        "layers.acceleration.disabled",
+        "general.smoothScroll",
+      ];
+
       Services.prefs.addObserver("loom.", prefObserver);
       Services.prefs.addObserver("sidebar.visibility", prefObserver);
       Services.prefs.addObserver("sidebar.position_start", prefObserver);
@@ -1130,6 +1336,11 @@ export const gLoomPane = {
         "layout.css.prefers-color-scheme.content-override",
         prefObserver
       );
+      for (const wp of watchedExtraPrefs) {
+        try {
+          Services.prefs.addObserver(wp, prefObserver);
+        } catch {}
+      }
       Services.obs.addObserver(tabTopicObserver, "loom-studio-select-tab");
       Services.obs.addObserver(localeObserver, "intl:app-locales-changed");
 
@@ -1258,6 +1469,11 @@ export const gLoomPane = {
               prefObserver
             );
           } catch {}
+          for (const wp of watchedExtraPrefs) {
+            try {
+              Services.prefs.removeObserver(wp, prefObserver);
+            } catch {}
+          }
           try {
             Services.obs.removeObserver(
               tabTopicObserver,
@@ -1346,7 +1562,10 @@ export const gLoomPane = {
         spaces: this._buildSpacesTab(),
         sidebar: this._buildSidebarTab(),
         newtab: this._buildNewTabTab(),
+        browsing: this._buildBrowsingTab(),
+        privacy: this._buildPrivacyTab(),
         system: this._buildSystemTab(),
+        about: this._buildAboutTab(),
       };
 
       for (const [id, panel] of Object.entries(panels)) {
@@ -1365,7 +1584,10 @@ export const gLoomPane = {
         panels.spaces,
         panels.sidebar,
         panels.newtab,
+        panels.browsing,
+        panels.privacy,
         panels.system,
+        panels.about,
         this._buildFooter()
       );
 
@@ -1405,6 +1627,7 @@ export const gLoomPane = {
     for (const [id, panel] of this._tabPanels.entries()) {
       panel.hidden = id !== tabId;
     }
+    syncUnifiedRailState?.(tabId);
     this._syncPreviewClockTicker();
   },
 
@@ -1517,6 +1740,7 @@ export const gLoomPane = {
             "loom.newtab.showFocusTimer",
             "loom.newtab.showSpaceBadge",
             "loom.newtab.showBrandFooter",
+            "loom.perf.mode",
             "browser.contentblocking.category",
           ];
           this._batching = true;
@@ -1526,6 +1750,7 @@ export const gLoomPane = {
                 Services.prefs.clearUserPref(p);
               } catch {}
             }
+            applyPerformanceMode("balanced");
             setPref("sidebar.visibility", "string", "expand-on-hover");
             setPref("sidebar.position_start", "bool", true);
             setPref(
@@ -1583,9 +1808,11 @@ export const gLoomPane = {
   _buildMetricsStrip() {
     const activeVal = el("span", { className: "loom-metric-val" }, "0");
     const sleepingVal = el("span", { className: "loom-metric-val" }, "0");
-    const ramVal = el("span", { className: "loom-metric-val" }, t("metrics.ready"));
+    const ramVal = el("span", { className: "loom-metric-val" }, "—");
+    const procSub = el("span", { className: "loom-metric-sub" }, "");
+    const savedVal = el("span", { className: "loom-metric-val" }, t("metrics.ready"));
 
-    this._statEls = { activeVal, sleepingVal, ramVal };
+    this._statEls = { activeVal, sleepingVal, ramVal, procSub, savedVal };
 
     const sleepBtn = el(
       "button",
@@ -1601,9 +1828,14 @@ export const gLoomPane = {
               sleepBtn.textContent =
                 slept > 0
                   ? t("metrics.sleptCount", { count: slept })
-                  : t("metrics.noneToSleep");
+                  : t("metrics.trimmed");
             }
             this._refreshStats();
+            window.setTimeout(() => {
+              if (!window.closed && this._statEls) {
+                this._refreshLiveMemory();
+              }
+            }, 450);
           } catch (e) {
             console.error("Loom Studio sleepAllBackgroundTabs failed:", e);
           } finally {
@@ -1613,14 +1845,14 @@ export const gLoomPane = {
             this._sleepBtnTimer = window.setTimeout(() => {
               this._sleepBtnTimer = null;
               if (sleepBtn.isConnected) {
-                sleepBtn.textContent = t("metrics.sleepBtn");
+                sleepBtn.textContent = t("metrics.trimBtn");
                 sleepBtn.disabled = false;
               }
             }, 1800);
           }
         },
       },
-      t("metrics.sleepBtn")
+      t("metrics.trimBtn")
     );
 
     return el(
@@ -1629,6 +1861,13 @@ export const gLoomPane = {
       el(
         "div",
         { className: "loom-metrics-group" },
+        el(
+          "div",
+          { className: "loom-metric-cell" },
+          el("span", { className: "loom-metric-label" }, t("metrics.ramUsage")),
+          el("div", { className: "loom-metric-inline" }, ramVal, procSub)
+        ),
+        el("div", { className: "loom-metric-sep" }),
         el(
           "div",
           { className: "loom-metric-cell" },
@@ -1647,7 +1886,7 @@ export const gLoomPane = {
           "div",
           { className: "loom-metric-cell" },
           el("span", { className: "loom-metric-label" }, t("metrics.saved")),
-          ramVal
+          savedVal
         )
       ),
       sleepBtn
@@ -3538,11 +3777,339 @@ export const gLoomPane = {
   },
 
   /* ------------------------------------------------------------------------
-   * TAB 5: Memory, Privacy Shield & Power Tools
+   * TAB 5: Search, Downloads, Startup & Tab Behavior
    * ------------------------------------------------------------------------ */
 
-  _buildSystemTab() {
-    const shieldGroup = el("div", { className: "loom-segmented" });
+  _buildBrowsingTab() {
+    // 1. Search Engine Selector (async via SearchService.sys.mjs)
+    const engineSelect = el("select", {
+      className: "loom-text-input loom-select",
+      "aria-label": t("browsing.engineTitle"),
+    });
+    let searchSvc = null;
+    safeStudio("loadSearchEngines", async () => {
+      try {
+        const mod = ChromeUtils.importESModule(
+          "moz-src:///toolkit/components/search/SearchService.sys.mjs"
+        );
+        searchSvc = mod.SearchService;
+        const [engines, curDef] = await Promise.all([
+          searchSvc.getVisibleEngines(),
+          searchSvc.getDefault(),
+        ]);
+        if (!engineSelect.isConnected) {
+          return;
+        }
+        engineSelect.textContent = "";
+        for (const eng of engines || []) {
+          const opt = el("option", { value: eng.id }, eng.name);
+          if (curDef && eng.id === curDef.id) {
+            opt.selected = true;
+          }
+          engineSelect.appendChild(opt);
+        }
+      } catch (err) {
+        console.error("[LoomStudio:searchEngines]", err);
+      }
+    });
+    engineSelect.addEventListener("change", () => {
+      safeStudio("setDefaultSearchEngine", async () => {
+        if (!searchSvc) {
+          return;
+        }
+        const eng = searchSvc.getEngineById(engineSelect.value);
+        if (eng) {
+          await searchSvc.setDefault(eng, searchSvc.CHANGE_REASON.USER);
+        }
+      });
+    });
+
+    const engineRow = el(
+      "div",
+      { className: "loom-row loom-row-wrap" },
+      el(
+        "div",
+        { className: "loom-row-copy" },
+        el("div", { className: "loom-row-title" }, t("browsing.engineTitle")),
+        el("div", { className: "loom-row-desc" }, t("browsing.engineDesc"))
+      ),
+      engineSelect
+    );
+
+    // 2. Downloads Folder & Options
+    const dlPathEl = el("span", { className: "loom-path-pill" }, "…");
+    const refreshDlPath = () => {
+      safeStudio("refreshDlPath", async () => {
+        try {
+          const { Downloads } = ChromeUtils.importESModule(
+            "resource://gre/modules/Downloads.sys.mjs"
+          );
+          const dir = await Downloads.getPreferredDownloadsDirectory();
+          if (dlPathEl.isConnected) {
+            dlPathEl.textContent = dir || "—";
+            dlPathEl.title = dir || "";
+          }
+        } catch {}
+      });
+    };
+    this._syncCallbacks.push(changedPref => {
+      if (
+        !changedPref ||
+        changedPref === "browser.download.dir" ||
+        changedPref === "browser.download.folderList"
+      ) {
+        refreshDlPath();
+      }
+    });
+
+    const chooseDlFolderBtn = el(
+      "button",
+      {
+        type: "button",
+        className: "loom-btn-secondary",
+        onClick: () => {
+          safeStudio("chooseDlFolder", async () => {
+            const fp = Cc["@mozilla.org/filepicker;1"].createInstance(
+              Ci.nsIFilePicker
+            );
+            fp.init(
+              window.browsingContext,
+              t("browsing.dlFolderTitle"),
+              Ci.nsIFilePicker.modeGetFolder
+            );
+            try {
+              const { Downloads } = ChromeUtils.importESModule(
+                "resource://gre/modules/Downloads.sys.mjs"
+              );
+              const curDir = await Downloads.getPreferredDownloadsDirectory();
+              if (curDir) {
+                const f = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
+                f.initWithPath(curDir);
+                if (f.exists()) {
+                  fp.displayDirectory = f;
+                }
+              }
+            } catch {}
+            const res = await new Promise(resolve => fp.open(resolve));
+            if (res === Ci.nsIFilePicker.returnOK && fp.file?.path) {
+              setPref("browser.download.dir", "string", fp.file.path);
+              setPref("browser.download.folderList", "int", 2);
+              refreshDlPath();
+            }
+          });
+        },
+      },
+      t("browsing.dlChooseBtn")
+    );
+
+    const openDlFolderBtn = el(
+      "button",
+      {
+        type: "button",
+        className: "loom-btn-secondary",
+        onClick: () => {
+          safeStudio("openDlFolder", async () => {
+            const { Downloads } = ChromeUtils.importESModule(
+              "resource://gre/modules/Downloads.sys.mjs"
+            );
+            const curDir = await Downloads.getPreferredDownloadsDirectory();
+            if (curDir) {
+              const f = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
+              f.initWithPath(curDir);
+              if (!f.exists()) {
+                f.create(Ci.nsIFile.DIRECTORY_TYPE, 0o755);
+              }
+              f.launch();
+            }
+          });
+        },
+      },
+      t("browsing.dlOpenBtn")
+    );
+
+    const openDlHubBtn = el(
+      "button",
+      {
+        type: "button",
+        className: "loom-btn-secondary",
+        onClick: () => {
+          window.browsingContext?.topChromeWindow?.openTrustedLinkIn?.(
+            "about:downloads",
+            "tab"
+          );
+        },
+      },
+      t("browsing.dlHubBtn")
+    );
+
+    const dlFolderRow = el(
+      "div",
+      { className: "loom-row loom-row-wrap" },
+      el(
+        "div",
+        { className: "loom-row-copy" },
+        el("div", { className: "loom-row-title" }, t("browsing.dlFolderTitle")),
+        el("div", { className: "loom-row-desc" }, t("browsing.dlFolderDesc")),
+        dlPathEl
+      ),
+      el(
+        "div",
+        { className: "loom-btn-group" },
+        chooseDlFolderBtn,
+        openDlFolderBtn,
+        openDlHubBtn
+      )
+    );
+
+    // 3. Default Browser Status & Action
+    const defStatusEl = el("span", { className: "loom-row-desc" }, "");
+    const setDefBtn = el(
+      "button",
+      {
+        type: "button",
+        className: "loom-btn-primary",
+        onClick: () => {
+          safeStudio("setDefaultBrowser", () => {
+            const shell = window.getShellService?.();
+            if (shell) {
+              shell.setDefaultBrowser(false, false);
+              window.setTimeout(syncDefaultBrowser, 450);
+            }
+          });
+        },
+      },
+      t("browsing.defaultBrowserSetBtn")
+    );
+    const syncDefaultBrowser = () => {
+      safeStudio("syncDefaultBrowser", () => {
+        let isDef = false;
+        try {
+          isDef = Boolean(window.getShellService?.()?.isDefaultBrowser(false, true));
+        } catch {}
+        if (defStatusEl.isConnected) {
+          defStatusEl.textContent = isDef ? t("browsing.defaultBrowserIs") : "";
+        }
+        if (setDefBtn.isConnected) {
+          setDefBtn.hidden = isDef;
+        }
+      });
+    };
+    this._syncCallbacks.push(syncDefaultBrowser);
+
+    const defRow = el(
+      "div",
+      { className: "loom-row loom-row-wrap" },
+      el(
+        "div",
+        { className: "loom-row-copy" },
+        el("div", { className: "loom-row-title" }, t("browsing.defaultBrowserTitle")),
+        el("div", { className: "loom-row-desc" }, t("browsing.defaultBrowserDesc")),
+        defStatusEl
+      ),
+      setDefBtn
+    );
+
+    return el(
+      "div",
+      { className: "loom-tab-stack" },
+      el(
+        "section",
+        { className: "loom-group" },
+        el("h2", { className: "loom-group-title" }, t("browsing.searchGroup")),
+        el(
+          "div",
+          { className: "loom-surface-panel" },
+          engineRow,
+          this._makeToggleRow({
+            title: t("browsing.suggestSearchTitle"),
+            desc: t("browsing.suggestSearchDesc"),
+            pref: "browser.search.suggest.enabled",
+            defaultValue: true,
+          }),
+          this._makeToggleRow({
+            title: t("browsing.suggestHistoryTitle"),
+            desc: t("browsing.suggestHistoryDesc"),
+            pref: "browser.urlbar.suggest.history",
+            defaultValue: true,
+          }),
+          this._makeToggleRow({
+            title: t("browsing.suggestBookmarksTitle"),
+            desc: t("browsing.suggestBookmarksDesc"),
+            pref: "browser.urlbar.suggest.bookmark",
+            defaultValue: true,
+          })
+        )
+      ),
+      el(
+        "section",
+        { className: "loom-group" },
+        el("h2", { className: "loom-group-title" }, t("browsing.downloadsGroup")),
+        el(
+          "div",
+          { className: "loom-surface-panel" },
+          dlFolderRow,
+          this._makeInvertedToggleRow({
+            title: t("browsing.dlAskTitle"),
+            desc: t("browsing.dlAskDesc"),
+            pref: "browser.download.useDownloadDir",
+            defaultValue: true,
+          })
+        )
+      ),
+      el(
+        "section",
+        { className: "loom-group" },
+        el("h2", { className: "loom-group-title" }, t("browsing.startupGroup")),
+        el(
+          "div",
+          { className: "loom-surface-panel" },
+          this._makeSegmentedRow({
+            title: t("browsing.startupModeTitle"),
+            desc: t("browsing.startupModeDesc"),
+            pref: "browser.startup.page",
+            type: "int",
+            defaultValue: 1,
+            options: [
+              { value: 1, label: t("browsing.startupNewtab") },
+              { value: 3, label: t("browsing.startupRestore") },
+            ],
+          }),
+          defRow
+        )
+      ),
+      el(
+        "section",
+        { className: "loom-group" },
+        el("h2", { className: "loom-group-title" }, t("browsing.tabsBehaviorGroup")),
+        el(
+          "div",
+          { className: "loom-surface-panel" },
+          this._makeToggleRow({
+            title: t("browsing.bgTabTitle"),
+            desc: t("browsing.bgTabDesc"),
+            pref: "browser.tabs.loadInBackground",
+            defaultValue: true,
+          }),
+          this._makeToggleRow({
+            title: t("browsing.warnCloseTitle"),
+            desc: t("browsing.warnCloseDesc"),
+            pref: "browser.tabs.warnOnClose",
+            defaultValue: false,
+          })
+        )
+      )
+    );
+  },
+
+  /* ------------------------------------------------------------------------
+   * TAB 6: Privacy, Vault, Permissions & Sync
+   * ------------------------------------------------------------------------ */
+
+  _buildPrivacyTab() {
+    const shieldGroup = el("div", {
+      className: "loom-segmented",
+      "data-loom-control": "etp-shield",
+    });
     const shieldBtns = [
       { id: "standard", label: t("system.shieldBalanced") },
       { id: "strict", label: t("system.shieldStrict") },
@@ -3579,6 +4146,320 @@ export const gLoomPane = {
         el("div", { className: "loom-row-desc" }, t("system.shieldDesc"))
       ),
       shieldGroup
+    );
+
+    // Block Notification Prompts (0 = prompt, 2 = deny)
+    const notifSwitch = el(
+      "button",
+      {
+        type: "button",
+        role: "switch",
+        className: "loom-switch",
+        "aria-label": t("privacy.notifBlockTitle"),
+        onClick: () => {
+          const cur = getPref("permissions.default.desktop-notification", "int", 0);
+          setPref("permissions.default.desktop-notification", "int", cur === 2 ? 0 : 2);
+        },
+      },
+      el("span", { className: "loom-switch-thumb" })
+    );
+    this._syncCallbacks.push(() => {
+      const blocked =
+        getPref("permissions.default.desktop-notification", "int", 0) === 2;
+      notifSwitch.classList.toggle("is-on", blocked);
+      notifSwitch.setAttribute("aria-checked", String(blocked));
+    });
+    const notifRow = el(
+      "div",
+      { className: "loom-row" },
+      el(
+        "div",
+        { className: "loom-row-copy" },
+        el("div", { className: "loom-row-title" }, t("privacy.notifBlockTitle")),
+        el("div", { className: "loom-row-desc" }, t("privacy.notifBlockDesc"))
+      ),
+      notifSwitch
+    );
+
+    const openVaultRow = el(
+      "div",
+      { className: "loom-row" },
+      el(
+        "div",
+        { className: "loom-row-copy" },
+        el("div", { className: "loom-row-title" }, t("privacy.vaultGroup")),
+        el("div", { className: "loom-row-desc" }, t("privacy.rememberLoginsDesc"))
+      ),
+      el(
+        "button",
+        {
+          type: "button",
+          className: "loom-btn-secondary",
+          onClick: () => {
+            window.browsingContext?.topChromeWindow?.openTrustedLinkIn?.(
+              "about:logins",
+              "tab"
+            );
+          },
+        },
+        t("privacy.openVaultBtn")
+      )
+    );
+
+    const clearDataRow = el(
+      "div",
+      { className: "loom-row" },
+      el(
+        "div",
+        { className: "loom-row-copy" },
+        el("div", { className: "loom-row-title" }, t("privacy.clearDataTitle")),
+        el("div", { className: "loom-row-desc" }, t("privacy.clearDataDesc"))
+      ),
+      el(
+        "button",
+        {
+          type: "button",
+          className: "loom-btn-secondary",
+          onClick: () => {
+            safeStudio("clearData", () => {
+              try {
+                const { Sanitizer } = ChromeUtils.importESModule(
+                  "resource:///modules/Sanitizer.sys.mjs"
+                );
+                if (typeof window.gSubDialog?.open === "function") {
+                  window.gSubDialog.open(
+                    "chrome://browser/content/sanitize_v2.xhtml",
+                    { features: "resizable=no" },
+                    { entryPoint: Sanitizer.DIALOG_ENTRY_POINTS?.SETTINGS_SITE_DATA }
+                  );
+                  return;
+                }
+                Sanitizer.showUI?.(window);
+              } catch {
+                window.gSubDialog?.open?.(
+                  "chrome://browser/content/sanitize_v2.xhtml",
+                  { features: "resizable=no" }
+                );
+              }
+            });
+          },
+        },
+        t("privacy.clearDataBtn")
+      )
+    );
+
+    const syncRow = el(
+      "div",
+      { className: "loom-row" },
+      el(
+        "div",
+        { className: "loom-row-copy" },
+        el("div", { className: "loom-row-title" }, t("privacy.syncTitle")),
+        el("div", { className: "loom-row-desc" }, t("privacy.syncDesc"))
+      ),
+      el(
+        "button",
+        {
+          type: "button",
+          className: "loom-btn-secondary",
+          onClick: () => {
+            if (typeof window.gotoPref === "function") {
+              window.gotoPref("sync");
+            }
+          },
+        },
+        t("privacy.syncOpenBtn")
+      )
+    );
+
+    const addonsRow = el(
+      "div",
+      { className: "loom-row" },
+      el(
+        "div",
+        { className: "loom-row-copy" },
+        el("div", { className: "loom-row-title" }, t("privacy.addonsTitle")),
+        el("div", { className: "loom-row-desc" }, t("privacy.addonsDesc"))
+      ),
+      el(
+        "button",
+        {
+          type: "button",
+          className: "loom-btn-secondary",
+          onClick: () => {
+            window.browsingContext?.topChromeWindow?.openTrustedLinkIn?.(
+              "about:addons",
+              "tab"
+            );
+          },
+        },
+        t("privacy.addonsBtn")
+      )
+    );
+
+    return el(
+      "div",
+      { className: "loom-tab-stack" },
+      el(
+        "section",
+        { className: "loom-group" },
+        el("h2", { className: "loom-group-title" }, t("privacy.shieldGroup")),
+        el(
+          "div",
+          { className: "loom-surface-panel" },
+          shieldRow,
+          this._makeToggleRow({
+            title: t("privacy.httpsOnlyTitle"),
+            desc: t("privacy.httpsOnlyDesc"),
+            pref: "dom.security.https_only_mode",
+            defaultValue: false,
+          }),
+          this._makeToggleRow({
+            title: t("privacy.gpcTitle"),
+            desc: t("privacy.gpcDesc"),
+            pref: "privacy.globalprivacycontrol.enabled",
+            defaultValue: false,
+          }),
+          this._makeSegmentedRow({
+            title: t("privacy.dohTitle"),
+            desc: t("privacy.dohDesc"),
+            pref: "network.trr.mode",
+            type: "int",
+            defaultValue: 0,
+            options: [
+              { value: 0, label: t("privacy.dohDefault") },
+              { value: 2, label: t("privacy.dohIncreased") },
+              { value: 3, label: t("privacy.dohMax") },
+              { value: 5, label: t("privacy.dohOff") },
+            ],
+          }),
+          this._makeToggleRow({
+            title: t("system.cleanCopyTitle"),
+            desc: t("system.cleanCopyDesc"),
+            pref: "loom.features.cleanCopy.enabled",
+            defaultValue: true,
+          })
+        )
+      ),
+      el(
+        "section",
+        { className: "loom-group" },
+        el("h2", { className: "loom-group-title" }, t("privacy.vaultGroup")),
+        el(
+          "div",
+          { className: "loom-surface-panel" },
+          this._makeToggleRow({
+            title: t("privacy.rememberLoginsTitle"),
+            desc: t("privacy.rememberLoginsDesc"),
+            pref: "signon.rememberSignons",
+            defaultValue: true,
+          }),
+          this._makeToggleRow({
+            title: t("privacy.autofillAddrTitle"),
+            desc: t("privacy.autofillAddrDesc"),
+            pref: "extensions.formautofill.addresses.enabled",
+            defaultValue: true,
+          }),
+          this._makeToggleRow({
+            title: t("privacy.autofillCardTitle"),
+            desc: t("privacy.autofillCardDesc"),
+            pref: "extensions.formautofill.creditCards.enabled",
+            defaultValue: true,
+          }),
+          openVaultRow
+        )
+      ),
+      el(
+        "section",
+        { className: "loom-group" },
+        el("h2", { className: "loom-group-title" }, t("privacy.dataGroup")),
+        el(
+          "div",
+          { className: "loom-surface-panel" },
+          clearDataRow,
+          this._makeToggleRow({
+            title: t("privacy.popupsTitle"),
+            desc: t("privacy.popupsDesc"),
+            pref: "dom.disable_open_during_load",
+            defaultValue: true,
+          }),
+          notifRow
+        )
+      ),
+      el(
+        "section",
+        { className: "loom-group" },
+        el("h2", { className: "loom-group-title" }, t("privacy.syncGroup")),
+        el("div", { className: "loom-surface-panel" }, syncRow, addonsRow)
+      )
+    );
+  },
+
+  /* ------------------------------------------------------------------------
+   * TAB 7: Memory, Performance Profile & Power Tools
+   * ------------------------------------------------------------------------ */
+
+  _buildSystemTab() {
+    const perfGroup = el("div", { className: "loom-segmented" });
+    const perfBtns = [
+      { id: "eco", label: t("system.perfMode.eco") },
+      { id: "balanced", label: t("system.perfMode.balanced") },
+      { id: "performance", label: t("system.perfMode.performance") },
+    ].map(opt => {
+      const b = el(
+        "button",
+        {
+          type: "button",
+          className: "loom-seg-btn",
+          onClick: () => applyPerformanceMode(opt.id),
+        },
+        opt.label
+      );
+      perfGroup.appendChild(b);
+      return { btn: b, value: opt.id };
+    });
+
+    this._syncCallbacks.push(() => {
+      const mode = getPref("loom.perf.mode", "string", "balanced");
+      for (const { btn, value } of perfBtns) {
+        const active = mode === value;
+        btn.classList.toggle("is-active", active);
+        btn.setAttribute("aria-pressed", String(active));
+      }
+    });
+
+    const perfModeRow = el(
+      "div",
+      { className: "loom-row loom-row-wrap" },
+      el(
+        "div",
+        { className: "loom-row-copy" },
+        el("div", { className: "loom-row-title" }, t("system.perfModeTitle")),
+        el("div", { className: "loom-row-desc" }, t("system.perfModeDesc"))
+      ),
+      perfGroup
+    );
+
+    const proxyRow = el(
+      "div",
+      { className: "loom-row" },
+      el(
+        "div",
+        { className: "loom-row-copy" },
+        el("div", { className: "loom-row-title" }, t("system.proxyTitle")),
+        el("div", { className: "loom-row-desc" }, t("system.proxyDesc"))
+      ),
+      el(
+        "button",
+        {
+          type: "button",
+          className: "loom-btn-secondary",
+          onClick: () => {
+            window.gSubDialog?.open?.("chrome://browser/content/preferences/dialogs/connection.xhtml");
+          },
+        },
+        t("system.proxyBtn")
+      )
     );
 
     const DEFAULT_CUSTOM_SHORTCUTS = {
@@ -3894,6 +4775,28 @@ export const gLoomPane = {
       el(
         "section",
         { className: "loom-group" },
+        el("h2", { className: "loom-group-title" }, t("system.perfGroup")),
+        el(
+          "div",
+          { className: "loom-surface-panel" },
+          perfModeRow,
+          this._makeInvertedToggleRow({
+            title: t("system.hwAccelTitle"),
+            desc: t("system.hwAccelDesc"),
+            pref: "layers.acceleration.disabled",
+            defaultValue: false,
+          }),
+          this._makeToggleRow({
+            title: t("system.smoothScrollTitle"),
+            desc: t("system.smoothScrollDesc"),
+            pref: "general.smoothScroll",
+            defaultValue: true,
+          })
+        )
+      ),
+      el(
+        "section",
+        { className: "loom-group" },
         el("h2", { className: "loom-group-title" }, t("system.memGroup")),
         el(
           "div",
@@ -3909,7 +4812,7 @@ export const gLoomPane = {
             desc: t("system.sleepTimeoutDesc"),
             pref: "loom.tabs.autoDiscard.timeoutMs",
             type: "int",
-            defaultValue: 10 * 60 * 1000,
+            defaultValue: 3 * 60 * 1000,
             options: SLEEP_MINUTES.map(m => ({
               value: m * 60 * 1000,
               label: t("system.sleepMin", { m }),
@@ -3919,13 +4822,6 @@ export const gLoomPane = {
             title: t("system.dimTitle"),
             desc: t("system.dimDesc"),
             pref: "loom.ui.dimDiscardedTabs",
-            defaultValue: true,
-          }),
-          shieldRow,
-          this._makeToggleRow({
-            title: t("system.cleanCopyTitle"),
-            desc: t("system.cleanCopyDesc"),
-            pref: "loom.features.cleanCopy.enabled",
             defaultValue: true,
           })
         )
@@ -3974,8 +4870,198 @@ export const gLoomPane = {
         "section",
         { className: "loom-group" },
         el("h2", { className: "loom-group-title" }, t("system.backupGroup")),
-        el("div", { className: "loom-surface-panel" }, backupRow, onboardingRow)
+        el("div", { className: "loom-surface-panel" }, backupRow, onboardingRow, proxyRow)
       )
+    );
+  },
+
+  /* ------------------------------------------------------------------------
+   * TAB 8: About Loom & Advanced Tools
+   * ------------------------------------------------------------------------ */
+
+  _buildAboutTab() {
+    const appVer = AppConstants.MOZ_APP_VERSION || "1.0";
+    const engineVer = Services.appinfo?.platformVersion || appVer;
+    const platformLabel =
+      AppConstants.platform === "macosx"
+        ? "macOS"
+        : AppConstants.platform === "win"
+          ? "Windows"
+          : "Linux";
+
+    const heroCard = el(
+      "div",
+      { className: "loom-about-card loom-about-hero" },
+      el(
+        "div",
+        { className: "loom-about-head" },
+        el("img", {
+          className: "loom-about-logo",
+          src: "chrome://branding/content/about-logo.svg",
+          alt: "",
+          width: "44",
+          height: "44",
+        }),
+        el(
+          "div",
+          { className: "loom-about-titles" },
+          el("div", { className: "loom-about-name" }, "Loom Browser"),
+          el("div", { className: "loom-about-sub" }, t("about.subtitle"))
+        )
+      ),
+      el(
+        "div",
+        { className: "loom-about-meta" },
+        el(
+          "div",
+          { className: "loom-about-meta-item" },
+          el("span", { className: "loom-about-meta-k" }, t("about.versionLabel")),
+          el("span", { className: "loom-about-meta-v" }, appVer)
+        ),
+        el(
+          "div",
+          { className: "loom-about-meta-item" },
+          el("span", { className: "loom-about-meta-k" }, t("about.engineLabel")),
+          el("span", { className: "loom-about-meta-v" }, `Mozilla Gecko ${engineVer}`)
+        ),
+        el(
+          "div",
+          { className: "loom-about-meta-item" },
+          el("span", { className: "loom-about-meta-k" }, t("about.platformLabel")),
+          el("span", { className: "loom-about-meta-v" }, platformLabel)
+        )
+      )
+    );
+
+    const optSummaryRow = el(
+      "div",
+      { className: "loom-row" },
+      el(
+        "div",
+        { className: "loom-row-copy" },
+        el("div", { className: "loom-row-title" }, t("about.engineGroup")),
+        el("div", { className: "loom-row-desc" }, t("about.memOptSummary"))
+      ),
+      el(
+        "button",
+        {
+          type: "button",
+          className: "loom-btn-secondary",
+          onClick: () => {
+            window.browsingContext?.topChromeWindow?.openWebLinkIn?.(
+              "https://github.com/Edap-Digital/loom-browser",
+              "tab"
+            );
+          },
+        },
+        t("about.repoBtn")
+      )
+    );
+
+    const advancedRow = el(
+      "div",
+      { className: "loom-row loom-row-wrap" },
+      el(
+        "div",
+        { className: "loom-row-copy" },
+        el("div", { className: "loom-row-title" }, t("about.advancedGroup")),
+        el("div", { className: "loom-row-desc" }, t("about.advancedDesc"))
+      ),
+      el(
+        "div",
+        { className: "loom-btn-group" },
+        el(
+          "button",
+          {
+            type: "button",
+            className: "loom-btn-secondary",
+            onClick: () => {
+              if (typeof window.gotoPref === "function") {
+                window.gotoPref("sync");
+              }
+            },
+          },
+          t("about.openSyncBtn")
+        ),
+        el(
+          "button",
+          {
+            type: "button",
+            className: "loom-btn-secondary",
+            onClick: () => {
+              window.gSubDialog?.open?.(
+                "chrome://pippki/content/certManager.xhtml"
+              );
+            },
+          },
+          t("about.openCertsBtn")
+        ),
+        el(
+          "button",
+          {
+            type: "button",
+            className: "loom-btn-secondary",
+            onClick: () => {
+              window.browsingContext?.topChromeWindow?.openTrustedLinkIn?.(
+                "about:config",
+                "tab"
+              );
+            },
+          },
+          t("about.openConfigBtn")
+        )
+      )
+    );
+
+    return el(
+      "div",
+      { className: "loom-tab-stack" },
+      el(
+        "section",
+        { className: "loom-group" },
+        heroCard
+      ),
+      el(
+        "section",
+        { className: "loom-group" },
+        el("h2", { className: "loom-group-title" }, t("about.engineGroup")),
+        el("div", { className: "loom-surface-panel" }, optSummaryRow, advancedRow)
+      )
+    );
+  },
+
+  _makeInvertedToggleRow({ title, desc, pref, defaultValue }) {
+    const toggleBtn = el(
+      "button",
+      {
+        type: "button",
+        role: "switch",
+        className: "loom-switch",
+        "aria-label": title,
+        onClick: () => {
+          const cur = getPref(pref, "bool", defaultValue);
+          setPref(pref, "bool", !cur);
+        },
+      },
+      el("span", { className: "loom-switch-thumb" })
+    );
+
+    this._syncCallbacks.push(() => {
+      const checked = !getPref(pref, "bool", defaultValue);
+      toggleBtn.classList.toggle("is-on", checked);
+      toggleBtn.setAttribute("aria-checked", String(checked));
+    });
+
+    return el(
+      "div",
+      { className: "loom-row" },
+      el(
+        "div",
+        { className: "loom-row-copy" },
+        el("div", { className: "loom-row-title" }, title),
+        el("div", { className: "loom-row-desc" }, desc)
+      ),
+      toggleBtn
     );
   },
 
@@ -4073,11 +5159,30 @@ export const gLoomPane = {
     );
   },
 
+  _refreshLiveMemory() {
+    safeStudio("refreshLiveMemory", async () => {
+      if (!this._statEls) {
+        return;
+      }
+      const mem = await sampleLiveMemory();
+      if (!mem || !this._statEls?.ramVal?.isConnected) {
+        return;
+      }
+      this._statEls.ramVal.textContent = `${mem.totalMb} MB`;
+      if (this._statEls.procSub) {
+        this._statEls.procSub.textContent = t("metrics.processes", {
+          count: mem.processCount,
+        });
+      }
+    });
+  },
+
   _refreshStats() {
     safeStudio("refreshStats", () => {
       if (!this._statEls) {
         return;
       }
+      this._refreshLiveMemory();
       const stats = collectBrowserStats();
       const key = `${stats.activeTabs}:${stats.sleepingTabs}:${stats.estimatedSavedMb}:${getActiveLocale()}`;
       if (key === this._lastStatsKey) {
@@ -4086,10 +5191,12 @@ export const gLoomPane = {
       this._lastStatsKey = key;
       this._statEls.activeVal.textContent = String(stats.activeTabs);
       this._statEls.sleepingVal.textContent = String(stats.sleepingTabs);
-      this._statEls.ramVal.textContent =
-        stats.estimatedSavedMb > 0
-          ? `~${stats.estimatedSavedMb} MB`
-          : t("metrics.ready");
+      if (this._statEls.savedVal) {
+        this._statEls.savedVal.textContent =
+          stats.estimatedSavedMb > 0
+            ? `~${stats.estimatedSavedMb} MB`
+            : t("metrics.ready");
+      }
     });
   },
 
