@@ -3667,10 +3667,14 @@
   appearance: none;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  align-self: center;
   gap: 6px;
-  height: 28px;
+  height: 26px;
   padding: 0 10px;
   margin-inline: 4px;
+  margin-block: auto;
+  box-sizing: border-box;
   border-radius: 999px;
   border: 1px solid rgba(52, 211, 153, 0.45);
   background-color: rgba(52, 211, 153, 0.14);
@@ -3678,6 +3682,7 @@
   font-family: inherit;
   font-size: 11.5px;
   font-weight: 600;
+  line-height: 1;
   letter-spacing: -0.01em;
   cursor: pointer;
   flex-shrink: 0;
