@@ -336,18 +336,73 @@ def get_desktop_dir() -> Path | None:
 
 
 def is_default_browser() -> bool:
-    if not shutil.which("xdg-settings"):
-        return False
-    try:
-        out = subprocess.check_output(
-            ["xdg-settings", "get", "default-web-browser"],
-            text=True,
+    checks: list[list[str]] = []
+    if shutil.which("xdg-mime"):
+        checks.append(["xdg-mime", "query", "default", "x-scheme-handler/https"])
+    if shutil.which("xdg-settings"):
+        checks.append(["xdg-settings", "get", "default-web-browser"])
+    for cmd in checks:
+        try:
+            out = subprocess.check_output(
+                cmd, text=True, stderr=subprocess.DEVNULL, timeout=2
+            ).strip()
+            if out in (f"{DESKTOP_ID}.desktop", "loom.desktop"):
+                return True
+        except Exception:
+            pass
+    return False
+
+
+def register_default_browser() -> None:
+    desktop_file = f"{DESKTOP_ID}.desktop"
+    mime_types = [
+        "x-scheme-handler/http",
+        "x-scheme-handler/https",
+        "text/html",
+        "application/xhtml+xml",
+    ]
+    if shutil.which("xdg-mime"):
+        subprocess.run(
+            ["xdg-mime", "default", desktop_file, *mime_types],
+            stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
-            timeout=2,
-        ).strip()
-        return out in (f"{DESKTOP_ID}.desktop", "loom.desktop")
-    except Exception:
-        return False
+            check=False,
+        )
+    if shutil.which("xdg-settings"):
+        subprocess.run(
+            ["xdg-settings", "set", "default-web-browser", desktop_file],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+    if shutil.which("gio"):
+        for mt in mime_types:
+            subprocess.run(
+                ["gio", "mime", mt, desktop_file],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                check=False,
+            )
+    # KDE Plasma 6 / 5 reads BrowserApplication from ~/.config/kdeglobals
+    for kw in ("kwriteconfig6", "kwriteconfig5"):
+        if shutil.which(kw):
+            subprocess.run(
+                [kw, "--file", "kdeglobals", "--group", "General", "--key", "BrowserApplication", desktop_file],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                check=False,
+            )
+            break
+    for ksyc in ("kbuildsycoca6", "kbuildsycoca5"):
+        if shutil.which(ksyc):
+            subprocess.run(
+                [ksyc, "--noincremental"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=10,
+                check=False,
+            )
+            break
 
 
 def is_dir_on_path(target_dir: Path) -> bool:
@@ -679,13 +734,8 @@ class InstallWorker(QtCore.QThread):
                 shutil.copy2(src_desk, dst)
                 os.chmod(dst, 0o755)
                 created_short = True
-        if self.do_default and shutil.which("xdg-settings"):
-            subprocess.run(
-                ["xdg-settings", "set", "default-web-browser", f"{DESKTOP_ID}.desktop"],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                check=False,
-            )
+        if self.do_default:
+            register_default_browser()
         self.step_state.emit(3, "done")
         self.progress.emit(100, 0, 0, 0.0, "")
         self.finished_ok.emit(str(self.install_dir), str(launcher), created_short)
@@ -891,13 +941,8 @@ class InstallWorker(QtCore.QThread):
         self.step_state.emit(3, "active")
         if self.do_menu:
             refresh_desktop_caches(icon_root, app_root)
-        if self.do_default and os.geteuid() != 0 and shutil.which("xdg-settings"):
-            subprocess.run(
-                ["xdg-settings", "set", "default-web-browser", f"{DESKTOP_ID}.desktop"],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                check=False,
-            )
+        if self.do_default and os.geteuid() != 0:
+            register_default_browser()
 
         self.progress.emit(100, total_bytes, total_bytes, mb_s, "")
         self.step_state.emit(3, "done")

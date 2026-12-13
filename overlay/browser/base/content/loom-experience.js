@@ -804,9 +804,14 @@
     const mood = getPref("loom.ui.mood", "string", "obsidian");
     const accent = getPref("loom.ui.accent", "string", "mono");
     const density = getPref("loom.ui.density", "string", "normal");
+    const winControlsSide =
+      getPref("loom.ui.windowControlsSide", "string", "right") === "left"
+        ? "left"
+        : "right";
     root.setAttribute("data-loom-mood", mood);
     root.setAttribute("data-loom-accent", accent);
     root.setAttribute("data-loom-density", density);
+    root.setAttribute("data-loom-win-controls", winControlsSide);
   }
 
   function applyAllPrefs(changedPref = "") {
@@ -899,6 +904,40 @@
       const perfHudEnabled =
         devkitEnabled && getPref("loom.devkit.perfHud", "bool", false);
       const positionStart = getPref("sidebar.position_start", "bool", true);
+      const winControlsSide =
+        getPref("loom.ui.windowControlsSide", "string", "right") === "left"
+          ? "left"
+          : "right";
+      const fsTransitionEnabled = getPref(
+        "loom.ui.fullscreenTransition.enabled",
+        "bool",
+        true
+      );
+      try {
+        const dur = fsTransitionEnabled ? "320 320" : "0 0";
+        if (
+          Services.prefs.getStringPref(
+            "full-screen-api.transition-duration.enter",
+            ""
+          ) !== dur
+        ) {
+          Services.prefs.setStringPref(
+            "full-screen-api.transition-duration.enter",
+            dur
+          );
+        }
+        if (
+          Services.prefs.getStringPref(
+            "full-screen-api.transition-duration.leave",
+            ""
+          ) !== dur
+        ) {
+          Services.prefs.setStringPref(
+            "full-screen-api.transition-duration.leave",
+            dur
+          );
+        }
+      } catch {}
 
       hotPrefs.ambientTint = ambientEnabled;
       hotPrefs.spaces = spacesEnabled;
@@ -913,6 +952,7 @@
       root.setAttribute("data-loom-mood", mood);
       root.setAttribute("data-loom-accent", accent);
       root.setAttribute("data-loom-density", density);
+      root.setAttribute("data-loom-win-controls", winControlsSide);
       root.setAttribute(
         "data-loom-ambient",
         ambientEnabled ? ambientIntensity : "off"
@@ -6187,6 +6227,60 @@
 
     const tc = gBrowser.tabContainer;
     const sig = { signal: lifecycleAC.signal };
+
+    // Smooth dark cinema fade for browser-level (F11) fullscreen when enabled
+    let lastFullscreenState = Boolean(window.fullScreen);
+    let fsCurtainTimer = null;
+    window.addEventListener(
+      "fullscreen",
+      () => {
+        safeRun("fullscreenTransition", () => {
+          const isFs = Boolean(window.fullScreen);
+          if (isFs === lastFullscreenState) {
+            return;
+          }
+          lastFullscreenState = isFs;
+          if (!getPref("loom.ui.fullscreenTransition.enabled", "bool", true)) {
+            return;
+          }
+          if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
+            return;
+          }
+          // Skip custom curtain if DOM fullscreen already triggers Gecko's native transition
+          if (document.documentElement?.hasAttribute("inDOMFullscreen")) {
+            return;
+          }
+          const existing = document.getElementById("loom-fullscreen-curtain");
+          if (existing) {
+            existing.remove();
+          }
+          if (fsCurtainTimer) {
+            window.clearTimeout(fsCurtainTimer);
+            fsCurtainTimer = null;
+          }
+          const curtain = el("div", {
+            id: "loom-fullscreen-curtain",
+            "aria-hidden": "true",
+          });
+          document.documentElement?.appendChild(curtain);
+          if (curtain.animate) {
+            curtain.animate(
+              [
+                { opacity: 0.96, offset: 0 },
+                { opacity: 0.96, offset: 0.36 },
+                { opacity: 0, offset: 1 },
+              ],
+              { duration: 760, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "forwards" }
+            );
+          }
+          fsCurtainTimer = window.setTimeout(() => {
+            fsCurtainTimer = null;
+            curtain.remove();
+          }, 800);
+        });
+      },
+      sig
+    );
 
     const onTabOpen = event => {
       safeRun("onTabOpen", () => {

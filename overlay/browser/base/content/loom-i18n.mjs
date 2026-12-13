@@ -131,6 +131,14 @@ const MESSAGES = {
     "appearance.startupAnimDesc":
       "Play the Aperture Portal logo reveal when Loom launches.",
     "appearance.startupAnimPreview": "Preview",
+    "appearance.fsTransitionTitle": "Fullscreen Fade Transition",
+    "appearance.fsTransitionDesc":
+      "Play a smooth dark cinema fade when entering or leaving fullscreen.",
+    "appearance.winControlsTitle": "Window Controls Position",
+    "appearance.winControlsDesc":
+      "Place minimize, maximize, and close buttons on the top-right or top-left.",
+    "appearance.winControls.right": "Right",
+    "appearance.winControls.left": "Left",
     "appearance.webThemeTitle": "Website Appearance",
     "appearance.webThemeDesc":
       "Choose whether websites use automatic, dark, or light color schemes.",
@@ -821,6 +829,14 @@ const MESSAGES = {
     "appearance.startupAnimDesc":
       "Loom ilk açıldığında Aperture Portal logo geçişini oynatır.",
     "appearance.startupAnimPreview": "Önizle",
+    "appearance.fsTransitionTitle": "Tam Ekran Geçiş Animasyonu",
+    "appearance.fsTransitionDesc":
+      "Tam ekrana girerken ve çıkarken yumuşak karanlık sinema geçişi oynatır.",
+    "appearance.winControlsTitle": "Pencere Düğmeleri Konumu",
+    "appearance.winControlsDesc":
+      "Küçült, büyüt ve kapat düğmelerini sağ üstte veya sol üstte konumlandır.",
+    "appearance.winControls.right": "Sağ",
+    "appearance.winControls.left": "Sol",
     "appearance.webThemeTitle": "Web Siteleri Görünümü",
     "appearance.webThemeDesc":
       "Web sitelerinin otomatik, koyu veya açık renk şemasında açılmasını seçer.",

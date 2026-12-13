@@ -1699,6 +1699,8 @@ export const gLoomPane = {
             "loom.ui.dimDiscardedTabs",
             "loom.ui.showRamPill",
             "loom.ui.startupAnimation.enabled",
+            "loom.ui.fullscreenTransition.enabled",
+            "loom.ui.windowControlsSide",
             "layout.css.prefers-color-scheme.content-override",
             "loom.sidebar.toolsPosition",
             "loom.sidebar.statusPosition",
@@ -2299,6 +2301,23 @@ export const gLoomPane = {
               { value: "normal", label: t("appearance.density.normal") },
               { value: "spacious", label: t("appearance.density.spacious") },
             ],
+          }),
+          this._makeSegmentedRow({
+            title: t("appearance.winControlsTitle"),
+            desc: t("appearance.winControlsDesc"),
+            pref: "loom.ui.windowControlsSide",
+            type: "string",
+            defaultValue: "right",
+            options: [
+              { value: "right", label: t("appearance.winControls.right") },
+              { value: "left", label: t("appearance.winControls.left") },
+            ],
+          }),
+          this._makeToggleRow({
+            title: t("appearance.fsTransitionTitle"),
+            desc: t("appearance.fsTransitionDesc"),
+            pref: "loom.ui.fullscreenTransition.enabled",
+            defaultValue: true,
           }),
           (() => {
             const row = this._makeToggleRow({

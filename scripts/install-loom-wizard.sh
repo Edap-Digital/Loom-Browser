@@ -308,6 +308,31 @@ resolve_paths() {
   LAUNCHER_PATH="${BIN_DIR}/${BIN_NAME}"
 }
 
+register_default_browser() {
+  local desktop_file="${DESKTOP_ID}.desktop"
+  if command -v xdg-mime >/dev/null 2>&1; then
+    xdg-mime default "$desktop_file" x-scheme-handler/http x-scheme-handler/https text/html application/xhtml+xml 2>/dev/null || true
+  fi
+  if command -v xdg-settings >/dev/null 2>&1; then
+    xdg-settings set default-web-browser "$desktop_file" 2>/dev/null || true
+  fi
+  if command -v gio >/dev/null 2>&1; then
+    gio mime x-scheme-handler/http "$desktop_file" 2>/dev/null || true
+    gio mime x-scheme-handler/https "$desktop_file" 2>/dev/null || true
+    gio mime text/html "$desktop_file" 2>/dev/null || true
+  fi
+  if command -v kwriteconfig6 >/dev/null 2>&1; then
+    kwriteconfig6 --file kdeglobals --group General --key BrowserApplication "$desktop_file" 2>/dev/null || true
+  elif command -v kwriteconfig5 >/dev/null 2>&1; then
+    kwriteconfig5 --file kdeglobals --group General --key BrowserApplication "$desktop_file" 2>/dev/null || true
+  fi
+  if command -v kbuildsycoca6 >/dev/null 2>&1; then
+    kbuildsycoca6 --noincremental 2>/dev/null || true
+  elif command -v kbuildsycoca5 >/dev/null 2>&1; then
+    kbuildsycoca5 --noincremental 2>/dev/null || true
+  fi
+}
+
 refresh_desktop_caches() {
   if command -v gtk-update-icon-cache >/dev/null 2>&1; then
     gtk-update-icon-cache -f -t "$ICON_ROOT" 2>/dev/null || true
@@ -529,8 +554,8 @@ if [[ "$SCOPE" == "system" && "${EUID:-$(id -u)}" -ne 0 ]]; then
       chmod +x "${ddir}/Loom-Browser.desktop"
     fi
   fi
-  if [[ "$DO_DEFAULT" == "yes" ]] && command -v xdg-settings >/dev/null 2>&1; then
-    xdg-settings set default-web-browser "${DESKTOP_ID}.desktop" 2>/dev/null || true
+  if [[ "$DO_DEFAULT" == "yes" ]]; then
+    register_default_browser
   fi
   if [[ "$DO_LAUNCH" == "ask" ]]; then
     # shellcheck disable=SC2059
@@ -747,9 +772,9 @@ EOF
 
   refresh_desktop_caches
 
-  if [[ "$DO_DEFAULT" == "yes" && "${EUID:-$(id -u)}" -ne 0 ]] && command -v xdg-settings >/dev/null 2>&1; then
+  if [[ "$DO_DEFAULT" == "yes" && "${EUID:-$(id -u)}" -ne 0 ]]; then
     progress_set 94 "$(msg prog_default)"
-    xdg-settings set default-web-browser "${DESKTOP_ID}.desktop" 2>/dev/null || true
+    register_default_browser
   fi
 
   progress_set 100 "$(msg prog_done)"

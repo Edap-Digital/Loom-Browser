@@ -352,8 +352,13 @@
 
 /* Let Gecko manage display visibility for popups, mini-windows, native titlebar, menubar & macOS fullscreen */
 :root[loom-ui="true"][customtitlebar]:not([inFullscreen], [popup-window], [mini-window]) #navigator-toolbox > #nav-bar > .titlebar-buttonbox-container {
-  order: -100;
+  order: 100;
   align-items: center;
+  padding-inline: 6px 10px;
+}
+
+:root[loom-ui="true"][data-loom-win-controls="left"][customtitlebar]:not([inFullscreen], [popup-window], [mini-window]) #navigator-toolbox > #nav-bar > .titlebar-buttonbox-container {
+  order: -100;
   padding-inline: 10px 6px;
 }
 
@@ -400,6 +405,11 @@
     align-items: stretch;
     padding-inline: 6px 0;
     margin-block: -4px;
+  }
+
+  :root[loom-ui="true"][data-loom-win-controls="left"][customtitlebar]:not([inFullscreen], [popup-window], [mini-window]) #navigator-toolbox > #nav-bar > .titlebar-buttonbox-container {
+    order: -100;
+    padding-inline: 0 6px;
   }
 
   :root[loom-ui="true"] .titlebar-buttonbox {
@@ -3334,4 +3344,90 @@
   :root[loom-ui="true"] #context-navigation > .menuitem-iconic[_moz-menuactive="true"]:not([disabled="true"]) {
     background-color: rgba(255, 255, 255, 0.1) !important;
   }
+}
+
+/* ==========================================================================
+ * 18. Tab Audio Playing / Muted Indicator (Collapsed & Expanded)
+ * ========================================================================== */
+
+@keyframes loomAudioPulse {
+  0%, 100% {
+    opacity: 0.78;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+:root[loom-ui="true"] .tabbrowser-tab[soundplaying]:not([selected]) .tab-background {
+  box-shadow: inset 2px 0 0 color-mix(in srgb, var(--loom-accent) 72%, transparent);
+}
+
+:root[loom-ui="true"] .tabbrowser-tab:is([soundplaying], [muted], [activemedia-blocked]) .tab-audio-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  min-height: 22px;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background-color: rgba(255, 255, 255, 0.06);
+  color: #cfd4de;
+  fill: currentColor;
+  -moz-context-properties: fill, fill-opacity;
+  transition:
+    background-color 140ms var(--loom-ease-out),
+    border-color 140ms var(--loom-ease-out),
+    color 140ms var(--loom-ease-out);
+}
+
+:root[loom-ui="true"] .tabbrowser-tab[soundplaying] .tab-audio-button {
+  background-color: color-mix(in srgb, var(--loom-accent) 18%, transparent);
+  border-color: color-mix(in srgb, var(--loom-accent) 44%, transparent);
+  color: var(--loom-accent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[loom-ui="true"] .tabbrowser-tab[soundplaying] .tab-audio-button {
+    animation: loomAudioPulse 1.8s ease-in-out infinite;
+  }
+}
+
+:root[loom-ui="true"] .tabbrowser-tab:is([soundplaying], [muted], [activemedia-blocked]) .tab-audio-button:hover {
+  background-color: color-mix(in srgb, var(--loom-accent) 28%, transparent);
+  border-color: color-mix(in srgb, var(--loom-accent) 62%, transparent);
+  color: #ffffff;
+  animation: none;
+}
+
+:root[loom-ui="true"] .tab-icon-overlay:is([soundplaying], [muted], [activemedia-blocked]) {
+  border-radius: 999px !important;
+  background-color: #141720 !important;
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+  color: #e5e8f0 !important;
+  fill: currentColor !important;
+  -moz-context-properties: fill, fill-opacity;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+}
+
+:root[loom-ui="true"] .tab-icon-overlay[soundplaying] {
+  border-color: color-mix(in srgb, var(--loom-accent) 68%, transparent) !important;
+  color: var(--loom-accent) !important;
+}
+
+/* ==========================================================================
+ * 19. Fullscreen Dark Cinema Fade Curtain (F11 & Browser Fullscreen)
+ * ========================================================================== */
+
+#loom-fullscreen-curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483635;
+  background-color: #050608;
+  opacity: 0;
+  pointer-events: none;
+  will-change: opacity;
 }
