@@ -4644,9 +4644,6 @@ export const gLoomPane = {
     };
 
     const renderAccountState = () => {
-      if (!accountCard.isConnected && !this._tabPanels?.has("sync")) {
-        return;
-      }
       let state = { status: "not_configured" };
       try {
         if (UIStateMod) {
@@ -4928,10 +4925,13 @@ export const gLoomPane = {
         },
         { once: true }
       );
-      if (!UIStateMod.isReady?.()) {
-        UIStateMod.refresh?.().catch(() => {});
+      if (UIStateMod.refresh) {
+        UIStateMod.refresh()
+          .then(() => safeStudio("syncUiRefresh", renderAccountState))
+          .catch(() => {});
       }
     }
+    this._syncCallbacks.push(() => safeStudio("syncUiSyncCb", renderAccountState));
 
     const ENGINE_DEFS = [
       { id: "bookmarks", defaultVal: true },
@@ -4992,6 +4992,7 @@ export const gLoomPane = {
       })
     );
 
+    const resetThemeStatus = el("span", { className: "loom-sync-inline-note" }, "");
     const resetThemeBtn = el(
       "button",
       {
@@ -5010,6 +5011,12 @@ export const gLoomPane = {
                 .then(a => a?.enable())
                 .catch(() => {});
             }
+            resetThemeStatus.textContent = t("sync.themeResetToast");
+            window.setTimeout(() => {
+              if (resetThemeStatus.isConnected) {
+                resetThemeStatus.textContent = "";
+              }
+            }, 3000);
           } catch {}
         },
       },
@@ -5025,7 +5032,12 @@ export const gLoomPane = {
         el("div", { className: "loom-row-title" }, t("sync.resetThemeBtn")),
         el("div", { className: "loom-row-desc" }, t("sync.protectThemeDesc"))
       ),
-      resetThemeBtn
+      el(
+        "div",
+        { className: "loom-sync-btn-row" },
+        resetThemeStatus,
+        resetThemeBtn
+      )
     );
 
     renderAccountState();
@@ -5163,10 +5175,18 @@ export const gLoomPane = {
     const DEFAULT_CUSTOM_SHORTCUTS = {
       commandBar: "Ctrl+K",
       focusMode: "Alt+Z",
-      splitView: "Ctrl+Shift+S",
-      cleanCopy: "Ctrl+Shift+C",
-      devKit: "Ctrl+Shift+D",
+      splitView: "Alt+Shift+S",
+      snap: "Ctrl+Shift+S",
+      cleanCopy: "Alt+Shift+C",
+      devKit: "Alt+Shift+D",
+      darkMode: "Alt+Shift+M",
+      shield: "Alt+Shift+K",
     };
+
+    const shortcutConflictEl = el("div", {
+      className: "loom-shortcut-conflict",
+      hidden: "",
+    });
 
     const readCustomShortcutsMap = () => {
       try {
@@ -5262,8 +5282,28 @@ export const gLoomPane = {
           }
           const keyLabel = k.length === 1 ? k.toUpperCase() : k;
           parts.push(keyLabel);
+          const candidate = parts.join("+");
           const next = readCustomShortcutsMap();
-          next[id] = parts.join("+");
+          // Prevent duplicate Loom shortcut collisions
+          const norm = s => String(s || "").trim().toLowerCase();
+          const conflictId = Object.keys(DEFAULT_CUSTOM_SHORTCUTS).find(otherId => {
+            if (otherId === id) {
+              return false;
+            }
+            const activeOther =
+              typeof next[otherId] === "string" && next[otherId]
+                ? next[otherId]
+                : DEFAULT_CUSTOM_SHORTCUTS[otherId];
+            return norm(activeOther) === norm(candidate);
+          });
+          if (conflictId) {
+            shortcutConflictEl.textContent = `${candidate} — ${t("system.shortcutConflict")}`;
+            shortcutConflictEl.hidden = false;
+            cleanup();
+            return;
+          }
+          shortcutConflictEl.hidden = true;
+          next[id] = candidate;
           cleanup();
           writeCustomShortcutsMap(next);
         };
@@ -5287,23 +5327,45 @@ export const gLoomPane = {
       );
     };
 
+    const resetAllShortcutsBtn = el(
+      "button",
+      {
+        type: "button",
+        className: "loom-btn-secondary loom-btn-xs",
+        onClick: () => {
+          shortcutConflictEl.hidden = true;
+          writeCustomShortcutsMap({});
+        },
+      },
+      t("system.shortcutsResetAll")
+    );
+
     const shortcutsHint = el(
       "div",
-      { className: "loom-row-desc", style: { marginBottom: "10px" } },
-      t("system.shortcutsHint")
+      { className: "loom-shortcuts-head-row" },
+      el("div", { className: "loom-row-desc" }, t("system.shortcutsHint")),
+      resetAllShortcutsBtn
     );
 
     const shortcuts = el(
       "div",
-      { className: "loom-shortcuts-grid" },
-      makeEditableShortcutRow("commandBar", t("shortcut.cmdBar")),
-      makeEditableShortcutRow("focusMode", t("shortcut.focus")),
-      makeEditableShortcutRow("splitView", t("shortcut.split")),
-      this._makeShortcutRow(formatShortcut(t("shortcut.altClick")), t("shortcut.glance")),
-      makeEditableShortcutRow("cleanCopy", t("shortcut.cleanCopy")),
-      makeEditableShortcutRow("devKit", t("shortcut.devKit")),
-      this._makeShortcutRow(formatShortcut("Alt + Shift + 1..9"), t("shortcut.spaces")),
-      this._makeShortcutRow(formatShortcut("Ctrl + L"), t("shortcut.urlbar"))
+      { className: "loom-shortcuts-wrap" },
+      shortcutConflictEl,
+      el(
+        "div",
+        { className: "loom-shortcuts-grid" },
+        makeEditableShortcutRow("commandBar", t("shortcut.cmdBar")),
+        makeEditableShortcutRow("focusMode", t("shortcut.focus")),
+        makeEditableShortcutRow("splitView", t("shortcut.split")),
+        makeEditableShortcutRow("snap", t("shortcut.snap")),
+        makeEditableShortcutRow("cleanCopy", t("shortcut.cleanCopy")),
+        makeEditableShortcutRow("devKit", t("shortcut.devKit")),
+        makeEditableShortcutRow("darkMode", t("shortcut.darkMode")),
+        makeEditableShortcutRow("shield", t("shortcut.shield")),
+        this._makeShortcutRow(formatShortcut(t("shortcut.altClick")), t("shortcut.glance")),
+        this._makeShortcutRow(formatShortcut("Alt + Shift + 1..9"), t("shortcut.spaces")),
+        this._makeShortcutRow(formatShortcut("Ctrl + L"), t("shortcut.urlbar"))
+      )
     );
 
     // JSON Backup & Restore (strictly scoped to loom.* prefs)

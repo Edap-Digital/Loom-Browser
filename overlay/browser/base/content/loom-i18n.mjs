@@ -345,12 +345,17 @@ const MESSAGES = {
     "tabCleaner.dupesClosed": "Closed {count} duplicate tabs",
     "tabCleaner.noDupes": "No duplicate tabs found",
     "tabCleaner.groupedToast": "Tabs organized by website",
+    "shortcut.snap": "Loom Snap (Screenshot)",
+    "shortcut.darkMode": "Site Dark Mode",
+    "shortcut.shield": "Loom Shield Panel",
+    "system.shortcutConflict": "Already assigned to another action",
+    "system.shortcutsResetAll": "Reset All Shortcuts",
 
     // Workspaces tab
     "spaces.behaviorGroup": "Workspace Behavior",
     "spaces.enableTitle": "Enable Loom Workspaces",
     "spaces.enableDesc":
-      "Organize tabs into custom workspaces like Work, Dev, or Research (Ctrl+Alt+1..9).",
+      "Organize tabs into custom workspaces like Work, Dev, or Research (Alt+Shift+1..9).",
     "spaces.pinnedGlobalTitle": "Show Pinned Tabs Across All Workspaces",
     "spaces.pinnedGlobalDesc":
       "Keep pinned tabs accessible regardless of which workspace is active.",
@@ -538,7 +543,7 @@ const MESSAGES = {
       "Tracker, cryptominer, and fingerprinter protection level.",
     "system.shieldBalanced": "Balanced",
     "system.shieldStrict": "Strict",
-    "system.cleanCopyTitle": "Clean Link Copy (Ctrl+Shift+C)",
+    "system.cleanCopyTitle": "Clean Link Copy (Alt+Shift+C)",
     "system.cleanCopyDesc":
       "Strips utm, fbclid, gclid and tracking parameters when copying links.",
     "system.toolsGroup": "Flow & Developer Tools",
@@ -551,7 +556,7 @@ const MESSAGES = {
     "system.glanceTitle": "Glance Link Preview (Alt+Click)",
     "system.glanceDesc":
       "Preview links in a floating modal without opening a new tab.",
-    "system.devKitTitle": "Edap Digital Dev Kit (Ctrl+Shift+D)",
+    "system.devKitTitle": "Edap Digital Dev Kit (Alt+Shift+D)",
     "system.devKitDesc":
       "Responsive design mode, domain cache clear, and live per-site CSS Boosts.",
     "system.perfHudTitle": "Minimal Performance Pill",
@@ -639,7 +644,7 @@ const MESSAGES = {
     "onboarding.s4RamTitle": "Smart RAM Saver",
     "onboarding.s4Ram": "Inactive background tabs automatically sleep to keep memory usage low.",
     "onboarding.s4ShortcutsTitle": "Customizable Flow",
-    "onboarding.s4Shortcuts": "Command Bar (Ctrl+K), Focus Mode (Alt+Z), Clean Copy (Ctrl+Shift+C), and Glance (Alt+Click).",
+    "onboarding.s4Shortcuts": "Command Bar (Ctrl+K), Focus Mode (Alt+Z), Clean Copy (Alt+Shift+C), Loom Snap (Ctrl+Shift+S), and Glance (Alt+Click).",
     "onboarding.animLabel": "Aperture Portal Startup Animation",
     "shortcut.cmdBar": "Command Bar",
     "shortcut.focus": "Focus Mode",
@@ -661,7 +666,7 @@ const MESSAGES = {
     "chrome.customizeSpaces": "Customize workspaces",
     "chrome.commandBarTitle": "Command Bar (Ctrl+K)",
     "chrome.commandBarAria": "Command Bar",
-    "chrome.devKitTitle": "Edap Digital Dev Kit (Ctrl+Shift+D)",
+    "chrome.devKitTitle": "Edap Digital Dev Kit (Alt+Shift+D)",
     "chrome.settingsTitle": "Loom Studio Settings",
     "chrome.spaceTooltip": "Workspace: {name} · Click to switch",
     "chrome.spaceSwitchedToast": "Workspace · {name}",
@@ -1228,12 +1233,17 @@ const MESSAGES = {
     "tabCleaner.dupesClosed": "{count} kopya sekme kapatıldı",
     "tabCleaner.noDupes": "Kopya sekme bulunamadı",
     "tabCleaner.groupedToast": "Sekmeler alan adına göre düzenlendi",
+    "shortcut.snap": "Loom Snap (Ekran Görüntüsü)",
+    "shortcut.darkMode": "Site Gece Modu",
+    "shortcut.shield": "Loom Kalkan Paneli",
+    "system.shortcutConflict": "Bu kısayol zaten başka bir eylemde kullanılıyor",
+    "system.shortcutsResetAll": "Tüm Kısayolları Sıfırla",
 
     // Workspaces tab
     "spaces.behaviorGroup": "Çalışma Alanı Davranışı",
     "spaces.enableTitle": "Loom Çalışma Alanlarını Etkinleştir",
     "spaces.enableDesc":
-      "Sekmeleri iş, geliştirme, kişisel gibi kendi belirlediğin alanlara ayır (Ctrl+Alt+1..9).",
+      "Sekmeleri iş, geliştirme, kişisel gibi kendi belirlediğin alanlara ayır (Alt+Shift+1..9).",
     "spaces.pinnedGlobalTitle": "Sabitlenmiş Sekmeler Tüm Alanlarda Görünsün",
     "spaces.pinnedGlobalDesc":
       "Sabitlediğin (pinned) sekmeler çalışma alanı değiştirsen bile hep erişilebilir kalır.",
@@ -1421,7 +1431,7 @@ const MESSAGES = {
       "İzleyici, kripto madenciliği ve parmak izi koruma seviyesi.",
     "system.shieldBalanced": "Dengeli",
     "system.shieldStrict": "Sıkı Koruma",
-    "system.cleanCopyTitle": "Temiz Bağlantı Kopyalama (Ctrl+Shift+C)",
+    "system.cleanCopyTitle": "Temiz Bağlantı Kopyalama (Alt+Shift+C)",
     "system.cleanCopyDesc":
       "Bağlantı kopyalarken utm, fbclid ve gclid gibi izleme parametrelerini temizler.",
     "system.toolsGroup": "Akış ve Geliştirici Araçları",
@@ -1434,7 +1444,7 @@ const MESSAGES = {
     "system.glanceTitle": "Glance Bağlantı Önizleme (Alt+Tık)",
     "system.glanceDesc":
       "Bağlantıları yeni sekme açmadan sayfa üstünde yüzen önizleme penceresinde açar.",
-    "system.devKitTitle": "Edap Digital Dev Kit (Ctrl+Shift+D)",
+    "system.devKitTitle": "Edap Digital Dev Kit (Alt+Shift+D)",
     "system.devKitDesc":
       "Responsive görünüm, domain önbellek temizliği ve site bazlı canlı CSS Boosts.",
     "system.perfHudTitle": "Minimal Performans Göstergesi",
@@ -1522,7 +1532,7 @@ const MESSAGES = {
     "onboarding.s4RamTitle": "Akıllı Bellek Tasarrufu",
     "onboarding.s4Ram": "Hareketsiz arka plan sekmeleri otomatik uyuyarak RAM tüketimini düşük tutar.",
     "onboarding.s4ShortcutsTitle": "Özelleştirilebilir Akış",
-    "onboarding.s4Shortcuts": "Komut Paleti (Ctrl+K), Odak Modu (Alt+Z), Temiz Kopya (Ctrl+Shift+C) ve Glance (Alt+Tık).",
+    "onboarding.s4Shortcuts": "Komut Paleti (Ctrl+K), Odak Modu (Alt+Z), Temiz Kopya (Alt+Shift+C), Loom Snap (Ctrl+Shift+S) ve Glance (Alt+Tık).",
     "onboarding.animLabel": "Aperture Portal Açılış Animasyonu",
     "shortcut.cmdBar": "Komut Paleti",
     "shortcut.focus": "Odak Modu",
@@ -1544,7 +1554,7 @@ const MESSAGES = {
     "chrome.customizeSpaces": "Çalışma alanlarını özelleştir",
     "chrome.commandBarTitle": "Komut Paleti (Ctrl+K)",
     "chrome.commandBarAria": "Komut Paleti",
-    "chrome.devKitTitle": "Edap Digital Dev Kit (Ctrl+Shift+D)",
+    "chrome.devKitTitle": "Edap Digital Dev Kit (Alt+Shift+D)",
     "chrome.settingsTitle": "Loom Studio Ayarları",
     "chrome.spaceTooltip": "Çalışma Alanı: {name} · Değiştirmek için tıkla",
     "chrome.spaceSwitchedToast": "Çalışma Alanı · {name}",

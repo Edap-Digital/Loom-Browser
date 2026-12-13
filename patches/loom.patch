@@ -52,7 +52,7 @@ index c06993a8f543..15a851e44551 100644
      var where = lazy.BrowserUtils.whereToOpenLink(data);
      if (where == "current") {
 diff --git a/browser/app/profile/firefox.js b/browser/app/profile/firefox.js
-index 58b364b49e21..504509346c6c 100644
+index 58b364b49e21..18fb85695f99 100644
 --- a/browser/app/profile/firefox.js
 +++ b/browser/app/profile/firefox.js
 @@ -82,10 +82,8 @@ pref("extensions.dataCollectionPermissions.enabled", true);
@@ -229,7 +229,7 @@ index 58b364b49e21..504509346c6c 100644
  pref("browser.ml.chat.hideLocalhost", true);
  pref("browser.ml.chat.maxLength", 7000);
  pref("browser.ml.chat.menu", true);
-@@ -4005,3 +4117,208 @@ pref("distribution.mozillaonline.ignore", true);
+@@ -4005,3 +4117,218 @@ pref("distribution.mozillaonline.ignore", true);
  #ifdef XP_MACOSX
    pref("browser.macAppMenu.setAsDefaultShown", false);
  #endif
@@ -289,23 +289,26 @@ index 58b364b49e21..504509346c6c 100644
 +pref("loom.tabs.autoDiscard.timeoutMs", 180000);
 +pref("loom.tabs.autoDiscard.checkIntervalMs", 20000);
 +
-+// Strict multi-process bounds: 1 isolated process per site origin & zero idle preallocated processes
-+pref("dom.ipc.processCount", 3);
-+pref("dom.ipc.processCount.webIsolated", 1);
++// Balanced multi-process bounds: allow 2 webIsolated processes per origin so heavy video SPAs (YouTube Shorts) never stall
++pref("dom.ipc.processCount", 4);
++pref("dom.ipc.processCount.webIsolated", 2);
 +pref("dom.ipc.processPrelaunch.enabled", false);
 +pref("dom.ipc.processPrelaunch.fission.number", 0);
 +pref("dom.ipc.keepProcessesAlive.web", 0);
 +
-+// Tighter, jank-free RAM caches, media buffers, background timer throttling & SpiderMonkey GC
-+pref("browser.cache.memory.capacity", 16384);
-+pref("browser.cache.memory.max_entry_size", 2560);
++// Video-safe RAM caches, media buffers, background timer throttling & SpiderMonkey GC
++pref("browser.cache.memory.capacity", 65536);
++pref("browser.cache.memory.max_entry_size", 5120);
 +pref("browser.sessionhistory.max_entries", 20);
 +pref("image.mem.discardable", true);
 +pref("image.mem.animated.discardable", true);
-+pref("image.mem.surfacecache.max_size_kb", 65536);
-+pref("image.mem.surfacecache.min_expiration_ms", 15000);
-+pref("media.cache_readahead_limit", 30);
-+pref("media.cache_resume_threshold", 15);
++pref("image.mem.surfacecache.max_size_kb", 131072);
++pref("image.mem.surfacecache.min_expiration_ms", 30000);
++pref("media.cache_readahead_limit", 60);
++pref("media.cache_resume_threshold", 30);
++// Disable experimental Nightly Vulkan video decoder (causes frozen video / audio-only playback on Linux NVIDIA/Wayland YouTube Shorts)
++pref("media.hardware-video-decoding-vulkan.enabled", false);
++pref("media.hardware-video-decoding-vulkan.force-enabled", false);
 +pref("dom.min_background_timeout_value", 1000);
 +pref("javascript.options.mem.gc_allocation_threshold_mb", 16);
 +pref("javascript.options.mem.gc_balanced_heap_limits", true);
@@ -358,7 +361,14 @@ index 58b364b49e21..504509346c6c 100644
 +pref("services.sync.perDeviceEngineChoices", true);
 +
 +// Loom Shield, Dark Mode, Selection Bar & Tab Preview Defaults
++// Enable real Enhanced Tracking Protection in normal windows so Loom Shield actively blocks trackers/ads out of the box
++pref("privacy.trackingprotection.enabled", true);
++pref("privacy.trackingprotection.socialtracking.enabled", true);
++pref("privacy.trackingprotection.emailtracking.enabled", true);
++pref("privacy.trackingprotection.cryptomining.enabled", true);
++pref("privacy.trackingprotection.fingerprinting.enabled", true);
 +pref("loom.shield.cookieDismiss.enabled", true);
++pref("loom.shield.adBlock.enabled", true);
 +pref("loom.darkMode.sites", "{}");
 +pref("loom.darkMode.autoGlobal", false);
 +pref("loom.features.selectionBar.enabled", true);
@@ -3954,7 +3964,7 @@ index 94e3a232cd31..57044bd7cbed 100644
      `;
    }
 diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/components/tabbrowser/Tabbrowser.sys.mjs
-index c9438c1d7d1c..9076716431ed 100644
+index c9438c1d7d1c..a557184b8b2e 100644
 --- a/browser/components/tabbrowser/Tabbrowser.sys.mjs
 +++ b/browser/components/tabbrowser/Tabbrowser.sys.mjs
 @@ -12,6 +12,18 @@ const lazy = XPCOMUtils.declareLazy({
@@ -4051,7 +4061,7 @@ index c9438c1d7d1c..9076716431ed 100644
      } else {
        this.documentGlobal.TabBarVisibility.update();
      }
-@@ -9864,7 +9912,225 @@ export class Tabbrowser {
+@@ -9864,7 +9912,229 @@ export class Tabbrowser {
      return "tabpanel-" + ++Tabbrowser.#uniquePanelIDCounter;
    }
  
@@ -4247,13 +4257,17 @@ index c9438c1d7d1c..9076716431ed 100644
 +        }
 +      }
 +
-+      // Proactive idle memory trim: run after discards OR gently every 45s when
-+      // multiple background tabs are open so freed JS/image heaps return to the OS.
-+      const shouldTrim = discardedAny || eligible.length >= 2;
++      // Proactive idle memory trim: only run after an actual discard, never while
++      // any tab is actively playing audio/video (prevents video frame stalls on Shorts/MSE),
++      // and throttle to at most once every 3 minutes.
++      const anyMediaPlaying = this.tabs.some(
++        t => t.hasAttribute("soundplaying") && !t.hasAttribute("muted")
++      );
 +      if (
-+        shouldTrim &&
++        discardedAny &&
++        !anyMediaPlaying &&
 +        !this.#windowIsClosing &&
-+        Date.now() - Tabbrowser.#lastMemoryTrimAt > 45000
++        Date.now() - Tabbrowser.#lastMemoryTrimAt > 180000
 +      ) {
 +        Tabbrowser.#lastMemoryTrimAt = Date.now();
 +        Services.tm.idleDispatchToMainThread(() => {

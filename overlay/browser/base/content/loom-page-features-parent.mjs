@@ -5,7 +5,7 @@
 /**
  * LoomPageFeaturesParent — privileged chrome-side JSWindowActor bridging:
  *   1. Per-site Loom Dark Mode state
- *   2. Cookie Banner Auto-Dismiss (respecting per-site Loom Shield exceptions)
+ *   2. Cookie Banner Auto-Dismiss & Cosmetic Ad Shield (respecting per-site Loom Shield exceptions)
  *   3. Smart Text Selection Bar coordinates & text
  *   4. Full-page scroll metrics for Loom Snap
  */
@@ -37,8 +37,12 @@ function getHostFromUri(uriStr) {
 export class LoomPageFeaturesParent extends JSWindowActorParent {
   _getBrowserAndWindow() {
     const topBC = this.browsingContext?.top;
-    const browser = topBC?.embedderElement;
-    const win = browser?.ownerGlobal;
+    const browser = topBC?.embedderElement || null;
+    const win =
+      topBC?.topChromeWindow ||
+      browser?.ownerDocument?.defaultView ||
+      browser?.ownerGlobal ||
+      null;
     return { browser, win };
   }
 
@@ -53,20 +57,17 @@ export class LoomPageFeaturesParent extends JSWindowActorParent {
     return Services.prefs.getBoolPref("loom.darkMode.autoGlobal", false);
   }
 
-  _isCookieDismissEnabledForBrowser(browser) {
-    if (!Services.prefs.getBoolPref("loom.shield.cookieDismiss.enabled", true)) {
-      return false;
-    }
+  _isShieldPausedForBrowser(browser) {
     try {
       if (
         browser &&
         ContentBlockingAllowList.canHandle(browser) &&
         ContentBlockingAllowList.includes(browser)
       ) {
-        return false;
+        return true;
       }
     } catch {}
-    return true;
+    return false;
   }
 
   receiveMessage(msg) {
@@ -76,9 +77,15 @@ export class LoomPageFeaturesParent extends JSWindowActorParent {
     switch (msg.name) {
       case "LoomPage:InitQuery": {
         const host = getHostFromUri(msg.data?.url || "");
+        const shieldPaused = this._isShieldPausedForBrowser(browser);
         return {
           darkMode: this._isDarkEnabledForHost(host),
-          cookieDismiss: this._isCookieDismissEnabledForBrowser(browser),
+          cookieDismiss:
+            !shieldPaused &&
+            Services.prefs.getBoolPref("loom.shield.cookieDismiss.enabled", true),
+          adBlock:
+            !shieldPaused &&
+            Services.prefs.getBoolPref("loom.shield.adBlock.enabled", true),
           selectionBar: Services.prefs.getBoolPref(
             "loom.features.selectionBar.enabled",
             true
@@ -90,6 +97,7 @@ export class LoomPageFeaturesParent extends JSWindowActorParent {
         if (
           loom &&
           typeof loom._handlePageSelection === "function" &&
+          browser &&
           browser === win?.gBrowser?.selectedBrowser
         ) {
           loom._handlePageSelection(browser, msg.data);
@@ -105,8 +113,23 @@ export class LoomPageFeaturesParent extends JSWindowActorParent {
       }
 
       case "LoomPage:CookieDismissed": {
-        if (loom && typeof loom._handleCookieDismissed === "function" && browser) {
+        if (
+          loom &&
+          typeof loom._handleCookieDismissed === "function" &&
+          browser
+        ) {
           loom._handleCookieDismissed(browser, Number(msg.data?.count || 1));
+        }
+        return null;
+      }
+
+      case "LoomPage:AdBlocked": {
+        if (
+          loom &&
+          typeof loom._handleCosmeticAdBlocked === "function" &&
+          browser
+        ) {
+          loom._handleCosmeticAdBlocked(browser, Number(msg.data?.count || 0));
         }
         return null;
       }

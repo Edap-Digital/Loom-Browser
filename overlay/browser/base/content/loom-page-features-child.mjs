@@ -5,13 +5,14 @@
 /**
  * LoomPageFeaturesChild — lightweight web-process JSWindowActor providing:
  *   1. Loom Dark Mode (per-site intelligent Obsidian dark filter)
- *   2. Loom Cookie Shield (CMP auto-reject + safe cosmetic dismissal)
- *   3. Loom Smart Selection Bar (selection detection & viewport geometry)
+ *   2. Loom Shield (Cosmetic Ad Hider + CMP Cookie Banner Auto-Reject/Hide)
+ *   3. Loom Smart Selection Bar (reliable selection detection & viewport geometry)
  *   4. Loom Snap full-page metrics
  */
 
 const LOOM_DARK_STYLE_ID = "loom-dark-style-v1";
 const LOOM_COOKIE_STYLE_ID = "loom-cookie-hide-v1";
+const LOOM_ADBLOCK_STYLE_ID = "loom-adblock-style-v1";
 
 const LOOM_DARK_CSS = `
 html {
@@ -26,6 +27,26 @@ html :is(img, video, canvas, iframe, embed, object) :is(img, video, canvas, ifra
   filter: none !important;
 }
 `;
+
+// Well-known, safe ad-slot cosmetic selectors (never matches video players or Shorts)
+const AD_SLOT_SELECTORS = [
+  "ins.adsbygoogle",
+  ".adsbygoogle",
+  "[id^='google_ads_iframe']",
+  "iframe[src*='doubleclick.net']",
+  "iframe[src*='googlesyndication.com']",
+  "iframe[src*='adnxs.com']",
+  "amp-ad",
+  "amp-sticky-ad",
+  "ytd-ad-slot-renderer",
+  "ytd-in-feed-ad-layout-renderer",
+  "ytd-banner-promo-renderer",
+  "#player-ads",
+  ".ytp-ad-overlay-container",
+  "[data-ad-slot]",
+];
+
+const LOOM_ADBLOCK_CSS = `${AD_SLOT_SELECTORS.join(",\n")} {\n  display: none !important;\n  visibility: hidden !important;\n}\n`;
 
 // Known CMP "Reject All / Necessary Only" button selectors
 const CMP_REJECT_SELECTORS = [
@@ -123,11 +144,15 @@ function isEditableTarget(node) {
 export class LoomPageFeaturesChild extends JSWindowActorChild {
   constructor() {
     super();
+    this._initialized = false;
+    this._initPromise = null;
     this._selectionEnabled = true;
     this._cookieDismissEnabled = false;
+    this._adBlockEnabled = false;
     this._cookieDismissed = false;
+    this._reportedAdCount = 0;
     this._selTimer = null;
-    this._cookieTimers = [];
+    this._scanTimers = [];
     this._listenersBound = false;
     this._onMouseUp = null;
     this._onKeyUp = null;
@@ -142,15 +167,15 @@ export class LoomPageFeaturesChild extends JSWindowActorChild {
       }
     } catch {}
     this._selTimer = null;
-    for (const id of this._cookieTimers) {
+    for (const id of this._scanTimers) {
       try {
         this.contentWindow?.clearTimeout(id);
       } catch {}
     }
-    this._cookieTimers = [];
+    this._scanTimers = [];
   }
 
-  _bindSelectionListeners() {
+  _bindDismissListeners() {
     if (this._listenersBound || !this.contentWindow || !this.document) {
       return;
     }
@@ -195,6 +220,43 @@ export class LoomPageFeaturesChild extends JSWindowActorChild {
     });
   }
 
+  _ensureInitialized() {
+    if (this._initialized) {
+      return Promise.resolve();
+    }
+    if (this._initPromise) {
+      return this._initPromise;
+    }
+    this._bindDismissListeners();
+    this._initPromise = (async () => {
+      let config = null;
+      try {
+        config = await this.sendQuery("LoomPage:InitQuery", {
+          url: String(this.document?.location?.href || ""),
+        });
+      } catch {
+        return;
+      }
+      if (!config || !this.document) {
+        return;
+      }
+      this._initialized = true;
+      this._selectionEnabled = Boolean(config.selectionBar);
+      this._cookieDismissEnabled = Boolean(config.cookieDismiss);
+      this._adBlockEnabled = Boolean(config.adBlock);
+      if (config.darkMode) {
+        this._applyDarkMode(true);
+      }
+      if (this._adBlockEnabled) {
+        this._applyCosmeticAdBlock(true);
+      }
+      if (this._cookieDismissEnabled) {
+        this._scheduleCookieScans();
+      }
+    })();
+    return this._initPromise;
+  }
+
   _sendSelectionClear() {
     try {
       this.sendAsyncMessage("LoomPage:SelectionClear", {});
@@ -211,7 +273,7 @@ export class LoomPageFeaturesChild extends JSWindowActorChild {
     this._selTimer = this.contentWindow.setTimeout(() => {
       this._selTimer = null;
       this._inspectSelection(target);
-    }, 130);
+    }, 110);
   }
 
   _inspectSelection(target) {
@@ -284,13 +346,58 @@ export class LoomPageFeaturesChild extends JSWindowActorChild {
     parent.appendChild(style);
   }
 
+  _countAndReportAds() {
+    if (!this._adBlockEnabled || !this.document) {
+      return;
+    }
+    let count = 0;
+    try {
+      count = this.document.querySelectorAll(AD_SLOT_SELECTORS.join(",")).length;
+    } catch {}
+    if (count > this._reportedAdCount) {
+      this._reportedAdCount = count;
+      try {
+        this.sendAsyncMessage("LoomPage:AdBlocked", { count });
+      } catch {}
+    }
+  }
+
+  _applyCosmeticAdBlock(enabled) {
+    const doc = this.document;
+    if (!doc) {
+      return;
+    }
+    const existing = doc.getElementById(LOOM_ADBLOCK_STYLE_ID);
+    if (!enabled) {
+      if (existing) {
+        existing.remove();
+      }
+      return;
+    }
+    if (!existing) {
+      const parent = doc.head || doc.documentElement;
+      if (parent) {
+        const style = doc.createElement("style");
+        style.id = LOOM_ADBLOCK_STYLE_ID;
+        style.textContent = LOOM_ADBLOCK_CSS;
+        parent.appendChild(style);
+      }
+    }
+    this._countAndReportAds();
+    if (this.contentWindow) {
+      const id = this.contentWindow.setTimeout(() => {
+        this._countAndReportAds();
+      }, 1600);
+      this._scanTimers.push(id);
+    }
+  }
+
   _tryDismissCookieBanners() {
     if (!this._cookieDismissEnabled || this._cookieDismissed || !this.document) {
       return;
     }
     const doc = this.document;
 
-    // 1. Prefer clicking official Reject / Necessary-Only buttons on known CMPs
     for (const sel of CMP_REJECT_SELECTORS) {
       let btn = null;
       try {
@@ -306,7 +413,6 @@ export class LoomPageFeaturesChild extends JSWindowActorChild {
       }
     }
 
-    // 2. Check visible known CMP containers for semantic Reject buttons or hide cleanly
     const matchedContainers = [];
     for (const sel of CMP_CONTAINER_SELECTORS) {
       let node = null;
@@ -358,7 +464,7 @@ export class LoomPageFeaturesChild extends JSWindowActorChild {
       const id = this.contentWindow.setTimeout(() => {
         this._tryDismissCookieBanners();
       }, delay);
-      this._cookieTimers.push(id);
+      this._scanTimers.push(id);
     }
   }
 
@@ -367,25 +473,33 @@ export class LoomPageFeaturesChild extends JSWindowActorChild {
       if (event.target !== this.document) {
         return;
       }
-      this._bindSelectionListeners();
-      let config = null;
-      try {
-        config = await this.sendQuery("LoomPage:InitQuery", {
-          url: String(this.document?.location?.href || ""),
-        });
-      } catch {
+      await this._ensureInitialized();
+      return;
+    }
+
+    if (event.type === "mouseup") {
+      if (event.button !== 0) {
         return;
       }
-      if (!config || !this.document) {
+      await this._ensureInitialized();
+      this._scheduleSelectionCheck(event.target);
+      return;
+    }
+
+    if (event.type === "keyup") {
+      if (event.key === "Escape") {
+        this._sendSelectionClear();
         return;
       }
-      this._selectionEnabled = Boolean(config.selectionBar);
-      this._cookieDismissEnabled = Boolean(config.cookieDismiss);
-      if (config.darkMode) {
-        this._applyDarkMode(true);
-      }
-      if (this._cookieDismissEnabled) {
-        this._scheduleCookieScans();
+      if (
+        event.shiftKey ||
+        event.key === "ArrowLeft" ||
+        event.key === "ArrowRight" ||
+        event.key === "ArrowUp" ||
+        event.key === "ArrowDown"
+      ) {
+        await this._ensureInitialized();
+        this._scheduleSelectionCheck(event.target);
       }
     }
   }
@@ -406,15 +520,17 @@ export class LoomPageFeaturesChild extends JSWindowActorChild {
       case "LoomPage:RunCookieDismiss":
         this._cookieDismissEnabled = Boolean(msg.data?.enabled);
         if (!this._cookieDismissEnabled) {
-          const st = this.document?.getElementById(LOOM_COOKIE_STYLE_ID);
-          if (st) {
-            st.remove();
-          }
+          this.document?.getElementById(LOOM_COOKIE_STYLE_ID)?.remove();
           this._cookieDismissed = false;
         } else {
           this._cookieDismissed = false;
           this._scheduleCookieScans();
         }
+        return true;
+
+      case "LoomPage:SetAdBlock":
+        this._adBlockEnabled = Boolean(msg.data?.enabled);
+        this._applyCosmeticAdBlock(this._adBlockEnabled);
         return true;
 
       case "LoomPage:GetPageMetrics": {

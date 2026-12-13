@@ -466,6 +466,26 @@ test("Loom Sync theme and preference protection invariants are enforced", () => 
   assert.ok(ffPrefs.includes('pref("loom.sync.protectTheme", true);'), "Missing loom.sync.protectTheme default");
   assert.ok(ffPrefs.includes('pref("services.sync.perDeviceEngineChoices", true);'), "Missing perDeviceEngineChoices default");
   assert.ok(ffPrefs.includes('pref("services.sync.prefs.sync.loom.ui.mood", true);'), "Missing Loom-to-Loom syncable prefs");
+  assert.ok(ffPrefs.includes('pref("media.hardware-video-decoding-vulkan.enabled", false);'), "Vulkan video decode must be disabled to prevent YouTube Shorts freeze");
+  assert.ok(ffPrefs.includes('pref("privacy.trackingprotection.enabled", true);'), "Tracking protection must be enabled for Loom Shield");
+});
+
+test("All default Loom keyboard shortcuts are unique with zero collisions across experience & studio", () => {
+  const expBlock = expSrc.match(/const DEFAULT_SHORTCUTS = Object\.freeze\(\{([\s\S]*?)\}\);/);
+  const studioBlock = studioSrc.match(/const DEFAULT_CUSTOM_SHORTCUTS = \{([\s\S]*?)\};/);
+  assert.ok(expBlock && studioBlock, "Could not locate DEFAULT_SHORTCUTS maps");
+  const parsePairs = raw => {
+    const out = {};
+    for (const m of raw.matchAll(/(\w+):\s*"([^"]+)"/g)) {
+      out[m[1]] = m[2];
+    }
+    return out;
+  };
+  const expMap = parsePairs(expBlock[1]);
+  const studioMap = parsePairs(studioBlock[1]);
+  assert.deepEqual(expMap, studioMap, "loom-experience.js and loom-studio.mjs shortcuts diverged");
+  const vals = Object.values(expMap).map(v => v.toLowerCase());
+  assert.equal(new Set(vals).size, vals.length, `Duplicate default shortcuts found: ${vals.join(", ")}`);
 });
 
 console.log(`\nSummary: ${passed} passed, ${failed} failed.`);

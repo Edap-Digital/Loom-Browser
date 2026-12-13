@@ -1101,13 +1101,24 @@ def main() -> int:
                 if (engineCards !== 8) {
                   throw new Error(`Expected 8 Sync engine cards, got ${engineCards}`);
                 }
+                const accBtns = syncPanel.querySelectorAll(".loom-sync-account-card button").length;
+                if (accBtns < 2) {
+                  throw new Error(`Sync account card rendered empty (buttons=${accBtns})`);
+                }
+                const vulkanOff = Services.prefs.getBoolPref("media.hardware-video-decoding-vulkan.enabled", true) === false;
+                const shieldOn =
+                  Services.prefs.getBoolPref("loom.shield.adBlock.enabled", false) === true &&
+                  Services.prefs.getBoolPref("loom.shield.cookieDismiss.enabled", false) === true;
+                if (!vulkanOff || !shieldOn) {
+                  throw new Error(`Expected vulkanOff=true & shieldOn=true, got ${vulkanOff}/${shieldOn}`);
+                }
                 win.gBrowser.removeTab(prefTab);
 
-                return { closedCount, engineCards, protectTheme, perDevice };
+                return { closedCount, engineCards, accBtns, protectTheme, perDevice };
                 """,
                 [base_url],
             )
-            return f"shield+dark+snap=OK, dupesClosed={res['closedCount']}, syncEngines={res['engineCards']}, guards=OK"
+            return f"shield+dark+snap=OK, dupesClosed={res['closedCount']}, syncEngines={res['engineCards']}, syncBtns={res['accBtns']}, guards=OK"
 
         run_test("Loom Shield, Dark Mode, Snap, Tab Cleaner & Sync Studio", test_new_power_features_and_sync)
 

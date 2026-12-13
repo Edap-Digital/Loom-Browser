@@ -3071,3 +3071,42 @@ setting-pane[data-category="paneAbout"] setting-group,
   line-height: 1.45;
   color: var(--loom-pref-text-secondary);
 }
+
+#loomStudioPane .loom-btn-secondary.is-danger-ghost {
+  color: #fca5a5;
+  border-color: rgba(239, 68, 68, 0.28);
+
+  &:hover {
+    background-color: rgba(239, 68, 68, 0.14);
+    border-color: rgba(239, 68, 68, 0.5);
+    color: #fecaca;
+  }
+}
+
+#loomStudioPane .loom-shortcuts-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+#loomStudioPane .loom-shortcuts-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+#loomStudioPane .loom-shortcut-conflict {
+  padding: 8px 12px;
+  border-radius: 9px;
+  background-color: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.34);
+  color: #fcd34d;
+  font-size: 12px;
+
+  &[hidden] {
+    display: none !important;
+  }
+}

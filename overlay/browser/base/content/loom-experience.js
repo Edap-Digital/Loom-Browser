@@ -355,10 +355,27 @@
   const DEFAULT_SHORTCUTS = Object.freeze({
     commandBar: "Ctrl+K",
     focusMode: "Alt+Z",
-    splitView: "Ctrl+Shift+S",
-    cleanCopy: "Ctrl+Shift+C",
-    devKit: "Ctrl+Shift+D",
+    splitView: "Alt+Shift+S",
+    snap: "Ctrl+Shift+S",
+    cleanCopy: "Alt+Shift+C",
+    devKit: "Alt+Shift+D",
+    darkMode: "Alt+Shift+M",
+    shield: "Alt+Shift+K",
   });
+
+  function getActiveShortcutSpec(id) {
+    try {
+      const parsed = JSON.parse(getPref("loom.shortcuts.custom", "string", "{}"));
+      if (parsed && typeof parsed === "object" && typeof parsed[id] === "string" && parsed[id].trim()) {
+        return parsed[id].trim();
+      }
+    } catch {}
+    return DEFAULT_SHORTCUTS[id] || "";
+  }
+
+  function getActiveShortcutLabel(id) {
+    return formatShortcut(getActiveShortcutSpec(id));
+  }
 
   function parseShortcutSpec(spec, fallbackSpec) {
     const raw = String(spec || fallbackSpec || "").trim();
@@ -400,8 +417,11 @@
     commandBar: parseShortcutSpec(DEFAULT_SHORTCUTS.commandBar),
     focusMode: parseShortcutSpec(DEFAULT_SHORTCUTS.focusMode),
     splitView: parseShortcutSpec(DEFAULT_SHORTCUTS.splitView),
+    snap: parseShortcutSpec(DEFAULT_SHORTCUTS.snap),
     cleanCopy: parseShortcutSpec(DEFAULT_SHORTCUTS.cleanCopy),
     devKit: parseShortcutSpec(DEFAULT_SHORTCUTS.devKit),
+    darkMode: parseShortcutSpec(DEFAULT_SHORTCUTS.darkMode),
+    shield: parseShortcutSpec(DEFAULT_SHORTCUTS.shield),
   };
 
   function matchesShortcut(e, binding) {
@@ -3563,7 +3583,7 @@
         title: isSplit ? t("cmd.splitClose") : t("cmd.splitOpen"),
         subtitle: t("cmd.splitSub"),
         keywords: "split bol yan yana iki ekran side",
-        badge: "Ctrl+Shift+S",
+        badge: getActiveShortcutLabel("splitView"),
         run: () => toggleSplitView(),
       },
       {
@@ -3572,7 +3592,7 @@
         title: t("cmd.cleanCopy"),
         subtitle: t("cmd.cleanCopySub"),
         keywords: "link url kopyala clean copy utm gizlilik privacy",
-        badge: "Ctrl+Shift+C",
+        badge: getActiveShortcutLabel("cleanCopy"),
         run: () => cleanCopyUrl(),
       },
       {
@@ -3581,7 +3601,7 @@
         title: t("cmd.devKit"),
         subtitle: t("cmd.devKitSub"),
         keywords: "dev gelistirici developer css boost responsive fps",
-        badge: "Ctrl+Shift+D",
+        badge: getActiveShortcutLabel("devKit"),
         run: () => toggleDevKit(),
       },
       {
@@ -3599,7 +3619,7 @@
         title: isFocus ? t("cmd.focusClose") : t("cmd.focusOpen"),
         subtitle: t("cmd.focusSub"),
         keywords: "odak focus weaver zen gizle hide",
-        badge: "Alt+Z",
+        badge: getActiveShortcutLabel("focusMode"),
         run: () => toggleFocusMode(),
       },
       {
@@ -3627,7 +3647,7 @@
         title: t("snap.cmdVisible"),
         subtitle: t("snap.menuItem"),
         keywords: "snap ekran goruntusu screenshot capture png",
-        badge: "Ctrl+Shift+S",
+        badge: getActiveShortcutLabel("snap"),
         run: () => window.LoomBrowser?.captureSnap?.("visible"),
       },
       {
@@ -3654,7 +3674,7 @@
         title: t("shield.title"),
         subtitle: t("shield.tooltip"),
         keywords: "kalkan shield reklam takipci cerez cookie tracker gizlilik",
-        badge: "Shield",
+        badge: getActiveShortcutLabel("shield"),
         run: () => window.LoomBrowser?.toggleShieldPanel?.(),
       },
       {
@@ -3663,7 +3683,7 @@
         title: t("dark.tooltip"),
         subtitle: t("shield.darkSiteTitle"),
         keywords: "gece modu dark mode karanlik tema site",
-        badge: "Dark",
+        badge: getActiveShortcutLabel("darkMode"),
         run: () => window.LoomBrowser?.toggleSiteDarkMode?.(),
       },
       {
@@ -5523,7 +5543,7 @@
       makeTile("shield", t("appMenu.privateWindow"), "Ctrl+Shift+P", () => {
         window.OpenBrowserWindow?.({ private: true });
       }),
-      makeTile("split", t("appMenu.splitView"), "Ctrl+Shift+S", () => {
+      makeTile("split", t("appMenu.splitView"), getActiveShortcutSpec("splitView"), () => {
         toggleSplitView();
       })
     );
@@ -5681,10 +5701,10 @@
         () => toggleBookmarksBar(),
         { active: bookmarksBarOn, badge: bookmarksBarOn ? "ON" : "" }
       ),
-      makeRow("camera", t("snap.menuItem"), "Ctrl+Shift+S", () => {
+      makeRow("camera", t("snap.menuItem"), getActiveShortcutSpec("snap"), () => {
         window.LoomBrowser?.openSnapPicker?.();
       }),
-      makeRow("focus", t("appMenu.focusMode"), "Alt+Z", () => {
+      makeRow("focus", t("appMenu.focusMode"), getActiveShortcutSpec("focusMode"), () => {
         toggleFocusMode();
       }),
       makeRow("cloud", t("studio.tab.sync"), "", () => {
@@ -6930,7 +6950,11 @@
         },
         child: {
           esModuleURI: "chrome://browser/content/loom-page-features-child.mjs",
-          events: { DOMContentLoaded: {} },
+          events: {
+            DOMContentLoaded: { capture: true },
+            mouseup: { capture: true },
+            keyup: { capture: true },
+          },
         },
         allFrames: false,
         includeChrome: false,
@@ -6948,6 +6972,8 @@
     } catch {}
 
     const cookieBannerCounts = new WeakMap();
+    const cosmeticAdCounts = new WeakMap();
+    const browserLastUrlMap = new WeakMap();
     let shieldBtnEl = null;
     let shieldBadgeEl = null;
     let shieldPanelBackdrop = null;
@@ -7079,11 +7105,15 @@
               }
             }
           }
-          stats.trackers = trackerOrigins.size;
+          stats.trackers = trackerOrigins.size + (cosmeticAdCounts.get(browser) || 0);
           stats.cookies = cookieOrigins.size;
           stats.fingerprinters = fpOrigins.size;
+        } else {
+          stats.trackers = cosmeticAdCounts.get(browser) || 0;
         }
-      } catch {}
+      } catch {
+        stats.trackers = cosmeticAdCounts.get(browser) || 0;
+      }
       stats.total =
         stats.trackers +
         stats.cookies +
@@ -7117,7 +7147,10 @@
       const host = getActiveWebHost(browser);
 
       if (shieldBtnEl) {
-        shieldBtnEl.setAttribute("title", t("shield.tooltip"));
+        shieldBtnEl.setAttribute(
+          "title",
+          `${t("shield.tooltip")} (${getActiveShortcutLabel("shield")})`
+        );
         const paused = Boolean(host) && isShieldPausedForBrowser(browser);
         const stats = host ? parseBlockingStats(browser) : { total: 0 };
         shieldBtnEl.classList.toggle("is-paused", paused);
@@ -7134,7 +7167,10 @@
       }
 
       if (darkBtnEl) {
-        darkBtnEl.setAttribute("title", t("dark.tooltip"));
+        darkBtnEl.setAttribute(
+          "title",
+          `${t("dark.tooltip")} (${getActiveShortcutLabel("darkMode")})`
+        );
         const darkOn = Boolean(host) && isDarkActiveForHost(host);
         darkBtnEl.classList.toggle("is-active", darkOn);
         darkBtnEl.classList.toggle("is-disabled", !host);
@@ -7163,18 +7199,28 @@
       };
 
       const makeSwitchRow = (title, desc, checked, onChange, disabled = false) => {
-        const input = el("input", {
-          type: "checkbox",
-          className: "loom-sh-switch-input",
-        });
-        input.checked = Boolean(checked);
-        input.disabled = Boolean(disabled);
-        input.addEventListener("change", () => onChange(input.checked));
-        const sw = el(
-          "label",
-          { className: "loom-sh-switch" },
-          input,
-          el("span", { className: "loom-sh-switch-slider" })
+        let isOn = Boolean(checked);
+        const swBtn = el(
+          "button",
+          {
+            type: "button",
+            role: "switch",
+            className: `loom-sh-switch-btn${isOn ? " is-on" : ""}`,
+            "aria-checked": String(isOn),
+            "aria-label": title,
+            disabled: disabled ? "true" : null,
+            onClick: e => {
+              e.stopPropagation();
+              if (disabled) {
+                return;
+              }
+              isOn = !isOn;
+              swBtn.classList.toggle("is-on", isOn);
+              swBtn.setAttribute("aria-checked", String(isOn));
+              onChange(isOn);
+            },
+          },
+          el("span", { className: "loom-sh-switch-thumb" })
         );
         return el(
           "div",
@@ -7185,7 +7231,7 @@
             el("div", { className: "loom-sh-toggle-title" }, title),
             desc ? el("div", { className: "loom-sh-toggle-desc" }, desc) : null
           ),
-          sw
+          swBtn
         );
       };
 
@@ -7311,10 +7357,37 @@
             t("shield.strictModeDesc"),
             strictOn,
             enabled => {
-              Services.prefs.setStringPref(
-                "browser.contentblocking.category",
-                enabled ? "strict" : "standard"
-              );
+              try {
+                Services.prefs.setStringPref(
+                  "browser.contentblocking.category",
+                  enabled ? "strict" : "standard"
+                );
+                Services.prefs.setBoolPref("privacy.trackingprotection.enabled", true);
+                Services.prefs.setBoolPref(
+                  "privacy.trackingprotection.socialtracking.enabled",
+                  true
+                );
+                Services.prefs.setBoolPref(
+                  "privacy.trackingprotection.emailtracking.enabled",
+                  true
+                );
+                Services.prefs.setBoolPref(
+                  "privacy.trackingprotection.cryptomining.enabled",
+                  true
+                );
+                Services.prefs.setBoolPref(
+                  "privacy.trackingprotection.fingerprinting.enabled",
+                  true
+                );
+                Services.prefs.setBoolPref(
+                  "privacy.fingerprintingProtection",
+                  enabled
+                );
+                Services.prefs.setIntPref("network.cookie.cookieBehavior", 5);
+                if (host) {
+                  browser?.reload?.();
+                }
+              } catch {}
             }
           ),
           host
@@ -8541,6 +8614,16 @@
           syncShieldAndDarkButtons();
         }
       });
+    window.LoomBrowser._handleCosmeticAdBlocked = (browser, count) =>
+      safeRun("api.adBlocked", () => {
+        const prev = cosmeticAdCounts.get(browser) || 0;
+        if (count > prev) {
+          cosmeticAdCounts.set(browser, count);
+          if (browser === gBrowser?.selectedBrowser) {
+            syncShieldAndDarkButtons();
+          }
+        }
+      });
 
     safeRun("syncLocale", syncLoomLocalePref);
     safeRun("cleanTheme", ensureCleanLoomTheme);
@@ -9144,6 +9227,7 @@
           e.stopPropagation();
           toggleFocusMode();
         } else if (
+          !isAltGraph &&
           getPref("browser.tabs.splitView.enabled", "bool", true) &&
           matchesShortcut(e, hotShortcuts.splitView)
         ) {
@@ -9151,6 +9235,15 @@
           e.stopPropagation();
           toggleSplitView();
         } else if (
+          !isAltGraph &&
+          !inEditableChrome &&
+          matchesShortcut(e, hotShortcuts.snap)
+        ) {
+          e.preventDefault();
+          e.stopPropagation();
+          openSnapPicker();
+        } else if (
+          !isAltGraph &&
           !inEditableChrome &&
           hotPrefs.cleanCopy &&
           matchesShortcut(e, hotShortcuts.cleanCopy)
@@ -9159,19 +9252,29 @@
           e.stopPropagation();
           cleanCopyUrl();
         } else if (
-          !inEditableChrome &&
-          accel &&
-          e.shiftKey &&
-          !e.altKey &&
-          (e.code === "KeyS" || String(e.key || "").toLowerCase() === "s")
+          !isAltGraph &&
+          hotPrefs.devkit &&
+          matchesShortcut(e, hotShortcuts.devKit)
         ) {
           e.preventDefault();
           e.stopPropagation();
-          openSnapPicker();
-        } else if (hotPrefs.devkit && matchesShortcut(e, hotShortcuts.devKit)) {
+          toggleDevKit();
+        } else if (
+          !isAltGraph &&
+          !inEditableChrome &&
+          matchesShortcut(e, hotShortcuts.darkMode)
+        ) {
           e.preventDefault();
           e.stopPropagation();
-          toggleDevKit();
+          toggleSiteDarkMode();
+        } else if (
+          !isAltGraph &&
+          !inEditableChrome &&
+          matchesShortcut(e, hotShortcuts.shield)
+        ) {
+          e.preventDefault();
+          e.stopPropagation();
+          openShieldPanel();
         } else if (
           !isAltGraph &&
           hotPrefs.spaces &&
@@ -9316,12 +9419,18 @@
           safeRun("shield.cbEvent", syncShieldAndDarkButtons);
         }
       },
-      onLocationChange(browser, webProgress, _request, _location, flags) {
+      onLocationChange(browser, webProgress, _request, location, flags) {
         if (
           webProgress?.isTopLevel &&
           !(flags & Ci.nsIWebProgressListener.LOCATION_CHANGE_SAME_DOCUMENT)
         ) {
-          cookieBannerCounts.delete(browser);
+          const nextSpec = location?.spec || browser?.currentURI?.spec || "";
+          const prevSpec = browserLastUrlMap.get(browser) || "";
+          if (nextSpec !== prevSpec) {
+            browserLastUrlMap.set(browser, nextSpec);
+            cookieBannerCounts.delete(browser);
+            cosmeticAdCounts.delete(browser);
+          }
           if (browser === gBrowser?.selectedBrowser) {
             hideSelectionBar();
             safeRun("shield.locChange", syncShieldAndDarkButtons);
