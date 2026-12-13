@@ -3658,3 +3658,204 @@
   border-radius: 999px;
   background-color: var(--loom-accent, #d3bfa7);
 }
+
+/* ==========================================================================
+ * 20. Loom In-Browser Update Pill (#loom-update-btn) & Popover Panel
+ * ========================================================================== */
+
+:root[loom-ui="true"] #loom-update-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  margin-inline: 4px;
+  border-radius: 999px;
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  background-color: rgba(52, 211, 153, 0.14);
+  color: #8ef0c6;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background-color 140ms var(--loom-ease-out),
+    border-color 140ms var(--loom-ease-out),
+    color 140ms var(--loom-ease-out);
+
+  &[hidden] {
+    display: none !important;
+  }
+
+  &:hover {
+    background-color: rgba(52, 211, 153, 0.24);
+    border-color: rgba(52, 211, 153, 0.72);
+    color: #ffffff;
+  }
+
+  &.is-ready {
+    background-color: #34d399;
+    border-color: #6ee7b7;
+    color: #06150f;
+  }
+
+  &.is-ready:hover {
+    background-color: #6ee7b7;
+    color: #04100b;
+  }
+}
+
+:root[loom-ui="true"] #loom-update-btn .loom-upd-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background-color: #34d399;
+  flex-shrink: 0;
+}
+
+:root[loom-ui="true"] #loom-update-btn.is-ready .loom-upd-dot {
+  background-color: #06150f;
+}
+
+#loom-update-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483630;
+  background: transparent;
+}
+
+#loom-update-panel {
+  position: fixed;
+  z-index: 2147483632;
+  width: 320px;
+  padding: 16px;
+  border-radius: 14px;
+  background-color: #12141a;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  box-shadow:
+    0 20px 52px rgba(0, 0, 0, 0.62),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  color: #eef0f6;
+  font-family: system-ui, -apple-system, "Segoe UI", Inter, sans-serif;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.loom-upd-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.loom-upd-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #f4f6fa;
+}
+
+.loom-upd-ver {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background-color: rgba(52, 211, 153, 0.14);
+  border: 1px solid rgba(52, 211, 153, 0.34);
+  color: #8ef0c6;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.loom-upd-notes {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #9ba2b2;
+  max-height: 110px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  padding: 9px 11px;
+  border-radius: 9px;
+  background-color: #090a0e;
+  border: 1px solid rgba(255, 255, 255, 0.065);
+}
+
+.loom-upd-prog-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  &[hidden] {
+    display: none !important;
+  }
+}
+
+.loom-upd-prog-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.loom-upd-prog-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background-color: #34d399;
+  transition: width 160ms linear;
+}
+
+.loom-upd-status {
+  font-size: 11.5px;
+  color: #9ba2b2;
+}
+
+.loom-upd-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.loom-upd-btn-primary {
+  flex: 1;
+  appearance: none;
+  border: none;
+  border-radius: 9px;
+  padding: 8px 12px;
+  background-color: #eef0f5;
+  color: #090a0e;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    background-color: #ffffff;
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+}
+
+.loom-upd-btn-secondary {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 9px;
+  padding: 8px 11px;
+  background-color: #181b24;
+  color: #cfd4df;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+
+  &:hover {
+    background-color: #212532;
+    color: #ffffff;
+  }
+}

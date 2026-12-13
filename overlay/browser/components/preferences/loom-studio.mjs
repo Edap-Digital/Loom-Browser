@@ -1701,6 +1701,7 @@ export const gLoomPane = {
             "loom.ui.startupAnimation.enabled",
             "loom.ui.fullscreenTransition.enabled",
             "loom.ui.windowControlsSide",
+            "loom.updates.autoInstall",
             "layout.css.prefers-color-scheme.content-override",
             "loom.sidebar.toolsPosition",
             "loom.sidebar.statusPosition",
@@ -4952,6 +4953,117 @@ export const gLoomPane = {
       )
     );
 
+    const topChrome = window.browsingContext?.topChromeWindow;
+    const updApi = topChrome?.LoomBrowser?.updater;
+    const updStatusText = el("div", { className: "loom-row-desc" }, "");
+    const updActionBtn = el(
+      "button",
+      {
+        type: "button",
+        className: "loom-btn-secondary",
+      },
+      t("update.checkBtn")
+    );
+    const refreshUpdaterRow = () => {
+      const st = updApi?.getState?.() || {
+        currentVersion: "1.0.0",
+        status: "idle",
+        progress: 0,
+        latest: null,
+      };
+      if (st.status === "checking") {
+        updStatusText.textContent = t("update.checking");
+        updActionBtn.textContent = t("update.checkBtn");
+        updActionBtn.disabled = true;
+      } else if (st.status === "available" && st.latest) {
+        updStatusText.textContent = t("update.available", {
+          ver: st.latest.version,
+        });
+        updActionBtn.textContent = t("update.installNow");
+        updActionBtn.disabled = false;
+      } else if (st.status === "downloading") {
+        updStatusText.textContent = t("update.downloading", {
+          pct: st.progress || 0,
+        });
+        updActionBtn.textContent = t("update.downloading", {
+          pct: st.progress || 0,
+        });
+        updActionBtn.disabled = true;
+      } else if (st.status === "verifying") {
+        updStatusText.textContent = t("update.verifying");
+        updActionBtn.disabled = true;
+      } else if (st.status === "ready" && st.latest) {
+        updStatusText.textContent = t("update.ready", {
+          ver: st.latest.version,
+        });
+        updActionBtn.textContent = t("update.restartNow");
+        updActionBtn.disabled = false;
+      } else if (st.status === "error") {
+        updStatusText.textContent = t("update.error");
+        updActionBtn.textContent = t("update.checkBtn");
+        updActionBtn.disabled = false;
+      } else {
+        updStatusText.textContent = t("update.upToDate", {
+          ver: st.currentVersion || "1.0.0",
+        });
+        updActionBtn.textContent = t("update.checkBtn");
+        updActionBtn.disabled = false;
+      }
+    };
+    updActionBtn.addEventListener("click", () => {
+      const st = updApi?.getState?.();
+      if (!updApi) {
+        return;
+      }
+      if (st?.status === "ready") {
+        updApi.applyStagedUpdateAndRestart?.();
+      } else if (st?.status === "available") {
+        updApi.downloadAndStageUpdate?.().finally(refreshUpdaterRow);
+      } else {
+        updApi.checkForUpdates?.({ manual: true }).finally(refreshUpdaterRow);
+      }
+      refreshUpdaterRow();
+    });
+    refreshUpdaterRow();
+    const updObs = { observe: () => refreshUpdaterRow() };
+    Services.obs.addObserver(updObs, "loom-updater-changed");
+    window.addEventListener(
+      "unload",
+      () => {
+        try {
+          Services.obs.removeObserver(updObs, "loom-updater-changed");
+        } catch {}
+      },
+      { once: true }
+    );
+
+    const updateSection = el(
+      "section",
+      { className: "loom-group" },
+      el("h2", { className: "loom-group-title" }, t("update.groupTitle")),
+      el(
+        "div",
+        { className: "loom-surface-panel" },
+        this._makeToggleRow({
+          title: t("update.autoTitle"),
+          desc: t("update.autoDesc"),
+          pref: "loom.updates.autoInstall",
+          defaultValue: false,
+        }),
+        el(
+          "div",
+          { className: "loom-row" },
+          el(
+            "div",
+            { className: "loom-row-copy" },
+            el("div", { className: "loom-row-title" }, t("update.groupTitle")),
+            updStatusText
+          ),
+          updActionBtn
+        )
+      )
+    );
+
     const optSummaryRow = el(
       "div",
       { className: "loom-row" },
@@ -5040,6 +5152,7 @@ export const gLoomPane = {
         { className: "loom-group" },
         heroCard
       ),
+      updateSection,
       el(
         "section",
         { className: "loom-group" },

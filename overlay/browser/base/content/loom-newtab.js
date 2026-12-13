@@ -543,7 +543,46 @@
 
       const badge = document.createElement("span");
       badge.className = "loom-nt-link-badge";
-      badge.textContent = hostInitial(href, item.title);
+
+      const fallbackGlyph = document.createElement("span");
+      fallbackGlyph.className = "loom-nt-link-glyph";
+      fallbackGlyph.textContent = hostInitial(href, item.title);
+      badge.appendChild(fallbackGlyph);
+
+      try {
+        const parsedUrl = new URL(href);
+        const host = parsedUrl.hostname;
+        if (
+          (parsedUrl.protocol === "https:" || parsedUrl.protocol === "http:") &&
+          host &&
+          host !== "localhost" &&
+          !/^(\d{1,3}\.){3}\d{1,3}$/.test(host)
+        ) {
+          const favImg = document.createElement("img");
+          favImg.className = "loom-nt-link-favicon";
+          favImg.alt = "";
+          favImg.width = 28;
+          favImg.height = 28;
+          favImg.decoding = "async";
+          favImg.loading = "lazy";
+          favImg.referrerPolicy = "no-referrer";
+          favImg.addEventListener("load", () => {
+            if (favImg.naturalWidth >= 16) {
+              favImg.classList.add("is-loaded");
+              fallbackGlyph.hidden = true;
+            } else {
+              favImg.remove();
+            }
+          });
+          favImg.addEventListener("error", () => {
+            favImg.remove();
+          });
+          favImg.src = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(
+            host
+          )}&sz=64`;
+          badge.appendChild(favImg);
+        }
+      } catch {}
 
       const text = document.createElement("span");
       text.className = "loom-nt-link-title";

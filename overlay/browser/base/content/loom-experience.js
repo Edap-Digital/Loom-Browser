@@ -6163,7 +6163,578 @@
         safeRun("api.playStartupAnimation", () => playStartupAnimation(opts), false),
       openOnboarding: opts =>
         safeRun("api.openOnboarding", () => openOnboarding(opts), false),
+      updater: null,
     };
+
+    /* ----------------------------------------------------------------------
+     * 14. Loom In-Browser Auto & Manual Updater (GitHub Releases + SHA-256)
+     * ---------------------------------------------------------------------- */
+    const LOOM_RELEASES_API =
+      "https://api.github.com/repos/Edap-Digital/loom-browser/releases/latest";
+    const LOOM_UPDATE_INTERVAL_MS = 6 * 60 * 60 * 1000;
+    const procGlobal = Cu.getGlobalForObject(Services);
+    if (!procGlobal.__loomUpdaterState) {
+      procGlobal.__loomUpdaterState = {
+        currentVersion: getPref("loom.app.version", "string", "1.0.0"),
+        status: "idle", // idle | checking | upToDate | available | downloading | verifying | ready | error
+        progress: 0,
+        latest: null,
+        stagedPath: "",
+        lastCheckedAt: 0,
+      };
+    }
+    const updState = procGlobal.__loomUpdaterState;
+
+    const parseSemver = raw => {
+      const m = String(raw || "")
+        .trim()
+        .replace(/^v/i, "")
+        .match(/^(\d+)(?:\.(\d+))?(?:\.(\d+))?/);
+      if (!m) {
+        return [0, 0, 0];
+      }
+      return [Number(m[1] || 0), Number(m[2] || 0), Number(m[3] || 0)];
+    };
+
+    const compareSemver = (a, b) => {
+      const pa = parseSemver(a);
+      const pb = parseSemver(b);
+      for (let i = 0; i < 3; i++) {
+        if (pa[i] !== pb[i]) {
+          return pa[i] - pb[i];
+        }
+      }
+      return 0;
+    };
+
+    const notifyUpdaterChanged = () => {
+      try {
+        Services.obs.notifyObservers(null, "loom-updater-changed");
+      } catch {}
+    };
+
+    const isDevBuildDir = () => {
+      try {
+        const greDir = Services.dirsvc.get("GreD", Ci.nsIFile)?.path || "";
+        return /obj-loom/i.test(greDir);
+      } catch {
+        return true;
+      }
+    };
+
+    const pickReleaseAsset = assets => {
+      if (!Array.isArray(assets) || !assets.length) {
+        return { asset: null, shaAsset: null };
+      }
+      const isWin = AppConstants.platform === "win";
+      const patterns = isWin
+        ? [/\.exe$/i, /windows.*\.zip$/i, /\.zip$/i]
+        : [/linux.*\.tar\.xz$/i, /\.tar\.xz$/i, /\.AppImage$/i];
+      let chosen = null;
+      for (const re of patterns) {
+        chosen = assets.find(
+          a =>
+            typeof a?.name === "string" &&
+            re.test(a.name) &&
+            !a.name.endsWith(".sha256") &&
+            typeof a?.browser_download_url === "string" &&
+            a.browser_download_url.startsWith("https://")
+        );
+        if (chosen) {
+          break;
+        }
+      }
+      const shaAsset = chosen
+        ? assets.find(
+            a =>
+              a?.name === `${chosen.name}.sha256` &&
+              typeof a?.browser_download_url === "string" &&
+              a.browser_download_url.startsWith("https://")
+          ) || null
+        : null;
+      return { asset: chosen, shaAsset };
+    };
+
+    let updateBtnEl = null;
+    let updatePanelEl = null;
+    let updateBackdropEl = null;
+
+    const closeUpdatePanel = () => {
+      if (updatePanelEl) {
+        updatePanelEl.remove();
+        updatePanelEl = null;
+      }
+      if (updateBackdropEl) {
+        updateBackdropEl.remove();
+        updateBackdropEl = null;
+      }
+    };
+
+    const syncUpdateButton = () => {
+      if (!updateBtnEl) {
+        return;
+      }
+      const show =
+        updState.status === "available" ||
+        updState.status === "downloading" ||
+        updState.status === "verifying" ||
+        updState.status === "ready";
+      updateBtnEl.hidden = !show;
+      const isReady = updState.status === "ready";
+      updateBtnEl.classList.toggle("is-ready", isReady);
+      const labelEl = updateBtnEl.querySelector(".loom-upd-label");
+      if (labelEl) {
+        if (isReady) {
+          labelEl.textContent = t("update.pillReady");
+        } else if (updState.status === "downloading") {
+          labelEl.textContent = `${updState.progress || 0}%`;
+        } else {
+          labelEl.textContent = t("update.pillBtn");
+        }
+      }
+      if (updatePanelEl) {
+        renderUpdatePanelContents();
+      }
+    };
+
+    const renderUpdatePanelContents = () => {
+      if (!updatePanelEl) {
+        return;
+      }
+      updatePanelEl.textContent = "";
+      const latest = updState.latest;
+      if (!latest) {
+        closeUpdatePanel();
+        return;
+      }
+      const isReady = updState.status === "ready";
+      const isBusy =
+        updState.status === "downloading" || updState.status === "verifying";
+
+      const head = el(
+        "div",
+        { className: "loom-upd-head" },
+        el(
+          "div",
+          { className: "loom-upd-title" },
+          isReady ? t("update.panelReadyTitle") : t("update.panelTitle")
+        ),
+        el(
+          "span",
+          { className: "loom-upd-ver" },
+          t("update.versionFlow", {
+            cur: updState.currentVersion,
+            next: latest.version,
+          })
+        )
+      );
+
+      const notesText = (latest.notes || "").trim() || t("update.noNotes");
+      const notesEl = el(
+        "div",
+        { className: "loom-upd-notes" },
+        notesText.slice(0, 600)
+      );
+
+      const progWrap = el(
+        "div",
+        { className: "loom-upd-prog-wrap", hidden: !isBusy },
+        el(
+          "div",
+          { className: "loom-upd-prog-track" },
+          el("div", {
+            className: "loom-upd-prog-fill",
+            style: `width:${Math.max(0, Math.min(100, updState.progress || 0))}%`,
+          })
+        ),
+        el(
+          "div",
+          { className: "loom-upd-status" },
+          updState.status === "verifying"
+            ? t("update.verifying")
+            : t("update.downloading", { pct: updState.progress || 0 })
+        )
+      );
+
+      const primaryBtn = el(
+        "button",
+        {
+          type: "button",
+          className: "loom-upd-btn-primary",
+          disabled: isBusy,
+        },
+        isReady ? t("update.restartNow") : t("update.installNow")
+      );
+      primaryBtn.addEventListener("click", () => {
+        if (updState.status === "ready") {
+          applyStagedUpdateAndRestart();
+        } else {
+          downloadAndStageUpdate();
+        }
+      });
+
+      const notesBtn = el(
+        "button",
+        {
+          type: "button",
+          className: "loom-upd-btn-secondary",
+        },
+        t("update.releaseNotes")
+      );
+      notesBtn.addEventListener("click", () => {
+        closeUpdatePanel();
+        if (latest.htmlUrl && latest.htmlUrl.startsWith("https://")) {
+          window.openWebLinkIn?.(latest.htmlUrl, "tab");
+        }
+      });
+
+      updatePanelEl.append(
+        head,
+        notesEl,
+        progWrap,
+        el("div", { className: "loom-upd-actions" }, primaryBtn, notesBtn)
+      );
+    };
+
+    const openUpdatePanel = () => {
+      if (updatePanelEl) {
+        closeUpdatePanel();
+        return;
+      }
+      if (!updState.latest) {
+        return;
+      }
+      updateBackdropEl = el("div", { id: "loom-update-backdrop" });
+      updateBackdropEl.addEventListener("click", closeUpdatePanel);
+      updatePanelEl = el("div", {
+        id: "loom-update-panel",
+        role: "dialog",
+        "aria-label": t("update.panelTitle"),
+      });
+      renderUpdatePanelContents();
+      (document.body || document.documentElement)?.append(
+        updateBackdropEl,
+        updatePanelEl
+      );
+      const anchor = updateBtnEl || document.getElementById("unified-extensions-button");
+      if (anchor) {
+        const rect = anchor.getBoundingClientRect();
+        const left = Math.max(12, Math.min(window.innerWidth - 332, rect.right - 320));
+        updatePanelEl.style.top = `${Math.round(rect.bottom + 8)}px`;
+        updatePanelEl.style.left = `${Math.round(left)}px`;
+      } else {
+        updatePanelEl.style.top = "48px";
+        updatePanelEl.style.right = "16px";
+      }
+    };
+
+    const downloadAndStageUpdate = async () => {
+      if (
+        !updState.latest ||
+        updState.status === "downloading" ||
+        updState.status === "verifying"
+      ) {
+        return false;
+      }
+      const { assetUrl, assetName, sha256Url, htmlUrl } = updState.latest;
+      if (!assetUrl || isDevBuildDir()) {
+        if (htmlUrl && htmlUrl.startsWith("https://")) {
+          window.openWebLinkIn?.(htmlUrl, "tab");
+        }
+        showToast(t("update.devNote"));
+        closeUpdatePanel();
+        return false;
+      }
+      try {
+        updState.status = "downloading";
+        updState.progress = 2;
+        notifyUpdaterChanged();
+
+        const resp = await fetch(assetUrl, { credentials: "omit" });
+        if (!resp.ok) {
+          throw new Error(`HTTP ${resp.status}`);
+        }
+        const total = Number(resp.headers.get("content-length") || 0);
+        const chunks = [];
+        let received = 0;
+        const reader = resp.body?.getReader?.();
+        if (reader) {
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) {
+              break;
+            }
+            chunks.push(value);
+            received += value.byteLength;
+            if (total > 0) {
+              const pct = Math.max(2, Math.min(96, Math.round((received / total) * 96)));
+              if (pct !== updState.progress) {
+                updState.progress = pct;
+                notifyUpdaterChanged();
+              }
+            }
+          }
+        } else {
+          const ab = await resp.arrayBuffer();
+          chunks.push(new Uint8Array(ab));
+          received = ab.byteLength;
+        }
+
+        const merged = new Uint8Array(received);
+        let offset = 0;
+        for (const c of chunks) {
+          merged.set(c, offset);
+          offset += c.byteLength;
+        }
+
+        if (sha256Url) {
+          updState.status = "verifying";
+          updState.progress = 98;
+          notifyUpdaterChanged();
+          const shaResp = await fetch(sha256Url, { credentials: "omit" });
+          if (shaResp.ok) {
+            const expected = (await shaResp.text()).trim().split(/\s+/)[0].toLowerCase();
+            if (/^[0-9a-f]{64}$/.test(expected)) {
+              const hashBuf = await crypto.subtle.digest("SHA-256", merged);
+              const actual = Array.from(new Uint8Array(hashBuf))
+                .map(b => b.toString(16).padStart(2, "0"))
+                .join("");
+              if (actual !== expected) {
+                throw new Error("SHA-256 mismatch");
+              }
+            }
+          }
+        }
+
+        const safeName = String(assetName || "loom-update.tar.xz").replace(
+          /[^A-Za-z0-9._-]/g,
+          "_"
+        );
+        const destPath = PathUtils.join(PathUtils.tempDir, `loom-upd-${safeName}`);
+        await IOUtils.write(destPath, merged);
+        updState.stagedPath = destPath;
+        updState.progress = 100;
+        updState.status = "ready";
+        notifyUpdaterChanged();
+        return true;
+      } catch (err) {
+        console.error("[Loom:updater.download]", err);
+        updState.status = "error";
+        notifyUpdaterChanged();
+        return false;
+      }
+    };
+
+    const applyStagedUpdateAndRestart = () => {
+      safeRun("updater.apply", async () => {
+        if (!updState.stagedPath || isDevBuildDir()) {
+          if (updState.latest?.htmlUrl) {
+            window.openWebLinkIn?.(updState.latest.htmlUrl, "tab");
+          }
+          showToast(t("update.devNote"));
+          closeUpdatePanel();
+          return;
+        }
+        const installDir = Services.dirsvc.get("GreD", Ci.nsIFile)?.path || "";
+        if (!installDir) {
+          return;
+        }
+        if (AppConstants.platform === "win") {
+          const procFile = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
+          if (updState.stagedPath.toLowerCase().endsWith(".exe")) {
+            procFile.initWithPath(updState.stagedPath);
+            const proc = Cc["@mozilla.org/process/util;1"].createInstance(Ci.nsIProcess);
+            proc.init(procFile);
+            proc.run(false, ["/S"], 1);
+          } else {
+            const cmdPath = PathUtils.join(PathUtils.tempDir, "loom-self-update.cmd");
+            const script =
+              `@echo off\r\n` +
+              `timeout /t 2 /nobreak >nul\r\n` +
+              `powershell -NoProfile -Command "Expand-Archive -Force '${updState.stagedPath}' '${installDir}'"\r\n` +
+              `start "" "${installDir}\\loom.exe"\r\n`;
+            await IOUtils.writeUTF8(cmdPath, script);
+            procFile.initWithPath(Services.env.get("ComSpec") || "C:\\Windows\\System32\\cmd.exe");
+            const proc = Cc["@mozilla.org/process/util;1"].createInstance(Ci.nsIProcess);
+            proc.init(procFile);
+            proc.run(false, ["/c", cmdPath], 2);
+          }
+        } else {
+          const shPath = PathUtils.join(PathUtils.tempDir, "loom-self-update.sh");
+          const script = [
+            "#!/bin/sh",
+            "sleep 1.5",
+            `ARCHIVE='${updState.stagedPath.replace(/'/g, "'\\''")}'`,
+            `DEST='${installDir.replace(/'/g, "'\\''")}'`,
+            "TMPD=$(mktemp -d /tmp/loom-selfupd-XXXXXX)",
+            'tar -xJf "$ARCHIVE" -C "$TMPD" || exit 1',
+            'SRC=$(find "$TMPD" -maxdepth 2 -type d -name loom | head -n 1)',
+            '[ -d "$SRC" ] || exit 1',
+            'rm -rf "${DEST}.old" && mv "$DEST" "${DEST}.old" && mv "$SRC" "$DEST" && rm -rf "${DEST}.old" "$TMPD" "$ARCHIVE"',
+            'touch "${DEST}/browser/.purgecaches" 2>/dev/null || true',
+            'nohup "${DEST}/loom" >/dev/null 2>&1 &',
+          ].join("\n");
+          await IOUtils.writeUTF8(shPath, script + "\n");
+          await IOUtils.setPermissions(shPath, 0o755);
+          const shBin = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
+          shBin.initWithPath("/bin/sh");
+          const proc = Cc["@mozilla.org/process/util;1"].createInstance(Ci.nsIProcess);
+          proc.init(shBin);
+          proc.run(false, [shPath], 1);
+        }
+        Services.startup.quit(Ci.nsIAppStartup.eAttemptQuit);
+      });
+    };
+
+    const checkForUpdates = async ({ manual = false } = {}) => {
+      if (updState.status === "checking" || updState.status === "downloading") {
+        return updState;
+      }
+      const now = Date.now();
+      if (!manual && now - updState.lastCheckedAt < LOOM_UPDATE_INTERVAL_MS) {
+        return updState;
+      }
+      updState.status = "checking";
+      updState.lastCheckedAt = now;
+      notifyUpdaterChanged();
+      try {
+        const resp = await fetch(LOOM_RELEASES_API, {
+          headers: { Accept: "application/vnd.github+json" },
+          credentials: "omit",
+        });
+        if (!resp.ok) {
+          updState.status = resp.status === 404 ? "upToDate" : "error";
+          notifyUpdaterChanged();
+          return updState;
+        }
+        const data = await resp.json();
+        const tag = String(data?.tag_name || "").trim();
+        const ver = tag.replace(/^v/i, "");
+        if (!ver || compareSemver(ver, updState.currentVersion) <= 0) {
+          updState.status = "upToDate";
+          updState.latest = null;
+          notifyUpdaterChanged();
+          return updState;
+        }
+        const { asset, shaAsset } = pickReleaseAsset(data.assets);
+        updState.latest = {
+          version: ver,
+          tag,
+          notes: String(data?.body || ""),
+          htmlUrl: String(
+            data?.html_url || "https://github.com/Edap-Digital/loom-browser/releases"
+          ),
+          assetUrl: asset?.browser_download_url || "",
+          assetName: asset?.name || "",
+          sha256Url: shaAsset?.browser_download_url || "",
+        };
+        updState.status = "available";
+        notifyUpdaterChanged();
+
+        if (
+          getPref("loom.updates.autoInstall", "bool", false) &&
+          updState.latest.assetUrl &&
+          !isDevBuildDir()
+        ) {
+          downloadAndStageUpdate();
+        }
+        return updState;
+      } catch (err) {
+        console.error("[Loom:updater.check]", err);
+        updState.status = "error";
+        notifyUpdaterChanged();
+        return updState;
+      }
+    };
+
+    const mountUpdateButton = () => {
+      if (document.getElementById("loom-update-btn")) {
+        updateBtnEl = document.getElementById("loom-update-btn");
+        syncUpdateButton();
+        return;
+      }
+      const extBtn = document.getElementById("unified-extensions-button");
+      const navTarget =
+        extBtn?.parentElement ||
+        document.getElementById("nav-bar-customization-target") ||
+        document.getElementById("nav-bar");
+      if (!navTarget) {
+        return;
+      }
+      updateBtnEl = el(
+        "button",
+        {
+          id: "loom-update-btn",
+          type: "button",
+          hidden: true,
+        },
+        el("span", { className: "loom-upd-dot", "aria-hidden": "true" }),
+        el("span", { className: "loom-upd-label" }, t("update.pillBtn"))
+      );
+      updateBtnEl.addEventListener("click", openUpdatePanel);
+      if (extBtn && extBtn.parentElement === navTarget) {
+        navTarget.insertBefore(updateBtnEl, extBtn);
+      } else {
+        navTarget.appendChild(updateBtnEl);
+      }
+      syncUpdateButton();
+    };
+
+    window.LoomBrowser.updater = {
+      getState: () => ({ ...updState }),
+      checkForUpdates: opts => checkForUpdates(opts),
+      downloadAndStageUpdate: () => downloadAndStageUpdate(),
+      applyStagedUpdateAndRestart: () => applyStagedUpdateAndRestart(),
+      openUpdatePanel: () => safeRun("updater.openPanel", openUpdatePanel),
+      simulateUpdateForPreview: (ver = "1.1.0", notes = "") => {
+        updState.latest = {
+          version: ver,
+          tag: `v${ver}`,
+          notes:
+            notes ||
+            "• Yeni Loom Atelier favori ikonları\n• Gelişmiş bellek optimizasyonları\n• Tam ekran Aperture geçişleri",
+          htmlUrl: "https://github.com/Edap-Digital/loom-browser/releases",
+          assetUrl: "",
+          assetName: "",
+          sha256Url: "",
+        };
+        updState.status = "available";
+        notifyUpdaterChanged();
+        return true;
+      },
+    };
+
+    const updWinObs = {
+      observe: () => safeRun("updater.syncBtn", syncUpdateButton),
+    };
+    Services.obs.addObserver(updWinObs, "loom-updater-changed");
+    let updAutoTimer = null;
+    if (
+      !Cu.isInAutomation &&
+      Services.env.get("MOZ_HEADLESS") !== "1" &&
+      getPref("loom.updates.checkEnabled", "bool", true)
+    ) {
+      updAutoTimer = window.setTimeout(() => {
+        updAutoTimer = null;
+        if (!window.closed) {
+          checkForUpdates({ manual: false });
+        }
+      }, 8000);
+    }
+    window.addEventListener(
+      "unload",
+      () => {
+        if (updAutoTimer) {
+          window.clearTimeout(updAutoTimer);
+          updAutoTimer = null;
+        }
+        try {
+          Services.obs.removeObserver(updWinObs, "loom-updater-changed");
+        } catch {}
+        closeUpdatePanel();
+      },
+      { once: true }
+    );
 
     safeRun("syncLocale", syncLoomLocalePref);
     safeRun("cleanTheme", ensureCleanLoomTheme);
@@ -6175,6 +6746,7 @@
     safeRun("mountFocusEdges", mountFocusEdges);
     safeRun("mountTabContextSpaceMenu", mountTabContextSpaceMenu);
     safeRun("mountLoomToolbarMenus", mountLoomToolbarMenus);
+    safeRun("mountUpdateButton", mountUpdateButton);
     safeRun("mountLoomContextMenus", mountLoomContextMenus);
     safeRun("applyAllPrefs", () => applyAllPrefs());
 
