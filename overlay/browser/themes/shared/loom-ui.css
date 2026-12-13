@@ -3347,75 +3347,194 @@
 }
 
 /* ==========================================================================
- * 18. Tab Audio Playing / Muted Indicator (Collapsed & Expanded)
+ * 18. Tab Live Green 3-Bar Equalizer & Muted Dim State (Collapsed & Expanded)
  * ========================================================================== */
 
-@keyframes loomAudioPulse {
-  0%, 100% {
-    opacity: 0.78;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.08);
-  }
+@keyframes loomEqBar1 {
+  0%, 100% { transform: scaleY(0.32); }
+  50% { transform: scaleY(1); }
 }
 
-:root[loom-ui="true"] .tabbrowser-tab[soundplaying]:not([selected]) .tab-background {
-  box-shadow: inset 2px 0 0 color-mix(in srgb, var(--loom-accent) 72%, transparent);
+@keyframes loomEqBar2 {
+  0%, 100% { transform: scaleY(0.95); }
+  45% { transform: scaleY(0.28); }
+  75% { transform: scaleY(0.82); }
 }
 
-:root[loom-ui="true"] .tabbrowser-tab:is([soundplaying], [muted], [activemedia-blocked]) .tab-audio-button {
+@keyframes loomEqBar3 {
+  0%, 100% { transform: scaleY(0.45); }
+  35% { transform: scaleY(0.96); }
+  70% { transform: scaleY(0.25); }
+}
+
+/* Replace native static audio badges with Loom's live 3-bar equalizer */
+:root[loom-ui="true"] .tab-audio-button:is([soundplaying], [muted]),
+:root[loom-ui="true"] .tab-icon-overlay:is([soundplaying], [muted]) {
+  display: none !important;
+}
+
+/* Muted tab dims gently like a sleeping tab (never invisible) */
+:root[loom-ui="true"] .tabbrowser-tab[muted]:not([selected]) .tab-icon-image,
+:root[loom-ui="true"] .tabbrowser-tab[muted]:not([selected]) .tab-label-container {
+  opacity: 0.52;
+  transition: opacity 160ms var(--loom-ease-out);
+}
+
+:root[loom-ui="true"] .tabbrowser-tab[muted]:hover .tab-icon-image,
+:root[loom-ui="true"] .tabbrowser-tab[muted]:hover .tab-label-container {
+  opacity: 0.86;
+}
+
+:root[loom-ui="true"] .tabbrowser-tab[muted][selected] .tab-icon-image,
+:root[loom-ui="true"] .tabbrowser-tab[muted][selected] .tab-label-container {
+  opacity: 0.68;
+}
+
+:root[loom-ui="true"] .loom-tab-eq {
+  appearance: none;
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  width: 22px;
+  height: 22px;
   min-width: 22px;
-  min-height: 22px;
-  padding: 3px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background-color: rgba(255, 255, 255, 0.06);
-  color: #cfd4de;
-  fill: currentColor;
-  -moz-context-properties: fill, fill-opacity;
+  padding: 0;
+  margin-inline: 4px 2px;
+  border-radius: 6px;
+  border: 1px solid rgba(52, 211, 153, 0.28);
+  background-color: rgba(52, 211, 153, 0.12);
+  cursor: pointer;
+  flex-shrink: 0;
+  z-index: 3;
   transition:
     background-color 140ms var(--loom-ease-out),
     border-color 140ms var(--loom-ease-out),
-    color 140ms var(--loom-ease-out);
-}
+    opacity 140ms var(--loom-ease-out);
 
-:root[loom-ui="true"] .tabbrowser-tab[soundplaying] .tab-audio-button {
-  background-color: color-mix(in srgb, var(--loom-accent) 18%, transparent);
-  border-color: color-mix(in srgb, var(--loom-accent) 44%, transparent);
-  color: var(--loom-accent);
-}
+  &[hidden] {
+    display: none !important;
+  }
 
-@media (prefers-reduced-motion: no-preference) {
-  :root[loom-ui="true"] .tabbrowser-tab[soundplaying] .tab-audio-button {
-    animation: loomAudioPulse 1.8s ease-in-out infinite;
+  &:hover {
+    background-color: rgba(52, 211, 153, 0.24);
+    border-color: rgba(52, 211, 153, 0.52);
   }
 }
 
-:root[loom-ui="true"] .tabbrowser-tab:is([soundplaying], [muted], [activemedia-blocked]) .tab-audio-button:hover {
-  background-color: color-mix(in srgb, var(--loom-accent) 28%, transparent);
-  border-color: color-mix(in srgb, var(--loom-accent) 62%, transparent);
-  color: #ffffff;
-  animation: none;
+:root[loom-ui="true"] .loom-eq-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+  height: 11px;
+  width: 11px;
+  pointer-events: none;
 }
 
-:root[loom-ui="true"] .tab-icon-overlay:is([soundplaying], [muted], [activemedia-blocked]) {
-  border-radius: 999px !important;
-  background-color: #141720 !important;
-  border: 1px solid rgba(255, 255, 255, 0.2) !important;
-  color: #e5e8f0 !important;
-  fill: currentColor !important;
-  -moz-context-properties: fill, fill-opacity;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+:root[loom-ui="true"] .loom-eq-bar {
+  display: block;
+  width: 2.2px;
+  height: 11px;
+  border-radius: 99px;
+  background-color: #34d399;
+  transform-origin: center bottom;
+  will-change: transform;
 }
 
-:root[loom-ui="true"] .tab-icon-overlay[soundplaying] {
-  border-color: color-mix(in srgb, var(--loom-accent) 68%, transparent) !important;
-  color: var(--loom-accent) !important;
+@media (prefers-reduced-motion: no-preference) {
+  :root[loom-ui="true"] .tabbrowser-tab[soundplaying]:not([muted]) .loom-eq-bar.b1 {
+    animation: loomEqBar1 0.72s ease-in-out infinite;
+  }
+
+  :root[loom-ui="true"] .tabbrowser-tab[soundplaying]:not([muted]) .loom-eq-bar.b2 {
+    animation: loomEqBar2 0.86s ease-in-out infinite;
+  }
+
+  :root[loom-ui="true"] .tabbrowser-tab[soundplaying]:not([muted]) .loom-eq-bar.b3 {
+    animation: loomEqBar3 0.64s ease-in-out infinite;
+  }
+}
+
+:root[loom-ui="true"] .loom-eq-slash {
+  display: none;
+  position: absolute;
+  width: 15px;
+  height: 1.6px;
+  border-radius: 99px;
+  background-color: #9ba3b4;
+  transform: rotate(-42deg);
+  pointer-events: none;
+}
+
+/* Muted state: icon dims & gets diagonal strike-through */
+:root[loom-ui="true"] .tabbrowser-tab[muted] .loom-tab-eq {
+  background-color: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.12);
+  opacity: 0.72;
+
+  &:hover {
+    opacity: 1;
+    background-color: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.24);
+  }
+}
+
+:root[loom-ui="true"] .tabbrowser-tab[muted] .loom-eq-bar {
+  animation: none !important;
+  background-color: #7c8494;
+  opacity: 0.55;
+}
+
+:root[loom-ui="true"] .tabbrowser-tab[muted] .loom-eq-bar.b1 {
+  transform: scaleY(0.45);
+}
+
+:root[loom-ui="true"] .tabbrowser-tab[muted] .loom-eq-bar.b2 {
+  transform: scaleY(0.82);
+}
+
+:root[loom-ui="true"] .tabbrowser-tab[muted] .loom-eq-bar.b3 {
+  transform: scaleY(0.58);
+}
+
+:root[loom-ui="true"] .tabbrowser-tab[muted] .loom-eq-slash {
+  display: block;
+}
+
+/* Collapsed vertical sidebar (52px): compact floating corner badge on tab tile */
+:root[loom-ui="true"] #sidebar-container:not([sidebar-launcher-expanded]) .loom-tab-eq {
+  position: absolute;
+  bottom: 2px;
+  inset-inline-end: 2px;
+  width: 16px;
+  height: 16px;
+  min-width: 16px;
+  margin: 0;
+  border-radius: 5px;
+  background-color: #101418;
+  border-color: rgba(52, 211, 153, 0.58);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
+}
+
+:root[loom-ui="true"] #sidebar-container:not([sidebar-launcher-expanded]) .tabbrowser-tab[muted] .loom-tab-eq {
+  background-color: #13151b;
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+:root[loom-ui="true"] #sidebar-container:not([sidebar-launcher-expanded]) .loom-eq-bars {
+  height: 9px;
+  width: 9px;
+  gap: 1.5px;
+}
+
+:root[loom-ui="true"] #sidebar-container:not([sidebar-launcher-expanded]) .loom-eq-bar {
+  width: 2px;
+  height: 9px;
+}
+
+:root[loom-ui="true"] #sidebar-container:not([sidebar-launcher-expanded]) .loom-eq-slash {
+  width: 12px;
 }
 
 /* ==========================================================================

@@ -914,7 +914,7 @@
         true
       );
       try {
-        const dur = fsTransitionEnabled ? "320 320" : "0 0";
+        const dur = fsTransitionEnabled ? "200 200" : "0 0";
         if (
           Services.prefs.getStringPref(
             "full-screen-api.transition-duration.enter",
@@ -6266,17 +6266,17 @@
           if (curtain.animate) {
             curtain.animate(
               [
-                { opacity: 0.96, offset: 0 },
-                { opacity: 0.96, offset: 0.36 },
+                { opacity: 0, offset: 0 },
+                { opacity: 0.9, offset: 0.3 },
                 { opacity: 0, offset: 1 },
               ],
-              { duration: 760, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "forwards" }
+              { duration: 360, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "forwards" }
             );
           }
           fsCurtainTimer = window.setTimeout(() => {
             fsCurtainTimer = null;
             curtain.remove();
-          }, 800);
+          }, 380);
         });
       },
       sig
@@ -6379,6 +6379,67 @@
       });
     };
 
+    const syncTabAudioEqualizer = tab => {
+      if (!tab || tab.closing) {
+        return;
+      }
+      const isPlaying = tab.hasAttribute("soundplaying");
+      const isMuted = tab.hasAttribute("muted");
+      const active = isPlaying || isMuted;
+      let btn = tab.querySelector(".loom-tab-eq");
+      if (!active) {
+        if (btn) {
+          btn.hidden = true;
+        }
+        return;
+      }
+      if (!btn) {
+        const content = tab.querySelector(".tab-content");
+        if (!content) {
+          return;
+        }
+        btn = el(
+          "button",
+          {
+            type: "button",
+            className: "loom-tab-eq",
+          },
+          el(
+            "span",
+            { className: "loom-eq-bars", "aria-hidden": "true" },
+            el("span", { className: "loom-eq-bar b1" }),
+            el("span", { className: "loom-eq-bar b2" }),
+            el("span", { className: "loom-eq-bar b3" })
+          ),
+          el("span", { className: "loom-eq-slash", "aria-hidden": "true" })
+        );
+        btn.addEventListener("pointerdown", e => {
+          e.stopPropagation();
+        });
+        btn.addEventListener("click", e => {
+          e.preventDefault();
+          e.stopPropagation();
+          try {
+            tab.toggleMuteAudio();
+          } catch {}
+        });
+        const closeBtn = content.querySelector(".tab-close-button");
+        if (closeBtn) {
+          content.insertBefore(btn, closeBtn);
+        } else {
+          content.appendChild(btn);
+        }
+      }
+      const label = isMuted ? t("chrome.mediaUnmute") : t("chrome.mediaMute");
+      btn.setAttribute("title", label);
+      btn.setAttribute("aria-label", label);
+      btn.hidden = false;
+    };
+
+    for (const existingTab of gBrowser.tabs) {
+      safeRun("initTabEq", () => syncTabAudioEqualizer(existingTab));
+    }
+
     const onTabAttrModified = event => {
       safeRun("onTabAttrModified", () => {
         const changed = event.detail?.changed;
@@ -6401,6 +6462,9 @@
           (event.target === trackedMediaTab &&
             (changed.includes("label") || changed.includes("image")))
         ) {
+          if (changed.includes("soundplaying") || changed.includes("muted")) {
+            syncTabAudioEqualizer(event.target);
+          }
           scheduleMediaDockUpdate();
         }
       });
