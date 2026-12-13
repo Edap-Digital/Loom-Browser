@@ -6223,13 +6223,14 @@
     const tc = gBrowser.tabContainer;
     const sig = { signal: lifecycleAC.signal };
 
-    // Loom 60 FPS GPU Fullscreen Transitions:
+    // Loom 60 FPS GPU Fullscreen Transitions (Top Layer via popover="manual"):
     //   - F11 (browser fullscreen): #1 Aperture Frame Expand
     //   - Video / DOM fullscreen:   #4 Aperture + Cinema Vignette + Pill
     const rootElFs = document.documentElement;
     let lastInFs = Boolean(rootElFs?.hasAttribute("inFullscreen"));
     let lastWasDomFs = Boolean(rootElFs?.hasAttribute("inDOMFullscreen"));
     let fsCleanupTimer = null;
+    let fsDebounceTimer = null;
     let fsAnims = [];
 
     const clearFsFx = () => {
@@ -6243,7 +6244,15 @@
         } catch {}
       }
       fsAnims = [];
-      document.getElementById("loom-fs-fx")?.remove();
+      const existing = document.getElementById("loom-fs-fx");
+      if (existing) {
+        try {
+          if (typeof existing.hidePopover === "function") {
+            existing.hidePopover();
+          }
+        } catch {}
+        existing.remove();
+      }
     };
 
     const playFullscreenTransition = (isDomFs, entering) => {
@@ -6274,13 +6283,23 @@
         );
         const fxHost = el(
           "div",
-          { id: "loom-fs-fx", "aria-hidden": "true" },
+          {
+            id: "loom-fs-fx",
+            popover: "manual",
+            "aria-hidden": "true",
+          },
           blackEl,
           vigEl,
           apertureEl,
           pillEl
         );
-        rootElFs?.appendChild(fxHost);
+        (document.body || rootElFs)?.appendChild(fxHost);
+        // Promote into Top Layer so overlay paints ABOVE :fullscreen video <browser>
+        try {
+          if (typeof fxHost.showPopover === "function") {
+            fxHost.showPopover();
+          }
+        } catch {}
 
         const easeOut = "cubic-bezier(0.22, 1, 0.36, 1)";
         const runFs = (node, frames, opts) => {
@@ -6299,25 +6318,25 @@
             vigEl,
             [
               { opacity: 0, transform: "scale(1.06)", offset: 0 },
-              { opacity: 0.9, transform: "scale(1)", offset: 0.3 },
+              { opacity: 0.92, transform: "scale(1)", offset: 0.28 },
               { opacity: 0, transform: "scale(1.03)", offset: 1 },
             ],
-            { duration: 500, easing: easeOut }
+            { duration: 540, easing: easeOut }
           );
           runFs(
             apertureEl,
             entering
               ? [
-                  { opacity: 0, transform: "scale(0.86)", offset: 0 },
-                  { opacity: 1, transform: "scale(0.97)", offset: 0.34 },
+                  { opacity: 0, transform: "scale(0.84)", offset: 0 },
+                  { opacity: 1, transform: "scale(0.97)", offset: 0.32 },
                   { opacity: 0, transform: "scale(1.03)", offset: 1 },
                 ]
               : [
                   { opacity: 0, transform: "scale(1.03)", offset: 0 },
-                  { opacity: 0.85, transform: "scale(0.95)", offset: 0.34 },
-                  { opacity: 0, transform: "scale(0.86)", offset: 1 },
+                  { opacity: 0.88, transform: "scale(0.95)", offset: 0.32 },
+                  { opacity: 0, transform: "scale(0.84)", offset: 1 },
                 ],
-            { duration: 480, easing: easeOut }
+            { duration: 520, easing: easeOut }
           );
           if (deck) {
             runFs(
@@ -6362,7 +6381,7 @@
           }
           fsCleanupTimer = window.setTimeout(
             clearFsFx,
-            entering ? 1760 : 540
+            entering ? 1780 : 580
           );
         } else {
           // #1 Aperture Frame Expand for F11 browser fullscreen
@@ -6370,10 +6389,10 @@
             blackEl,
             [
               { opacity: 0, offset: 0 },
-              { opacity: 0.72, offset: 0.28 },
+              { opacity: 0.76, offset: 0.28 },
               { opacity: 0, offset: 1 },
             ],
-            { duration: 440, easing: easeOut }
+            { duration: 460, easing: easeOut }
           );
           runFs(
             apertureEl,
@@ -6388,7 +6407,7 @@
                   { opacity: 0.9, transform: "scale(0.95)", offset: 0.32 },
                   { opacity: 0, transform: "scale(0.86)", offset: 1 },
                 ],
-            { duration: 460, easing: easeOut }
+            { duration: 480, easing: easeOut }
           );
           if (deck) {
             runFs(
@@ -6403,24 +6422,40 @@
               { duration: 400, easing: easeOut }
             );
           }
-          fsCleanupTimer = window.setTimeout(clearFsFx, 500);
+          fsCleanupTimer = window.setTimeout(clearFsFx, 520);
         }
       });
     };
 
-    const fsAttrObserver = rootElFs
-      ? new MutationObserver(() => {
-          const nowInFs = rootElFs.hasAttribute("inFullscreen");
-          const nowDomFs = rootElFs.hasAttribute("inDOMFullscreen");
-          if (nowInFs !== lastInFs) {
-            const useDomMode = nowInFs ? nowDomFs : lastWasDomFs;
-            lastInFs = nowInFs;
-            lastWasDomFs = nowDomFs;
-            playFullscreenTransition(useDomMode, nowInFs);
-          } else if (nowDomFs !== lastWasDomFs) {
-            lastWasDomFs = nowDomFs;
+    const scheduleFsCheck = () => {
+      if (fsDebounceTimer) {
+        window.clearTimeout(fsDebounceTimer);
+      }
+      // Coalesce inFullscreen + inDOMFullscreen (which arrive ~5-25ms apart)
+      // and run right after Gecko promotes :fullscreen into the Top Layer
+      fsDebounceTimer = window.setTimeout(() => {
+        fsDebounceTimer = null;
+        if (window.closed || !rootElFs) {
+          return;
+        }
+        const nowInFs = rootElFs.hasAttribute("inFullscreen");
+        const nowDomFs = rootElFs.hasAttribute("inDOMFullscreen");
+        if (nowInFs !== lastInFs) {
+          const useDomMode = nowInFs ? nowDomFs : lastWasDomFs;
+          lastInFs = nowInFs;
+          lastWasDomFs = nowDomFs;
+          playFullscreenTransition(useDomMode, nowInFs);
+        } else if (nowDomFs !== lastWasDomFs) {
+          lastWasDomFs = nowDomFs;
+          if (nowInFs && nowDomFs) {
+            playFullscreenTransition(true, true);
           }
-        })
+        }
+      }, 45);
+    };
+
+    const fsAttrObserver = rootElFs
+      ? new MutationObserver(scheduleFsCheck)
       : null;
     if (fsAttrObserver && rootElFs) {
       fsAttrObserver.observe(rootElFs, {
@@ -6430,6 +6465,10 @@
       window.addEventListener(
         "unload",
         () => {
+          if (fsDebounceTimer) {
+            window.clearTimeout(fsDebounceTimer);
+            fsDebounceTimer = null;
+          }
           try {
             fsAttrObserver.disconnect();
           } catch {}
