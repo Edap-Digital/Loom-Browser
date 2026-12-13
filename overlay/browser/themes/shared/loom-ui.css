@@ -3584,51 +3584,52 @@
 
 #loom-fs-fx .loom-fs-aperture {
   position: absolute;
-  inset: 24px;
+  inset: 28px;
   opacity: 0;
   will-change: transform, opacity;
 }
 
 #loom-fs-fx .loom-fs-corner {
   position: absolute;
-  width: 28px;
-  height: 28px;
-  border-color: var(--loom-accent, #d3bfa7);
+  width: 40px;
+  height: 40px;
+  border-color: #e6d2ba;
   border-style: solid;
   border-width: 0;
-  opacity: 0.92;
+  opacity: 0.96;
+  filter: drop-shadow(0 0 10px rgba(211, 191, 167, 0.55));
 }
 
 #loom-fs-fx .loom-fs-corner.tl {
   top: 0;
   left: 0;
-  border-top-width: 2px;
-  border-left-width: 2px;
-  border-top-left-radius: 7px;
+  border-top-width: 3px;
+  border-left-width: 3px;
+  border-top-left-radius: 9px;
 }
 
 #loom-fs-fx .loom-fs-corner.tr {
   top: 0;
   right: 0;
-  border-top-width: 2px;
-  border-right-width: 2px;
-  border-top-right-radius: 7px;
+  border-top-width: 3px;
+  border-right-width: 3px;
+  border-top-right-radius: 9px;
 }
 
 #loom-fs-fx .loom-fs-corner.bl {
   bottom: 0;
   left: 0;
-  border-bottom-width: 2px;
-  border-left-width: 2px;
-  border-bottom-left-radius: 7px;
+  border-bottom-width: 3px;
+  border-left-width: 3px;
+  border-bottom-left-radius: 9px;
 }
 
 #loom-fs-fx .loom-fs-corner.br {
   bottom: 0;
   right: 0;
-  border-bottom-width: 2px;
-  border-right-width: 2px;
-  border-bottom-right-radius: 7px;
+  border-bottom-width: 3px;
+  border-right-width: 3px;
+  border-bottom-right-radius: 9px;
 }
 
 #loom-fs-fx .loom-fs-pill {

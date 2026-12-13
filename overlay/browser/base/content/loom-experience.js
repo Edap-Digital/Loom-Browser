@@ -6318,37 +6318,39 @@
             vigEl,
             [
               { opacity: 0, transform: "scale(1.06)", offset: 0 },
-              { opacity: 0.92, transform: "scale(1)", offset: 0.28 },
+              { opacity: 0.94, transform: "scale(1)", offset: 0.28 },
+              { opacity: 0.88, transform: "scale(1)", offset: 0.52 },
               { opacity: 0, transform: "scale(1.03)", offset: 1 },
             ],
-            { duration: 540, easing: easeOut }
+            { duration: 680, easing: easeOut }
           );
           runFs(
             apertureEl,
             entering
               ? [
-                  { opacity: 0, transform: "scale(0.84)", offset: 0 },
-                  { opacity: 1, transform: "scale(0.97)", offset: 0.32 },
-                  { opacity: 0, transform: "scale(1.03)", offset: 1 },
+                  { opacity: 0, transform: "scale(0.8)", offset: 0 },
+                  { opacity: 1, transform: "scale(0.96)", offset: 0.34 },
+                  { opacity: 1, transform: "scale(0.99)", offset: 0.58 },
+                  { opacity: 0, transform: "scale(1.04)", offset: 1 },
                 ]
               : [
-                  { opacity: 0, transform: "scale(1.03)", offset: 0 },
-                  { opacity: 0.88, transform: "scale(0.95)", offset: 0.32 },
-                  { opacity: 0, transform: "scale(0.84)", offset: 1 },
+                  { opacity: 0, transform: "scale(1.04)", offset: 0 },
+                  { opacity: 0.95, transform: "scale(0.95)", offset: 0.34 },
+                  { opacity: 0, transform: "scale(0.82)", offset: 1 },
                 ],
-            { duration: 520, easing: easeOut }
+            { duration: 680, easing: easeOut }
           );
           if (deck) {
             runFs(
               deck,
               [
                 {
-                  transform: entering ? "scale(0.98)" : "scale(1.015)",
-                  opacity: 0.82,
+                  transform: entering ? "scale(0.975)" : "scale(1.015)",
+                  opacity: 0.78,
                 },
                 { transform: "scale(1)", opacity: 1 },
               ],
-              { duration: 420, easing: easeOut }
+              { duration: 480, easing: easeOut }
             );
           }
           if (entering) {
@@ -6368,7 +6370,7 @@
                 {
                   opacity: 1,
                   transform: "translateX(-50%) translateY(0)",
-                  offset: 0.78,
+                  offset: 0.8,
                 },
                 {
                   opacity: 0,
@@ -6376,12 +6378,12 @@
                   offset: 1,
                 },
               ],
-              { duration: 1550, delay: 160, easing: easeOut }
+              { duration: 1850, delay: 140, easing: easeOut }
             );
           }
           fsCleanupTimer = window.setTimeout(
             clearFsFx,
-            entering ? 1780 : 580
+            entering ? 2050 : 740
           );
         } else {
           // #1 Aperture Frame Expand for F11 browser fullscreen
@@ -6389,25 +6391,27 @@
             blackEl,
             [
               { opacity: 0, offset: 0 },
-              { opacity: 0.76, offset: 0.28 },
+              { opacity: 0.8, offset: 0.28 },
+              { opacity: 0.72, offset: 0.48 },
               { opacity: 0, offset: 1 },
             ],
-            { duration: 460, easing: easeOut }
+            { duration: 620, easing: easeOut }
           );
           runFs(
             apertureEl,
             entering
               ? [
-                  { opacity: 0, transform: "scale(0.84)", offset: 0 },
-                  { opacity: 1, transform: "scale(0.96)", offset: 0.32 },
+                  { opacity: 0, transform: "scale(0.8)", offset: 0 },
+                  { opacity: 1, transform: "scale(0.96)", offset: 0.34 },
+                  { opacity: 1, transform: "scale(0.99)", offset: 0.56 },
                   { opacity: 0, transform: "scale(1.04)", offset: 1 },
                 ]
               : [
                   { opacity: 0, transform: "scale(1.04)", offset: 0 },
-                  { opacity: 0.9, transform: "scale(0.95)", offset: 0.32 },
-                  { opacity: 0, transform: "scale(0.86)", offset: 1 },
+                  { opacity: 0.95, transform: "scale(0.95)", offset: 0.34 },
+                  { opacity: 0, transform: "scale(0.84)", offset: 1 },
                 ],
-            { duration: 480, easing: easeOut }
+            { duration: 640, easing: easeOut }
           );
           if (deck) {
             runFs(
@@ -6415,14 +6419,14 @@
               [
                 {
                   transform: entering ? "scale(0.975)" : "scale(1.02)",
-                  opacity: 0.84,
+                  opacity: 0.8,
                 },
                 { transform: "scale(1)", opacity: 1 },
               ],
-              { duration: 400, easing: easeOut }
+              { duration: 460, easing: easeOut }
             );
           }
-          fsCleanupTimer = window.setTimeout(clearFsFx, 520);
+          fsCleanupTimer = window.setTimeout(clearFsFx, 700);
         }
       });
     };
@@ -6431,8 +6435,8 @@
       if (fsDebounceTimer) {
         window.clearTimeout(fsDebounceTimer);
       }
-      // Coalesce inFullscreen + inDOMFullscreen (which arrive ~5-25ms apart)
-      // and run right after Gecko promotes :fullscreen into the Top Layer
+      // Wait 110ms so KDE/Wayland finishes resizing the window and Gecko finishes
+      // promoting :fullscreen into the Top Layer before we show our Top-Layer popover
       fsDebounceTimer = window.setTimeout(() => {
         fsDebounceTimer = null;
         if (window.closed || !rootElFs) {
@@ -6451,7 +6455,7 @@
             playFullscreenTransition(true, true);
           }
         }
-      }, 45);
+      }, 110);
     };
 
     const fsAttrObserver = rootElFs
