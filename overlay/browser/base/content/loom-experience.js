@@ -908,33 +908,28 @@
         getPref("loom.ui.windowControlsSide", "string", "right") === "left"
           ? "left"
           : "right";
-      const fsTransitionEnabled = getPref(
-        "loom.ui.fullscreenTransition.enabled",
-        "bool",
-        true
-      );
+      // Disable Gecko's C++ fullscreen stall so Loom's 60 FPS GPU transition runs cleanly on all OSes
       try {
-        const dur = fsTransitionEnabled ? "200 200" : "0 0";
         if (
           Services.prefs.getStringPref(
             "full-screen-api.transition-duration.enter",
             ""
-          ) !== dur
+          ) !== "0 0"
         ) {
           Services.prefs.setStringPref(
             "full-screen-api.transition-duration.enter",
-            dur
+            "0 0"
           );
         }
         if (
           Services.prefs.getStringPref(
             "full-screen-api.transition-duration.leave",
             ""
-          ) !== dur
+          ) !== "0 0"
         ) {
           Services.prefs.setStringPref(
             "full-screen-api.transition-duration.leave",
-            dur
+            "0 0"
           );
         }
       } catch {}
@@ -6228,59 +6223,221 @@
     const tc = gBrowser.tabContainer;
     const sig = { signal: lifecycleAC.signal };
 
-    // Smooth dark cinema fade for browser-level (F11) fullscreen when enabled
-    let lastFullscreenState = Boolean(window.fullScreen);
-    let fsCurtainTimer = null;
-    window.addEventListener(
-      "fullscreen",
-      () => {
-        safeRun("fullscreenTransition", () => {
-          const isFs = Boolean(window.fullScreen);
-          if (isFs === lastFullscreenState) {
-            return;
-          }
-          lastFullscreenState = isFs;
-          if (!getPref("loom.ui.fullscreenTransition.enabled", "bool", true)) {
-            return;
-          }
-          if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
-            return;
-          }
-          // Skip custom curtain if DOM fullscreen already triggers Gecko's native transition
-          if (document.documentElement?.hasAttribute("inDOMFullscreen")) {
-            return;
-          }
-          const existing = document.getElementById("loom-fullscreen-curtain");
-          if (existing) {
-            existing.remove();
-          }
-          if (fsCurtainTimer) {
-            window.clearTimeout(fsCurtainTimer);
-            fsCurtainTimer = null;
-          }
-          const curtain = el("div", {
-            id: "loom-fullscreen-curtain",
-            "aria-hidden": "true",
-          });
-          document.documentElement?.appendChild(curtain);
-          if (curtain.animate) {
-            curtain.animate(
+    // Loom 60 FPS GPU Fullscreen Transitions:
+    //   - F11 (browser fullscreen): #1 Aperture Frame Expand
+    //   - Video / DOM fullscreen:   #4 Aperture + Cinema Vignette + Pill
+    const rootElFs = document.documentElement;
+    let lastInFs = Boolean(rootElFs?.hasAttribute("inFullscreen"));
+    let lastWasDomFs = Boolean(rootElFs?.hasAttribute("inDOMFullscreen"));
+    let fsCleanupTimer = null;
+    let fsAnims = [];
+
+    const clearFsFx = () => {
+      if (fsCleanupTimer) {
+        window.clearTimeout(fsCleanupTimer);
+        fsCleanupTimer = null;
+      }
+      for (const a of fsAnims) {
+        try {
+          a.cancel();
+        } catch {}
+      }
+      fsAnims = [];
+      document.getElementById("loom-fs-fx")?.remove();
+    };
+
+    const playFullscreenTransition = (isDomFs, entering) => {
+      safeRun("fullscreenTransition", () => {
+        if (!getPref("loom.ui.fullscreenTransition.enabled", "bool", true)) {
+          return;
+        }
+        if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
+          return;
+        }
+        clearFsFx();
+
+        const blackEl = el("div", { className: "loom-fs-black" });
+        const vigEl = el("div", { className: "loom-fs-vignette" });
+        const apertureEl = el(
+          "div",
+          { className: "loom-fs-aperture" },
+          el("span", { className: "loom-fs-corner tl" }),
+          el("span", { className: "loom-fs-corner tr" }),
+          el("span", { className: "loom-fs-corner bl" }),
+          el("span", { className: "loom-fs-corner br" })
+        );
+        const pillEl = el(
+          "div",
+          { className: "loom-fs-pill" },
+          el("span", { className: "loom-fs-pill-dot" }),
+          el("span", {}, t("chrome.fsPill"))
+        );
+        const fxHost = el(
+          "div",
+          { id: "loom-fs-fx", "aria-hidden": "true" },
+          blackEl,
+          vigEl,
+          apertureEl,
+          pillEl
+        );
+        rootElFs?.appendChild(fxHost);
+
+        const easeOut = "cubic-bezier(0.22, 1, 0.36, 1)";
+        const runFs = (node, frames, opts) => {
+          try {
+            if (node?.animate) {
+              fsAnims.push(node.animate(frames, { fill: "none", ...opts }));
+            }
+          } catch {}
+        };
+
+        const deck = document.getElementById("browser");
+
+        if (isDomFs) {
+          // #4 Aperture + Cinema Mix for video / DOM fullscreen
+          runFs(
+            vigEl,
+            [
+              { opacity: 0, transform: "scale(1.06)", offset: 0 },
+              { opacity: 0.9, transform: "scale(1)", offset: 0.3 },
+              { opacity: 0, transform: "scale(1.03)", offset: 1 },
+            ],
+            { duration: 500, easing: easeOut }
+          );
+          runFs(
+            apertureEl,
+            entering
+              ? [
+                  { opacity: 0, transform: "scale(0.86)", offset: 0 },
+                  { opacity: 1, transform: "scale(0.97)", offset: 0.34 },
+                  { opacity: 0, transform: "scale(1.03)", offset: 1 },
+                ]
+              : [
+                  { opacity: 0, transform: "scale(1.03)", offset: 0 },
+                  { opacity: 0.85, transform: "scale(0.95)", offset: 0.34 },
+                  { opacity: 0, transform: "scale(0.86)", offset: 1 },
+                ],
+            { duration: 480, easing: easeOut }
+          );
+          if (deck) {
+            runFs(
+              deck,
               [
-                { opacity: 0, offset: 0 },
-                { opacity: 0.9, offset: 0.3 },
-                { opacity: 0, offset: 1 },
+                {
+                  transform: entering ? "scale(0.98)" : "scale(1.015)",
+                  opacity: 0.82,
+                },
+                { transform: "scale(1)", opacity: 1 },
               ],
-              { duration: 360, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "forwards" }
+              { duration: 420, easing: easeOut }
             );
           }
-          fsCurtainTimer = window.setTimeout(() => {
-            fsCurtainTimer = null;
-            curtain.remove();
-          }, 380);
-        });
-      },
-      sig
-    );
+          if (entering) {
+            runFs(
+              pillEl,
+              [
+                {
+                  opacity: 0,
+                  transform: "translateX(-50%) translateY(-10px)",
+                  offset: 0,
+                },
+                {
+                  opacity: 1,
+                  transform: "translateX(-50%) translateY(0)",
+                  offset: 0.14,
+                },
+                {
+                  opacity: 1,
+                  transform: "translateX(-50%) translateY(0)",
+                  offset: 0.78,
+                },
+                {
+                  opacity: 0,
+                  transform: "translateX(-50%) translateY(-6px)",
+                  offset: 1,
+                },
+              ],
+              { duration: 1550, delay: 160, easing: easeOut }
+            );
+          }
+          fsCleanupTimer = window.setTimeout(
+            clearFsFx,
+            entering ? 1760 : 540
+          );
+        } else {
+          // #1 Aperture Frame Expand for F11 browser fullscreen
+          runFs(
+            blackEl,
+            [
+              { opacity: 0, offset: 0 },
+              { opacity: 0.72, offset: 0.28 },
+              { opacity: 0, offset: 1 },
+            ],
+            { duration: 440, easing: easeOut }
+          );
+          runFs(
+            apertureEl,
+            entering
+              ? [
+                  { opacity: 0, transform: "scale(0.84)", offset: 0 },
+                  { opacity: 1, transform: "scale(0.96)", offset: 0.32 },
+                  { opacity: 0, transform: "scale(1.04)", offset: 1 },
+                ]
+              : [
+                  { opacity: 0, transform: "scale(1.04)", offset: 0 },
+                  { opacity: 0.9, transform: "scale(0.95)", offset: 0.32 },
+                  { opacity: 0, transform: "scale(0.86)", offset: 1 },
+                ],
+            { duration: 460, easing: easeOut }
+          );
+          if (deck) {
+            runFs(
+              deck,
+              [
+                {
+                  transform: entering ? "scale(0.975)" : "scale(1.02)",
+                  opacity: 0.84,
+                },
+                { transform: "scale(1)", opacity: 1 },
+              ],
+              { duration: 400, easing: easeOut }
+            );
+          }
+          fsCleanupTimer = window.setTimeout(clearFsFx, 500);
+        }
+      });
+    };
+
+    const fsAttrObserver = rootElFs
+      ? new MutationObserver(() => {
+          const nowInFs = rootElFs.hasAttribute("inFullscreen");
+          const nowDomFs = rootElFs.hasAttribute("inDOMFullscreen");
+          if (nowInFs !== lastInFs) {
+            const useDomMode = nowInFs ? nowDomFs : lastWasDomFs;
+            lastInFs = nowInFs;
+            lastWasDomFs = nowDomFs;
+            playFullscreenTransition(useDomMode, nowInFs);
+          } else if (nowDomFs !== lastWasDomFs) {
+            lastWasDomFs = nowDomFs;
+          }
+        })
+      : null;
+    if (fsAttrObserver && rootElFs) {
+      fsAttrObserver.observe(rootElFs, {
+        attributes: true,
+        attributeFilter: ["inFullscreen", "inDOMFullscreen"],
+      });
+      window.addEventListener(
+        "unload",
+        () => {
+          try {
+            fsAttrObserver.disconnect();
+          } catch {}
+          clearFsFx();
+        },
+        { once: true }
+      );
+    }
 
     const onTabOpen = event => {
       safeRun("onTabOpen", () => {

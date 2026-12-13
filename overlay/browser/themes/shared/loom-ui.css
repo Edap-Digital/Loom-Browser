@@ -3538,15 +3538,109 @@
 }
 
 /* ==========================================================================
- * 19. Fullscreen Dark Cinema Fade Curtain (F11 & Browser Fullscreen)
+ * 19. Fullscreen Transitions (F11 Aperture Frame + Video Aperture & Cinema)
  * ========================================================================== */
 
-#loom-fullscreen-curtain {
+#loom-fs-fx {
   position: fixed;
   inset: 0;
   z-index: 2147483635;
-  background-color: #050608;
-  opacity: 0;
   pointer-events: none;
+  overflow: hidden;
+}
+
+#loom-fs-fx .loom-fs-black {
+  position: absolute;
+  inset: 0;
+  background-color: #000000;
+  opacity: 0;
   will-change: opacity;
+}
+
+#loom-fs-fx .loom-fs-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse 68% 64% at 50% 50%,
+    rgba(4, 5, 8, 0.35) 0%,
+    #000000 88%
+  );
+  opacity: 0;
+  will-change: opacity, transform;
+}
+
+#loom-fs-fx .loom-fs-aperture {
+  position: absolute;
+  inset: 24px;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+#loom-fs-fx .loom-fs-corner {
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  border-color: var(--loom-accent, #d3bfa7);
+  border-style: solid;
+  border-width: 0;
+  opacity: 0.92;
+}
+
+#loom-fs-fx .loom-fs-corner.tl {
+  top: 0;
+  left: 0;
+  border-top-width: 2px;
+  border-left-width: 2px;
+  border-top-left-radius: 7px;
+}
+
+#loom-fs-fx .loom-fs-corner.tr {
+  top: 0;
+  right: 0;
+  border-top-width: 2px;
+  border-right-width: 2px;
+  border-top-right-radius: 7px;
+}
+
+#loom-fs-fx .loom-fs-corner.bl {
+  bottom: 0;
+  left: 0;
+  border-bottom-width: 2px;
+  border-left-width: 2px;
+  border-bottom-left-radius: 7px;
+}
+
+#loom-fs-fx .loom-fs-corner.br {
+  bottom: 0;
+  right: 0;
+  border-bottom-width: 2px;
+  border-right-width: 2px;
+  border-bottom-right-radius: 7px;
+}
+
+#loom-fs-fx .loom-fs-pill {
+  position: absolute;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-10px);
+  padding: 6px 14px;
+  border-radius: 999px;
+  background-color: rgba(14, 16, 22, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #eef0f6;
+  font-family: system-ui, -apple-system, "Segoe UI", Inter, sans-serif;
+  font-size: 11.5px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+#loom-fs-fx .loom-fs-pill-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background-color: var(--loom-accent, #d3bfa7);
 }

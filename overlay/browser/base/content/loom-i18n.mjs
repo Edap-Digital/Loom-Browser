@@ -537,6 +537,7 @@ const MESSAGES = {
     "chrome.mediaMute": "Mute",
     "chrome.focusOn": "Focus Mode on · Alt+Z to exit",
     "chrome.focusOff": "Focus Mode off",
+    "chrome.fsPill": "Fullscreen · Press Esc to exit",
 
     // Command Bar
     "cmd.placeholder": "Search tabs, > run command, or type a URL…",
@@ -1235,6 +1236,7 @@ const MESSAGES = {
     "chrome.mediaMute": "Sesi Kapat",
     "chrome.focusOn": "Odak Modu açık · Çıkmak için Alt+Z",
     "chrome.focusOff": "Odak Modu kapatıldı",
+    "chrome.fsPill": "Tam Ekran · Çıkmak için Esc",
 
     // Command Bar
     "cmd.placeholder": "Sekme ara, > komut çalıştır veya adres yaz…",
