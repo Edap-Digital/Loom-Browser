@@ -1050,10 +1050,41 @@
     const scratchArea = document.createElement("textarea");
     scratchArea.id = "loom-nt-notes-area";
     scratchArea.placeholder = msg("scratchPh");
-    try {
-      scratchArea.value = window.localStorage.getItem(SCRATCH_KEY) || "";
-    } catch {}
+    const readInitialScratch = () => {
+      const prefVal = rpmStr("loom.newtab.scratchpad", "");
+      let lsVal = "";
+      try {
+        lsVal = window.localStorage.getItem(SCRATCH_KEY) || "";
+      } catch {}
+      if (prefVal) {
+        try {
+          if (lsVal !== prefVal) {
+            window.localStorage.setItem(SCRATCH_KEY, prefVal);
+          }
+        } catch {}
+        return prefVal;
+      }
+      if (lsVal) {
+        rpmSetAsync("loom.newtab.scratchpad", lsVal).catch(() => {});
+      }
+      return lsVal;
+    };
+    scratchArea.value = readInitialScratch();
     scratchClearBtn.hidden = !scratchArea.value.trim();
+
+    const syncScratchFromPref = () => {
+      if (scratchDirty || document.activeElement === scratchArea) {
+        return;
+      }
+      const prefVal = rpmStr("loom.newtab.scratchpad", "");
+      if (prefVal && prefVal !== scratchArea.value) {
+        scratchArea.value = prefVal;
+        scratchClearBtn.hidden = !prefVal.trim();
+        try {
+          window.localStorage.setItem(SCRATCH_KEY, prefVal);
+        } catch {}
+      }
+    };
 
     const flushScratchpad = () => {
       if (scratchSaveTimer !== null) {
@@ -1066,6 +1097,7 @@
       scratchDirty = false;
       try {
         window.localStorage.setItem(SCRATCH_KEY, scratchArea.value);
+        rpmSetAsync("loom.newtab.scratchpad", scratchArea.value.slice(0, 32000)).catch(() => {});
         scratchState = "saved";
         scratchStatus.textContent = msg("scratchSaved");
       } catch {
@@ -1084,6 +1116,7 @@
       scratchClearBtn.hidden = true;
       try {
         window.localStorage.removeItem(SCRATCH_KEY);
+        rpmSetAsync("loom.newtab.scratchpad", "").catch(() => {});
         scratchState = "cleared";
         scratchStatus.textContent = msg("scratchCleared");
       } catch {
@@ -1375,6 +1408,7 @@
       safeNt("visibilitychange", () => {
         if (document.visibilityState === "visible") {
           scheduleSyncSettings();
+          syncScratchFromPref();
           if (focusRunning) {
             armFocusInterval();
           }
@@ -1390,6 +1424,7 @@
       safeNt("focus", () => {
         if (document.visibilityState === "visible") {
           scheduleSyncSettings();
+          syncScratchFromPref();
         }
       });
     });

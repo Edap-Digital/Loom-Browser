@@ -2837,3 +2837,237 @@ setting-pane[data-category="paneAbout"] setting-group,
     color: var(--loom-pref-accent);
   }
 }
+
+/* ==========================================================================
+ * 13. Loom Sync Studio Panel
+ * ========================================================================== */
+
+#loomStudioPane .loom-group-subtitle {
+  margin: -4px 0 12px;
+  font-size: 12.5px;
+  color: var(--loom-pref-text-secondary);
+  line-height: 1.5;
+}
+
+#loomStudioPane .loom-sync-account-card {
+  padding: 20px 22px;
+  border-radius: 14px;
+  background-color: var(--loom-pref-surface);
+  border: 1px solid var(--loom-pref-border);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+#loomStudioPane .loom-sync-signedout {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+#loomStudioPane .loom-sync-heading {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--loom-pref-text);
+}
+
+#loomStudioPane .loom-sync-sub {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--loom-pref-text-secondary);
+  max-width: 620px;
+}
+
+#loomStudioPane .loom-sync-profile-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+#loomStudioPane .loom-sync-avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid var(--loom-pref-border-strong);
+  background-color: rgba(255, 255, 255, 0.05);
+  flex-shrink: 0;
+}
+
+#loomStudioPane .loom-sync-profile-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+#loomStudioPane .loom-sync-profile-name-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+#loomStudioPane .loom-sync-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--loom-pref-text);
+}
+
+#loomStudioPane .loom-sync-email,
+#loomStudioPane .loom-sync-last {
+  font-size: 12px;
+  color: var(--loom-pref-text-secondary);
+}
+
+#loomStudioPane .loom-sync-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+
+  &.is-ok {
+    background-color: rgba(52, 211, 153, 0.14);
+    border: 1px solid rgba(52, 211, 153, 0.34);
+    color: #8ef0c6;
+  }
+
+  &.is-warn {
+    background-color: rgba(245, 158, 11, 0.15);
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    color: #fcd34d;
+  }
+
+  &.is-idle {
+    background-color: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: var(--loom-pref-text-secondary);
+  }
+}
+
+#loomStudioPane .loom-sync-btn-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+#loomStudioPane .loom-sync-disconnect-box {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background-color: rgba(239, 68, 68, 0.08);
+  border: 1px solid rgba(239, 68, 68, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+#loomStudioPane .loom-sync-device-panel {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+#loomStudioPane .loom-sync-device-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+#loomStudioPane .loom-sync-device-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+#loomStudioPane .loom-sync-device-input {
+  min-width: 220px;
+}
+
+#loomStudioPane .loom-sync-inline-note {
+  font-size: 11.5px;
+  color: #8ef0c6;
+}
+
+#loomStudioPane .loom-sync-devices-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--loom-pref-border);
+}
+
+#loomStudioPane .loom-sync-devices-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+}
+
+#loomStudioPane .loom-sync-device-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 11px;
+  border-radius: 9px;
+  background-color: rgba(255, 255, 255, 0.035);
+  border: 1px solid var(--loom-pref-border);
+}
+
+#loomStudioPane .loom-sync-device-name {
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--loom-pref-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#loomStudioPane .loom-sync-device-meta {
+  font-size: 10.5px;
+  color: var(--loom-pref-text-secondary);
+  flex-shrink: 0;
+}
+
+#loomStudioPane .loom-sync-engine-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 720px) {
+  #loomStudioPane .loom-sync-engine-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+#loomStudioPane .loom-sync-engine-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 15px;
+  border-radius: 12px;
+  background-color: var(--loom-pref-surface);
+  border: 1px solid var(--loom-pref-border);
+}
+
+#loomStudioPane .loom-sync-info-chip {
+  margin: 0 18px 12px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  background-color: rgba(255, 255, 255, 0.035);
+  border: 1px solid var(--loom-pref-border);
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--loom-pref-text-secondary);
+}

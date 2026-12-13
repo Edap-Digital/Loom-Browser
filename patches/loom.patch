@@ -1,5 +1,5 @@
 diff --git a/browser/actors/ClickHandlerParent.sys.mjs b/browser/actors/ClickHandlerParent.sys.mjs
-index c06993a8f5..15a851e445 100644
+index c06993a8f543..15a851e44551 100644
 --- a/browser/actors/ClickHandlerParent.sys.mjs
 +++ b/browser/actors/ClickHandlerParent.sys.mjs
 @@ -98,6 +98,48 @@ export class ClickHandlerParent extends JSWindowActorParent {
@@ -52,7 +52,7 @@ index c06993a8f5..15a851e445 100644
      var where = lazy.BrowserUtils.whereToOpenLink(data);
      if (where == "current") {
 diff --git a/browser/app/profile/firefox.js b/browser/app/profile/firefox.js
-index 58b364b49e..c45bacc757 100644
+index 58b364b49e21..504509346c6c 100644
 --- a/browser/app/profile/firefox.js
 +++ b/browser/app/profile/firefox.js
 @@ -82,10 +82,8 @@ pref("extensions.dataCollectionPermissions.enabled", true);
@@ -229,7 +229,7 @@ index 58b364b49e..c45bacc757 100644
  pref("browser.ml.chat.hideLocalhost", true);
  pref("browser.ml.chat.maxLength", 7000);
  pref("browser.ml.chat.menu", true);
-@@ -4005,3 +4117,125 @@ pref("distribution.mozillaonline.ignore", true);
+@@ -4005,3 +4117,208 @@ pref("distribution.mozillaonline.ignore", true);
  #ifdef XP_MACOSX
    pref("browser.macAppMenu.setAsDefaultShown", false);
  #endif
@@ -347,6 +347,89 @@ index 58b364b49e..c45bacc757 100644
 +pref("browser.startup.homepage_override.mstone", "ignore");
 +pref("browser.startup.homepage_override_nimbus_disable_wnp", true);
 +
++// Keep FxA toolbar widget hidden (overrides upstream line 3376); Loom Sync lives in Loom Studio
++pref("identity.fxaccounts.toolbar.enabled", false);
++
++// Loom Sync Protection & Per-Device Control
++pref("loom.sync.protectTheme", true);
++pref("loom.sync.allowExternalThemes", false);
++pref("loom.sync.protectNewTab", true);
++pref("loom.sync.syncLoomPrefs", true);
++pref("services.sync.perDeviceEngineChoices", true);
++
++// Loom Shield, Dark Mode, Selection Bar & Tab Preview Defaults
++pref("loom.shield.cookieDismiss.enabled", true);
++pref("loom.darkMode.sites", "{}");
++pref("loom.darkMode.autoGlobal", false);
++pref("loom.features.selectionBar.enabled", true);
++pref("loom.ui.tabHoverPreview.enabled", true);
++pref("loom.newtab.scratchpad", "");
++
++// Loom-to-Loom Safe Syncable Preferences (ignored safely by standard Firefox clients)
++pref("services.sync.prefs.sync.loom.ui.mood", true);
++pref("services.sync.prefs.sync.loom.ui.accent", true);
++pref("services.sync.prefs.sync.loom.ui.density", true);
++pref("services.sync.prefs.sync.loom.ui.ambientTint.enabled", true);
++pref("services.sync.prefs.sync.loom.ui.ambientTint.intensity", true);
++pref("services.sync.prefs.sync.loom.ui.floatingCanvas", true);
++pref("services.sync.prefs.sync.loom.ui.canvasGap", true);
++pref("services.sync.prefs.sync.loom.ui.canvasRadius", true);
++pref("services.sync.prefs.sync.loom.ui.sidebarWidth", true);
++pref("services.sync.prefs.sync.loom.ui.dimDiscardedTabs", true);
++pref("services.sync.prefs.sync.loom.ui.showRamPill", true);
++pref("services.sync.prefs.sync.loom.ui.startupAnimation.enabled", true);
++pref("services.sync.prefs.sync.loom.ui.fullscreenTransition.enabled", true);
++pref("services.sync.prefs.sync.loom.ui.tabHoverPreview.enabled", true);
++pref("services.sync.prefs.sync.loom.features.spaces.enabled", true);
++pref("services.sync.prefs.sync.loom.spaces.list", true);
++pref("services.sync.prefs.sync.loom.spaces.pinnedGlobal", true);
++pref("services.sync.prefs.sync.loom.spaces.showNameInSidebar", true);
++pref("services.sync.prefs.sync.loom.sidebar.toolsPosition", true);
++pref("services.sync.prefs.sync.loom.sidebar.statusPosition", true);
++pref("services.sync.prefs.sync.loom.sidebar.showSettingsBtn", true);
++pref("services.sync.prefs.sync.loom.sidebar.showCommandBtn", true);
++pref("services.sync.prefs.sync.loom.sidebar.showDevKitBtn", true);
++pref("services.sync.prefs.sync.loom.sidebar.showDockFlipBtn", true);
++pref("services.sync.prefs.sync.loom.sidebar.showNativeCustomize", true);
++pref("services.sync.prefs.sync.loom.newtab.showClock", true);
++pref("services.sync.prefs.sync.loom.newtab.clock24h", true);
++pref("services.sync.prefs.sync.loom.newtab.clockStyle", true);
++pref("services.sync.prefs.sync.loom.newtab.clockSize", true);
++pref("services.sync.prefs.sync.loom.newtab.showSeconds", true);
++pref("services.sync.prefs.sync.loom.newtab.showGreeting", true);
++pref("services.sync.prefs.sync.loom.newtab.userName", true);
++pref("services.sync.prefs.sync.loom.newtab.customNote", true);
++pref("services.sync.prefs.sync.loom.newtab.layout", true);
++pref("services.sync.prefs.sync.loom.newtab.showSearch", true);
++pref("services.sync.prefs.sync.loom.newtab.searchStyle", true);
++pref("services.sync.prefs.sync.loom.newtab.backdrop", true);
++pref("services.sync.prefs.sync.loom.newtab.wallpaperUrl", true);
++pref("services.sync.prefs.sync.loom.newtab.showQuickLinks", true);
++pref("services.sync.prefs.sync.loom.newtab.quickLinks", true);
++pref("services.sync.prefs.sync.loom.newtab.showScratchpad", true);
++pref("services.sync.prefs.sync.loom.newtab.scratchpad", true);
++pref("services.sync.prefs.sync.loom.newtab.showFocusTimer", true);
++pref("services.sync.prefs.sync.loom.newtab.showSpaceBadge", true);
++pref("services.sync.prefs.sync.loom.newtab.showBrandFooter", true);
++pref("services.sync.prefs.sync.loom.shortcuts.custom", true);
++pref("services.sync.prefs.sync.loom.boosts.rules", true);
++pref("services.sync.prefs.sync.loom.darkMode.sites", true);
++pref("services.sync.prefs.sync.loom.darkMode.autoGlobal", true);
++pref("services.sync.prefs.sync.loom.shield.cookieDismiss.enabled", true);
++pref("services.sync.prefs.sync.loom.features.selectionBar.enabled", true);
++pref("services.sync.prefs.sync.loom.features.commandBar.enabled", true);
++pref("services.sync.prefs.sync.loom.features.focusMode.enabled", true);
++pref("services.sync.prefs.sync.loom.features.mediaBar.enabled", true);
++pref("services.sync.prefs.sync.loom.features.glance.enabled", true);
++pref("services.sync.prefs.sync.loom.features.devkit.enabled", true);
++pref("services.sync.prefs.sync.loom.features.cleanCopy.enabled", true);
++pref("services.sync.prefs.sync.loom.perf.mode", true);
++pref("services.sync.prefs.sync.loom.tabs.autoDiscard.enabled", true);
++pref("services.sync.prefs.sync.loom.tabs.autoDiscard.timeoutMs", true);
++pref("services.sync.prefs.sync.loom.tabs.autoDiscard.checkIntervalMs", true);
++pref("services.sync.prefs.sync.privacy.query_stripping.enabled", true);
++pref("services.sync.prefs.sync.privacy.query_stripping.enabled.pbmode", true);
++
 +#ifdef XP_WIN
 +// Keep Loom's matte Obsidian shell & popups identical to Linux (prevent Windows 11 Mica/Acrylic/Accent bleed)
 +// and keep native Win32 Pre-XUL Skeleton UI enabled for instant (<50ms) window paint on double-click.
@@ -356,7 +439,7 @@ index 58b364b49e..c45bacc757 100644
 +pref("browser.theme.windows.accent-color-in-tabs.enabled", false);
 +#endif
 diff --git a/browser/base/content/browser.xhtml b/browser/base/content/browser.xhtml
-index 3c0ca972d1..75d10631cc 100644
+index 3c0ca972d183..75d10631cca7 100644
 --- a/browser/base/content/browser.xhtml
 +++ b/browser/base/content/browser.xhtml
 @@ -10,6 +10,7 @@
@@ -376,7 +459,7 @@ index 3c0ca972d1..75d10631cc 100644
  <html:body xmlns="http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul">
  # All sets except for popupsets (commands, keys, and stringbundles)
 diff --git a/browser/base/content/kit-signed-out.svg b/browser/base/content/kit-signed-out.svg
-index 34f775201b..dcb0113bba 100644
+index 34f775201bf6..dcb0113bba87 100644
 --- a/browser/base/content/kit-signed-out.svg
 +++ b/browser/base/content/kit-signed-out.svg
 @@ -1,5 +1,11 @@
@@ -395,7 +478,7 @@ index 34f775201b..dcb0113bba 100644
 +  <path d="M12.5 18.5h-2.4v2.4" stroke="#E5E7EC" stroke-opacity="0.65" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
 +</svg>
 diff --git a/browser/base/content/navigator-toolbox.inc.xhtml b/browser/base/content/navigator-toolbox.inc.xhtml
-index 61a4c0694b..02e3ac0cb5 100644
+index 61a4c0694b71..02e3ac0cb533 100644
 --- a/browser/base/content/navigator-toolbox.inc.xhtml
 +++ b/browser/base/content/navigator-toolbox.inc.xhtml
 @@ -2,7 +2,7 @@
@@ -408,21 +491,23 @@ index 61a4c0694b..02e3ac0cb5 100644
  
    <!-- Menu -->
 diff --git a/browser/base/jar.mn b/browser/base/jar.mn
-index 769a943bea..b40a94497d 100644
+index 769a943bea58..84ebb94307d4 100644
 --- a/browser/base/jar.mn
 +++ b/browser/base/jar.mn
-@@ -50,6 +50,9 @@ browser.jar:
+@@ -50,6 +50,11 @@ browser.jar:
          content/browser/browser-gestureSupport.js           (content/browser-gestureSupport.js)
          content/browser/browser-init.js                     (content/browser-init.js)
          content/browser/browser-main.js                     (content/browser-main.js)
 +        content/browser/loom-experience.js                  (content/loom-experience.js)
 +        content/browser/loom-i18n.mjs                       (content/loom-i18n.mjs)
 +        content/browser/loom-newtab.js                      (content/loom-newtab.js)
++        content/browser/loom-page-features-parent.mjs       (content/loom-page-features-parent.mjs)
++        content/browser/loom-page-features-child.mjs        (content/loom-page-features-child.mjs)
          content/browser/browser-menubar.js                  (content/browser-menubar.js)
          content/browser/browser-pageActions.js              (content/browser-pageActions.js)
          content/browser/browser-pagestyle.js                (content/browser-pagestyle.js)
 diff --git a/browser/branding/unofficial/configure.sh b/browser/branding/unofficial/configure.sh
-index f42e11ddad..8698688fed 100644
+index f42e11ddad27..8698688fed65 100644
 --- a/browser/branding/unofficial/configure.sh
 +++ b/browser/branding/unofficial/configure.sh
 @@ -2,5 +2,5 @@
@@ -434,7 +519,7 @@ index f42e11ddad..8698688fed 100644
 +MOZ_APP_DISPLAYNAME=Loom
 +MOZ_MACBUNDLE_ID=loom
 diff --git a/browser/branding/unofficial/content/about-wordmark.svg b/browser/branding/unofficial/content/about-wordmark.svg
-index 1ef3fe6cb3..49c2a340b0 100644
+index 1ef3fe6cb337..49c2a340b0c3 100644
 --- a/browser/branding/unofficial/content/about-wordmark.svg
 +++ b/browser/branding/unofficial/content/about-wordmark.svg
 @@ -1,8 +1,11 @@
@@ -454,7 +539,7 @@ index 1ef3fe6cb3..49c2a340b0 100644
 +        letter-spacing="-1.5">Loom</text>
  </svg>
 diff --git a/browser/branding/unofficial/content/aboutDialog.css b/browser/branding/unofficial/content/aboutDialog.css
-index be57b002fc..0e3824f273 100644
+index be57b002fc33..0e3824f27317 100644
 --- a/browser/branding/unofficial/content/aboutDialog.css
 +++ b/browser/branding/unofficial/content/aboutDialog.css
 @@ -4,13 +4,14 @@
@@ -476,7 +561,7 @@ index be57b002fc..0e3824f273 100644
  }
  
 diff --git a/browser/branding/unofficial/content/firefox-wordmark.svg b/browser/branding/unofficial/content/firefox-wordmark.svg
-index 78bf22d247..c6da4eb846 100644
+index 78bf22d247ae..c6da4eb846cc 100644
 --- a/browser/branding/unofficial/content/firefox-wordmark.svg
 +++ b/browser/branding/unofficial/content/firefox-wordmark.svg
 @@ -1,11 +1,14 @@
@@ -504,7 +589,7 @@ index 78bf22d247..c6da4eb846 100644
 +        letter-spacing="-1.5">Loom</text>
 +</svg>
 diff --git a/browser/branding/unofficial/locales/en-US/brand.ftl b/browser/branding/unofficial/locales/en-US/brand.ftl
-index 5eaea9a7c4..cabc3b3b60 100644
+index 5eaea9a7c4e8..cabc3b3b6002 100644
 --- a/browser/branding/unofficial/locales/en-US/brand.ftl
 +++ b/browser/branding/unofficial/locales/en-US/brand.ftl
 @@ -16,12 +16,12 @@
@@ -528,7 +613,7 @@ index 5eaea9a7c4..cabc3b3b60 100644
 +-vendor-short-name = Edap Digital
 +trademarkInfo = Loom Browser · Crafted by Edap Digital
 diff --git a/browser/branding/unofficial/locales/en-US/brand.properties b/browser/branding/unofficial/locales/en-US/brand.properties
-index 346c3bdb50..db9a961793 100644
+index 346c3bdb509b..db9a961793e5 100644
 --- a/browser/branding/unofficial/locales/en-US/brand.properties
 +++ b/browser/branding/unofficial/locales/en-US/brand.properties
 @@ -2,6 +2,6 @@
@@ -542,7 +627,7 @@ index 346c3bdb50..db9a961793 100644
 +brandShortName=Loom
 +brandFullName=Loom
 diff --git a/browser/components/aboutlogins/content/aboutLogins.css b/browser/components/aboutlogins/content/aboutLogins.css
-index 24881b6215..fe30c3c347 100644
+index 24881b6215d0..fe30c3c347de 100644
 --- a/browser/components/aboutlogins/content/aboutLogins.css
 +++ b/browser/components/aboutlogins/content/aboutLogins.css
 @@ -2,60 +2,150 @@
@@ -755,7 +840,7 @@ index 24881b6215..fe30c3c347 100644
 +  scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
  }
 diff --git a/browser/components/aboutlogins/content/aboutLogins.html b/browser/components/aboutlogins/content/aboutLogins.html
-index 9bbf5e69b1..d104fb1034 100644
+index 9bbf5e69b171..d104fb103448 100644
 --- a/browser/components/aboutlogins/content/aboutLogins.html
 +++ b/browser/components/aboutlogins/content/aboutLogins.html
 @@ -34,8 +34,27 @@
@@ -841,7 +926,7 @@ index 9bbf5e69b1..d104fb1034 100644
  
      <template id="login-item-template">
 diff --git a/browser/components/aboutlogins/content/common.css b/browser/components/aboutlogins/content/common.css
-index 2771a6b03e..b94ad1f84e 100644
+index 2771a6b03e0c..b94ad1f84eb3 100644
 --- a/browser/components/aboutlogins/content/common.css
 +++ b/browser/components/aboutlogins/content/common.css
 @@ -2,8 +2,99 @@
@@ -945,7 +1030,7 @@ index 2771a6b03e..b94ad1f84e 100644
 +  }
 +}
 diff --git a/browser/components/aboutlogins/content/components/fxaccounts-button.css b/browser/components/aboutlogins/content/components/fxaccounts-button.css
-index a2f5e84616..76f00189eb 100644
+index a2f5e8461609..76f00189eb1c 100644
 --- a/browser/components/aboutlogins/content/components/fxaccounts-button.css
 +++ b/browser/components/aboutlogins/content/components/fxaccounts-button.css
 @@ -6,19 +6,21 @@
@@ -1054,7 +1139,7 @@ index a2f5e84616..76f00189eb 100644
    }
  }
 diff --git a/browser/components/aboutlogins/content/components/login-alert.css b/browser/components/aboutlogins/content/components/login-alert.css
-index 1edaf9e9d0..1d012e86a4 100644
+index 1edaf9e9d0ff..1d012e86a4f1 100644
 --- a/browser/components/aboutlogins/content/components/login-alert.css
 +++ b/browser/components/aboutlogins/content/components/login-alert.css
 @@ -4,44 +4,43 @@
@@ -1158,7 +1243,7 @@ index 1edaf9e9d0..1d012e86a4 100644
 -  color: inherit;
 -}
 diff --git a/browser/components/aboutlogins/content/components/login-command-button.css b/browser/components/aboutlogins/content/components/login-command-button.css
-index b7f98ccd32..afbad0d5a0 100644
+index b7f98ccd32ed..afbad0d5a02b 100644
 --- a/browser/components/aboutlogins/content/components/login-command-button.css
 +++ b/browser/components/aboutlogins/content/components/login-command-button.css
 @@ -4,14 +4,54 @@
@@ -1233,7 +1318,7 @@ index b7f98ccd32..afbad0d5a0 100644
  
  :host([data-copied]) {
 diff --git a/browser/components/aboutlogins/content/components/login-filter.css b/browser/components/aboutlogins/content/components/login-filter.css
-index f7db0e6770..d9b039bbdd 100644
+index f7db0e67705f..d9b039bbddca 100644
 --- a/browser/components/aboutlogins/content/components/login-filter.css
 +++ b/browser/components/aboutlogins/content/components/login-filter.css
 @@ -4,26 +4,48 @@
@@ -1295,7 +1380,7 @@ index f7db0e6770..d9b039bbdd 100644
 +  padding-left: 10px;
  }
 diff --git a/browser/components/aboutlogins/content/components/login-intro.css b/browser/components/aboutlogins/content/components/login-intro.css
-index a9d8f77d4d..c78971e0c1 100644
+index a9d8f77d4d26..c78971e0c19e 100644
 --- a/browser/components/aboutlogins/content/components/login-intro.css
 +++ b/browser/components/aboutlogins/content/components/login-intro.css
 @@ -2,27 +2,141 @@
@@ -1450,7 +1535,7 @@ index a9d8f77d4d..c78971e0c1 100644
 +  color: #6b7180;
  }
 diff --git a/browser/components/aboutlogins/content/components/login-item.css b/browser/components/aboutlogins/content/components/login-item.css
-index c40d517fa7..981926f6ba 100644
+index c40d517fa7c5..981926f6ba8d 100644
 --- a/browser/components/aboutlogins/content/components/login-item.css
 +++ b/browser/components/aboutlogins/content/components/login-item.css
 @@ -2,51 +2,75 @@
@@ -1932,7 +2017,7 @@ index c40d517fa7..981926f6ba 100644
 +  flex-shrink: 0;
  }
 diff --git a/browser/components/aboutlogins/content/components/login-list-lit-item.css b/browser/components/aboutlogins/content/components/login-list-lit-item.css
-index 65da3c79b8..87959b6fc4 100644
+index 65da3c79b84c..87959b6fc460 100644
 --- a/browser/components/aboutlogins/content/components/login-list-lit-item.css
 +++ b/browser/components/aboutlogins/content/components/login-list-lit-item.css
 @@ -3,46 +3,75 @@
@@ -2080,7 +2165,7 @@ index 65da3c79b8..87959b6fc4 100644
 +  fill-opacity: 1;
  }
 diff --git a/browser/components/aboutlogins/content/components/login-list.css b/browser/components/aboutlogins/content/components/login-list.css
-index 50f0af38b7..a1d05d783f 100644
+index 50f0af38b795..a1d05d783fb9 100644
 --- a/browser/components/aboutlogins/content/components/login-list.css
 +++ b/browser/components/aboutlogins/content/components/login-list.css
 @@ -2,20 +2,47 @@
@@ -2375,7 +2460,7 @@ index 50f0af38b7..a1d05d783f 100644
 +  color: #7f8594;
  }
 diff --git a/browser/components/aboutlogins/content/components/login-timeline.css b/browser/components/aboutlogins/content/components/login-timeline.css
-index ce50199c67..776ade14b3 100644
+index ce50199c671c..776ade14b325 100644
 --- a/browser/components/aboutlogins/content/components/login-timeline.css
 +++ b/browser/components/aboutlogins/content/components/login-timeline.css
 @@ -5,10 +5,13 @@
@@ -2442,7 +2527,7 @@ index ce50199c67..776ade14b3 100644
 +  color: #767c8a;
  }
 diff --git a/browser/components/aboutlogins/content/components/menu-button.css b/browser/components/aboutlogins/content/components/menu-button.css
-index 7d6462dfd2..8ccac8e89b 100644
+index 7d6462dfd2eb..8ccac8e89b71 100644
 --- a/browser/components/aboutlogins/content/components/menu-button.css
 +++ b/browser/components/aboutlogins/content/components/menu-button.css
 @@ -10,52 +10,81 @@
@@ -2577,7 +2662,7 @@ index 7d6462dfd2..8ccac8e89b 100644
  
  .menuitem-preferences {
 diff --git a/browser/components/downloads/content/contentAreaDownloadsView.js b/browser/components/downloads/content/contentAreaDownloadsView.js
-index 3f9c4ad956..e44f2b8bb8 100644
+index 3f9c4ad956d7..e44f2b8bb8a4 100644
 --- a/browser/components/downloads/content/contentAreaDownloadsView.js
 +++ b/browser/components/downloads/content/contentAreaDownloadsView.js
 @@ -7,6 +7,555 @@
@@ -3169,7 +3254,7 @@ index 3f9c4ad956..e44f2b8bb8 100644
  };
  
 diff --git a/browser/components/downloads/content/contentAreaDownloadsView.xhtml b/browser/components/downloads/content/contentAreaDownloadsView.xhtml
-index f930f32ca9..bb6cab6189 100644
+index f930f32ca98b..bb6cab6189cd 100644
 --- a/browser/components/downloads/content/contentAreaDownloadsView.xhtml
 +++ b/browser/components/downloads/content/contentAreaDownloadsView.xhtml
 @@ -49,6 +49,94 @@
@@ -3276,7 +3361,7 @@ index f930f32ca9..bb6cab6189 100644
  #include downloadsContextMenu.inc.xhtml
  </window>
 diff --git a/browser/components/downloads/content/downloadsPanel.inc.xhtml b/browser/components/downloads/content/downloadsPanel.inc.xhtml
-index 3b1f6683bd..939221ca29 100644
+index 3b1f6683bdbe..939221ca29de 100644
 --- a/browser/components/downloads/content/downloadsPanel.inc.xhtml
 +++ b/browser/components/downloads/content/downloadsPanel.inc.xhtml
 @@ -99,6 +99,10 @@
@@ -3291,7 +3376,7 @@ index 3b1f6683bd..939221ca29 100644
          <richlistbox id="downloadsListBox"
                       data-l10n-id="downloads-panel-items"
 diff --git a/browser/components/preferences/config/account-sync.mjs b/browser/components/preferences/config/account-sync.mjs
-index 9b847768c8..9dd2761fdc 100644
+index 9b847768c8ae..9dd2761fdc9b 100644
 --- a/browser/components/preferences/config/account-sync.mjs
 +++ b/browser/components/preferences/config/account-sync.mjs
 @@ -895,7 +895,7 @@ SettingGroupManager.registerGroups({
@@ -3313,7 +3398,7 @@ index 9b847768c8..9dd2761fdc 100644
        {
          id: "referrals-link",
 diff --git a/browser/components/preferences/config/default-browser.mjs b/browser/components/preferences/config/default-browser.mjs
-index 0f540fc2d2..588af6b612 100644
+index 0f540fc2d29a..588af6b61296 100644
 --- a/browser/components/preferences/config/default-browser.mjs
 +++ b/browser/components/preferences/config/default-browser.mjs
 @@ -79,8 +79,8 @@ export function createDefaultBrowserConfig({
@@ -3339,7 +3424,7 @@ index 0f540fc2d2..588af6b612 100644
    };
  
 diff --git a/browser/components/preferences/jar.mn b/browser/components/preferences/jar.mn
-index 1fd3a8059c..d1443f81fb 100644
+index 1fd3a8059cef..d1443f81fba3 100644
 --- a/browser/components/preferences/jar.mn
 +++ b/browser/components/preferences/jar.mn
 @@ -4,6 +4,7 @@
@@ -3351,7 +3436,7 @@ index 1fd3a8059c..d1443f81fb 100644
  *  content/browser/preferences/preferences.xhtml
  
 diff --git a/browser/components/preferences/preferences.js b/browser/components/preferences/preferences.js
-index 3d1fb3e7de..26a3431557 100644
+index 3d1fb3e7de7a..26a34315573f 100644
 --- a/browser/components/preferences/preferences.js
 +++ b/browser/components/preferences/preferences.js
 @@ -191,6 +191,13 @@ XPCOMUtils.defineLazyPreferenceGetter(
@@ -3474,7 +3559,7 @@ index 3d1fb3e7de..26a3431557 100644
    let category = aCategory || hash.substring(1) || kDefaultCategoryInternalName;
  
 diff --git a/browser/components/preferences/preferences.xhtml b/browser/components/preferences/preferences.xhtml
-index 981ba10757..39a54f54b9 100644
+index 981ba1075751..39a54f54b97e 100644
 --- a/browser/components/preferences/preferences.xhtml
 +++ b/browser/components/preferences/preferences.xhtml
 @@ -24,6 +24,10 @@
@@ -3510,7 +3595,7 @@ index 981ba10757..39a54f54b9 100644
        </html:moz-page-nav-button>
        <html:moz-page-nav-button id="category-more-from-mozilla"
 diff --git a/browser/components/sidebar/SidebarManager.sys.mjs b/browser/components/sidebar/SidebarManager.sys.mjs
-index 37bb6e01c2..c0bee976c1 100644
+index 37bb6e01c214..c0bee976c10e 100644
 --- a/browser/components/sidebar/SidebarManager.sys.mjs
 +++ b/browser/components/sidebar/SidebarManager.sys.mjs
 @@ -26,8 +26,7 @@ const DEFAULT_HORIZONTAL_VISIBILITY = "hide-on-close";
@@ -3524,7 +3609,7 @@ index 37bb6e01c2..c0bee976c1 100644
  ChromeUtils.defineESModuleGetters(lazy, {
    BrowserWindowTracker: "resource:///modules/BrowserWindowTracker.sys.mjs",
 diff --git a/browser/components/sidebar/sidebar-main.css b/browser/components/sidebar/sidebar-main.css
-index 5affb44246..2cd7dd8cde 100644
+index 5affb442464e..2cd7dd8cde17 100644
 --- a/browser/components/sidebar/sidebar-main.css
 +++ b/browser/components/sidebar/sidebar-main.css
 @@ -219,3 +219,99 @@
@@ -3628,7 +3713,7 @@ index 5affb44246..2cd7dd8cde 100644
 +  }
 +}
 diff --git a/browser/components/sidebar/sidebar-main.mjs b/browser/components/sidebar/sidebar-main.mjs
-index 94e3a232cd..57044bd7cb 100644
+index 94e3a232cd31..57044bd7cbed 100644
 --- a/browser/components/sidebar/sidebar-main.mjs
 +++ b/browser/components/sidebar/sidebar-main.mjs
 @@ -147,6 +147,35 @@ export default class SidebarMain extends MozLitElement {
@@ -3869,7 +3954,7 @@ index 94e3a232cd..57044bd7cb 100644
      `;
    }
 diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/components/tabbrowser/Tabbrowser.sys.mjs
-index c9438c1d7d..9076716431 100644
+index c9438c1d7d1c..9076716431ed 100644
 --- a/browser/components/tabbrowser/Tabbrowser.sys.mjs
 +++ b/browser/components/tabbrowser/Tabbrowser.sys.mjs
 @@ -12,6 +12,18 @@ const lazy = XPCOMUtils.declareLazy({
@@ -4193,7 +4278,7 @@ index c9438c1d7d..9076716431 100644
      Services.obs.removeObserver(this, "contextual-identity-updated");
      Services.obs.removeObserver(this, "intl:app-locales-changed");
 diff --git a/browser/extensions/newtab/lib/AboutPreferences.sys.mjs b/browser/extensions/newtab/lib/AboutPreferences.sys.mjs
-index 7f040d4611..f34831d925 100644
+index 7f040d461158..f34831d9257d 100644
 --- a/browser/extensions/newtab/lib/AboutPreferences.sys.mjs
 +++ b/browser/extensions/newtab/lib/AboutPreferences.sys.mjs
 @@ -43,8 +43,26 @@ export class AboutPreferences {
@@ -4225,7 +4310,7 @@ index 7f040d4611..f34831d925 100644
        case at.OPEN_WEBEXT_SETTINGS:
          action._target.window.BrowserAddonUI.openAddonsMgr(
 diff --git a/browser/extensions/newtab/prerendered/activity-stream-debug.html b/browser/extensions/newtab/prerendered/activity-stream-debug.html
-index 7e1cbee72d..1bda0bab0c 100644
+index 7e1cbee72d7e..1bda0bab0c0f 100644
 --- a/browser/extensions/newtab/prerendered/activity-stream-debug.html
 +++ b/browser/extensions/newtab/prerendered/activity-stream-debug.html
 @@ -33,6 +33,10 @@
@@ -4248,7 +4333,7 @@ index 7e1cbee72d..1bda0bab0c 100644
        async
        type="module"
 diff --git a/browser/extensions/newtab/prerendered/activity-stream-noscripts.html b/browser/extensions/newtab/prerendered/activity-stream-noscripts.html
-index bf97c36857..743fc52eb8 100644
+index bf97c368573b..743fc52eb8e4 100644
 --- a/browser/extensions/newtab/prerendered/activity-stream-noscripts.html
 +++ b/browser/extensions/newtab/prerendered/activity-stream-noscripts.html
 @@ -33,9 +33,14 @@
@@ -4267,7 +4352,7 @@ index bf97c36857..743fc52eb8 100644
        async
        type="module"
 diff --git a/browser/extensions/newtab/prerendered/activity-stream.html b/browser/extensions/newtab/prerendered/activity-stream.html
-index 7e1cbee72d..1bda0bab0c 100644
+index 7e1cbee72d7e..1bda0bab0c0f 100644
 --- a/browser/extensions/newtab/prerendered/activity-stream.html
 +++ b/browser/extensions/newtab/prerendered/activity-stream.html
 @@ -33,6 +33,10 @@
@@ -4290,7 +4375,7 @@ index 7e1cbee72d..1bda0bab0c 100644
        async
        type="module"
 diff --git a/browser/locales/en-US/browser/aboutLogins.ftl b/browser/locales/en-US/browser/aboutLogins.ftl
-index b2e58faedb..6faca9193c 100644
+index b2e58faedb5d..6faca9193ce5 100644
 --- a/browser/locales/en-US/browser/aboutLogins.ftl
 +++ b/browser/locales/en-US/browser/aboutLogins.ftl
 @@ -3,17 +3,21 @@
@@ -4358,7 +4443,7 @@ index b2e58faedb..6faca9193c 100644
  ## Login
  
 diff --git a/browser/locales/en-US/browser/downloads.ftl b/browser/locales/en-US/browser/downloads.ftl
-index 84b92701ac..956cf761f0 100644
+index 84b92701acb2..956cf761f015 100644
 --- a/browser/locales/en-US/browser/downloads.ftl
 +++ b/browser/locales/en-US/browser/downloads.ftl
 @@ -350,3 +350,6 @@ downloads-size-unknown = Unknown size
@@ -4369,7 +4454,7 @@ index 84b92701ac..956cf761f0 100644
 +loom-downloads-title = Downloads
 +loom-downloads-subtitle = Loom Download Hub · by Edap Digital
 diff --git a/browser/locales/en-US/browser/preferences/preferences.ftl b/browser/locales/en-US/browser/preferences/preferences.ftl
-index 85fb0f4876..53ff08febd 100644
+index 85fb0f487647..53ff08febdb9 100644
 --- a/browser/locales/en-US/browser/preferences/preferences.ftl
 +++ b/browser/locales/en-US/browser/preferences/preferences.ftl
 @@ -29,10 +29,13 @@ preferences-window-lock-windows =
@@ -4389,7 +4474,7 @@ index 85fb0f4876..53ff08febd 100644
  # This is used to determine the width of the search field in about:preferences,
  # in order to make the entire placeholder string visible
 diff --git a/browser/themes/shared/browser-shared.css b/browser/themes/shared/browser-shared.css
-index c9da6610fc..38e2506e5d 100644
+index c9da6610fc32..38e2506e5dc7 100644
 --- a/browser/themes/shared/browser-shared.css
 +++ b/browser/themes/shared/browser-shared.css
 @@ -35,6 +35,7 @@
@@ -4401,7 +4486,7 @@ index c9da6610fc..38e2506e5d 100644
  :root,
  body {
 diff --git a/browser/themes/shared/downloads/contentAreaDownloadsView.css b/browser/themes/shared/downloads/contentAreaDownloadsView.css
-index 57d8b74cbb..bc570d0eba 100644
+index 57d8b74cbbac..bc570d0eba0c 100644
 --- a/browser/themes/shared/downloads/contentAreaDownloadsView.css
 +++ b/browser/themes/shared/downloads/contentAreaDownloadsView.css
 @@ -2,10 +2,394 @@
@@ -4945,7 +5030,7 @@ index 57d8b74cbb..bc570d0eba 100644
 +  }
  }
 diff --git a/browser/themes/shared/downloads/progressmeter.css b/browser/themes/shared/downloads/progressmeter.css
-index ae77294313..9483a78adc 100644
+index ae77294313f5..9483a78adc08 100644
 --- a/browser/themes/shared/downloads/progressmeter.css
 +++ b/browser/themes/shared/downloads/progressmeter.css
 @@ -5,14 +5,14 @@
@@ -5012,7 +5097,7 @@ index ae77294313..9483a78adc 100644
  
  .downloadProgress[paused]::-moz-progress-bar {
 diff --git a/browser/themes/shared/icons/window-firefox.svg b/browser/themes/shared/icons/window-firefox.svg
-index de648f47bf..7f308ce6ce 100644
+index de648f47bf8a..7f308ce6ce12 100644
 --- a/browser/themes/shared/icons/window-firefox.svg
 +++ b/browser/themes/shared/icons/window-firefox.svg
 @@ -1,18 +1,9 @@
@@ -5040,7 +5125,7 @@ index de648f47bf..7f308ce6ce 100644
 +  <circle cx="11.4" cy="7.2" r="1" fill="context-fill"/>
  </svg>
 diff --git a/browser/themes/shared/jar.inc.mn b/browser/themes/shared/jar.inc.mn
-index bef8f508d7..5c7832e58a 100644
+index bef8f508d7af..5c7832e58a94 100644
 --- a/browser/themes/shared/jar.inc.mn
 +++ b/browser/themes/shared/jar.inc.mn
 @@ -20,6 +20,9 @@
@@ -5054,7 +5139,7 @@ index bef8f508d7..5c7832e58a 100644
    skin/classic/browser/identity-credential-notification.css    (../shared/identity-credential-notification.css)
    skin/classic/browser/menupanel.css                           (../shared/menupanel.css)
 diff --git a/browser/themes/shared/places/sidebar.css b/browser/themes/shared/places/sidebar.css
-index b954e4bd33..88596a2d82 100644
+index b954e4bd333f..88596a2d82d9 100644
 --- a/browser/themes/shared/places/sidebar.css
 +++ b/browser/themes/shared/places/sidebar.css
 @@ -6,43 +6,47 @@
@@ -5146,7 +5231,7 @@ index b954e4bd33..88596a2d82 100644
  
  /* View button */
 diff --git a/browser/themes/shared/preferences/fox-ai.svg b/browser/themes/shared/preferences/fox-ai.svg
-index 8ae09dcfb9..6716f1554f 100644
+index 8ae09dcfb912..6716f1554f6b 100644
 --- a/browser/themes/shared/preferences/fox-ai.svg
 +++ b/browser/themes/shared/preferences/fox-ai.svg
 @@ -1,96 +1,24 @@
@@ -5267,7 +5352,7 @@ index 8ae09dcfb9..6716f1554f 100644
 +  <path d="M46 2.5 L46.8 4.7 L49 5.5 L46.8 6.3 L46 8.5 L45.2 6.3 L43 5.5 L45.2 4.7 Z" fill="#e5e7ec" opacity="0.72"/>
  </svg>
 diff --git a/browser/themes/shared/sidebar/firefox.svg b/browser/themes/shared/sidebar/firefox.svg
-index fece69447f..cb0427a9c4 100644
+index fece69447f6e..cb0427a9c484 100644
 --- a/browser/themes/shared/sidebar/firefox.svg
 +++ b/browser/themes/shared/sidebar/firefox.svg
 @@ -1,6 +1,9 @@
@@ -5283,7 +5368,7 @@ index fece69447f..cb0427a9c4 100644
 +  <circle cx="16.5" cy="7.8" r="1.4" fill="context-fill"/>
  </svg>
 diff --git a/intl/locale/LocaleService.cpp b/intl/locale/LocaleService.cpp
-index 49a16861cc..cb8210fc47 100644
+index 49a16861cc18..cb8210fc47de 100644
 --- a/intl/locale/LocaleService.cpp
 +++ b/intl/locale/LocaleService.cpp
 @@ -363,7 +363,13 @@ static bool GetGREFileContents(const char* aFilePath, nsCString* aOutString) {
@@ -5300,8 +5385,169 @@ index 49a16861cc..cb8210fc47 100644
    bool result;
    if (NS_FAILED(path->IsFile(&result)) || !result ||
        NS_FAILED(path->IsReadable(&result)) || !result) {
+diff --git a/services/sync/modules/addonutils.sys.mjs b/services/sync/modules/addonutils.sys.mjs
+index 8e274f5099c0..eff66f595f5f 100644
+--- a/services/sync/modules/addonutils.sys.mjs
++++ b/services/sync/modules/addonutils.sys.mjs
+@@ -120,7 +120,18 @@ AddonUtilsInternal.prototype = {
+               addon.id === hasIncomingActiveThemeId
+             ) {
+               try {
+-                addon.enable();
++                if (
++                  Services.prefs.getBoolPref(
++                    "loom.sync.allowExternalThemes",
++                    false
++                  )
++                ) {
++                  addon.enable();
++                } else {
++                  log.info(
++                    `Blocked auto-enabling synced theme "${addon.id}" (Loom theme protection active)`
++                  );
++                }
+               } catch (e) {
+                 log.error("Failed to enable the incoming theme", e);
+               } finally {
+@@ -379,6 +390,16 @@ AddonUtilsInternal.prototype = {
+       }
+     }
+ 
++    if (
++      addon.type == "theme" &&
++      !Services.prefs.getBoolPref("loom.sync.allowExternalThemes", false)
++    ) {
++      this._log.info(
++        `Skipping install of theme "${addon.id}" because Loom theme sync protection is active`
++      );
++      return false;
++    }
++
+     // Policy prevents either installing this addon or any addon
+     if (
+       Services.policies &&
+diff --git a/services/sync/modules/engines/addons.sys.mjs b/services/sync/modules/engines/addons.sys.mjs
+index 76b0c331e281..f75f0e505454 100644
+--- a/services/sync/modules/engines/addons.sys.mjs
++++ b/services/sync/modules/engines/addons.sys.mjs
+@@ -260,7 +260,13 @@ function AddonsStore(name, engine) {
+ }
+ AddonsStore.prototype = {
+   // Define the add-on types (.type) that we support.
+-  _syncableTypes: ["extension", "theme"],
++  // Loom blocks external Firefox themes from syncing unless explicitly allowed.
++  get _syncableTypes() {
++    if (Services.prefs.getBoolPref("loom.sync.allowExternalThemes", false)) {
++      return ["extension", "theme"];
++    }
++    return ["extension"];
++  },
+ 
+   _extensionsPrefs: Services.prefs.getBranch("extensions."),
+ 
+diff --git a/services/sync/modules/engines/prefs.sys.mjs b/services/sync/modules/engines/prefs.sys.mjs
+index cd2c477ae9a4..67c2d37e137f 100644
+--- a/services/sync/modules/engines/prefs.sys.mjs
++++ b/services/sync/modules/engines/prefs.sys.mjs
+@@ -54,9 +54,63 @@ ChromeUtils.defineESModuleGetters(lazy, {
+ const PREF_SYNC_PREFS_ARBITRARY =
+   "services.sync.prefs.dangerously_allow_arbitrary";
+ 
++const LOOM_ALWAYS_BLOCKED_SYNC_PREFS = new Set([
++  "app.shield.optoutstudies.enabled",
++  "nimbus.rollouts.enabled",
++  "browser.firefox-view.feature-tour",
++  "browser.pdfjs.feature-tour",
++  "browser.crashReports.unsubmittedCheck.autoSubmit2",
++  "browser.uiCustomization.state",
++]);
++const LOOM_ALWAYS_BLOCKED_SYNC_PREFIXES = [
++  "sidebar.",
++  "browser.theme.",
++  "browser.toolbars.",
++];
++const LOOM_NEWTAB_PROTECTED_PREFS = new Set([
++  "browser.startup.homepage",
++  "browser.startup.upgradeDialog.enabled",
++]);
++
++function isLoomBlockedSyncPref(prefName) {
++  if (!prefName) {
++    return true;
++  }
++  if (LOOM_ALWAYS_BLOCKED_SYNC_PREFS.has(prefName)) {
++    return true;
++  }
++  for (let prefix of LOOM_ALWAYS_BLOCKED_SYNC_PREFIXES) {
++    if (prefName.startsWith(prefix)) {
++      return true;
++    }
++  }
++  if (
++    prefName === "extensions.activeThemeID" ||
++    prefName === "extensions.pendingActiveThemeID"
++  ) {
++    return (
++      Services.prefs.getBoolPref("loom.sync.protectTheme", true) &&
++      !Services.prefs.getBoolPref("loom.sync.allowExternalThemes", false)
++    );
++  }
++  if (
++    prefName.startsWith("browser.newtabpage.") ||
++    LOOM_NEWTAB_PROTECTED_PREFS.has(prefName)
++  ) {
++    return Services.prefs.getBoolPref("loom.sync.protectNewTab", true);
++  }
++  if (prefName.startsWith("loom.")) {
++    return !Services.prefs.getBoolPref("loom.sync.syncLoomPrefs", true);
++  }
++  return false;
++}
++
+ // Check for a local control pref or PREF_SYNC_PREFS_ARBITRARY
+ function isAllowedPrefName(prefName) {
+-  if (prefName == PREF_SYNC_PREFS_ARBITRARY) {
++  if (
++    prefName == PREF_SYNC_PREFS_ARBITRARY ||
++    isLoomBlockedSyncPref(prefName)
++  ) {
+     return false; // never allow this.
+   }
+   // The pref must already have a control pref set, although it doesn't matter
+@@ -372,6 +426,15 @@ PrefStore.prototype = {
+   },
+ 
+   async _maybeEnableBuiltinTheme(themeId) {
++    if (
++      Services.prefs.getBoolPref("loom.sync.protectTheme", true) &&
++      !Services.prefs.getBoolPref("loom.sync.allowExternalThemes", false)
++    ) {
++      this._log.info(
++        `Blocked syncing builtin theme '${themeId}' (Loom theme protection active)`
++      );
++      return;
++    }
+     let addon = null;
+     try {
+       addon = await lazy.AddonManager.getAddonByID(themeId);
+@@ -498,6 +561,15 @@ PrefTracker.prototype = {
+         if (this.ignoreAll) {
+           break;
+         }
++        if (
++          isLoomBlockedSyncPref(
++            data.startsWith(PREF_SYNC_PREFS_PREFIX)
++              ? data.slice(PREF_SYNC_PREFS_PREFIX.length)
++              : data
++          )
++        ) {
++          break;
++        }
+         // Trigger a sync for MULTI-DEVICE for a change that determines
+         // which prefs are synced or a regular pref change.
+         if (
 diff --git a/toolkit/components/satchel/megalist/content/icons/cpm-fox-illustration.svg b/toolkit/components/satchel/megalist/content/icons/cpm-fox-illustration.svg
-index ba8e5c0f93..8a41db8cb1 100644
+index ba8e5c0f93cf..8a41db8cb170 100644
 --- a/toolkit/components/satchel/megalist/content/icons/cpm-fox-illustration.svg
 +++ b/toolkit/components/satchel/megalist/content/icons/cpm-fox-illustration.svg
 @@ -1,394 +1,69 @@
@@ -5765,7 +6011,7 @@ index ba8e5c0f93..8a41db8cb1 100644
 +  <path d="M110 156V162M107 159H113" stroke="#E5E7EC" stroke-opacity="0.16" stroke-width="1" stroke-linecap="round"/>
  </svg>
 diff --git a/toolkit/locales/en-US/toolkit/branding/brandings.ftl b/toolkit/locales/en-US/toolkit/branding/brandings.ftl
-index 5a6374deaf..c2374e5861 100644
+index 5a6374deafea..c2374e58615d 100644
 --- a/toolkit/locales/en-US/toolkit/branding/brandings.ftl
 +++ b/toolkit/locales/en-US/toolkit/branding/brandings.ftl
 @@ -15,19 +15,19 @@
@@ -5822,18 +6068,19 @@ index 5a6374deaf..c2374e5861 100644
  -smart-window-brand-name =
      { $plural-form ->
 diff --git a/toolkit/modules/AsyncPrefs.sys.mjs b/toolkit/modules/AsyncPrefs.sys.mjs
-index f5bd0ad027..b2168f13ec 100644
+index f5bd0ad0277e..24377cbbd3d0 100644
 --- a/toolkit/modules/AsyncPrefs.sys.mjs
 +++ b/toolkit/modules/AsyncPrefs.sys.mjs
-@@ -16,6 +16,7 @@ const kPrivilegedAboutPrefs = new Set([
+@@ -16,6 +16,8 @@ const kPrivilegedAboutPrefs = new Set([
    "browser.contentblocking.report.hide_vpn_banner",
    "browser.contentblocking.report.show_mobile_app",
    "browser.privatebrowsing.introAnimationShown",
 +  "loom.newtab.quickLinks",
++  "loom.newtab.scratchpad",
  ]);
  
  /**
-@@ -146,7 +147,7 @@ export var AsyncPrefs = {
+@@ -146,7 +148,7 @@ export var AsyncPrefs = {
  const methodForType = {
    number: "setIntPref",
    boolean: "setBoolPref",
@@ -5843,10 +6090,10 @@ index f5bd0ad027..b2168f13ec 100644
  
  export class AsyncPrefsParent extends JSProcessActorParent {
 diff --git a/toolkit/modules/RemotePageAccessManager.sys.mjs b/toolkit/modules/RemotePageAccessManager.sys.mjs
-index ceb8c7a686..2e49959bdd 100644
+index ceb8c7a6864c..060b5542818b 100644
 --- a/toolkit/modules/RemotePageAccessManager.sys.mjs
 +++ b/toolkit/modules/RemotePageAccessManager.sys.mjs
-@@ -73,6 +73,36 @@ export let RemotePageAccessManager = {
+@@ -73,6 +73,37 @@ export let RemotePageAccessManager = {
        RPMSendAsyncMessage: ["ActivityStream:ContentToMain"],
        RPMAddMessageListener: ["ActivityStream:MainToContent"],
        RPMGetFormatURLPref: ["app.support.baseURL"],
@@ -5876,14 +6123,15 @@ index ceb8c7a686..2e49959bdd 100644
 +        "loom.newtab.backdrop",
 +        "loom.newtab.wallpaperUrl",
 +        "loom.newtab.quickLinks",
++        "loom.newtab.scratchpad",
 +        "loom.spaces.active",
 +        "loom.spaces.list",
 +      ],
-+      RPMSetPref: ["loom.newtab.quickLinks"],
++      RPMSetPref: ["loom.newtab.quickLinks", "loom.newtab.scratchpad"],
      },
      "about:httpsonlyerror": {
        RPMGetFormatURLPref: ["app.support.baseURL"],
-@@ -166,6 +196,36 @@ export let RemotePageAccessManager = {
+@@ -166,6 +197,37 @@ export let RemotePageAccessManager = {
        RPMSendAsyncMessage: ["ActivityStream:ContentToMain"],
        RPMAddMessageListener: ["ActivityStream:MainToContent"],
        RPMGetFormatURLPref: ["app.support.baseURL"],
@@ -5913,10 +6161,11 @@ index ceb8c7a686..2e49959bdd 100644
 +        "loom.newtab.backdrop",
 +        "loom.newtab.wallpaperUrl",
 +        "loom.newtab.quickLinks",
++        "loom.newtab.scratchpad",
 +        "loom.spaces.active",
 +        "loom.spaces.list",
 +      ],
-+      RPMSetPref: ["loom.newtab.quickLinks"],
++      RPMSetPref: ["loom.newtab.quickLinks", "loom.newtab.scratchpad"],
      },
      "about:privatebrowsing": {
        RPMSendAsyncMessage: [

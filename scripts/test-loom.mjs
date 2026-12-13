@@ -322,16 +322,24 @@ test("Clean Copy strips global trackers and domain-scoped trackers cleanly", () 
 // ---------------------------------------------------------------------------
 console.log("\n[4/5] Chrome Security & CSS Regression Checks");
 
-test("Zero innerHTML usage in loom-experience.js, loom-newtab.js, loom-studio.mjs, contentAreaDownloadsView.js", () => {
+test("Zero innerHTML usage in Loom scripts and page actors", () => {
   const dlJsSrc = readGeckoOrPatch("browser/components/downloads/content/contentAreaDownloadsView.js").text;
+  const actorParentSrc = readLoomFile("browser/base/content/loom-page-features-parent.mjs");
+  const actorChildSrc = readLoomFile("browser/base/content/loom-page-features-child.mjs");
   for (const [name, src] of [
     ["loom-experience.js", expSrc],
     ["loom-newtab.js", ntSrc],
     ["loom-studio.mjs", studioSrc],
+    ["loom-page-features-parent.mjs", actorParentSrc],
+    ["loom-page-features-child.mjs", actorChildSrc],
     ["contentAreaDownloadsView.js", dlJsSrc],
   ]) {
     assert.ok(!src.includes("innerHTML"), `Found innerHTML in ${name}`);
   }
+  assert.ok(
+    expSrc.includes("safeForUntrustedWebProcess: true"),
+    "LoomPageFeatures actor must set safeForUntrustedWebProcess: true for Gecko 163"
+  );
 });
 
 test("No broken legacy selectors (#urlbar-background, html|h1, [focused=\"true\"]) in Loom CSS", () => {
@@ -443,6 +451,21 @@ test("firefox.js places Loom RAM and telemetry overrides after upstream Normandy
     assert.ok(loomBfcacheCap > 0, "Missing Loom bfcache cap in patch");
     assert.ok(loomUnloadLowMem > 0, "Missing Loom unloadOnLowMemory in patch");
   }
+});
+
+test("Loom Sync theme and preference protection invariants are enforced", () => {
+  const { text: addonsSync } = readGeckoOrPatch("services/sync/modules/engines/addons.sys.mjs");
+  const { text: addonUtils } = readGeckoOrPatch("services/sync/modules/addonutils.sys.mjs");
+  const { text: prefsSync } = readGeckoOrPatch("services/sync/modules/engines/prefs.sys.mjs");
+  const { text: ffPrefs } = readGeckoOrPatch("browser/app/profile/firefox.js");
+
+  assert.ok(addonsSync.includes("loom.sync.allowExternalThemes"), "addons.sys.mjs must gate theme sync");
+  assert.ok(addonUtils.includes("loom.sync.allowExternalThemes"), "addonutils.sys.mjs must block theme installs");
+  assert.ok(prefsSync.includes("isLoomBlockedSyncPref"), "prefs.sys.mjs must hard-block unsafe sync prefs");
+  assert.ok(prefsSync.includes("extensions.activeThemeID"), "prefs.sys.mjs must guard extensions.activeThemeID");
+  assert.ok(ffPrefs.includes('pref("loom.sync.protectTheme", true);'), "Missing loom.sync.protectTheme default");
+  assert.ok(ffPrefs.includes('pref("services.sync.perDeviceEngineChoices", true);'), "Missing perDeviceEngineChoices default");
+  assert.ok(ffPrefs.includes('pref("services.sync.prefs.sync.loom.ui.mood", true);'), "Missing Loom-to-Loom syncable prefs");
 });
 
 console.log(`\nSummary: ${passed} passed, ${failed} failed.`);

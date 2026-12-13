@@ -44,6 +44,7 @@ const STUDIO_TABS = [
   { id: "newtab", labelKey: "studio.tab.newtab", icon: "clock" },
   { id: "browsing", labelKey: "studio.tab.browsing", icon: "search" },
   { id: "privacy", labelKey: "studio.tab.privacy", icon: "shield" },
+  { id: "sync", labelKey: "studio.tab.sync", icon: "cloud" },
   { id: "system", labelKey: "studio.tab.system", icon: "sliders" },
   { id: "about", labelKey: "studio.tab.about", icon: "info" },
 ];
@@ -209,6 +210,9 @@ const UI_ICONS = Object.assign(Object.create(null), SPACE_ICONS, {
   ],
   puzzle: [
     ["path", { d: "M5 3.5h3v1a1.5 1.5 0 0 0 3 0v-1h2v3h-1a1.5 1.5 0 0 0 0 3h1v3.5H3.5V9.5h1a1.5 1.5 0 0 0 0-3h-1V3.5z" }],
+  ],
+  cloud: [
+    ["path", { d: "M4.5 12.2h7.2a2.6 2.6 0 0 0 .4-5.2A3.7 3.7 0 0 0 5 6.1a2.7 2.7 0 0 0-.5 6.1z" }],
   ],
 });
 
@@ -1564,6 +1568,7 @@ export const gLoomPane = {
         newtab: this._buildNewTabTab(),
         browsing: this._buildBrowsingTab(),
         privacy: this._buildPrivacyTab(),
+        sync: this._buildSyncTab(),
         system: this._buildSystemTab(),
         about: this._buildAboutTab(),
       };
@@ -1586,6 +1591,7 @@ export const gLoomPane = {
         panels.newtab,
         panels.browsing,
         panels.privacy,
+        panels.sync,
         panels.system,
         panels.about,
         this._buildFooter()
@@ -2964,6 +2970,12 @@ export const gLoomPane = {
               { value: true, label: t("sidebar.sideLeft") },
               { value: false, label: t("sidebar.sideRight") },
             ],
+          }),
+          this._makeToggleRow({
+            title: t("tabPreview.settingTitle"),
+            desc: t("tabPreview.settingDesc"),
+            pref: "loom.ui.tabHoverPreview.enabled",
+            defaultValue: true,
           })
         )
       ),
@@ -4115,6 +4127,18 @@ export const gLoomPane = {
             desc: t("browsing.warnCloseDesc"),
             pref: "browser.tabs.warnOnClose",
             defaultValue: false,
+          }),
+          this._makeToggleRow({
+            title: t("sel.settingTitle"),
+            desc: t("sel.settingDesc"),
+            pref: "loom.features.selectionBar.enabled",
+            defaultValue: true,
+          }),
+          this._makeToggleRow({
+            title: t("dark.globalTitle"),
+            desc: t("dark.globalDesc"),
+            pref: "loom.darkMode.autoGlobal",
+            defaultValue: false,
           })
         )
       )
@@ -4283,9 +4307,7 @@ export const gLoomPane = {
           type: "button",
           className: "loom-btn-secondary",
           onClick: () => {
-            if (typeof window.gotoPref === "function") {
-              window.gotoPref("sync");
-            }
+            this._selectTab("sync");
           },
         },
         t("privacy.syncOpenBtn")
@@ -4354,6 +4376,12 @@ export const gLoomPane = {
             ],
           }),
           this._makeToggleRow({
+            title: t("shield.cookieDismissTitle"),
+            desc: t("shield.cookieDismissDesc"),
+            pref: "loom.shield.cookieDismiss.enabled",
+            defaultValue: true,
+          }),
+          this._makeToggleRow({
             title: t("system.cleanCopyTitle"),
             desc: t("system.cleanCopyDesc"),
             pref: "loom.features.cleanCopy.enabled",
@@ -4411,6 +4439,656 @@ export const gLoomPane = {
         { className: "loom-group" },
         el("h2", { className: "loom-group-title" }, t("privacy.syncGroup")),
         el("div", { className: "loom-surface-panel" }, syncRow, addonsRow)
+      )
+    );
+  },
+
+  /* ------------------------------------------------------------------------
+   * TAB 6.5: Loom Sync (Mozilla Account + Granular Engines + Sync Shields)
+   * ------------------------------------------------------------------------ */
+
+  _buildSyncTab() {
+    let FxAccountsMod = null;
+    let fxAccounts = null;
+    let WeaveMod = null;
+    let UIStateMod = null;
+    let SyncDisconnectMod = null;
+    try {
+      const mod = ChromeUtils.importESModule(
+        "resource://gre/modules/FxAccounts.sys.mjs"
+      );
+      FxAccountsMod = mod.FxAccounts;
+      fxAccounts = mod.getFxAccountsSingleton();
+    } catch {}
+    try {
+      WeaveMod = ChromeUtils.importESModule(
+        "resource://services-sync/main.sys.mjs"
+      ).Weave;
+    } catch {}
+    try {
+      UIStateMod = ChromeUtils.importESModule(
+        "resource://services-sync/UIState.sys.mjs"
+      ).UIState;
+    } catch {}
+    try {
+      SyncDisconnectMod = ChromeUtils.importESModule(
+        "resource://services-sync/SyncDisconnect.sys.mjs"
+      ).SyncDisconnect;
+    } catch {}
+
+    const openLink = url => {
+      if (!url) {
+        return;
+      }
+      const win = window.browsingContext?.topChromeWindow;
+      if (win?.openTrustedLinkIn) {
+        win.openTrustedLinkIn(url, "tab");
+      } else {
+        window.open(url, "_blank");
+      }
+    };
+
+    const startSignIn = async () => {
+      try {
+        if (FxAccountsMod && !(await FxAccountsMod.canConnectAccount())) {
+          return;
+        }
+        const url = await FxAccountsMod?.config?.promiseConnectAccountURI(
+          "sync",
+          "loom-studio"
+        );
+        openLink(url);
+      } catch (err) {
+        console.error("[LoomStudio:sync.signIn]", err);
+      }
+    };
+
+    const startPairDevice = async () => {
+      try {
+        if (typeof window.gSubDialog?.open === "function") {
+          window.gSubDialog.open(
+            "chrome://browser/content/preferences/fxaPairDevice.xhtml",
+            { features: "resizable=no" }
+          );
+          return;
+        }
+      } catch {}
+      try {
+        const url = await FxAccountsMod?.config?.promiseConnectDeviceURI(
+          "sync",
+          "loom-studio"
+        );
+        openLink(url);
+      } catch (err) {
+        console.error("[LoomStudio:sync.pair]", err);
+      }
+    };
+
+    const accountCard = el("div", { className: "loom-sync-account-card" });
+    const deviceInput = el("input", {
+      type: "text",
+      className: "loom-text-input loom-sync-device-input",
+      maxlength: "120",
+    });
+    const deviceStatus = el("span", { className: "loom-sync-inline-note" }, "");
+    const deviceSaveBtn = el(
+      "button",
+      {
+        type: "button",
+        className: "loom-btn-secondary",
+        onClick: async () => {
+          const val = String(deviceInput.value || "").trim();
+          if (!val) {
+            return;
+          }
+          try {
+            if (fxAccounts?.device?.setLocalName) {
+              await fxAccounts.device.setLocalName(val);
+            } else {
+              Services.prefs.setStringPref(
+                "identity.fxaccounts.account.device.name",
+                val
+              );
+            }
+            deviceStatus.textContent = t("sync.deviceSaved");
+            window.setTimeout(() => {
+              if (deviceStatus.isConnected) {
+                deviceStatus.textContent = "";
+              }
+            }, 2500);
+          } catch (err) {
+            console.error("[LoomStudio:sync.deviceName]", err);
+          }
+        },
+      },
+      t("sync.deviceSaveBtn")
+    );
+    const devicesListEl = el("div", { className: "loom-sync-devices-list" });
+    const deviceSection = el(
+      "section",
+      { className: "loom-group", hidden: "true" },
+      el("h2", { className: "loom-group-title" }, t("sync.deviceGroup")),
+      el(
+        "div",
+        { className: "loom-surface-panel loom-sync-device-panel" },
+        el(
+          "div",
+          { className: "loom-sync-device-row" },
+          el("span", { className: "loom-row-title" }, t("sync.deviceNameLabel")),
+          el(
+            "div",
+            { className: "loom-sync-device-controls" },
+            deviceInput,
+            deviceSaveBtn,
+            deviceStatus
+          )
+        ),
+        el(
+          "div",
+          { className: "loom-sync-devices-wrap" },
+          el(
+            "div",
+            { className: "loom-row-desc" },
+            t("sync.connectedDevices")
+          ),
+          devicesListEl
+        )
+      )
+    );
+
+    let showDisconnectConfirm = false;
+
+    const refreshDevices = async () => {
+      try {
+        const localName =
+          fxAccounts?.device?.getLocalName?.() ||
+          Services.prefs.getStringPref(
+            "identity.fxaccounts.account.device.name",
+            ""
+          );
+        if (document.activeElement !== deviceInput) {
+          deviceInput.value = localName;
+        }
+        if (fxAccounts?.device?.refreshDeviceList) {
+          await fxAccounts.device.refreshDeviceList();
+        }
+        const list = fxAccounts?.device?.recentDeviceList || [];
+        devicesListEl.textContent = "";
+        if (!list.length) {
+          devicesListEl.appendChild(
+            el("div", { className: "loom-row-desc" }, t("sync.noOtherDevices"))
+          );
+          return;
+        }
+        for (const dev of list.slice(0, 10)) {
+          devicesListEl.appendChild(
+            el(
+              "div",
+              { className: "loom-sync-device-item" },
+              el(
+                "span",
+                { className: "loom-sync-device-name" },
+                String(dev.name || dev.type || "Device")
+              ),
+              el(
+                "span",
+                { className: "loom-sync-device-meta" },
+                dev.isCurrentDevice
+                  ? t("sync.currentBadge")
+                  : String(dev.type || "desktop")
+              )
+            )
+          );
+        }
+      } catch {}
+    };
+
+    const renderAccountState = () => {
+      if (!accountCard.isConnected && !this._tabPanels?.has("sync")) {
+        return;
+      }
+      let state = { status: "not_configured" };
+      try {
+        if (UIStateMod) {
+          state = UIStateMod.get() || state;
+        }
+      } catch {}
+
+      accountCard.textContent = "";
+      const status = state.status || "not_configured";
+
+      if (status === "not_configured") {
+        deviceSection.hidden = true;
+        showDisconnectConfirm = false;
+        accountCard.append(
+          el(
+            "div",
+            { className: "loom-sync-signedout" },
+            el("div", { className: "loom-sync-badge is-idle" }, t("sync.statusSignedOut")),
+            el("h3", { className: "loom-sync-heading" }, t("sync.signedOutTitle")),
+            el("p", { className: "loom-sync-sub" }, t("sync.signedOutDesc")),
+            el(
+              "div",
+              { className: "loom-sync-btn-row" },
+              el(
+                "button",
+                {
+                  type: "button",
+                  className: "loom-btn-primary",
+                  onClick: () => startSignIn(),
+                },
+                t("sync.signInBtn")
+              ),
+              el(
+                "button",
+                {
+                  type: "button",
+                  className: "loom-btn-secondary",
+                  onClick: () => startPairDevice(),
+                },
+                t("sync.pairBtn")
+              )
+            )
+          )
+        );
+        return;
+      }
+
+      deviceSection.hidden = false;
+      const isSignedIn = status === "signed_in";
+      const isSyncEnabled = Boolean(state.syncEnabled);
+      const isSyncing = Boolean(state.syncing);
+
+      let badgeText = t("sync.statusSignedIn");
+      let badgeCls = "is-ok";
+      if (status === "not_verified") {
+        badgeText = t("sync.statusNotVerified");
+        badgeCls = "is-warn";
+      } else if (status === "login_failed") {
+        badgeText = t("sync.statusLoginFailed");
+        badgeCls = "is-warn";
+      } else if (!isSyncEnabled) {
+        badgeText = t("sync.statusPaused");
+        badgeCls = "is-idle";
+      }
+
+      const lastSyncStr =
+        state.lastSync instanceof Date && !Number.isNaN(state.lastSync.getTime())
+          ? t("sync.lastSyncLabel", {
+              time: state.lastSync.toLocaleTimeString([], {
+                hour: "2-digit",
+                minute: "2-digit",
+              }),
+            })
+          : t("sync.neverSynced");
+
+      const avatarImg = el("img", {
+        className: "loom-sync-avatar",
+        src: state.avatarURL || "chrome://browser/skin/fxa/avatar-color.svg",
+        alt: "",
+      });
+
+      const primaryBtn = isSignedIn && isSyncEnabled
+        ? el(
+            "button",
+            {
+              type: "button",
+              className: "loom-btn-primary",
+              disabled: isSyncing ? "true" : null,
+              onClick: async () => {
+                try {
+                  fxAccounts?.commands?.pollDeviceCommands?.().catch(() => {});
+                  WeaveMod?.Service?.queueSync?.("loom-studio");
+                } catch {}
+              },
+            },
+            isSyncing ? t("sync.syncingBtn") : t("sync.syncNowBtn")
+          )
+        : isSignedIn && !isSyncEnabled
+          ? el(
+              "button",
+              {
+                type: "button",
+                className: "loom-btn-primary",
+                onClick: async () => {
+                  try {
+                    if (state.hasSyncKeys && WeaveMod?.Service?.configure) {
+                      await WeaveMod.Service.configure();
+                      WeaveMod.Service.queueSync?.("loom-studio");
+                    } else {
+                      await startSignIn();
+                    }
+                  } catch (err) {
+                    console.error("[LoomStudio:sync.enable]", err);
+                  }
+                },
+              },
+              t("sync.enableSyncBtn")
+            )
+          : el(
+              "button",
+              {
+                type: "button",
+                className: "loom-btn-primary",
+                onClick: () => startSignIn(),
+              },
+              t("sync.reconnectBtn")
+            );
+
+      const confirmBox = showDisconnectConfirm
+        ? el(
+            "div",
+            { className: "loom-sync-disconnect-box" },
+            el("div", { className: "loom-row-desc" }, t("sync.disconnectConfirm")),
+            el(
+              "div",
+              { className: "loom-sync-btn-row" },
+              el(
+                "button",
+                {
+                  type: "button",
+                  className: "loom-btn-secondary",
+                  onClick: async () => {
+                    showDisconnectConfirm = false;
+                    try {
+                      await SyncDisconnectMod?.disconnect(false);
+                    } catch (err) {
+                      console.error("[LoomStudio:sync.disconnectKeep]", err);
+                    }
+                    renderAccountState();
+                  },
+                },
+                t("sync.disconnectKeepBtn")
+              ),
+              el(
+                "button",
+                {
+                  type: "button",
+                  className: "loom-btn-danger",
+                  onClick: async () => {
+                    showDisconnectConfirm = false;
+                    try {
+                      await SyncDisconnectMod?.disconnect(true);
+                    } catch (err) {
+                      console.error("[LoomStudio:sync.disconnectWipe]", err);
+                    }
+                    renderAccountState();
+                  },
+                },
+                t("sync.disconnectWipeBtn")
+              ),
+              el(
+                "button",
+                {
+                  type: "button",
+                  className: "loom-btn-secondary",
+                  onClick: () => {
+                    showDisconnectConfirm = false;
+                    renderAccountState();
+                  },
+                },
+                t("sync.cancelBtn")
+              )
+            )
+          )
+        : null;
+
+      accountCard.append(
+        el(
+          "div",
+          { className: "loom-sync-profile-head" },
+          avatarImg,
+          el(
+            "div",
+            { className: "loom-sync-profile-meta" },
+            el(
+              "div",
+              { className: "loom-sync-profile-name-row" },
+              el(
+                "span",
+                { className: "loom-sync-name" },
+                state.displayName || state.email || "Mozilla"
+              ),
+              el("span", { className: `loom-sync-badge ${badgeCls}` }, badgeText)
+            ),
+            state.email
+              ? el("div", { className: "loom-sync-email" }, state.email)
+              : null,
+            el("div", { className: "loom-sync-last" }, lastSyncStr)
+          )
+        ),
+        el(
+          "div",
+          { className: "loom-sync-btn-row" },
+          primaryBtn,
+          el(
+            "button",
+            {
+              type: "button",
+              className: "loom-btn-secondary",
+              onClick: () => startPairDevice(),
+            },
+            t("sync.pairBtn")
+          ),
+          el(
+            "button",
+            {
+              type: "button",
+              className: "loom-btn-secondary",
+              onClick: async () => {
+                try {
+                  const url = await FxAccountsMod?.config?.promiseManageURI(
+                    "loom-studio"
+                  );
+                  openLink(url);
+                } catch {}
+              },
+            },
+            t("sync.manageBtn")
+          ),
+          el(
+            "button",
+            {
+              type: "button",
+              className: "loom-btn-secondary is-danger-ghost",
+              onClick: () => {
+                showDisconnectConfirm = !showDisconnectConfirm;
+                renderAccountState();
+              },
+            },
+            t("sync.disconnectBtn")
+          )
+        ),
+        confirmBox
+      );
+
+      refreshDevices();
+    };
+
+    // Observe live UIState updates cleanly
+    if (UIStateMod?.ON_UPDATE) {
+      if (this._syncUiObs) {
+        try {
+          Services.obs.removeObserver(this._syncUiObs, UIStateMod.ON_UPDATE);
+        } catch {}
+      }
+      this._syncUiObs = {
+        observe: () => safeStudio("syncUiState", renderAccountState),
+      };
+      Services.obs.addObserver(this._syncUiObs, UIStateMod.ON_UPDATE);
+      window.addEventListener(
+        "unload",
+        () => {
+          if (this._syncUiObs) {
+            try {
+              Services.obs.removeObserver(this._syncUiObs, UIStateMod.ON_UPDATE);
+            } catch {}
+            this._syncUiObs = null;
+          }
+        },
+        { once: true }
+      );
+      if (!UIStateMod.isReady?.()) {
+        UIStateMod.refresh?.().catch(() => {});
+      }
+    }
+
+    const ENGINE_DEFS = [
+      { id: "bookmarks", defaultVal: true },
+      { id: "tabs", defaultVal: true },
+      { id: "history", defaultVal: true },
+      { id: "passwords", defaultVal: true },
+      { id: "addons", defaultVal: true },
+      { id: "prefs", defaultVal: true },
+      { id: "addresses", defaultVal: false, availPref: "services.sync.engine.addresses.available" },
+      { id: "creditcards", defaultVal: false, availPref: "services.sync.engine.creditcards.available" },
+    ];
+
+    const engineGrid = el(
+      "div",
+      { className: "loom-sync-engine-grid" },
+      ...ENGINE_DEFS.map(eng => {
+        const prefName = `services.sync.engine.${eng.id}`;
+        const toggleBtn = el(
+          "button",
+          {
+            type: "button",
+            role: "switch",
+            className: "loom-switch",
+            "aria-label": t(`sync.engine.${eng.id}`),
+            onClick: () => {
+              try {
+                const cur = Services.prefs.getBoolPref(prefName, eng.defaultVal);
+                const next = !cur;
+                if (next && eng.availPref) {
+                  Services.prefs.setBoolPref(eng.availPref, true);
+                }
+                Services.prefs.setBoolPref(prefName, next);
+                syncBtn();
+                WeaveMod?.Service?.queueSync?.("cwts");
+              } catch {}
+            },
+          },
+          el("span", { className: "loom-switch-thumb" })
+        );
+        const syncBtn = () => {
+          const checked = Services.prefs.getBoolPref(prefName, eng.defaultVal);
+          toggleBtn.classList.toggle("is-on", checked);
+          toggleBtn.setAttribute("aria-checked", String(checked));
+        };
+        this._syncCallbacks.push(syncBtn);
+        syncBtn();
+        return el(
+          "div",
+          { className: "loom-sync-engine-card" },
+          el(
+            "div",
+            { className: "loom-row-copy" },
+            el("div", { className: "loom-row-title" }, t(`sync.engine.${eng.id}`)),
+            el("div", { className: "loom-row-desc" }, t(`sync.engine.${eng.id}Desc`))
+          ),
+          toggleBtn
+        );
+      })
+    );
+
+    const resetThemeBtn = el(
+      "button",
+      {
+        type: "button",
+        className: "loom-btn-secondary",
+        onClick: () => {
+          try {
+            const topWin = window.browsingContext?.topChromeWindow;
+            if (topWin?.LoomBrowser?.resetExternalTheme) {
+              topWin.LoomBrowser.resetExternalTheme();
+            } else {
+              const { AddonManager } = ChromeUtils.importESModule(
+                "resource://gre/modules/AddonManager.sys.mjs"
+              );
+              AddonManager.getAddonByID("default-theme@mozilla.org")
+                .then(a => a?.enable())
+                .catch(() => {});
+            }
+          } catch {}
+        },
+      },
+      t("sync.resetThemeBtn")
+    );
+
+    const resetThemeRow = el(
+      "div",
+      { className: "loom-row" },
+      el(
+        "div",
+        { className: "loom-row-copy" },
+        el("div", { className: "loom-row-title" }, t("sync.resetThemeBtn")),
+        el("div", { className: "loom-row-desc" }, t("sync.protectThemeDesc"))
+      ),
+      resetThemeBtn
+    );
+
+    renderAccountState();
+
+    return el(
+      "div",
+      { className: "loom-tab-stack" },
+      el(
+        "section",
+        { className: "loom-group" },
+        el("h2", { className: "loom-group-title" }, t("sync.heroTitle")),
+        el("p", { className: "loom-group-subtitle" }, t("sync.heroDesc")),
+        accountCard
+      ),
+      deviceSection,
+      el(
+        "section",
+        { className: "loom-group" },
+        el("h2", { className: "loom-group-title" }, t("sync.enginesGroup")),
+        el("p", { className: "loom-group-subtitle" }, t("sync.enginesDesc")),
+        engineGrid
+      ),
+      el(
+        "section",
+        { className: "loom-group" },
+        el("h2", { className: "loom-group-title" }, t("sync.guardGroup")),
+        el("p", { className: "loom-group-subtitle" }, t("sync.guardDesc")),
+        el(
+          "div",
+          { className: "loom-surface-panel" },
+          this._makeToggleRow({
+            title: t("sync.protectThemeTitle"),
+            desc: t("sync.protectThemeDesc"),
+            pref: "loom.sync.protectTheme",
+            defaultValue: true,
+          }),
+          resetThemeRow,
+          this._makeToggleRow({
+            title: t("sync.protectNewTabTitle"),
+            desc: t("sync.protectNewTabDesc"),
+            pref: "loom.sync.protectNewTab",
+            defaultValue: true,
+          }),
+          this._makeToggleRow({
+            title: t("sync.syncLoomPrefsTitle"),
+            desc: t("sync.syncLoomPrefsDesc"),
+            pref: "loom.sync.syncLoomPrefs",
+            defaultValue: true,
+          }),
+          el("div", { className: "loom-sync-info-chip" }, t("sync.syncedLoomList")),
+          this._makeToggleRow({
+            title: t("sync.perDeviceTitle"),
+            desc: t("sync.perDeviceDesc"),
+            pref: "services.sync.perDeviceEngineChoices",
+            defaultValue: true,
+          }),
+          this._makeToggleRow({
+            title: t("sync.allowThemesTitle"),
+            desc: t("sync.allowThemesDesc"),
+            pref: "loom.sync.allowExternalThemes",
+            defaultValue: false,
+          })
+        )
       )
     );
   },

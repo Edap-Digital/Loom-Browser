@@ -642,7 +642,7 @@ def main() -> int:
                 // Verify unified Loom Settings left rail is mounted
                 const unifiedAttr = doc.documentElement.getAttribute("data-loom-unified-settings");
                 const unifiedNavCount = doc.querySelectorAll("#loom-unified-nav .loom-unified-nav-item").length;
-                if (unifiedAttr !== "true" || unifiedNavCount !== 9) {
+                if (unifiedAttr !== "true" || unifiedNavCount !== 10) {
                   throw new Error(`Unified rail missing or incomplete: attr=${unifiedAttr}, items=${unifiedNavCount}`);
                 }
 
@@ -721,7 +721,7 @@ def main() -> int:
                 return { tabsCount, panelsCount, strictCat, stdCat, searchMode };
                 """
             )
-            assert res["tabsCount"] == 8 and res["panelsCount"] == 8
+            assert res["tabsCount"] == 9 and res["panelsCount"] == 9
             return f"hiddenOnPrivacy=OK, tabs={res['tabsCount']}, ETP={res['strictCat']}->{res['stdCat']}, searchMode={res['searchMode']}, BoostCSS=blocked"
 
         run_test("about:preferences Studio isolation (C2), ARIA tabs, ETP Shield (H2) & Boost CSS guard", test_preferences_and_etp)
@@ -1025,7 +1025,93 @@ def main() -> int:
 
         run_test("Fault isolation (corrupted prefs + tab burst) & RAM/CPU defaults", test_resilience_and_optimizations)
 
-        # TEST 11: Check Browser Console for any Loom JS errors (errorFlag is 0x0 in nsIScriptError!)
+        # TEST 11: Loom Shield, Dark Mode, Snap Picker, Tab Cleaner & Sync Studio Tab
+        def test_new_power_features_and_sync():
+            res = client.exec_chrome(
+                """
+                const [base] = arguments;
+                const win = Services.wm.getMostRecentWindow("navigator:browser");
+                const doc = win.document;
+
+                const shieldBtn = doc.getElementById("loom-shield-btn");
+                const darkBtn = doc.getElementById("loom-dark-btn");
+                if (!shieldBtn || !darkBtn) {
+                  throw new Error("Missing #loom-shield-btn or #loom-dark-btn in nav-bar");
+                }
+
+                // 1. Open & close Loom Shield popover
+                shieldBtn.click();
+                const shieldPanel = doc.getElementById("loom-shield-panel");
+                if (!shieldPanel) throw new Error("#loom-shield-panel did not open");
+                win.LoomBrowser.toggleShieldPanel();
+                if (doc.getElementById("loom-shield-panel")) {
+                  throw new Error("#loom-shield-panel did not close");
+                }
+
+                // 2. Open & close Loom Snap picker
+                win.LoomBrowser.openSnapPicker();
+                if (!doc.getElementById("loom-snap-picker")) {
+                  throw new Error("#loom-snap-picker did not open");
+                }
+                win.LoomBrowser.openSnapPicker();
+                if (doc.getElementById("loom-snap-picker")) {
+                  throw new Error("#loom-snap-picker did not close");
+                }
+
+                // 3. Duplicate tab cleaner + domain grouper + site dark mode on real HTTP tab
+                const t1 = win.gBrowser.addTrustedTab(base + "/page-a");
+                const t2 = win.gBrowser.addTrustedTab(base + "/page-a");
+                win.gBrowser.selectedTab = t1;
+                await new Promise(r => win.setTimeout(r, 350));
+                const closedCount = win.LoomBrowser.closeDuplicateTabs();
+                if (closedCount < 1) {
+                  throw new Error("closeDuplicateTabs did not remove duplicate tab");
+                }
+                win.LoomBrowser.groupTabsByDomain();
+
+                const darkState = win.LoomBrowser.toggleSiteDarkMode();
+                if (!darkState || !darkBtn.classList.contains("is-active")) {
+                  throw new Error("toggleSiteDarkMode did not activate #loom-dark-btn");
+                }
+                win.LoomBrowser.toggleSiteDarkMode();
+                win.gBrowser.removeTab(t1);
+
+                // 4. Sync protections & Studio Sync tab rendering
+                const protectTheme = Services.prefs.getBoolPref("loom.sync.protectTheme", false);
+                const allowThemes = Services.prefs.getBoolPref("loom.sync.allowExternalThemes", true);
+                const perDevice = Services.prefs.getBoolPref("services.sync.perDeviceEngineChoices", false);
+                if (!protectTheme || allowThemes || !perDevice) {
+                  throw new Error(`Unexpected sync guard defaults: protect=${protectTheme} allow=${allowThemes} perDevice=${perDevice}`);
+                }
+                win.LoomBrowser.resetExternalTheme();
+
+                win.LoomBrowser.openStudioTab("sync");
+                await new Promise(r => win.setTimeout(r, 600));
+                const prefTab = win.gBrowser.selectedTab;
+                const pDoc = prefTab.linkedBrowser.contentDocument;
+                const deadline = Date.now() + 5000;
+                while (Date.now() < deadline && !pDoc?.getElementById("loom-tabpanel-sync")) {
+                  await new Promise(r => win.setTimeout(r, 100));
+                }
+                const syncPanel = pDoc?.getElementById("loom-tabpanel-sync");
+                if (!syncPanel || syncPanel.hidden) {
+                  throw new Error("Loom Studio Sync tabpanel did not open/activate");
+                }
+                const engineCards = syncPanel.querySelectorAll(".loom-sync-engine-card").length;
+                if (engineCards !== 8) {
+                  throw new Error(`Expected 8 Sync engine cards, got ${engineCards}`);
+                }
+                win.gBrowser.removeTab(prefTab);
+
+                return { closedCount, engineCards, protectTheme, perDevice };
+                """,
+                [base_url],
+            )
+            return f"shield+dark+snap=OK, dupesClosed={res['closedCount']}, syncEngines={res['engineCards']}, guards=OK"
+
+        run_test("Loom Shield, Dark Mode, Snap, Tab Cleaner & Sync Studio", test_new_power_features_and_sync)
+
+        # TEST 12: Check Browser Console for any Loom JS errors (errorFlag is 0x0 in nsIScriptError!)
         def test_zero_loom_console_errors():
             errors = client.exec_chrome(
                 """
@@ -1039,7 +1125,7 @@ def main() -> int:
                       !(m.flags & (Ci.nsIScriptError.warningFlag | Ci.nsIScriptError.infoFlag));
                     if (
                       isError &&
-                      /loom-(experience|newtab|studio|i18n)|contentAreaDownloadsView|AsyncPrefs|Tabbrowser|ClickHandlerParent/i.test(
+                      /loom-(experience|newtab|studio|i18n|page-features)|contentAreaDownloadsView|AsyncPrefs|Tabbrowser|ClickHandlerParent/i.test(
                         (m.sourceName || "") + " " + txt
                       )
                     ) {

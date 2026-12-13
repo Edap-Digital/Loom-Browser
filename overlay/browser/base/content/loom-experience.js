@@ -258,6 +258,46 @@
       ["path", { d: "M13.2 10v3.2H10" }],
       ["path", { d: "M6 13.2H2.8V10" }],
     ],
+    camera: [
+      ["path", { d: "M2.5 5.2A1.5 1.5 0 0 1 4 3.7h1.4l.9-1.4h3.4l.9 1.4H12a1.5 1.5 0 0 1 1.5 1.5v6.6a1.5 1.5 0 0 1-1.5 1.5H4a1.5 1.5 0 0 1-1.5-1.5z" }],
+      ["circle", { cx: "8", cy: "8.4", r: "2.3" }],
+    ],
+    cloud: [
+      ["path", { d: "M4.5 12.2h7.2a2.6 2.6 0 0 0 .4-5.2A3.7 3.7 0 0 0 5 6.1a2.7 2.7 0 0 0-.5 6.1z" }],
+    ],
+    copy: [
+      ["rect", { x: "5.2", y: "5.2", width: "8", height: "8", rx: "1.4" }],
+      ["path", { d: "M10.8 5.2V3.8A1.3 1.3 0 0 0 9.5 2.5H3.8A1.3 1.3 0 0 0 2.5 3.8v5.7a1.3 1.3 0 0 0 1.3 1.3h1.4" }],
+    ],
+    translate: [
+      ["path", { d: "M2.5 4h6M5.5 2.5V4M7.2 4c-.6 2.5-2.1 4.6-4.4 6M3.8 6.4c.9 1.3 2 2.4 3.4 3.2" }],
+      ["path", { d: "M9 13.5 11.4 7l2.4 6.5M9.8 11.4h3.2" }],
+    ],
+    note: [
+      ["rect", { x: "2.8", y: "2.2", width: "10.4", height: "11.6", rx: "1.6" }],
+      ["path", { d: "M5.2 5.6h5.6M5.2 8.2h5.6M5.2 10.8h3.4" }],
+    ],
+    sun: [
+      ["circle", { cx: "8", cy: "8", r: "2.8" }],
+      ["path", { d: "M8 2v1.4M8 12.6V14M2 8h1.4M12.6 8H14M3.8 3.8l1 1M11.2 11.2l1 1M12.2 3.8l-1 1M4.8 11.2l-1 1" }],
+    ],
+    sparkles: [
+      ["path", { d: "M8 2.2 9.1 5.6 12.5 6.7 9.1 7.8 8 11.2 6.9 7.8 3.5 6.7 6.9 5.6z" }],
+      ["path", { d: "M12.5 10.4 13 12l1.6.5-1.6.5-.5 1.6-.5-1.6-1.6-.5 1.6-.5z" }],
+    ],
+    undo: [
+      ["path", { d: "M4 6.2H9.8a3.2 3.2 0 1 1 0 6.4H6.5" }],
+      ["path", { d: "M6.4 3.8 4 6.2l2.4 2.4" }],
+    ],
+    rectTool: [
+      ["rect", { x: "2.5", y: "3.5", width: "11", height: "9", rx: "1.5" }],
+    ],
+    blurTool: [
+      ["rect", { x: "2.5", y: "2.5", width: "4.5", height: "4.5", rx: "0.7" }],
+      ["rect", { x: "9", y: "2.5", width: "4.5", height: "4.5", rx: "0.7" }],
+      ["rect", { x: "2.5", y: "9", width: "4.5", height: "4.5", rx: "0.7" }],
+      ["rect", { x: "9", y: "9", width: "4.5", height: "4.5", rx: "0.7" }],
+    ],
     info: [
       ["circle", { cx: "8", cy: "8", r: "5.4" }],
       ["path", { d: "M8 7.4v3.4" }],
@@ -1957,12 +1997,29 @@
       });
     });
 
+    // 5. Close Duplicate Tabs & Group Tabs by Domain (Loom Smart Tab Cleaner)
+    const dedupeItem = document.createXULElement("menuitem");
+    dedupeItem.id = "loom-context-close-dupes";
+    dedupeItem.setAttribute("label", t("tabCleaner.closeDuplicates"));
+    dedupeItem.addEventListener("command", () => {
+      safeRun("ctx.closeDupes", () => window.LoomBrowser?.closeDuplicateTabs?.());
+    });
+
+    const groupDomainItem = document.createXULElement("menuitem");
+    groupDomainItem.id = "loom-context-group-domain";
+    groupDomainItem.setAttribute("label", t("tabCleaner.groupByDomain"));
+    groupDomainItem.addEventListener("command", () => {
+      safeRun("ctx.groupDomain", () => window.LoomBrowser?.groupTabsByDomain?.());
+    });
+
     const placeLoomItems = () => {
       const orgSep = document.getElementById("context_openAndOrganizeSeparator");
       if (orgSep && orgSep.parentNode === tabContextMenu) {
         tabContextMenu.insertBefore(spaceMenu, orgSep);
+        tabContextMenu.insertBefore(groupDomainItem, orgSep);
+        tabContextMenu.insertBefore(dedupeItem, orgSep);
       } else if (!spaceMenu.parentNode) {
-        tabContextMenu.appendChild(spaceMenu);
+        tabContextMenu.append(spaceMenu, groupDomainItem, dedupeItem);
       }
 
       const stateSep = document.getElementById("context_tabStateSeparator");
@@ -3566,12 +3623,75 @@
       ...languageCommands,
       {
         kind: "action",
-        iconName: "user",
+        iconName: "camera",
+        title: t("snap.cmdVisible"),
+        subtitle: t("snap.menuItem"),
+        keywords: "snap ekran goruntusu screenshot capture png",
+        badge: "Ctrl+Shift+S",
+        run: () => window.LoomBrowser?.captureSnap?.("visible"),
+      },
+      {
+        kind: "action",
+        iconName: "camera",
+        title: t("snap.cmdRegion"),
+        subtitle: t("snap.menuItem"),
+        keywords: "snap bolge region ekran goruntusu screenshot",
+        badge: "Snap",
+        run: () => window.LoomBrowser?.captureSnap?.("region"),
+      },
+      {
+        kind: "action",
+        iconName: "camera",
+        title: t("snap.cmdFullPage"),
+        subtitle: t("snap.menuItem"),
+        keywords: "snap tum sayfa full page ekran goruntusu screenshot",
+        badge: "Snap",
+        run: () => window.LoomBrowser?.captureSnap?.("full"),
+      },
+      {
+        kind: "action",
+        iconName: "shield",
+        title: t("shield.title"),
+        subtitle: t("shield.tooltip"),
+        keywords: "kalkan shield reklam takipci cerez cookie tracker gizlilik",
+        badge: "Shield",
+        run: () => window.LoomBrowser?.toggleShieldPanel?.(),
+      },
+      {
+        kind: "action",
+        iconName: "sleep",
+        title: t("dark.tooltip"),
+        subtitle: t("shield.darkSiteTitle"),
+        keywords: "gece modu dark mode karanlik tema site",
+        badge: "Dark",
+        run: () => window.LoomBrowser?.toggleSiteDarkMode?.(),
+      },
+      {
+        kind: "action",
+        iconName: "sparkles",
+        title: t("tabCleaner.closeDuplicates"),
+        subtitle: t("tabCleaner.groupByDomain"),
+        keywords: "kopya duplicate sekme temizle kapat tab cleaner",
+        badge: "Tabs",
+        run: () => window.LoomBrowser?.closeDuplicateTabs?.(),
+      },
+      {
+        kind: "action",
+        iconName: "layers",
+        title: t("tabCleaner.groupByDomain"),
+        subtitle: t("tabCleaner.closeDuplicates"),
+        keywords: "site grupla topla domain tab cleaner sekme",
+        badge: "Tabs",
+        run: () => window.LoomBrowser?.groupTabsByDomain?.(),
+      },
+      {
+        kind: "action",
+        iconName: "cloud",
         title: t("cmd.sync"),
         subtitle: t("cmd.syncSub"),
-        keywords: "mozilla hesap account sync",
+        keywords: "mozilla hesap account sync esitleme",
         badge: "Sync",
-        run: () => window.openPreferences?.("sync"),
+        run: () => openStudioTab("sync"),
       },
       {
         kind: "action",
@@ -4049,18 +4169,68 @@
     } catch {}
   }
 
-  function ensureCleanLoomTheme() {
+  let themeGuardBusy = false;
+
+  function ensureCleanLoomTheme({ force = false } = {}) {
     try {
+      const protect = getPref("loom.sync.protectTheme", "bool", true);
+      const allowExternal = getPref("loom.sync.allowExternalThemes", "bool", false);
+      if (!force && (!protect || allowExternal)) {
+        return false;
+      }
+      if (Services.prefs.prefHasUserValue("extensions.pendingActiveThemeID")) {
+        Services.prefs.clearUserPref("extensions.pendingActiveThemeID");
+      }
       const activeTheme = getPref("extensions.activeThemeID", "string", "");
-      if (activeTheme && activeTheme.startsWith("nova-") && activeTheme.endsWith("@mozilla.org")) {
+      const needsReset =
+        force || (activeTheme && activeTheme !== "default-theme@mozilla.org");
+      if (needsReset && !themeGuardBusy) {
+        themeGuardBusy = true;
         const { AddonManager } = ChromeUtils.importESModule(
           "resource://gre/modules/AddonManager.sys.mjs"
         );
         AddonManager.getAddonByID("default-theme@mozilla.org")
           .then(addon => addon?.enable())
-          .catch(() => {});
+          .catch(() => {})
+          .finally(() => {
+            window.setTimeout(() => {
+              themeGuardBusy = false;
+            }, 300);
+          });
+      }
+      if (needsReset) {
+        // Strip leftover inline LightweightTheme CSS variables immediately
+        const rootStyle = document.documentElement.style;
+        const lwtProps = [
+          "--lwt-accent-color",
+          "--lwt-text-color",
+          "--toolbar-bgcolor",
+          "--toolbar-color",
+          "--toolbar-field-background-color",
+          "--toolbar-field-color",
+          "--toolbar-field-border-color",
+          "--toolbar-field-focus-background-color",
+          "--toolbar-field-focus-color",
+          "--toolbar-field-focus-border-color",
+          "--lwt-tab-line-color",
+          "--tab-selected-bgcolor",
+          "--tab-selected-textcolor",
+          "--lwt-sidebar-background-color",
+          "--lwt-sidebar-text-color",
+          "--lwt-sidebar-highlight-background-color",
+          "--lwt-sidebar-highlight-text-color",
+          "--sidebar-border-color",
+          "--panel-background-color",
+          "--panel-color",
+          "--panel-border-color",
+        ];
+        for (const p of lwtProps) {
+          rootStyle.removeProperty(p);
+        }
+        return true;
       }
     } catch {}
+    return false;
   }
 
   function updateLocalizedChromeStrings() {
@@ -4098,6 +4268,14 @@
     const copyMenu = document.getElementById("loom-context-clean-copy");
     if (copyMenu) {
       copyMenu.setAttribute("label", t("chrome.ctxCleanCopy"));
+    }
+    const dedupeMenu = document.getElementById("loom-context-close-dupes");
+    if (dedupeMenu) {
+      dedupeMenu.setAttribute("label", t("tabCleaner.closeDuplicates"));
+    }
+    const groupMenu = document.getElementById("loom-context-group-domain");
+    if (groupMenu) {
+      groupMenu.setAttribute("label", t("tabCleaner.groupByDomain"));
     }
     const glanceMenu = document.getElementById("loom-context-glance");
     if (glanceMenu) {
@@ -5503,8 +5681,14 @@
         () => toggleBookmarksBar(),
         { active: bookmarksBarOn, badge: bookmarksBarOn ? "ON" : "" }
       ),
+      makeRow("camera", t("snap.menuItem"), "Ctrl+Shift+S", () => {
+        window.LoomBrowser?.openSnapPicker?.();
+      }),
       makeRow("focus", t("appMenu.focusMode"), "Alt+Z", () => {
         toggleFocusMode();
+      }),
+      makeRow("cloud", t("studio.tab.sync"), "", () => {
+        openStudioTab("sync");
       }),
       makeRow("settings", t("appMenu.settings"), "", () => {
         openStudioTab("appearance");
@@ -6736,6 +6920,1628 @@
       { once: true }
     );
 
+    // =========================================================================
+    // 15. Loom Page Actor + Loom Kalkan (Shield) + Loom Dark Mode
+    // =========================================================================
+    try {
+      ChromeUtils.registerWindowActor("LoomPageFeatures", {
+        parent: {
+          esModuleURI: "chrome://browser/content/loom-page-features-parent.mjs",
+        },
+        child: {
+          esModuleURI: "chrome://browser/content/loom-page-features-child.mjs",
+          events: { DOMContentLoaded: {} },
+        },
+        allFrames: false,
+        includeChrome: false,
+        matches: ["http://*/*", "https://*/*"],
+        messageManagerGroups: ["browsers"],
+        safeForUntrustedWebProcess: true,
+      });
+    } catch {}
+
+    let ContentBlockingAllowListMod = null;
+    try {
+      ContentBlockingAllowListMod = ChromeUtils.importESModule(
+        "moz-src:///toolkit/components/antitracking/ContentBlockingAllowList.sys.mjs"
+      ).ContentBlockingAllowList;
+    } catch {}
+
+    const cookieBannerCounts = new WeakMap();
+    let shieldBtnEl = null;
+    let shieldBadgeEl = null;
+    let shieldPanelBackdrop = null;
+    let darkBtnEl = null;
+
+    const getActiveWebHost = (browser = gBrowser?.selectedBrowser) => {
+      try {
+        const uri = browser?.currentURI;
+        if (!uri || (uri.scheme !== "http" && uri.scheme !== "https")) {
+          return "";
+        }
+        return String(uri.host || "").toLowerCase();
+      } catch {
+        return "";
+      }
+    };
+
+    const getDarkSitesMap = () => {
+      try {
+        const parsed = JSON.parse(getPref("loom.darkMode.sites", "string", "{}"));
+        return parsed && typeof parsed === "object" ? parsed : {};
+      } catch {
+        return {};
+      }
+    };
+
+    const isDarkActiveForHost = host => {
+      if (!host) {
+        return false;
+      }
+      const map = getDarkSitesMap();
+      if (Object.hasOwn(map, host)) {
+        return Boolean(map[host]);
+      }
+      return getPref("loom.darkMode.autoGlobal", "bool", false);
+    };
+
+    const pushActorMessageToBrowser = (browser, msgName, data) => {
+      try {
+        const actor =
+          browser?.browsingContext?.currentWindowGlobal?.getActor(
+            "LoomPageFeatures"
+          );
+        actor?.sendAsyncMessage(msgName, data);
+      } catch {}
+    };
+
+    const toggleSiteDarkMode = (targetBrowser = gBrowser?.selectedBrowser) => {
+      const host = getActiveWebHost(targetBrowser);
+      if (!host) {
+        return false;
+      }
+      const map = getDarkSitesMap();
+      const next = !isDarkActiveForHost(host);
+      map[host] = next;
+      try {
+        Services.prefs.setStringPref("loom.darkMode.sites", JSON.stringify(map));
+      } catch {}
+      // Push live to all tabs matching this host
+      for (const tab of gBrowser?.tabs || []) {
+        const br = tab.linkedBrowser;
+        if (getActiveWebHost(br) === host) {
+          pushActorMessageToBrowser(br, "LoomPage:SetDarkMode", { enabled: next });
+        }
+      }
+      syncShieldAndDarkButtons();
+      showToast(
+        t(next ? "dark.enabledToast" : "dark.disabledToast", { host })
+      );
+      return next;
+    };
+
+    const parseBlockingStats = browser => {
+      const stats = {
+        trackers: 0,
+        cookies: 0,
+        fingerprinters: 0,
+        cookieBanners: cookieBannerCounts.get(browser) || 0,
+        total: 0,
+      };
+      if (!browser) {
+        return stats;
+      }
+      try {
+        const raw = browser.getContentBlockingLog?.();
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          const WPL = Ci.nsIWebProgressListener;
+          const TRACKER_MASK =
+            (WPL.STATE_BLOCKED_TRACKING_CONTENT || 0) |
+            (WPL.STATE_BLOCKED_EMAILTRACKING_CONTENT || 0) |
+            (WPL.STATE_BLOCKED_SOCIALTRACKING_CONTENT || 0);
+          const COOKIE_MASK =
+            (WPL.STATE_COOKIES_BLOCKED_TRACKER || 0) |
+            (WPL.STATE_COOKIES_BLOCKED_SOCIALTRACKER || 0) |
+            (WPL.STATE_COOKIES_BLOCKED_FOREIGN || 0) |
+            (WPL.STATE_COOKIES_BLOCKED_ALL || 0) |
+            (WPL.STATE_COOKIES_BLOCKED_BY_PERMISSION || 0) |
+            (WPL.STATE_COOKIES_PARTITIONED_TRACKER || 0);
+          const FP_MASK =
+            (WPL.STATE_BLOCKED_FINGERPRINTING_CONTENT || 0) |
+            (WPL.STATE_BLOCKED_SUSPICIOUS_FINGERPRINTING || 0) |
+            (WPL.STATE_BLOCKED_CRYPTOMINING_CONTENT || 0);
+
+          const trackerOrigins = new Set();
+          const cookieOrigins = new Set();
+          const fpOrigins = new Set();
+
+          for (const [origin, entries] of Object.entries(parsed || {})) {
+            if (!Array.isArray(entries)) {
+              continue;
+            }
+            for (const item of entries) {
+              if (!Array.isArray(item)) {
+                continue;
+              }
+              const [flag, blocked] = item;
+              if (!blocked && !(flag & (WPL.STATE_COOKIES_PARTITIONED_TRACKER || 0))) {
+                continue;
+              }
+              if (flag & TRACKER_MASK) {
+                trackerOrigins.add(origin);
+              }
+              if (flag & COOKIE_MASK) {
+                cookieOrigins.add(origin);
+              }
+              if (flag & FP_MASK) {
+                fpOrigins.add(origin);
+              }
+            }
+          }
+          stats.trackers = trackerOrigins.size;
+          stats.cookies = cookieOrigins.size;
+          stats.fingerprinters = fpOrigins.size;
+        }
+      } catch {}
+      stats.total =
+        stats.trackers +
+        stats.cookies +
+        stats.fingerprinters +
+        stats.cookieBanners;
+      return stats;
+    };
+
+    const isShieldPausedForBrowser = browser => {
+      try {
+        if (
+          ContentBlockingAllowListMod &&
+          browser &&
+          ContentBlockingAllowListMod.canHandle(browser)
+        ) {
+          return ContentBlockingAllowListMod.includes(browser);
+        }
+      } catch {}
+      return false;
+    };
+
+    const closeShieldPanel = () => {
+      if (shieldPanelBackdrop) {
+        shieldPanelBackdrop.remove();
+        shieldPanelBackdrop = null;
+      }
+    };
+
+    const syncShieldAndDarkButtons = () => {
+      const browser = gBrowser?.selectedBrowser;
+      const host = getActiveWebHost(browser);
+
+      if (shieldBtnEl) {
+        shieldBtnEl.setAttribute("title", t("shield.tooltip"));
+        const paused = Boolean(host) && isShieldPausedForBrowser(browser);
+        const stats = host ? parseBlockingStats(browser) : { total: 0 };
+        shieldBtnEl.classList.toggle("is-paused", paused);
+        shieldBtnEl.classList.toggle("has-blocks", !paused && stats.total > 0);
+        if (shieldBadgeEl) {
+          if (!paused && stats.total > 0) {
+            shieldBadgeEl.textContent = stats.total > 99 ? "99+" : String(stats.total);
+            shieldBadgeEl.hidden = false;
+          } else {
+            shieldBadgeEl.textContent = "";
+            shieldBadgeEl.hidden = true;
+          }
+        }
+      }
+
+      if (darkBtnEl) {
+        darkBtnEl.setAttribute("title", t("dark.tooltip"));
+        const darkOn = Boolean(host) && isDarkActiveForHost(host);
+        darkBtnEl.classList.toggle("is-active", darkOn);
+        darkBtnEl.classList.toggle("is-disabled", !host);
+      }
+    };
+
+    const openShieldPanel = () => {
+      if (shieldPanelBackdrop) {
+        closeShieldPanel();
+        return;
+      }
+      const browser = gBrowser?.selectedBrowser;
+      const host = getActiveWebHost(browser);
+      const scheme = browser?.currentURI?.scheme || "";
+      const isHttps = scheme === "https";
+      const canToggleSite =
+        Boolean(host) &&
+        Boolean(ContentBlockingAllowListMod?.canHandle?.(browser));
+      const paused = canToggleSite && isShieldPausedForBrowser(browser);
+      const stats = host ? parseBlockingStats(browser) : {
+        trackers: 0,
+        cookies: 0,
+        fingerprinters: 0,
+        cookieBanners: 0,
+        total: 0,
+      };
+
+      const makeSwitchRow = (title, desc, checked, onChange, disabled = false) => {
+        const input = el("input", {
+          type: "checkbox",
+          className: "loom-sh-switch-input",
+        });
+        input.checked = Boolean(checked);
+        input.disabled = Boolean(disabled);
+        input.addEventListener("change", () => onChange(input.checked));
+        const sw = el(
+          "label",
+          { className: "loom-sh-switch" },
+          input,
+          el("span", { className: "loom-sh-switch-slider" })
+        );
+        return el(
+          "div",
+          { className: `loom-sh-toggle-row${disabled ? " is-disabled" : ""}` },
+          el(
+            "div",
+            { className: "loom-sh-toggle-copy" },
+            el("div", { className: "loom-sh-toggle-title" }, title),
+            desc ? el("div", { className: "loom-sh-toggle-desc" }, desc) : null
+          ),
+          sw
+        );
+      };
+
+      const makeStatTile = (label, num) =>
+        el(
+          "div",
+          { className: "loom-sh-stat" },
+          el("span", { className: "loom-sh-stat-num" }, String(num)),
+          el("span", { className: "loom-sh-stat-label" }, label)
+        );
+
+      const httpsChip = host
+        ? el(
+            "span",
+            {
+              className: `loom-sh-pill ${isHttps ? "is-secure" : "is-warn"}`,
+            },
+            t(isHttps ? "shield.httpsSecure" : "shield.httpsInsecure")
+          )
+        : el("span", { className: "loom-sh-pill" }, t("shield.internalPage"));
+
+      const lifetimeEl = el("div", { className: "loom-sh-lifetime" }, "");
+      try {
+        const tdb = Cc["@mozilla.org/tracking-db-service;1"].getService(
+          Ci.nsITrackingDBService
+        );
+        tdb
+          .sumAllEvents()
+          .then(total => {
+            if (lifetimeEl.isConnected && Number.isFinite(total)) {
+              lifetimeEl.textContent = t("shield.lifetimeTotal", {
+                count: Number(total).toLocaleString(),
+              });
+            }
+          })
+          .catch(() => {});
+      } catch {}
+
+      const cookieDismissOn = getPref("loom.shield.cookieDismiss.enabled", "bool", true);
+      const strictOn =
+        getPref("browser.contentblocking.category", "string", "standard") === "strict";
+      const darkOn = Boolean(host) && isDarkActiveForHost(host);
+
+      const panel = el(
+        "div",
+        {
+          id: "loom-shield-panel",
+          role: "dialog",
+          "aria-label": t("shield.title"),
+          onClick: e => e.stopPropagation(),
+          onMousedown: e => e.stopPropagation(),
+        },
+        el(
+          "div",
+          { className: "loom-sh-head" },
+          el(
+            "div",
+            { className: "loom-sh-title-wrap" },
+            el(
+              "span",
+              { className: `loom-sh-icon${paused ? " is-paused" : ""}` },
+              svgIcon("shield", 16)
+            ),
+            el(
+              "div",
+              {},
+              el("div", { className: "loom-sh-title" }, t("shield.title")),
+              el(
+                "div",
+                { className: "loom-sh-host" },
+                host || t("shield.internalPage")
+              )
+            )
+          ),
+          httpsChip
+        ),
+        canToggleSite
+          ? makeSwitchRow(
+              paused ? t("shield.paused") : t("shield.active"),
+              t("shield.siteToggleDesc", { host }),
+              !paused,
+              enabled => {
+                try {
+                  if (enabled) {
+                    ContentBlockingAllowListMod.remove(browser);
+                  } else {
+                    ContentBlockingAllowListMod.add(browser);
+                  }
+                  browser.reload?.();
+                } catch {}
+                closeShieldPanel();
+                syncShieldAndDarkButtons();
+              }
+            )
+          : null,
+        el(
+          "div",
+          { className: "loom-sh-stats-grid" },
+          makeStatTile(t("shield.trackers"), stats.trackers),
+          makeStatTile(t("shield.cookies"), stats.cookies),
+          makeStatTile(t("shield.fingerprinters"), stats.fingerprinters),
+          makeStatTile(t("shield.cookieBanners"), stats.cookieBanners)
+        ),
+        el(
+          "div",
+          { className: "loom-sh-switches" },
+          makeSwitchRow(
+            t("shield.cookieDismissTitle"),
+            t("shield.cookieDismissDesc"),
+            cookieDismissOn,
+            enabled => {
+              Services.prefs.setBoolPref(
+                "loom.shield.cookieDismiss.enabled",
+                enabled
+              );
+              pushActorMessageToBrowser(browser, "LoomPage:RunCookieDismiss", {
+                enabled,
+              });
+            }
+          ),
+          makeSwitchRow(
+            t("shield.strictModeTitle"),
+            t("shield.strictModeDesc"),
+            strictOn,
+            enabled => {
+              Services.prefs.setStringPref(
+                "browser.contentblocking.category",
+                enabled ? "strict" : "standard"
+              );
+            }
+          ),
+          host
+            ? makeSwitchRow(t("shield.darkSiteTitle"), "", darkOn, () => {
+                toggleSiteDarkMode(browser);
+              })
+            : null
+        ),
+        lifetimeEl
+      );
+
+      if (shieldBtnEl) {
+        const rect = shieldBtnEl.getBoundingClientRect();
+        panel.style.top = `${Math.max(40, Math.round(rect.bottom + 8))}px`;
+        panel.style.right = `${Math.max(
+          10,
+          Math.round(window.innerWidth - rect.right)
+        )}px`;
+      }
+
+      shieldPanelBackdrop = el(
+        "div",
+        {
+          id: "loom-shield-backdrop",
+          onClick: () => closeShieldPanel(),
+        },
+        panel
+      );
+      document.documentElement.appendChild(shieldPanelBackdrop);
+    };
+
+    const mountShieldAndDarkButtons = () => {
+      const extBtn = document.getElementById("unified-extensions-button");
+      const updBtn = document.getElementById("loom-update-btn");
+      const anchor = updBtn || extBtn;
+      const navTarget =
+        anchor?.parentElement ||
+        document.getElementById("nav-bar-customization-target") ||
+        document.getElementById("nav-bar");
+      if (!navTarget) {
+        return;
+      }
+
+      if (!document.getElementById("loom-shield-btn")) {
+        shieldBadgeEl = el("span", {
+          className: "loom-sh-btn-badge",
+          hidden: "true",
+        });
+        shieldBtnEl = el(
+          "button",
+          {
+            id: "loom-shield-btn",
+            type: "button",
+            className: "loom-nav-pill-btn",
+            title: t("shield.tooltip"),
+            "aria-label": t("shield.tooltip"),
+            onClick: e => {
+              e.stopPropagation();
+              openShieldPanel();
+            },
+          },
+          svgIcon("shield", 14),
+          shieldBadgeEl
+        );
+        if (anchor && anchor.parentElement === navTarget) {
+          navTarget.insertBefore(shieldBtnEl, anchor);
+        } else {
+          navTarget.appendChild(shieldBtnEl);
+        }
+      }
+
+      if (!document.getElementById("loom-dark-btn")) {
+        darkBtnEl = el(
+          "button",
+          {
+            id: "loom-dark-btn",
+            type: "button",
+            className: "loom-nav-pill-btn",
+            title: t("dark.tooltip"),
+            "aria-label": t("dark.tooltip"),
+            onClick: e => {
+              e.stopPropagation();
+              toggleSiteDarkMode();
+            },
+          },
+          svgIcon("sleep", 14)
+        );
+        const refNode = shieldBtnEl || anchor;
+        if (refNode && refNode.parentElement === navTarget) {
+          navTarget.insertBefore(darkBtnEl, refNode);
+        } else {
+          navTarget.appendChild(darkBtnEl);
+        }
+      }
+
+      syncShieldAndDarkButtons();
+    };
+
+    // =========================================================================
+    // 16. Smart Text Selection Bar (#loom-sel-bar) — Copy / Search / Translate / Notes
+    // =========================================================================
+    let selBarEl = null;
+    let selCurrentData = null;
+    let selTranslateBox = null;
+
+    const hideSelectionBar = () => {
+      selCurrentData = null;
+      selTranslateBox = null;
+      if (selBarEl) {
+        selBarEl.remove();
+        selBarEl = null;
+      }
+    };
+
+    const appendTextToAtelierNotes = (text, pageUrl) => {
+      const snippet = String(text || "").trim().slice(0, 400);
+      if (!snippet) {
+        return;
+      }
+      let host = "";
+      try {
+        host = new URL(pageUrl).hostname.replace(/^www\./, "");
+      } catch {}
+      const entry = host ? `• "${snippet}" — ${host}` : `• "${snippet}"`;
+      const prev = getPref("loom.newtab.scratchpad", "string", "").trim();
+      const combined = prev ? `${prev}\n${entry}` : entry;
+      const capped =
+        combined.length > 32000 ? combined.slice(combined.length - 32000) : combined;
+      try {
+        Services.prefs.setStringPref("loom.newtab.scratchpad", capped);
+      } catch {}
+      showToast(t("sel.noteAddedToast"));
+    };
+
+    const runQuickTranslate = async (text, boxEl) => {
+      if (!boxEl || !boxEl.isConnected) {
+        return;
+      }
+      boxEl.hidden = false;
+      boxEl.replaceChildren(
+        el("div", { className: "loom-sel-trans-status" }, t("sel.translating"))
+      );
+      const locale = getActiveLocale();
+      const looksTurkish = /[çğıöşüÇĞİÖŞÜ]/.test(text);
+      const targetLang = locale.startsWith("tr")
+        ? looksTurkish
+          ? "en"
+          : "tr"
+        : "en";
+      const apiUrl = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${encodeURIComponent(
+        targetLang
+      )}&dt=t&q=${encodeURIComponent(text.slice(0, 600))}`;
+
+      try {
+        const res = await fetch(apiUrl, {
+          headers: { Accept: "application/json" },
+        });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        const payload = await res.json();
+        const translated = Array.isArray(payload?.[0])
+          ? payload[0]
+              .map(seg => (Array.isArray(seg) ? String(seg[0] || "") : ""))
+              .join("")
+              .trim()
+          : "";
+        if (!translated) {
+          throw new Error("Empty translation");
+        }
+        if (!boxEl.isConnected) {
+          return;
+        }
+        const copyTransBtn = el(
+          "button",
+          {
+            type: "button",
+            className: "loom-sel-trans-copy",
+            onClick: e => {
+              e.stopPropagation();
+              try {
+                Cc["@mozilla.org/widget/clipboardhelper;1"]
+                  .getService(Ci.nsIClipboardHelper)
+                  .copyString(translated);
+                showToast(t("sel.copiedToast"));
+              } catch {}
+            },
+          },
+          t("sel.copy")
+        );
+        boxEl.replaceChildren(
+          el(
+            "div",
+            { className: "loom-sel-trans-head" },
+            el(
+              "span",
+              {},
+              `${t("sel.translateTitle")} (${targetLang.toUpperCase()})`
+            ),
+            copyTransBtn
+          ),
+          el("div", { className: "loom-sel-trans-body" }, translated)
+        );
+      } catch {
+        hideSelectionBar();
+        showToast(t("sel.translateError"));
+        openGlance(
+          `https://translate.google.com/?sl=auto&tl=${targetLang}&text=${encodeURIComponent(
+            text.slice(0, 600)
+          )}`
+        );
+      }
+    };
+
+    const handlePageSelection = (browser, data) => {
+      if (!getPref("loom.features.selectionBar.enabled", "bool", true)) {
+        hideSelectionBar();
+        return;
+      }
+      if (!browser || !data?.text || !data?.rect) {
+        hideSelectionBar();
+        return;
+      }
+      hideSelectionBar();
+      selCurrentData = data;
+
+      const makeSelBtn = (iconName, label, onClick) =>
+        el(
+          "button",
+          {
+            type: "button",
+            className: "loom-sel-btn",
+            onMousedown: e => e.preventDefault(),
+            onClick: e => {
+              e.stopPropagation();
+              onClick();
+            },
+          },
+          svgIcon(iconName, 13),
+          el("span", {}, label)
+        );
+
+      selTranslateBox = el("div", {
+        className: "loom-sel-trans-box",
+        hidden: "true",
+      });
+
+      const row = el(
+        "div",
+        { className: "loom-sel-row" },
+        makeSelBtn("copy", t("sel.copy"), () => {
+          try {
+            Cc["@mozilla.org/widget/clipboardhelper;1"]
+              .getService(Ci.nsIClipboardHelper)
+              .copyString(data.text);
+            showToast(t("sel.copiedToast"));
+          } catch {}
+          hideSelectionBar();
+        }),
+        makeSelBtn("search", t("sel.search"), () => {
+          const query = data.text.slice(0, 260);
+          let searchUrl = `https://www.google.com/search?q=${encodeURIComponent(query)}`;
+          try {
+            const sub = Services.search?.defaultEngine?.getSubmission(query);
+            if (sub?.uri?.spec) {
+              searchUrl = sub.uri.spec;
+            }
+          } catch {}
+          window.openTrustedLinkIn?.(searchUrl, "tab");
+          hideSelectionBar();
+        }),
+        makeSelBtn("translate", t("sel.translate"), () => {
+          runQuickTranslate(data.text, selTranslateBox);
+        }),
+        makeSelBtn("note", t("sel.addNote"), () => {
+          appendTextToAtelierNotes(data.text, data.pageUrl || "");
+          hideSelectionBar();
+        })
+      );
+
+      selBarEl = el(
+        "div",
+        {
+          id: "loom-sel-bar",
+          role: "toolbar",
+          onMousedown: e => e.stopPropagation(),
+          onClick: e => e.stopPropagation(),
+        },
+        row,
+        selTranslateBox
+      );
+      document.documentElement.appendChild(selBarEl);
+
+      // Position cleanly centered above selection inside browser viewport
+      const brRect = browser.getBoundingClientRect();
+      const barRect = selBarEl.getBoundingClientRect();
+      const barW = barRect.width || 310;
+      const barH = barRect.height || 36;
+      const centerX = brRect.left + data.rect.left + data.rect.width / 2;
+      const left = Math.max(
+        brRect.left + 10,
+        Math.min(centerX - barW / 2, brRect.right - barW - 10)
+      );
+      let top = brRect.top + data.rect.top - barH - 10;
+      if (top < brRect.top + 8) {
+        top = Math.min(
+          brRect.bottom - barH - 12,
+          brRect.top + data.rect.bottom + 10
+        );
+      }
+      selBarEl.style.left = `${Math.round(left)}px`;
+      selBarEl.style.top = `${Math.round(top)}px`;
+    };
+
+    // =========================================================================
+    // 17. Loom Snap — Screenshot Capture (Region/Visible/Full) + Obsidian Editor
+    // =========================================================================
+    let snapPickerEl = null;
+    let snapRegionEl = null;
+    let snapEditorEl = null;
+
+    const closeSnapUi = () => {
+      if (snapPickerEl) {
+        snapPickerEl.remove();
+        snapPickerEl = null;
+      }
+      if (snapRegionEl) {
+        snapRegionEl.remove();
+        snapRegionEl = null;
+      }
+      if (snapEditorEl) {
+        snapEditorEl.remove();
+        snapEditorEl = null;
+      }
+    };
+
+    const openSnapEditor = sourceCanvas => {
+      closeSnapUi();
+      const baseCanvas = document.createElementNS(XHTML_NS, "canvas");
+      baseCanvas.width = sourceCanvas.width;
+      baseCanvas.height = sourceCanvas.height;
+      baseCanvas.getContext("2d").drawImage(sourceCanvas, 0, 0);
+
+      const viewCanvas = document.createElementNS(XHTML_NS, "canvas");
+      viewCanvas.className = "loom-snap-canvas";
+      viewCanvas.width = baseCanvas.width;
+      viewCanvas.height = baseCanvas.height;
+      const ctx = viewCanvas.getContext("2d");
+
+      const annotations = [];
+      let activeTool = "arrow";
+      let activeColor = "#f59e0b";
+      let draft = null;
+
+      const drawAnnotation = (targetCtx, ann) => {
+        targetCtx.save();
+        const scaleStroke = Math.max(2.5, Math.round(baseCanvas.width / 360));
+        if (ann.tool === "arrow") {
+          targetCtx.strokeStyle = ann.color;
+          targetCtx.fillStyle = ann.color;
+          targetCtx.lineWidth = scaleStroke * 1.15;
+          targetCtx.lineCap = "round";
+          targetCtx.beginPath();
+          targetCtx.moveTo(ann.x1, ann.y1);
+          targetCtx.lineTo(ann.x2, ann.y2);
+          targetCtx.stroke();
+          const angle = Math.atan2(ann.y2 - ann.y1, ann.x2 - ann.x1);
+          const headLen = scaleStroke * 4.2;
+          targetCtx.beginPath();
+          targetCtx.moveTo(ann.x2, ann.y2);
+          targetCtx.lineTo(
+            ann.x2 - headLen * Math.cos(angle - Math.PI / 6),
+            ann.y2 - headLen * Math.sin(angle - Math.PI / 6)
+          );
+          targetCtx.lineTo(
+            ann.x2 - headLen * Math.cos(angle + Math.PI / 6),
+            ann.y2 - headLen * Math.sin(angle + Math.PI / 6)
+          );
+          targetCtx.closePath();
+          targetCtx.fill();
+        } else if (ann.tool === "rect") {
+          targetCtx.strokeStyle = ann.color;
+          targetCtx.lineWidth = scaleStroke * 1.1;
+          const rx = Math.min(ann.x1, ann.x2);
+          const ry = Math.min(ann.y1, ann.y2);
+          const rw = Math.abs(ann.x2 - ann.x1);
+          const rh = Math.abs(ann.y2 - ann.y1);
+          targetCtx.strokeRect(rx, ry, rw, rh);
+        } else if (ann.tool === "highlight" && ann.points?.length > 1) {
+          targetCtx.strokeStyle = ann.color;
+          targetCtx.globalAlpha = 0.36;
+          targetCtx.lineWidth = scaleStroke * 6;
+          targetCtx.lineCap = "round";
+          targetCtx.lineJoin = "round";
+          targetCtx.beginPath();
+          targetCtx.moveTo(ann.points[0][0], ann.points[0][1]);
+          for (let i = 1; i < ann.points.length; i++) {
+            targetCtx.lineTo(ann.points[i][0], ann.points[i][1]);
+          }
+          targetCtx.stroke();
+        } else if (ann.tool === "blur") {
+          const rx = Math.max(0, Math.round(Math.min(ann.x1, ann.x2)));
+          const ry = Math.max(0, Math.round(Math.min(ann.y1, ann.y2)));
+          const rw = Math.min(
+            baseCanvas.width - rx,
+            Math.round(Math.abs(ann.x2 - ann.x1))
+          );
+          const rh = Math.min(
+            baseCanvas.height - ry,
+            Math.round(Math.abs(ann.y2 - ann.y1))
+          );
+          if (rw > 4 && rh > 4) {
+            const block = Math.max(10, Math.round(Math.min(rw, rh) / 7));
+            const tinyW = Math.max(1, Math.round(rw / block));
+            const tinyH = Math.max(1, Math.round(rh / block));
+            const tmp = document.createElementNS(XHTML_NS, "canvas");
+            tmp.width = tinyW;
+            tmp.height = tinyH;
+            const tctx = tmp.getContext("2d");
+            tctx.drawImage(baseCanvas, rx, ry, rw, rh, 0, 0, tinyW, tinyH);
+            targetCtx.imageSmoothingEnabled = false;
+            targetCtx.drawImage(tmp, 0, 0, tinyW, tinyH, rx, ry, rw, rh);
+          }
+        }
+        targetCtx.restore();
+      };
+
+      const render = () => {
+        ctx.clearRect(0, 0, viewCanvas.width, viewCanvas.height);
+        ctx.drawImage(baseCanvas, 0, 0);
+        for (const ann of annotations) {
+          drawAnnotation(ctx, ann);
+        }
+        if (draft) {
+          drawAnnotation(ctx, draft);
+        }
+      };
+
+      const toCanvasPoint = ev => {
+        const r = viewCanvas.getBoundingClientRect();
+        const sx = viewCanvas.width / Math.max(1, r.width);
+        const sy = viewCanvas.height / Math.max(1, r.height);
+        return [
+          Math.max(0, Math.min(viewCanvas.width, (ev.clientX - r.left) * sx)),
+          Math.max(0, Math.min(viewCanvas.height, (ev.clientY - r.top) * sy)),
+        ];
+      };
+
+      viewCanvas.addEventListener("pointerdown", ev => {
+        if (ev.button !== 0) {
+          return;
+        }
+        viewCanvas.setPointerCapture?.(ev.pointerId);
+        const [x, y] = toCanvasPoint(ev);
+        if (activeTool === "highlight") {
+          draft = { tool: "highlight", color: activeColor, points: [[x, y]] };
+        } else {
+          draft = {
+            tool: activeTool,
+            color: activeColor,
+            x1: x,
+            y1: y,
+            x2: x,
+            y2: y,
+          };
+        }
+        render();
+      });
+
+      viewCanvas.addEventListener("pointermove", ev => {
+        if (!draft) {
+          return;
+        }
+        const [x, y] = toCanvasPoint(ev);
+        if (draft.tool === "highlight") {
+          draft.points.push([x, y]);
+        } else {
+          draft.x2 = x;
+          draft.y2 = y;
+        }
+        render();
+      });
+
+      const finishDraft = () => {
+        if (!draft) {
+          return;
+        }
+        const keep =
+          draft.tool === "highlight"
+            ? draft.points.length > 1
+            : Math.hypot(draft.x2 - draft.x1, draft.y2 - draft.y1) > 4;
+        if (keep) {
+          annotations.push(draft);
+        }
+        draft = null;
+        render();
+      };
+      viewCanvas.addEventListener("pointerup", finishDraft);
+      viewCanvas.addEventListener("pointercancel", finishDraft);
+
+      const exportPngBuffer = () =>
+        new Promise((resolve, reject) => {
+          viewCanvas.toBlob(async blob => {
+            if (!blob) {
+              reject(new Error("PNG blob failed"));
+              return;
+            }
+            try {
+              resolve(await blob.arrayBuffer());
+            } catch (err) {
+              reject(err);
+            }
+          }, "image/png");
+        });
+
+      const toolButtons = new Map();
+      const makeToolBtn = (id, iconName, label) => {
+        const btn = el(
+          "button",
+          {
+            type: "button",
+            className: `loom-snap-tool${id === activeTool ? " is-active" : ""}`,
+            onClick: () => {
+              activeTool = id;
+              for (const [k, b] of toolButtons.entries()) {
+                b.classList.toggle("is-active", k === id);
+              }
+            },
+          },
+          svgIcon(iconName, 14),
+          el("span", {}, label)
+        );
+        toolButtons.set(id, btn);
+        return btn;
+      };
+
+      const COLORS = ["#f59e0b", "#ef4444", "#34d399", "#38bdf8", "#f4f6fa"];
+      const swatchBtns = [];
+      const swatches = el(
+        "div",
+        { className: "loom-snap-swatches" },
+        ...COLORS.map(hex => {
+          const sw = el("button", {
+            type: "button",
+            className: `loom-snap-swatch${hex === activeColor ? " is-active" : ""}`,
+            style: { backgroundColor: hex },
+            "aria-label": hex,
+            onClick: () => {
+              activeColor = hex;
+              for (const b of swatchBtns) {
+                b.classList.toggle("is-active", b === sw);
+              }
+            },
+          });
+          swatchBtns.push(sw);
+          return sw;
+        })
+      );
+
+      const toolbar = el(
+        "div",
+        { className: "loom-snap-toolbar" },
+        el(
+          "div",
+          { className: "loom-snap-tools" },
+          makeToolBtn("arrow", "arrowUpRight", t("snap.toolArrow")),
+          makeToolBtn("rect", "rectTool", t("snap.toolRect")),
+          makeToolBtn("highlight", "pen", t("snap.toolHighlight")),
+          makeToolBtn("blur", "blurTool", t("snap.toolBlur")),
+          swatches
+        ),
+        el(
+          "div",
+          { className: "loom-snap-actions" },
+          el(
+            "button",
+            {
+              type: "button",
+              className: "loom-snap-btn",
+              onClick: () => {
+                annotations.pop();
+                render();
+              },
+            },
+            svgIcon("undo", 14),
+            el("span", {}, t("snap.undo"))
+          ),
+          el(
+            "button",
+            {
+              type: "button",
+              className: "loom-snap-btn",
+              onClick: () => {
+                annotations.length = 0;
+                render();
+              },
+            },
+            el("span", {}, t("snap.clear"))
+          ),
+          el(
+            "button",
+            {
+              type: "button",
+              className: "loom-snap-btn is-primary",
+              onClick: async () => {
+                try {
+                  const buf = await exportPngBuffer();
+                  const { BrowserUtils } = ChromeUtils.importESModule(
+                    "resource://gre/modules/BrowserUtils.sys.mjs"
+                  );
+                  BrowserUtils.copyImageToClipboard(buf);
+                  showToast(t("snap.copiedToast"));
+                  closeSnapUi();
+                } catch (err) {
+                  console.error("[Loom:snap.copy]", err);
+                  showToast(t("snap.errorToast"));
+                }
+              },
+            },
+            svgIcon("copy", 14),
+            el("span", {}, t("snap.copy"))
+          ),
+          el(
+            "button",
+            {
+              type: "button",
+              className: "loom-snap-btn",
+              onClick: async () => {
+                try {
+                  const fp = Cc["@mozilla.org/filepicker;1"].createInstance(
+                    Ci.nsIFilePicker
+                  );
+                  fp.init(
+                    window.browsingContext,
+                    t("snap.save"),
+                    Ci.nsIFilePicker.modeSave
+                  );
+                  fp.appendFilter("PNG", "*.png");
+                  const stamp = new Date()
+                    .toISOString()
+                    .replace(/[:T]/g, "-")
+                    .slice(0, 19);
+                  fp.defaultString = `loom-snap-${stamp}.png`;
+                  const res = await new Promise(r => fp.open(r));
+                  if (
+                    res === Ci.nsIFilePicker.returnOK ||
+                    res === Ci.nsIFilePicker.returnReplace
+                  ) {
+                    const buf = await exportPngBuffer();
+                    await IOUtils.write(fp.file.path, new Uint8Array(buf));
+                    showToast(t("snap.savedToast"));
+                    closeSnapUi();
+                  }
+                } catch (err) {
+                  console.error("[Loom:snap.save]", err);
+                  showToast(t("snap.errorToast"));
+                }
+              },
+            },
+            svgIcon("download", 14),
+            el("span", {}, t("snap.save"))
+          ),
+          el(
+            "button",
+            {
+              type: "button",
+              className: "loom-snap-btn is-icon",
+              title: t("snap.close"),
+              onClick: () => closeSnapUi(),
+            },
+            svgIcon("close", 14)
+          )
+        )
+      );
+
+      snapEditorEl = el(
+        "div",
+        {
+          id: "loom-snap-editor",
+          role: "dialog",
+          "aria-modal": "true",
+          onKeydown: ev => {
+            if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "z") {
+              ev.preventDefault();
+              annotations.pop();
+              render();
+            }
+          },
+        },
+        toolbar,
+        el("div", { className: "loom-snap-stage" }, viewCanvas)
+      );
+      document.documentElement.appendChild(snapEditorEl);
+      render();
+    };
+
+    const captureSnap = async (mode = "visible") => {
+      closeSnapUi();
+      const browser = gBrowser?.selectedBrowser;
+      const wg = browser?.browsingContext?.currentWindowGlobal;
+      if (!browser || !wg) {
+        showToast(t("snap.errorToast"));
+        return;
+      }
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+
+      if (mode === "visible") {
+        try {
+          const bmp = await wg.drawSnapshot(null, dpr, "rgb(14,15,18)");
+          const canvas = document.createElementNS(XHTML_NS, "canvas");
+          canvas.width = bmp.width;
+          canvas.height = bmp.height;
+          canvas.getContext("2d").drawImage(bmp, 0, 0);
+          bmp.close();
+          openSnapEditor(canvas);
+        } catch (err) {
+          console.error("[Loom:snap.visible]", err);
+          showToast(t("snap.errorToast"));
+        }
+        return;
+      }
+
+      if (mode === "full") {
+        try {
+          let metrics = null;
+          try {
+            metrics = await wg
+              .getActor("LoomPageFeatures")
+              .sendQuery("LoomPage:GetPageMetrics", {});
+          } catch {}
+          if (!metrics || !metrics.scrollWidth || !metrics.scrollHeight) {
+            await captureSnap("visible");
+            return;
+          }
+          const scale = Math.min(1.5, metrics.devicePixelRatio || dpr);
+          const maxW = Math.min(metrics.scrollWidth, 8192);
+          const maxH = Math.min(
+            metrics.scrollHeight,
+            Math.floor(48000000 / Math.max(1, maxW * scale * scale)),
+            14000
+          );
+          const canvas = document.createElementNS(XHTML_NS, "canvas");
+          canvas.width = Math.max(1, Math.round(maxW * scale));
+          canvas.height = Math.max(1, Math.round(maxH * scale));
+          const ctx = canvas.getContext("2d");
+          const TILE = 1024;
+          for (let y = 0; y < maxH; y += TILE) {
+            const th = Math.min(TILE, maxH - y);
+            for (let x = 0; x < maxW; x += TILE) {
+              const tw = Math.min(TILE, maxW - x);
+              const rect = new DOMRect(x, y, tw, th);
+              const bmp = await wg.drawSnapshot(rect, scale, "rgb(14,15,18)");
+              ctx.drawImage(
+                bmp,
+                Math.round(x * scale),
+                Math.round(y * scale),
+                Math.round(tw * scale),
+                Math.round(th * scale)
+              );
+              bmp.close();
+            }
+          }
+          openSnapEditor(canvas);
+        } catch (err) {
+          console.error("[Loom:snap.full]", err);
+          showToast(t("snap.errorToast"));
+        }
+        return;
+      }
+
+      if (mode === "region") {
+        const brRect = browser.getBoundingClientRect();
+        const boxEl = el("div", { className: "loom-snap-sel-box", hidden: "true" });
+        const dimEl = el("div", { className: "loom-snap-sel-dim", hidden: "true" });
+        const hintEl = el("div", { className: "loom-snap-hint" }, t("snap.dragHint"));
+        let startX = 0;
+        let startY = 0;
+        let dragging = false;
+
+        snapRegionEl = el(
+          "div",
+          {
+            id: "loom-snap-region-overlay",
+            style: {
+              left: `${Math.round(brRect.left)}px`,
+              top: `${Math.round(brRect.top)}px`,
+              width: `${Math.round(brRect.width)}px`,
+              height: `${Math.round(brRect.height)}px`,
+            },
+          },
+          hintEl,
+          boxEl,
+          dimEl
+        );
+
+        snapRegionEl.addEventListener("pointerdown", ev => {
+          if (ev.button !== 0) {
+            return;
+          }
+          dragging = true;
+          startX = ev.clientX - brRect.left;
+          startY = ev.clientY - brRect.top;
+          hintEl.hidden = true;
+          boxEl.hidden = false;
+          dimEl.hidden = false;
+          snapRegionEl.setPointerCapture?.(ev.pointerId);
+        });
+
+        snapRegionEl.addEventListener("pointermove", ev => {
+          if (!dragging) {
+            return;
+          }
+          const curX = Math.max(0, Math.min(brRect.width, ev.clientX - brRect.left));
+          const curY = Math.max(0, Math.min(brRect.height, ev.clientY - brRect.top));
+          const rx = Math.min(startX, curX);
+          const ry = Math.min(startY, curY);
+          const rw = Math.abs(curX - startX);
+          const rh = Math.abs(curY - startY);
+          boxEl.style.left = `${Math.round(rx)}px`;
+          boxEl.style.top = `${Math.round(ry)}px`;
+          boxEl.style.width = `${Math.round(rw)}px`;
+          boxEl.style.height = `${Math.round(rh)}px`;
+          dimEl.textContent = `${Math.round(rw)} × ${Math.round(rh)} px`;
+          dimEl.style.left = `${Math.round(rx)}px`;
+          dimEl.style.top = `${Math.max(8, Math.round(ry - 28))}px`;
+        });
+
+        snapRegionEl.addEventListener("pointerup", async ev => {
+          if (!dragging) {
+            return;
+          }
+          dragging = false;
+          const curX = Math.max(0, Math.min(brRect.width, ev.clientX - brRect.left));
+          const curY = Math.max(0, Math.min(brRect.height, ev.clientY - brRect.top));
+          const rx = Math.min(startX, curX);
+          const ry = Math.min(startY, curY);
+          const rw = Math.abs(curX - startX);
+          const rh = Math.abs(curY - startY);
+          closeSnapUi();
+          if (rw < 12 || rh < 12) {
+            return;
+          }
+          try {
+            let sx = 0;
+            let sy = 0;
+            try {
+              const m = await wg
+                .getActor("LoomPageFeatures")
+                .sendQuery("LoomPage:GetPageMetrics", {});
+              sx = m?.scrollX || 0;
+              sy = m?.scrollY || 0;
+            } catch {}
+            const bmp = await wg.drawSnapshot(
+              new DOMRect(sx + rx, sy + ry, rw, rh),
+              dpr,
+              "rgb(14,15,18)"
+            );
+            const canvas = document.createElementNS(XHTML_NS, "canvas");
+            canvas.width = bmp.width;
+            canvas.height = bmp.height;
+            canvas.getContext("2d").drawImage(bmp, 0, 0);
+            bmp.close();
+            openSnapEditor(canvas);
+          } catch (err) {
+            console.error("[Loom:snap.region]", err);
+            showToast(t("snap.errorToast"));
+          }
+        });
+
+        document.documentElement.appendChild(snapRegionEl);
+      }
+    };
+
+    const openSnapPicker = () => {
+      if (snapPickerEl || snapRegionEl || snapEditorEl) {
+        closeSnapUi();
+        return;
+      }
+      const makePickBtn = (iconName, label, mode) =>
+        el(
+          "button",
+          {
+            type: "button",
+            className: "loom-snap-pick-btn",
+            onClick: () => captureSnap(mode),
+          },
+          svgIcon(iconName, 15),
+          el("span", {}, label)
+        );
+      snapPickerEl = el(
+        "div",
+        { id: "loom-snap-picker", role: "toolbar" },
+        makePickBtn("rectTool", t("snap.pickRegion"), "region"),
+        makePickBtn("camera", t("snap.pickVisible"), "visible"),
+        makePickBtn("layers", t("snap.pickFull"), "full"),
+        el(
+          "button",
+          {
+            type: "button",
+            className: "loom-snap-pick-btn is-cancel",
+            onClick: () => closeSnapUi(),
+          },
+          svgIcon("close", 14),
+          el("span", {}, t("snap.pickCancel"))
+        )
+      );
+      document.documentElement.appendChild(snapPickerEl);
+    };
+
+    // =========================================================================
+    // 18. Live Tab Hover Preview Card (#loom-tab-preview) & Smart Tab Cleaner
+    // =========================================================================
+    let PageThumbsMod = null;
+    try {
+      PageThumbsMod = ChromeUtils.importESModule(
+        "resource://gre/modules/PageThumbs.sys.mjs"
+      ).PageThumbs;
+    } catch {}
+
+    const tabThumbCache = new Map();
+    const MAX_THUMB_CACHE = 24;
+    let tabPreviewEl = null;
+    let tabPreviewTimer = null;
+    let tabPreviewActiveTab = null;
+
+    const cacheTabThumbnail = async tab => {
+      if (!PageThumbsMod || !tab?.linkedBrowser || tab.hasAttribute("pending")) {
+        return "";
+      }
+      const key = tab.linkedPanel || tab.linkedBrowser.currentURI?.spec || "";
+      if (!key) {
+        return "";
+      }
+      try {
+        const uri = tab.linkedBrowser.currentURI?.spec || "";
+        if (!/^https?:\/\//i.test(uri)) {
+          return "";
+        }
+        const c = document.createElementNS(XHTML_NS, "canvas");
+        c.width = 520;
+        c.height = 292;
+        const ok = await PageThumbsMod.captureTabPreviewThumbnail(
+          tab.linkedBrowser,
+          c
+        );
+        if (!ok) {
+          return "";
+        }
+        const dataUrl = c.toDataURL("image/jpeg", 0.78);
+        if (tabThumbCache.size >= MAX_THUMB_CACHE) {
+          const oldest = tabThumbCache.keys().next().value;
+          tabThumbCache.delete(oldest);
+        }
+        tabThumbCache.set(key, dataUrl);
+        return dataUrl;
+      } catch {
+        return "";
+      }
+    };
+
+    const hideTabPreview = () => {
+      if (tabPreviewTimer) {
+        window.clearTimeout(tabPreviewTimer);
+        tabPreviewTimer = null;
+      }
+      tabPreviewActiveTab = null;
+      if (tabPreviewEl) {
+        tabPreviewEl.remove();
+        tabPreviewEl = null;
+      }
+    };
+
+    const showTabPreviewForTab = async tab => {
+      if (
+        !tab ||
+        !tab.isConnected ||
+        tab.closing ||
+        !getPref("loom.ui.tabHoverPreview.enabled", "bool", true)
+      ) {
+        hideTabPreview();
+        return;
+      }
+      tabPreviewActiveTab = tab;
+      const title = String(tab.label || "Loom");
+      const spec = tab.linkedBrowser?.currentURI?.spec || "";
+      let host = "";
+      try {
+        const u = new URL(spec);
+        host = u.hostname ? u.hostname.replace(/^www\./, "") : spec;
+      } catch {
+        host = spec;
+      }
+      const isDiscarded =
+        tab.hasAttribute("pending") ||
+        (tab.linkedBrowser && !tab.linkedBrowser.browsingContext);
+      const isPlaying = tab.hasAttribute("soundplaying");
+      const isMuted = tab.hasAttribute("muted");
+      const isSelected = tab.selected;
+
+      const thumbImg = el("img", {
+        className: "loom-tp-img",
+        alt: "",
+        hidden: "true",
+      });
+      const thumbFallback = el(
+        "div",
+        { className: "loom-tp-fallback" },
+        el("span", { className: "loom-tp-fallback-host" }, host || "Loom")
+      );
+      const key = tab.linkedPanel || spec;
+      const cached = tabThumbCache.get(key);
+      if (cached) {
+        thumbImg.src = cached;
+        thumbImg.hidden = false;
+        thumbFallback.hidden = true;
+      }
+
+      const badges = [];
+      if (isSelected) {
+        badges.push(el("span", { className: "loom-tp-chip is-active" }, t("tabPreview.active")));
+      }
+      if (isDiscarded) {
+        badges.push(el("span", { className: "loom-tp-chip is-sleep" }, t("tabPreview.sleeping")));
+      }
+      if (isMuted) {
+        badges.push(el("span", { className: "loom-tp-chip is-muted" }, t("tabPreview.muted")));
+      } else if (isPlaying) {
+        badges.push(el("span", { className: "loom-tp-chip is-audio" }, t("tabPreview.playing")));
+      }
+
+      const iconSrc = tab.getAttribute("image") || "";
+      const card = el(
+        "div",
+        { id: "loom-tab-preview", role: "tooltip" },
+        el("div", { className: "loom-tp-thumb" }, thumbImg, thumbFallback),
+        el(
+          "div",
+          { className: "loom-tp-meta" },
+          el(
+            "div",
+            { className: "loom-tp-title-row" },
+            iconSrc
+              ? el("img", { className: "loom-tp-fav", src: iconSrc, alt: "" })
+              : null,
+            el("div", { className: "loom-tp-title" }, title)
+          ),
+          el("div", { className: "loom-tp-host" }, host),
+          badges.length
+            ? el("div", { className: "loom-tp-chips" }, ...badges)
+            : null
+        )
+      );
+
+      if (tabPreviewEl) {
+        tabPreviewEl.remove();
+      }
+      tabPreviewEl = card;
+      document.documentElement.appendChild(card);
+
+      // Position card cleanly beside vertical sidebar or below horizontal tab
+      const tabRect = tab.getBoundingClientRect();
+      const cardW = 264;
+      const cardH = card.getBoundingClientRect().height || 226;
+      const horizontal = document.documentElement.hasAttribute(
+        "loom-horizontal-tabs"
+      );
+      let left = 0;
+      let top = 0;
+      if (horizontal) {
+        left = Math.max(
+          10,
+          Math.min(tabRect.left, window.innerWidth - cardW - 10)
+        );
+        top = Math.min(window.innerHeight - cardH - 12, tabRect.bottom + 8);
+      } else {
+        const sidebarRight = !getPref("sidebar.position_start", "bool", true);
+        left = sidebarRight
+          ? Math.max(10, tabRect.left - cardW - 12)
+          : Math.min(window.innerWidth - cardW - 10, tabRect.right + 12);
+        top = Math.max(
+          44,
+          Math.min(tabRect.top - 8, window.innerHeight - cardH - 14)
+        );
+      }
+      card.style.left = `${Math.round(left)}px`;
+      card.style.top = `${Math.round(top)}px`;
+
+      // Capture live thumbnail asynchronously if tab is awake
+      if (!isDiscarded && /^https?:\/\//i.test(spec)) {
+        const fresh = await cacheTabThumbnail(tab);
+        if (fresh && tabPreviewActiveTab === tab && thumbImg.isConnected) {
+          thumbImg.src = fresh;
+          thumbImg.hidden = false;
+          thumbFallback.hidden = true;
+        }
+      }
+    };
+
+    const closeDuplicateTabs = () => {
+      if (!gBrowser) {
+        return 0;
+      }
+      const tabs = [...gBrowser.tabs].filter(
+        tab => !tab.closing && !tab.hidden && !tab.pinned
+      );
+      const groups = new Map();
+      for (const tab of tabs) {
+        const spec = tab.linkedBrowser?.currentURI?.spec || "";
+        if (!/^https?:\/\//i.test(spec)) {
+          continue;
+        }
+        let canon = spec;
+        try {
+          const u = new URL(spec);
+          canon = `${u.origin}${u.pathname.replace(/\/+$/, "")}${u.search}${u.hash}`;
+        } catch {}
+        if (!groups.has(canon)) {
+          groups.set(canon, []);
+        }
+        groups.get(canon).push(tab);
+      }
+      const toClose = [];
+      for (const list of groups.values()) {
+        if (list.length < 2) {
+          continue;
+        }
+        // Prefer keeping selected, audible, or first tab
+        const keep =
+          list.find(tItem => tItem.selected) ||
+          list.find(tItem => tItem.hasAttribute("soundplaying")) ||
+          list[0];
+        for (const tItem of list) {
+          if (tItem !== keep) {
+            toClose.push(tItem);
+          }
+        }
+      }
+      for (const tItem of toClose) {
+        try {
+          gBrowser.removeTab(tItem);
+        } catch {}
+      }
+      showToast(
+        toClose.length > 0
+          ? t("tabCleaner.dupesClosed", { count: toClose.length })
+          : t("tabCleaner.noDupes")
+      );
+      return toClose.length;
+    };
+
+    const groupTabsByDomain = () => {
+      if (!gBrowser) {
+        return false;
+      }
+      const allTabs = [...gBrowser.tabs];
+      const pinnedCount = allTabs.filter(tItem => tItem.pinned).length;
+      const movable = allTabs.filter(
+        tItem => !tItem.pinned && !tItem.hidden && !tItem.closing
+      );
+      if (movable.length < 2) {
+        return false;
+      }
+      const domainOrder = [];
+      const buckets = new Map();
+      for (const tab of movable) {
+        const spec = tab.linkedBrowser?.currentURI?.spec || "";
+        let key = "~other";
+        try {
+          const u = new URL(spec);
+          if (u.hostname) {
+            key = u.hostname.replace(/^www\./, "").toLowerCase();
+          }
+        } catch {}
+        if (!buckets.has(key)) {
+          buckets.set(key, []);
+          domainOrder.push(key);
+        }
+        buckets.get(key).push(tab);
+      }
+      let targetIdx = pinnedCount;
+      for (const key of domainOrder) {
+        for (const tab of buckets.get(key)) {
+          try {
+            gBrowser.moveTabTo(tab, { tabIndex: targetIdx });
+          } catch {
+            try {
+              gBrowser.moveTabTo(tab, targetIdx);
+            } catch {}
+          }
+          targetIdx += 1;
+        }
+      }
+      showToast(t("tabCleaner.groupedToast"));
+      return true;
+    };
+
+    // Expose new APIs on window.LoomBrowser
+    window.LoomBrowser.resetExternalTheme = () => {
+      const changed = ensureCleanLoomTheme({ force: true });
+      showToast(t("sync.themeResetToast"));
+      return changed;
+    };
+    window.LoomBrowser.toggleShieldPanel = () =>
+      safeRun("api.toggleShieldPanel", openShieldPanel);
+    window.LoomBrowser.toggleSiteDarkMode = () =>
+      safeRun("api.toggleSiteDarkMode", () => toggleSiteDarkMode());
+    window.LoomBrowser.openSnapPicker = () =>
+      safeRun("api.openSnapPicker", openSnapPicker);
+    window.LoomBrowser.captureSnap = mode =>
+      safeRun("api.captureSnap", () => captureSnap(mode));
+    window.LoomBrowser.closeDuplicateTabs = () =>
+      safeRun("api.closeDuplicateTabs", closeDuplicateTabs, 0);
+    window.LoomBrowser.groupTabsByDomain = () =>
+      safeRun("api.groupTabsByDomain", groupTabsByDomain, false);
+    window.LoomBrowser._handlePageSelection = (browser, data) =>
+      safeRun("api.pageSelection", () => handlePageSelection(browser, data));
+    window.LoomBrowser._hideSelectionBar = () =>
+      safeRun("api.hideSelectionBar", hideSelectionBar);
+    window.LoomBrowser._handleCookieDismissed = (browser, count) =>
+      safeRun("api.cookieDismissed", () => {
+        const prev = cookieBannerCounts.get(browser) || 0;
+        cookieBannerCounts.set(browser, prev + (count || 1));
+        if (browser === gBrowser?.selectedBrowser) {
+          syncShieldAndDarkButtons();
+        }
+      });
+
     safeRun("syncLocale", syncLoomLocalePref);
     safeRun("cleanTheme", ensureCleanLoomTheme);
     safeRun("minimalTheme", applyMinimalThemePrefs);
@@ -6747,6 +8553,7 @@
     safeRun("mountTabContextSpaceMenu", mountTabContextSpaceMenu);
     safeRun("mountLoomToolbarMenus", mountLoomToolbarMenus);
     safeRun("mountUpdateButton", mountUpdateButton);
+    safeRun("mountShieldAndDarkButtons", mountShieldAndDarkButtons);
     safeRun("mountLoomContextMenus", mountLoomContextMenus);
     safeRun("applyAllPrefs", () => applyAllPrefs());
 
@@ -7297,6 +9104,21 @@
             closeCommandBar();
             return;
           }
+          if (snapEditorEl || snapRegionEl || snapPickerEl) {
+            e.preventDefault();
+            e.stopPropagation();
+            closeSnapUi();
+            return;
+          }
+          if (shieldPanelBackdrop) {
+            e.preventDefault();
+            e.stopPropagation();
+            closeShieldPanel();
+            return;
+          }
+          if (selBarEl) {
+            hideSelectionBar();
+          }
           if (devkitDrawerEl && !devkitDrawerEl.hidden) {
             e.preventDefault();
             e.stopPropagation();
@@ -7336,6 +9158,16 @@
           e.preventDefault();
           e.stopPropagation();
           cleanCopyUrl();
+        } else if (
+          !inEditableChrome &&
+          accel &&
+          e.shiftKey &&
+          !e.altKey &&
+          (e.code === "KeyS" || String(e.key || "").toLowerCase() === "s")
+        ) {
+          e.preventDefault();
+          e.stopPropagation();
+          openSnapPicker();
         } else if (hotPrefs.devkit && matchesShortcut(e, hotShortcuts.devKit)) {
           e.preventDefault();
           e.stopPropagation();
@@ -7363,19 +9195,141 @@
 
     const prefObserver = {
       observe(_subject, _topic, data) {
-        safeRun("prefObserver", () => applyAllPrefs(data || ""));
+        safeRun("prefObserver", () => {
+          applyAllPrefs(data || "");
+          if (
+            data === "loom.sync.protectTheme" ||
+            data === "loom.sync.allowExternalThemes" ||
+            data === "loom.ui.mood" ||
+            data === "loom.ui.accent"
+          ) {
+            ensureCleanLoomTheme();
+          }
+          if (
+            data === "loom.darkMode.sites" ||
+            data === "loom.darkMode.autoGlobal" ||
+            data === "loom.shield.cookieDismiss.enabled"
+          ) {
+            syncShieldAndDarkButtons();
+          }
+          if (data === "loom.features.selectionBar.enabled") {
+            const on = getPref("loom.features.selectionBar.enabled", "bool", true);
+            if (!on) {
+              hideSelectionBar();
+            }
+            for (const tab of gBrowser?.tabs || []) {
+              pushActorMessageToBrowser(
+                tab.linkedBrowser,
+                "LoomPage:SetSelectionBar",
+                { enabled: on }
+              );
+            }
+          }
+        });
+      },
+    };
+    const themeGuardObserver = {
+      observe() {
+        safeRun("themeGuardObserver", () => ensureCleanLoomTheme());
       },
     };
     const localeObserver = {
       observe() {
-        safeRun("localeObserver", updateLocalizedChromeStrings);
+        safeRun("localeObserver", () => {
+          updateLocalizedChromeStrings();
+          syncShieldAndDarkButtons();
+        });
       },
     };
     Services.prefs.addObserver("loom.", prefObserver);
+    Services.prefs.addObserver("extensions.activeThemeID", themeGuardObserver);
     Services.prefs.addObserver("sidebar.position_start", prefObserver);
     Services.prefs.addObserver("sidebar.visibility", prefObserver);
     Services.prefs.addObserver("sidebar.verticalTabs", prefObserver);
     Services.obs.addObserver(localeObserver, "intl:app-locales-changed");
+
+    const onTabHoverStart = ev => {
+      const tab = ev.target?.closest?.(".tabbrowser-tab");
+      if (!tab || !getPref("loom.ui.tabHoverPreview.enabled", "bool", true)) {
+        return;
+      }
+      if (tabPreviewTimer) {
+        window.clearTimeout(tabPreviewTimer);
+      }
+      const delay = tabPreviewEl ? 40 : 240;
+      tabPreviewTimer = window.setTimeout(() => {
+        tabPreviewTimer = null;
+        showTabPreviewForTab(tab);
+      }, delay);
+    };
+    const onTabHoverEnd = () => {
+      if (tabPreviewTimer) {
+        window.clearTimeout(tabPreviewTimer);
+        tabPreviewTimer = null;
+      }
+      tabPreviewTimer = window.setTimeout(() => {
+        tabPreviewTimer = null;
+        hideTabPreview();
+      }, 90);
+    };
+    tc.addEventListener("TabHoverStart", onTabHoverStart, sig);
+    tc.addEventListener("TabHoverEnd", onTabHoverEnd, sig);
+    tc.addEventListener(
+      "mousedown",
+      () => hideTabPreview(),
+      sig
+    );
+    tc.addEventListener(
+      "TabSelect",
+      ev => {
+        hideSelectionBar();
+        hideTabPreview();
+        closeShieldPanel();
+        syncShieldAndDarkButtons();
+        const prevTab = ev.detail?.previousTab;
+        if (prevTab) {
+          cacheTabThumbnail(prevTab).catch(() => {});
+        }
+      },
+      sig
+    );
+    window.addEventListener(
+      "mousedown",
+      e => {
+        if (selBarEl && !selBarEl.contains(e.target)) {
+          hideSelectionBar();
+        }
+      },
+      { capture: true, signal: lifecycleAC.signal }
+    );
+    window.addEventListener(
+      "blur",
+      () => {
+        hideTabPreview();
+      },
+      sig
+    );
+
+    const tabsProgressListener = {
+      onContentBlockingEvent(browser) {
+        if (browser === gBrowser?.selectedBrowser) {
+          safeRun("shield.cbEvent", syncShieldAndDarkButtons);
+        }
+      },
+      onLocationChange(browser, webProgress, _request, _location, flags) {
+        if (
+          webProgress?.isTopLevel &&
+          !(flags & Ci.nsIWebProgressListener.LOCATION_CHANGE_SAME_DOCUMENT)
+        ) {
+          cookieBannerCounts.delete(browser);
+          if (browser === gBrowser?.selectedBrowser) {
+            hideSelectionBar();
+            safeRun("shield.locChange", syncShieldAndDarkButtons);
+          }
+        }
+      },
+    };
+    gBrowser.addTabsProgressListener(tabsProgressListener);
 
     window.addEventListener("keydown", onKeyDown, {
       capture: true,
@@ -7411,6 +9365,19 @@
         } catch {}
         try {
           Services.prefs.removeObserver("loom.", prefObserver);
+        } catch {}
+        try {
+          Services.prefs.removeObserver("extensions.activeThemeID", themeGuardObserver);
+        } catch {}
+        try {
+          gBrowser.removeTabsProgressListener(tabsProgressListener);
+        } catch {}
+        try {
+          closeShieldPanel();
+          hideSelectionBar();
+          closeSnapUi();
+          hideTabPreview();
+          tabThumbCache.clear();
         } catch {}
         try {
           Services.prefs.removeObserver("sidebar.position_start", prefObserver);

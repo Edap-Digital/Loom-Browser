@@ -20,6 +20,8 @@ OVERLAY_TO_BROWSER_OMNI = {
     "browser/base/content/loom-experience.js": "chrome/browser/content/browser/loom-experience.js",
     "browser/base/content/loom-i18n.mjs": "chrome/browser/content/browser/loom-i18n.mjs",
     "browser/base/content/loom-newtab.js": "chrome/browser/content/browser/loom-newtab.js",
+    "browser/base/content/loom-page-features-parent.mjs": "chrome/browser/content/browser/loom-page-features-parent.mjs",
+    "browser/base/content/loom-page-features-child.mjs": "chrome/browser/content/browser/loom-page-features-child.mjs",
     "browser/branding/unofficial/content/about-logo.svg": "chrome/browser/content/branding/about-logo.svg",
     "browser/components/preferences/loom-studio.mjs": "chrome/browser/content/browser/preferences/loom-studio.mjs",
     "browser/themes/shared/loom-newtab.css": "chrome/browser/skin/classic/browser/loom-newtab.css",
@@ -170,9 +172,17 @@ def main() -> int:
         ff_js = bin_dir / "browser" / "defaults" / "preferences" / "firefox.js"
         if ff_js.is_file():
             app_repl["defaults/preferences/firefox.js"] = ff_js.read_bytes()
-        tab_mjs = bin_dir / "moz-src" / "browser" / "components" / "tabbrowser" / "Tabbrowser.sys.mjs"
-        if tab_mjs.is_file():
-            gre_repl["moz-src/browser/components/tabbrowser/Tabbrowser.sys.mjs"] = tab_mjs.read_bytes()
+        for rel in (
+            "moz-src/browser/components/tabbrowser/Tabbrowser.sys.mjs",
+            "modules/AsyncPrefs.sys.mjs",
+            "modules/RemotePageAccessManager.sys.mjs",
+            "modules/services-sync/engines/addons.sys.mjs",
+            "modules/services-sync/engines/prefs.sys.mjs",
+            "modules/services-sync/addonutils.sys.mjs",
+        ):
+            src_mod = bin_dir / rel
+            if src_mod.is_file():
+                gre_repl[rel] = src_mod.read_bytes()
 
     if args.patch_overlay:
         if not overlay_dir or not overlay_dir.is_dir():
