@@ -64,7 +64,64 @@
     noir: "203, 187, 168",
     pine: "151, 189, 169",
     graphite: "160, 164, 172",
+    midnight: "138, 162, 224",
+    aurora: "196, 168, 240",
+    alabaster: "100, 116, 148",
+    sage: "82, 132, 104",
+    "contrast-dark": "255, 255, 255",
+    "contrast-light": "20, 24, 34",
   });
+
+  function normalizePerfMode(raw) {
+    if (raw === "eco") {
+      return "ultra";
+    }
+    if (raw === "performance") {
+      return "quality";
+    }
+    if (
+      raw === "ultra" ||
+      raw === "balanced" ||
+      raw === "normal" ||
+      raw === "quality" ||
+      raw === "custom"
+    ) {
+      return raw;
+    }
+    return "normal";
+  }
+
+  function isMotionReduced() {
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
+      return true;
+    }
+    if (getPref("loom.perf.reduceMotion", "bool", false)) {
+      return true;
+    }
+    const mode = normalizePerfMode(getPref("loom.perf.mode", "string", "normal"));
+    if (mode === "ultra") {
+      return true;
+    }
+    return !getPref("loom.perf.animations", "bool", true);
+  }
+
+  function syncPerfRootAttrs(root) {
+    if (!root) {
+      return;
+    }
+    const perfMode = normalizePerfMode(getPref("loom.perf.mode", "string", "normal"));
+    const reduceMotion = getPref("loom.perf.reduceMotion", "bool", false);
+    const perfBlur = getPref("loom.perf.blur", "bool", true);
+    const perfShadows = getPref("loom.perf.shadows", "bool", true);
+    const perfAnim = getPref("loom.perf.animations", "bool", true);
+    const perfPreviewAnim = getPref("loom.perf.tabPreviewAnim", "bool", true);
+    root.setAttribute("data-loom-perf", perfMode);
+    root.setAttribute("data-loom-reduce-motion", String(reduceMotion));
+    root.setAttribute("data-loom-perf-blur", String(perfBlur));
+    root.setAttribute("data-loom-perf-shadows", String(perfShadows));
+    root.setAttribute("data-loom-perf-anim", String(perfAnim));
+    root.setAttribute("data-loom-perf-preview-anim", String(perfPreviewAnim));
+  }
 
   const CURATED_PALETTE = [
     "156, 172, 204",
@@ -530,6 +587,10 @@
   let focusRevealTopTimer = null;
   let focusRevealSidebarTimer = null;
 
+  let closeSnapPickerOrRegionHook = null;
+  let handleSnapEditorKeyDownHook = null;
+  let isSnapBlockingShortcutsHook = null;
+
   function getSharedBoostState() {
     try {
       const globalObj = Cu.getGlobalForObject(Services);
@@ -754,6 +815,12 @@
       }
       if (k === "className") {
         node.className = v;
+      } else if (k === "style") {
+        if (typeof v === "object" && !Array.isArray(v)) {
+          Object.assign(node.style, v);
+        } else {
+          node.setAttribute("style", String(v));
+        }
       } else if (k.startsWith("on") && typeof v === "function") {
         node.addEventListener(k.slice(2).toLowerCase(), v);
       } else if (typeof v === "boolean") {
@@ -875,6 +942,7 @@
     root.setAttribute("data-loom-accent", accent);
     root.setAttribute("data-loom-density", density);
     root.setAttribute("data-loom-win-controls", winControlsSide);
+    syncPerfRootAttrs(root);
   }
 
   function applyAllPrefs(changedPref = "") {
@@ -1012,6 +1080,7 @@
       root.setAttribute("data-loom-accent", accent);
       root.setAttribute("data-loom-density", density);
       root.setAttribute("data-loom-win-controls", winControlsSide);
+      syncPerfRootAttrs(root);
       root.setAttribute(
         "data-loom-ambient",
         ambientEnabled ? ambientIntensity : "off"
@@ -3781,66 +3850,33 @@
         badge: t("cmd.badgePrivate"),
         run: () => window.OpenBrowserWindow?.({ private: true }),
       },
-      {
-        kind: "action",
-        iconName: "swatch",
-        title: t("cmd.moodTitle", { name: "Obsidian" }),
-        subtitle: t("mood.obsidian.desc"),
-        keywords: "tema theme mood obsidian grafit",
-        badge: t("cmd.badgeMood"),
-        run: () => {
-          Services.prefs.setStringPref("loom.ui.mood", "obsidian");
-          showToast(t("cmd.moodToast", { name: "Obsidian" }));
-        },
-      },
-      {
-        kind: "action",
-        iconName: "swatch",
-        title: t("cmd.moodTitle", { name: "Slate" }),
-        subtitle: t("mood.slate.desc"),
-        keywords: "tema theme mood slate mavi",
-        badge: t("cmd.badgeMood"),
-        run: () => {
-          Services.prefs.setStringPref("loom.ui.mood", "slate");
-          showToast(t("cmd.moodToast", { name: "Slate" }));
-        },
-      },
-      {
-        kind: "action",
-        iconName: "swatch",
-        title: t("cmd.moodTitle", { name: "Warm Noir" }),
-        subtitle: t("mood.noir.desc"),
-        keywords: "tema theme mood noir sicak warm",
-        badge: t("cmd.badgeMood"),
-        run: () => {
-          Services.prefs.setStringPref("loom.ui.mood", "noir");
-          showToast(t("cmd.moodToast", { name: "Warm Noir" }));
-        },
-      },
-      {
-        kind: "action",
-        iconName: "swatch",
-        title: t("cmd.moodTitle", { name: "Pine" }),
-        subtitle: t("mood.pine.desc"),
-        keywords: "tema theme mood pine yesil forest",
-        badge: t("cmd.badgeMood"),
-        run: () => {
-          Services.prefs.setStringPref("loom.ui.mood", "pine");
-          showToast(t("cmd.moodToast", { name: "Pine" }));
-        },
-      },
-      {
-        kind: "action",
-        iconName: "swatch",
-        title: t("cmd.moodTitle", { name: "Graphite" }),
-        subtitle: t("mood.graphite.desc"),
-        keywords: "tema theme mood graphite minimal siyah mono",
-        badge: t("cmd.badgeMood"),
-        run: () => {
-          Services.prefs.setStringPref("loom.ui.mood", "graphite");
-          showToast(t("cmd.moodToast", { name: "Graphite" }));
-        },
-      },
+      ...[
+        { id: "obsidian", kw: "tema theme mood obsidian grafit dark" },
+        { id: "slate", kw: "tema theme mood slate mavi arduvaz" },
+        { id: "noir", kw: "tema theme mood noir sicak warm" },
+        { id: "pine", kw: "tema theme mood pine yesil forest cam" },
+        { id: "graphite", kw: "tema theme mood graphite minimal siyah mono" },
+        { id: "midnight", kw: "tema theme mood midnight gece lacivert indigo" },
+        { id: "aurora", kw: "tema theme mood aurora pastel safak mor" },
+        { id: "alabaster", kw: "tema theme mood alabaster light acik beyaz kagit" },
+        { id: "sage", kw: "tema theme mood sage pastel adacayi acik" },
+        { id: "contrast-dark", kw: "tema theme mood contrast yuksek kontrast koyu oled" },
+        { id: "contrast-light", kw: "tema theme mood contrast yuksek kontrast acik" },
+      ].map(m => {
+        const label = t(`mood.${m.id}.name`);
+        return {
+          kind: "action",
+          iconName: "swatch",
+          title: t("cmd.moodTitle", { name: label }),
+          subtitle: t(`mood.${m.id}.desc`),
+          keywords: m.kw,
+          badge: t("cmd.badgeMood"),
+          run: () => {
+            Services.prefs.setStringPref("loom.ui.mood", m.id);
+            showToast(t("cmd.moodToast", { name: label }));
+          },
+        };
+      }),
     ];
   }
 
@@ -4029,6 +4065,7 @@
     }
     closeAppMenu();
     closeExtensionsMenu();
+    closeSnapPickerOrRegionHook?.();
     mountCommandBar();
     if (!commandOverlayEl || !commandInputEl) {
       return;
@@ -4419,7 +4456,7 @@
         if (!getPref("loom.ui.startupAnimation.enabled", "bool", true)) {
           return false;
         }
-        if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
+        if (isMotionReduced()) {
           return false;
         }
         const procState = Cu.getGlobalForObject(Services);
@@ -4565,6 +4602,7 @@
         "div",
         {
           id: "loom-splash-overlay",
+          className: "is-animating",
           "aria-hidden": "true",
         },
         splashBg,
@@ -4804,11 +4842,17 @@
     overlay.appendChild(shell);
 
     const MOOD_CHOICES = [
-      { id: "obsidian", label: "Obsidian", bg: "#0c0d10" },
-      { id: "slate", label: "Slate", bg: "#0c1015" },
-      { id: "noir", label: "Noir", bg: "#100e0e" },
-      { id: "pine", label: "Pine", bg: "#0b100e" },
-      { id: "graphite", label: "Graphite", bg: "#09090a" },
+      { id: "obsidian", label: t("mood.obsidian.name"), bg: "#0c0d10" },
+      { id: "slate", label: t("mood.slate.name"), bg: "#0c1015" },
+      { id: "noir", label: t("mood.noir.name"), bg: "#100e0e" },
+      { id: "pine", label: t("mood.pine.name"), bg: "#0b100e" },
+      { id: "graphite", label: t("mood.graphite.name"), bg: "#09090a" },
+      { id: "midnight", label: t("mood.midnight.name"), bg: "#0d121f" },
+      { id: "aurora", label: t("mood.aurora.name"), bg: "#13101b" },
+      { id: "alabaster", label: t("mood.alabaster.name"), bg: "#f4f5f8" },
+      { id: "sage", label: t("mood.sage.name"), bg: "#edf3ef" },
+      { id: "contrast-dark", label: t("mood.contrast-dark.name"), bg: "#000000" },
+      { id: "contrast-light", label: t("mood.contrast-light.name"), bg: "#ffffff" },
     ];
     const ACCENT_CHOICES = [
       { id: "mono", hex: "#e5e7ec" },
@@ -4817,6 +4861,10 @@
       { id: "sand", hex: "#d3bfa7" },
       { id: "indigo", hex: "#adb5e2" },
       { id: "amber", hex: "#d9b485" },
+      { id: "rose", hex: "#e6a8b8" },
+      { id: "mint", hex: "#4fd1a5" },
+      { id: "cobalt", hex: "#7ca8ff" },
+      { id: "coral", hex: "#f09a82" },
     ];
 
     const makeSectionBlock = (labelText, contentEl) =>
@@ -5489,6 +5537,7 @@
     }
     closeCommandBar();
     closeExtensionsMenu();
+    closeSnapPickerOrRegionHook?.();
 
     const anchor = anchorEl || document.getElementById("PanelUI-menu-button");
     if (anchor) {
@@ -5913,6 +5962,7 @@
     }
     closeCommandBar();
     closeAppMenu();
+    closeSnapPickerOrRegionHook?.();
 
     const anchor = anchorEl || document.getElementById("unified-extensions-button");
     if (anchor) {
@@ -6622,7 +6672,7 @@
           { className: "loom-upd-prog-track" },
           el("div", {
             className: "loom-upd-prog-fill",
-            style: `width:${Math.max(0, Math.min(100, updState.progress || 0))}%`,
+            style: `transform:scaleX(${Math.max(0, Math.min(100, updState.progress || 0)) / 100})`,
           })
         ),
         el(
@@ -7462,14 +7512,104 @@
     let snapPickerEl = null;
     let snapRegionEl = null;
     let snapEditorEl = null;
-    let snapAC = null;
+    let snapPickerAC = null;
+    let snapRegionAC = null;
+    let snapEditorAC = null;
+    let snapPreviousFocusEl = null;
+    let snapSessionToken = 0;
+    let snapCaptureInFlight = false;
+    let activeEditorKeyHandler = null;
 
-    const closeSnapUi = () => {
-      if (snapAC) {
+    const captureSnapFocusAnchor = () => {
+      if (snapPreviousFocusEl) {
+        return;
+      }
+      const activeEl = deepActiveElement(document) || document.activeElement;
+      if (
+        activeEl &&
+        !activeEl.closest?.(
+          "#loom-snap-picker, #loom-snap-region-overlay, #loom-snap-editor"
+        )
+      ) {
+        snapPreviousFocusEl = activeEl;
+      }
+    };
+
+    const closeSnapPickerOrRegion = (opts = {}) => {
+      snapSessionToken += 1;
+      if (!snapEditorEl) {
+        snapCaptureInFlight = false;
+      }
+      if (snapPickerAC) {
         try {
-          snapAC.abort();
+          snapPickerAC.abort();
         } catch {}
-        snapAC = null;
+        snapPickerAC = null;
+      }
+      if (snapRegionAC) {
+        try {
+          snapRegionAC.abort();
+        } catch {}
+        snapRegionAC = null;
+      }
+      const hadPickerOrRegion = Boolean(snapPickerEl || snapRegionEl);
+      if (snapPickerEl) {
+        snapPickerEl.remove();
+        snapPickerEl = null;
+      }
+      if (snapRegionEl) {
+        snapRegionEl.remove();
+        snapRegionEl = null;
+      }
+      if (!snapEditorEl) {
+        if (opts.restoreFocus && hadPickerOrRegion && snapPreviousFocusEl) {
+          const prev = snapPreviousFocusEl;
+          snapPreviousFocusEl = null;
+          if (prev.isConnected && typeof prev.focus === "function") {
+            try {
+              prev.focus({ preventScroll: true });
+            } catch {}
+          }
+        } else if (!opts.keepFocusAnchor) {
+          snapPreviousFocusEl = null;
+        }
+      }
+    };
+
+    const closeSnapUi = (opts = {}) => {
+      snapSessionToken += 1;
+      snapCaptureInFlight = false;
+      activeEditorKeyHandler = null;
+      const activeEl = deepActiveElement(document) || document.activeElement;
+      const focusWasInSnap = Boolean(
+        activeEl &&
+          (snapPickerEl?.contains(activeEl) ||
+            snapRegionEl?.contains(activeEl) ||
+            snapEditorEl?.contains(activeEl))
+      );
+      const focusLostOrInSnap =
+        focusWasInSnap ||
+        !activeEl ||
+        activeEl === document.documentElement ||
+        activeEl === document.body;
+
+      if (snapPickerAC) {
+        try {
+          snapPickerAC.abort();
+        } catch {}
+        snapPickerAC = null;
+      }
+      if (snapRegionAC) {
+        try {
+          snapRegionAC.abort();
+        } catch {}
+        snapRegionAC = null;
+      }
+      if (snapEditorAC) {
+        try {
+          snapEditorAC.abort();
+        } catch {}
+        snapEditorAC = null;
       }
       if (snapPickerEl) {
         snapPickerEl.remove();
@@ -7483,42 +7623,96 @@
         snapEditorEl.remove();
         snapEditorEl = null;
       }
+      if (!opts.keepFocusAnchor) {
+        const prev = snapPreviousFocusEl;
+        snapPreviousFocusEl = null;
+        if (
+          opts.restoreFocus !== false &&
+          focusLostOrInSnap &&
+          prev &&
+          prev.isConnected &&
+          typeof prev.focus === "function"
+        ) {
+          try {
+            prev.focus({ preventScroll: true });
+          } catch {}
+        }
+      }
     };
 
-    const openSnapEditor = sourceCanvas => {
-      closeSnapUi();
-      snapAC = new AbortController();
-      const snapSig = { signal: snapAC.signal };
+    const handleSnapEditorKeyDown = ev => {
+      if (!snapEditorEl || !activeEditorKeyHandler) {
+        return false;
+      }
+      return activeEditorKeyHandler(ev);
+    };
+
+    closeSnapPickerOrRegionHook = closeSnapPickerOrRegion;
+    handleSnapEditorKeyDownHook = handleSnapEditorKeyDown;
+    isSnapBlockingShortcutsHook = () => Boolean(snapEditorEl || snapRegionEl);
+
+    const openSnapEditor = (sourceCanvas, mode = "visible") => {
+      closeSnapUi({ restoreFocus: false, keepFocusAnchor: true });
+      snapEditorAC = new AbortController();
+      const snapSig = { signal: snapEditorAC.signal };
       const baseCanvas = document.createElementNS(XHTML_NS, "canvas");
       baseCanvas.width = sourceCanvas.width;
       baseCanvas.height = sourceCanvas.height;
       baseCanvas.getContext("2d").drawImage(sourceCanvas, 0, 0);
 
+      const isTall =
+        mode === "full" ||
+        baseCanvas.height / Math.max(1, baseCanvas.width) > 2.2;
       const viewCanvas = document.createElementNS(XHTML_NS, "canvas");
-      viewCanvas.className = "loom-snap-canvas";
+      viewCanvas.className = `loom-snap-canvas${isTall ? " is-tall" : ""}`;
       viewCanvas.width = baseCanvas.width;
       viewCanvas.height = baseCanvas.height;
       const ctx = viewCanvas.getContext("2d");
 
       const annotations = [];
+      const redoStack = [];
+      const MAX_REDO_STACK = 50;
       let activeTool = "arrow";
       let activeColor = "#f59e0b";
       let draft = null;
+      let activePointerId = null;
+      let exportBusy = false;
+      let undoBtn = null;
+      let clearBtn = null;
 
-      const drawAnnotation = (targetCtx, ann) => {
+      const drawAnnotation = (targetCtx, ann, isDraft = false) => {
         targetCtx.save();
-        const scaleStroke = Math.max(2.5, Math.round(baseCanvas.width / 360));
+        const refDim = Math.max(
+          360,
+          Math.min(2000, Math.min(baseCanvas.width, baseCanvas.height) * 1.25)
+        );
+        const scaleStroke = Math.max(2.5, Math.round(refDim / 360));
         if (ann.tool === "arrow") {
+          const dx = ann.x2 - ann.x1;
+          const dy = ann.y2 - ann.y1;
+          const len = Math.hypot(dx, dy);
+          if (len < 2) {
+            targetCtx.restore();
+            return;
+          }
           targetCtx.strokeStyle = ann.color;
           targetCtx.fillStyle = ann.color;
           targetCtx.lineWidth = scaleStroke * 1.15;
           targetCtx.lineCap = "round";
+          const angle = Math.atan2(dy, dx);
+          const headLen = Math.min(len * 0.85, scaleStroke * 4.2);
+          const shaftEndX =
+            len > headLen * 0.65
+              ? ann.x2 - headLen * 0.65 * Math.cos(angle)
+              : ann.x1;
+          const shaftEndY =
+            len > headLen * 0.65
+              ? ann.y2 - headLen * 0.65 * Math.sin(angle)
+              : ann.y1;
           targetCtx.beginPath();
           targetCtx.moveTo(ann.x1, ann.y1);
-          targetCtx.lineTo(ann.x2, ann.y2);
+          targetCtx.lineTo(shaftEndX, shaftEndY);
           targetCtx.stroke();
-          const angle = Math.atan2(ann.y2 - ann.y1, ann.x2 - ann.x1);
-          const headLen = scaleStroke * 4.2;
           targetCtx.beginPath();
           targetCtx.moveTo(ann.x2, ann.y2);
           targetCtx.lineTo(
@@ -7534,6 +7728,7 @@
         } else if (ann.tool === "rect") {
           targetCtx.strokeStyle = ann.color;
           targetCtx.lineWidth = scaleStroke * 1.1;
+          targetCtx.lineJoin = "round";
           const rx = Math.min(ann.x1, ann.x2);
           const ry = Math.min(ann.y1, ann.y2);
           const rw = Math.abs(ann.x2 - ann.x1);
@@ -7542,7 +7737,7 @@
         } else if (ann.tool === "highlight" && ann.points?.length > 1) {
           targetCtx.strokeStyle = ann.color;
           targetCtx.globalAlpha = 0.36;
-          targetCtx.lineWidth = scaleStroke * 6;
+          targetCtx.lineWidth = scaleStroke * 5.5;
           targetCtx.lineCap = "round";
           targetCtx.lineJoin = "round";
           targetCtx.beginPath();
@@ -7563,7 +7758,10 @@
             Math.round(Math.abs(ann.y2 - ann.y1))
           );
           if (rw > 4 && rh > 4) {
-            const block = Math.max(10, Math.round(Math.min(rw, rh) / 7));
+            const block = Math.max(
+              8,
+              Math.min(22, Math.round(Math.min(rw, rh) / 5))
+            );
             const tinyW = Math.max(1, Math.round(rw / block));
             const tinyH = Math.max(1, Math.round(rh / block));
             const tmp = document.createElementNS(XHTML_NS, "canvas");
@@ -7571,8 +7769,21 @@
             tmp.height = tinyH;
             const tctx = tmp.getContext("2d");
             tctx.drawImage(baseCanvas, rx, ry, rw, rh, 0, 0, tinyW, tinyH);
+            const prevSmooth = targetCtx.imageSmoothingEnabled;
             targetCtx.imageSmoothingEnabled = false;
             targetCtx.drawImage(tmp, 0, 0, tinyW, tinyH, rx, ry, rw, rh);
+            targetCtx.imageSmoothingEnabled = prevSmooth;
+          }
+          if (isDraft && rw > 0 && rh > 0) {
+            targetCtx.strokeStyle = "rgba(255,255,255,0.65)";
+            targetCtx.lineWidth = 1;
+            targetCtx.setLineDash([4, 3]);
+            targetCtx.strokeRect(
+              rx + 0.5,
+              ry + 0.5,
+              Math.max(1, rw - 1),
+              Math.max(1, rh - 1)
+            );
           }
         }
         targetCtx.restore();
@@ -7582,74 +7793,134 @@
         ctx.clearRect(0, 0, viewCanvas.width, viewCanvas.height);
         ctx.drawImage(baseCanvas, 0, 0);
         for (const ann of annotations) {
-          drawAnnotation(ctx, ann);
+          drawAnnotation(ctx, ann, false);
         }
         if (draft) {
-          drawAnnotation(ctx, draft);
+          drawAnnotation(ctx, draft, true);
+        }
+        const isEmpty = annotations.length === 0;
+        if (undoBtn) {
+          undoBtn.disabled = isEmpty;
+        }
+        if (clearBtn) {
+          clearBtn.disabled = isEmpty;
         }
       };
 
       const toCanvasPoint = ev => {
         const r = viewCanvas.getBoundingClientRect();
-        const sx = viewCanvas.width / Math.max(1, r.width);
-        const sy = viewCanvas.height / Math.max(1, r.height);
+        const contentLeft = r.left + viewCanvas.clientLeft;
+        const contentTop = r.top + viewCanvas.clientTop;
+        const contentW = Math.max(
+          1,
+          viewCanvas.clientWidth || r.width - viewCanvas.clientLeft * 2
+        );
+        const contentH = Math.max(
+          1,
+          viewCanvas.clientHeight || r.height - viewCanvas.clientTop * 2
+        );
+        const sx = viewCanvas.width / contentW;
+        const sy = viewCanvas.height / contentH;
         return [
-          Math.max(0, Math.min(viewCanvas.width, (ev.clientX - r.left) * sx)),
-          Math.max(0, Math.min(viewCanvas.height, (ev.clientY - r.top) * sy)),
+          Math.max(
+            0,
+            Math.min(viewCanvas.width, (ev.clientX - contentLeft) * sx)
+          ),
+          Math.max(
+            0,
+            Math.min(viewCanvas.height, (ev.clientY - contentTop) * sy)
+          ),
         ];
       };
 
-      viewCanvas.addEventListener("pointerdown", ev => {
-        if (ev.button !== 0) {
+      viewCanvas.addEventListener(
+        "pointerdown",
+        ev => {
+          if (ev.button !== 0 || activePointerId !== null) {
+            return;
+          }
+          activePointerId = ev.pointerId;
+          try {
+            viewCanvas.setPointerCapture?.(ev.pointerId);
+          } catch {}
+          const [x, y] = toCanvasPoint(ev);
+          if (activeTool === "highlight") {
+            draft = { tool: "highlight", color: activeColor, points: [[x, y]] };
+          } else {
+            draft = {
+              tool: activeTool,
+              color: activeColor,
+              x1: x,
+              y1: y,
+              x2: x,
+              y2: y,
+            };
+          }
+          render();
+        },
+        snapSig
+      );
+
+      viewCanvas.addEventListener(
+        "pointermove",
+        ev => {
+          if (!draft || ev.pointerId !== activePointerId) {
+            return;
+          }
+          const [x, y] = toCanvasPoint(ev);
+          if (draft.tool === "highlight") {
+            draft.points.push([x, y]);
+          } else {
+            draft.x2 = x;
+            draft.y2 = y;
+          }
+          render();
+        },
+        snapSig
+      );
+
+      const finishDraft = (ev, cancelled = false) => {
+        if (activePointerId === null || ev.pointerId !== activePointerId) {
           return;
         }
-        viewCanvas.setPointerCapture?.(ev.pointerId);
-        const [x, y] = toCanvasPoint(ev);
-        if (activeTool === "highlight") {
-          draft = { tool: "highlight", color: activeColor, points: [[x, y]] };
-        } else {
-          draft = {
-            tool: activeTool,
-            color: activeColor,
-            x1: x,
-            y1: y,
-            x2: x,
-            y2: y,
-          };
-        }
-        render();
-      }, snapSig);
-
-      viewCanvas.addEventListener("pointermove", ev => {
+        const pointerId = activePointerId;
+        activePointerId = null;
+        try {
+          if (viewCanvas.hasPointerCapture?.(pointerId)) {
+            viewCanvas.releasePointerCapture(pointerId);
+          } else {
+            viewCanvas.releasePointerCapture?.(pointerId);
+          }
+        } catch {}
         if (!draft) {
           return;
         }
-        const [x, y] = toCanvasPoint(ev);
-        if (draft.tool === "highlight") {
-          draft.points.push([x, y]);
-        } else {
-          draft.x2 = x;
-          draft.y2 = y;
-        }
-        render();
-      }, snapSig);
-
-      const finishDraft = () => {
-        if (!draft) {
-          return;
-        }
-        const keep =
-          draft.tool === "highlight"
-            ? draft.points.length > 1
-            : Math.hypot(draft.x2 - draft.x1, draft.y2 - draft.y1) > 4;
-        if (keep) {
-          annotations.push(draft);
+        if (!cancelled) {
+          const keep =
+            draft.tool === "highlight"
+              ? draft.points.length > 1
+              : draft.tool === "blur"
+                ? Math.abs(draft.x2 - draft.x1) > 4 &&
+                  Math.abs(draft.y2 - draft.y1) > 4
+                : Math.hypot(draft.x2 - draft.x1, draft.y2 - draft.y1) > 4;
+          if (keep) {
+            annotations.push(draft);
+            redoStack.length = 0;
+          }
         }
         draft = null;
         render();
       };
-      viewCanvas.addEventListener("pointerup", finishDraft, snapSig);
-      viewCanvas.addEventListener("pointercancel", finishDraft, snapSig);
+      viewCanvas.addEventListener(
+        "pointerup",
+        ev => finishDraft(ev, false),
+        snapSig
+      );
+      viewCanvas.addEventListener(
+        "pointercancel",
+        ev => finishDraft(ev, true),
+        snapSig
+      );
 
       const exportPngBuffer = () =>
         new Promise((resolve, reject) => {
@@ -7666,6 +7937,119 @@
           }, "image/png");
         });
 
+      const undoAnnotation = () => {
+        if (annotations.length === 0) {
+          return;
+        }
+        const item = annotations.pop();
+        if (item) {
+          redoStack.push(item);
+          if (redoStack.length > MAX_REDO_STACK) {
+            redoStack.shift();
+          }
+        }
+        render();
+      };
+
+      const redoAnnotation = () => {
+        if (redoStack.length === 0) {
+          return;
+        }
+        const item = redoStack.pop();
+        if (item) {
+          annotations.push(item);
+        }
+        render();
+      };
+
+      const clearAnnotations = () => {
+        if (annotations.length === 0 && redoStack.length === 0) {
+          return;
+        }
+        annotations.length = 0;
+        redoStack.length = 0;
+        render();
+      };
+
+      const doCopy = async () => {
+        if (exportBusy) {
+          return;
+        }
+        exportBusy = true;
+        try {
+          draft = null;
+          render();
+          const buf = await exportPngBuffer();
+          if (window.closed || !viewCanvas.isConnected) {
+            return;
+          }
+          const { BrowserUtils } = ChromeUtils.importESModule(
+            "resource://gre/modules/BrowserUtils.sys.mjs"
+          );
+          BrowserUtils.copyImageToClipboard(buf);
+          showToast(t("snap.copiedToast"));
+          closeSnapUi();
+        } catch (err) {
+          console.error("[Loom:snap.copy]", err);
+          if (!window.closed) {
+            showToast(t("snap.errorToast"));
+          }
+        } finally {
+          exportBusy = false;
+        }
+      };
+
+      const doSave = async () => {
+        if (exportBusy) {
+          return;
+        }
+        exportBusy = true;
+        try {
+          draft = null;
+          render();
+          const fp = Cc["@mozilla.org/filepicker;1"].createInstance(
+            Ci.nsIFilePicker
+          );
+          fp.init(
+            window.browsingContext,
+            t("snap.save"),
+            Ci.nsIFilePicker.modeSave
+          );
+          fp.appendFilter("PNG", "*.png");
+          fp.defaultExtension = "png";
+          const stamp = new Date()
+            .toISOString()
+            .replace(/[:T]/g, "-")
+            .slice(0, 19);
+          fp.defaultString = `loom-snap-${stamp}.png`;
+          const res = await new Promise(r => fp.open(r));
+          if (window.closed || !viewCanvas.isConnected) {
+            return;
+          }
+          if (
+            (res === Ci.nsIFilePicker.returnOK ||
+              res === Ci.nsIFilePicker.returnReplace) &&
+            fp.file?.path
+          ) {
+            let outPath = fp.file.path;
+            if (!/\.png$/i.test(outPath)) {
+              outPath = `${outPath}.png`;
+            }
+            const buf = await exportPngBuffer();
+            await IOUtils.write(outPath, new Uint8Array(buf));
+            showToast(t("snap.savedToast"));
+            closeSnapUi();
+          }
+        } catch (err) {
+          console.error("[Loom:snap.save]", err);
+          if (!window.closed) {
+            showToast(t("snap.errorToast"));
+          }
+        } finally {
+          exportBusy = false;
+        }
+      };
+
       const toolButtons = new Map();
       const makeToolBtn = (id, iconName, label) => {
         const btn = el(
@@ -7673,10 +8057,13 @@
           {
             type: "button",
             className: `loom-snap-tool${id === activeTool ? " is-active" : ""}`,
+            "aria-pressed": String(id === activeTool),
             onClick: () => {
               activeTool = id;
               for (const [k, b] of toolButtons.entries()) {
-                b.classList.toggle("is-active", k === id);
+                const isActive = k === id;
+                b.classList.toggle("is-active", isActive);
+                b.setAttribute("aria-pressed", String(isActive));
               }
             },
           },
@@ -7697,17 +8084,43 @@
             type: "button",
             className: `loom-snap-swatch${hex === activeColor ? " is-active" : ""}`,
             style: { backgroundColor: hex },
+            title: hex,
             "aria-label": hex,
+            "aria-pressed": String(hex === activeColor),
             onClick: () => {
               activeColor = hex;
               for (const b of swatchBtns) {
-                b.classList.toggle("is-active", b === sw);
+                const isActive = b === sw;
+                b.classList.toggle("is-active", isActive);
+                b.setAttribute("aria-pressed", String(isActive));
               }
             },
           });
           swatchBtns.push(sw);
           return sw;
         })
+      );
+
+      undoBtn = el(
+        "button",
+        {
+          type: "button",
+          className: "loom-snap-btn",
+          disabled: true,
+          onClick: undoAnnotation,
+        },
+        svgIcon("undo", 14),
+        el("span", {}, t("snap.undo"))
+      );
+      clearBtn = el(
+        "button",
+        {
+          type: "button",
+          className: "loom-snap-btn",
+          disabled: true,
+          onClick: clearAnnotations,
+        },
+        el("span", {}, t("snap.clear"))
       );
 
       const toolbar = el(
@@ -7725,50 +8138,14 @@
         el(
           "div",
           { className: "loom-snap-actions" },
-          el(
-            "button",
-            {
-              type: "button",
-              className: "loom-snap-btn",
-              onClick: () => {
-                annotations.pop();
-                render();
-              },
-            },
-            svgIcon("undo", 14),
-            el("span", {}, t("snap.undo"))
-          ),
-          el(
-            "button",
-            {
-              type: "button",
-              className: "loom-snap-btn",
-              onClick: () => {
-                annotations.length = 0;
-                render();
-              },
-            },
-            el("span", {}, t("snap.clear"))
-          ),
+          undoBtn,
+          clearBtn,
           el(
             "button",
             {
               type: "button",
               className: "loom-snap-btn is-primary",
-              onClick: async () => {
-                try {
-                  const buf = await exportPngBuffer();
-                  const { BrowserUtils } = ChromeUtils.importESModule(
-                    "resource://gre/modules/BrowserUtils.sys.mjs"
-                  );
-                  BrowserUtils.copyImageToClipboard(buf);
-                  showToast(t("snap.copiedToast"));
-                  closeSnapUi();
-                } catch (err) {
-                  console.error("[Loom:snap.copy]", err);
-                  showToast(t("snap.errorToast"));
-                }
-              },
+              onClick: doCopy,
             },
             svgIcon("copy", 14),
             el("span", {}, t("snap.copy"))
@@ -7778,37 +8155,7 @@
             {
               type: "button",
               className: "loom-snap-btn",
-              onClick: async () => {
-                try {
-                  const fp = Cc["@mozilla.org/filepicker;1"].createInstance(
-                    Ci.nsIFilePicker
-                  );
-                  fp.init(
-                    window.browsingContext,
-                    t("snap.save"),
-                    Ci.nsIFilePicker.modeSave
-                  );
-                  fp.appendFilter("PNG", "*.png");
-                  const stamp = new Date()
-                    .toISOString()
-                    .replace(/[:T]/g, "-")
-                    .slice(0, 19);
-                  fp.defaultString = `loom-snap-${stamp}.png`;
-                  const res = await new Promise(r => fp.open(r));
-                  if (
-                    res === Ci.nsIFilePicker.returnOK ||
-                    res === Ci.nsIFilePicker.returnReplace
-                  ) {
-                    const buf = await exportPngBuffer();
-                    await IOUtils.write(fp.file.path, new Uint8Array(buf));
-                    showToast(t("snap.savedToast"));
-                    closeSnapUi();
-                  }
-                } catch (err) {
-                  console.error("[Loom:snap.save]", err);
-                  showToast(t("snap.errorToast"));
-                }
-              },
+              onClick: doSave,
             },
             svgIcon("download", 14),
             el("span", {}, t("snap.save"))
@@ -7819,6 +8166,7 @@
               type: "button",
               className: "loom-snap-btn is-icon",
               title: t("snap.close"),
+              "aria-label": t("snap.close"),
               onClick: () => closeSnapUi(),
             },
             svgIcon("close", 14)
@@ -7826,54 +8174,120 @@
         )
       );
 
+      activeEditorKeyHandler = ev => {
+        const accel = ev.ctrlKey || ev.metaKey;
+        if (!accel || ev.altKey) {
+          return false;
+        }
+        const keyLower = ev.key?.toLowerCase();
+        const isZ = ev.code === "KeyZ" || keyLower === "z";
+        const isY = ev.code === "KeyY" || keyLower === "y";
+        const isC = ev.code === "KeyC" || keyLower === "c";
+        const isS = ev.code === "KeyS" || keyLower === "s";
+
+        if (isZ && !ev.shiftKey) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          undoAnnotation();
+          return true;
+        }
+        if ((isZ && ev.shiftKey) || (isY && !ev.shiftKey)) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          redoAnnotation();
+          return true;
+        }
+        if (isC && !ev.shiftKey) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          if (!ev.repeat) {
+            doCopy();
+          }
+          return true;
+        }
+        if (isS && !ev.shiftKey) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          if (!ev.repeat) {
+            doSave();
+          }
+          return true;
+        }
+        return false;
+      };
+
       snapEditorEl = el(
         "div",
         {
           id: "loom-snap-editor",
           role: "dialog",
           "aria-modal": "true",
-          onKeydown: ev => {
-            if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "z") {
-              ev.preventDefault();
-              annotations.pop();
-              render();
-            }
-          },
+          tabindex: "-1",
         },
         toolbar,
         el("div", { className: "loom-snap-stage" }, viewCanvas)
       );
       document.documentElement.appendChild(snapEditorEl);
       render();
+      try {
+        snapEditorEl.focus({ preventScroll: true });
+      } catch {}
     };
 
     const captureSnap = async (mode = "visible") => {
-      closeSnapUi();
+      closeAppMenu();
+      closeExtensionsMenu();
+      captureSnapFocusAnchor();
+      closeSnapUi({ restoreFocus: false, keepFocusAnchor: true });
+      const token = ++snapSessionToken;
       const browser = gBrowser?.selectedBrowser;
       const wg = browser?.browsingContext?.currentWindowGlobal;
       if (!browser || !wg) {
+        closeSnapUi();
         showToast(t("snap.errorToast"));
         return;
       }
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const targetBrowser = browser;
+      const isCaptureStale = () =>
+        token !== snapSessionToken ||
+        window.closed ||
+        gBrowser?.selectedBrowser !== targetBrowser;
+
+      const zoom = browser.fullZoom || 1;
+      const dpr = window.devicePixelRatio || 1;
 
       if (mode === "visible") {
+        snapCaptureInFlight = true;
         try {
-          const bmp = await wg.drawSnapshot(null, dpr, "rgb(14,15,18)");
+          const scale = Math.min(2, dpr * zoom);
+          const bmp = await wg.drawSnapshot(null, scale, "rgb(14,15,18)");
+          if (isCaptureStale()) {
+            bmp?.close?.();
+            return;
+          }
           const canvas = document.createElementNS(XHTML_NS, "canvas");
           canvas.width = bmp.width;
           canvas.height = bmp.height;
           canvas.getContext("2d").drawImage(bmp, 0, 0);
           bmp.close();
-          openSnapEditor(canvas);
+          openSnapEditor(canvas, "visible");
         } catch (err) {
+          if (isCaptureStale()) {
+            return;
+          }
           console.error("[Loom:snap.visible]", err);
+          closeSnapUi();
           showToast(t("snap.errorToast"));
+        } finally {
+          if (token === snapSessionToken) {
+            snapCaptureInFlight = false;
+          }
         }
         return;
       }
 
       if (mode === "full") {
+        snapCaptureInFlight = true;
         try {
           let metrics = null;
           try {
@@ -7881,11 +8295,21 @@
               .getActor("LoomPageFeatures")
               .sendQuery("LoomPage:GetPageMetrics", {});
           } catch {}
-          if (!metrics || !metrics.scrollWidth || !metrics.scrollHeight) {
+          if (isCaptureStale()) {
+            return;
+          }
+          if (
+            !metrics ||
+            !(metrics.scrollWidth > 0) ||
+            !(metrics.scrollHeight > 0)
+          ) {
             await captureSnap("visible");
             return;
           }
-          const scale = Math.min(1.5, metrics.devicePixelRatio || dpr);
+          const scale = Math.min(
+            1.5,
+            metrics.devicePixelRatio || dpr * zoom
+          );
           const maxW = Math.min(metrics.scrollWidth, 8192);
           const maxH = Math.min(
             metrics.scrollHeight,
@@ -7893,44 +8317,64 @@
             14000
           );
           const canvas = document.createElementNS(XHTML_NS, "canvas");
-          canvas.width = Math.max(1, Math.round(maxW * scale));
-          canvas.height = Math.max(1, Math.round(maxH * scale));
+          canvas.width = Math.max(1, Math.floor(maxW * scale));
+          canvas.height = Math.max(1, Math.floor(maxH * scale));
           const ctx = canvas.getContext("2d");
+          ctx.fillStyle = "rgb(14,15,18)";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
           const TILE = 1024;
           for (let y = 0; y < maxH; y += TILE) {
             const th = Math.min(TILE, maxH - y);
             for (let x = 0; x < maxW; x += TILE) {
               const tw = Math.min(TILE, maxW - x);
               const rect = new DOMRect(x, y, tw, th);
-              const bmp = await wg.drawSnapshot(rect, scale, "rgb(14,15,18)");
+              const bmp = await wg.drawSnapshot(rect, scale, "rgb(14,15,18)", {
+                resetScrollPosition: true,
+              });
+              if (isCaptureStale()) {
+                bmp?.close?.();
+                return;
+              }
               ctx.drawImage(
                 bmp,
-                Math.round(x * scale),
-                Math.round(y * scale),
-                Math.round(tw * scale),
-                Math.round(th * scale)
+                Math.floor(x * scale),
+                Math.floor(y * scale)
               );
               bmp.close();
             }
           }
-          openSnapEditor(canvas);
+          openSnapEditor(canvas, "full");
         } catch (err) {
+          if (isCaptureStale()) {
+            return;
+          }
           console.error("[Loom:snap.full]", err);
+          closeSnapUi();
           showToast(t("snap.errorToast"));
+        } finally {
+          if (token === snapSessionToken) {
+            snapCaptureInFlight = false;
+          }
         }
         return;
       }
 
       if (mode === "region") {
-        snapAC = new AbortController();
-        const regionSig = { signal: snapAC.signal };
         const brRect = browser.getBoundingClientRect();
+        if (!brRect || brRect.width <= 0 || brRect.height <= 0) {
+          closeSnapUi();
+          showToast(t("snap.errorToast"));
+          return;
+        }
+        snapRegionAC = new AbortController();
+        const regionSig = { signal: snapRegionAC.signal };
         const boxEl = el("div", { className: "loom-snap-sel-box", hidden: "true" });
         const dimEl = el("div", { className: "loom-snap-sel-dim", hidden: "true" });
         const hintEl = el("div", { className: "loom-snap-hint" }, t("snap.dragHint"));
         let startX = 0;
         let startY = 0;
         let dragging = false;
+        let activePointerId = null;
 
         snapRegionEl = el(
           "div",
@@ -7941,6 +8385,7 @@
               top: `${Math.round(brRect.top)}px`,
               width: `${Math.round(brRect.width)}px`,
               height: `${Math.round(brRect.height)}px`,
+              overflow: "hidden",
             },
           },
           hintEl,
@@ -7948,25 +8393,7 @@
           dimEl
         );
 
-        snapRegionEl.addEventListener("pointerdown", ev => {
-          if (ev.button !== 0) {
-            return;
-          }
-          dragging = true;
-          startX = ev.clientX - brRect.left;
-          startY = ev.clientY - brRect.top;
-          hintEl.hidden = true;
-          boxEl.hidden = false;
-          dimEl.hidden = false;
-          snapRegionEl.setPointerCapture?.(ev.pointerId);
-        }, regionSig);
-
-        snapRegionEl.addEventListener("pointermove", ev => {
-          if (!dragging) {
-            return;
-          }
-          const curX = Math.max(0, Math.min(brRect.width, ev.clientX - brRect.left));
-          const curY = Math.max(0, Math.min(brRect.height, ev.clientY - brRect.top));
+        const updateSelectionBox = (curX, curY) => {
           const rx = Math.min(startX, curX);
           const ry = Math.min(startY, curY);
           const rw = Math.abs(curX - startX);
@@ -7976,63 +8403,177 @@
           boxEl.style.width = `${Math.round(rw)}px`;
           boxEl.style.height = `${Math.round(rh)}px`;
           dimEl.textContent = `${Math.round(rw)} × ${Math.round(rh)} px`;
-          dimEl.style.left = `${Math.round(rx)}px`;
-          dimEl.style.top = `${Math.max(8, Math.round(ry - 28))}px`;
-        }, regionSig);
+          const dimWidth = Math.ceil(dimEl.getBoundingClientRect().width) || 92;
+          const maxLeft = Math.max(8, brRect.width - dimWidth - 8);
+          const dimLeft = Math.max(8, Math.min(maxLeft, Math.round(rx)));
+          const dimTop =
+            ry < 36
+              ? Math.min(
+                  Math.max(8, Math.round(brRect.height - 28)),
+                  Math.round(ry + rh + 8)
+                )
+              : Math.round(ry - 28);
+          dimEl.style.left = `${dimLeft}px`;
+          dimEl.style.top = `${dimTop}px`;
+          return { rx, ry, rw, rh };
+        };
 
-        snapRegionEl.addEventListener("pointerup", async ev => {
-          if (!dragging) {
-            return;
-          }
-          dragging = false;
-          const curX = Math.max(0, Math.min(brRect.width, ev.clientX - brRect.left));
-          const curY = Math.max(0, Math.min(brRect.height, ev.clientY - brRect.top));
-          const rx = Math.min(startX, curX);
-          const ry = Math.min(startY, curY);
-          const rw = Math.abs(curX - startX);
-          const rh = Math.abs(curY - startY);
-          closeSnapUi();
-          if (rw < 12 || rh < 12) {
-            return;
-          }
-          try {
-            let sx = 0;
-            let sy = 0;
-            try {
-              const m = await wg
-                .getActor("LoomPageFeatures")
-                .sendQuery("LoomPage:GetPageMetrics", {});
-              sx = m?.scrollX || 0;
-              sy = m?.scrollY || 0;
-            } catch {}
-            const bmp = await wg.drawSnapshot(
-              new DOMRect(sx + rx, sy + ry, rw, rh),
-              dpr,
-              "rgb(14,15,18)"
+        snapRegionEl.addEventListener(
+          "pointerdown",
+          ev => {
+            if (ev.button !== 0 || activePointerId !== null) {
+              return;
+            }
+            activePointerId = ev.pointerId;
+            dragging = true;
+            startX = Math.max(
+              0,
+              Math.min(brRect.width, ev.clientX - brRect.left)
             );
-            const canvas = document.createElementNS(XHTML_NS, "canvas");
-            canvas.width = bmp.width;
-            canvas.height = bmp.height;
-            canvas.getContext("2d").drawImage(bmp, 0, 0);
-            bmp.close();
-            openSnapEditor(canvas);
-          } catch (err) {
-            console.error("[Loom:snap.region]", err);
-            showToast(t("snap.errorToast"));
+            startY = Math.max(
+              0,
+              Math.min(brRect.height, ev.clientY - brRect.top)
+            );
+            snapRegionEl.classList.add("is-dragging");
+            hintEl.hidden = true;
+            boxEl.hidden = false;
+            dimEl.hidden = false;
+            updateSelectionBox(startX, startY);
+            try {
+              snapRegionEl.setPointerCapture?.(ev.pointerId);
+            } catch {}
+          },
+          regionSig
+        );
+
+        snapRegionEl.addEventListener(
+          "pointermove",
+          ev => {
+            if (!dragging || ev.pointerId !== activePointerId) {
+              return;
+            }
+            const curX = Math.max(
+              0,
+              Math.min(brRect.width, ev.clientX - brRect.left)
+            );
+            const curY = Math.max(
+              0,
+              Math.min(brRect.height, ev.clientY - brRect.top)
+            );
+            updateSelectionBox(curX, curY);
+          },
+          regionSig
+        );
+
+        const cancelRegion = ev => {
+          if (
+            !dragging ||
+            (ev?.pointerId !== undefined && ev.pointerId !== activePointerId)
+          ) {
+            return;
           }
-        }, regionSig);
+          const pointerId = activePointerId;
+          dragging = false;
+          activePointerId = null;
+          try {
+            snapRegionEl?.releasePointerCapture?.(pointerId);
+          } catch {}
+          closeSnapUi();
+        };
+
+        snapRegionEl.addEventListener("pointercancel", cancelRegion, regionSig);
+        window.addEventListener("blur", () => closeSnapUi(), regionSig);
+
+        snapRegionEl.addEventListener(
+          "pointerup",
+          async ev => {
+            if (!dragging || ev.pointerId !== activePointerId) {
+              return;
+            }
+            const pointerId = activePointerId;
+            dragging = false;
+            activePointerId = null;
+            try {
+              snapRegionEl?.releasePointerCapture?.(pointerId);
+            } catch {}
+            const curX = Math.max(
+              0,
+              Math.min(brRect.width, ev.clientX - brRect.left)
+            );
+            const curY = Math.max(
+              0,
+              Math.min(brRect.height, ev.clientY - brRect.top)
+            );
+            const { rx, ry, rw, rh } = updateSelectionBox(curX, curY);
+            if (rw < 12 || rh < 12) {
+              closeSnapUi();
+              return;
+            }
+            if (snapRegionAC) {
+              try {
+                snapRegionAC.abort();
+              } catch {}
+              snapRegionAC = null;
+            }
+            if (snapRegionEl) {
+              snapRegionEl.remove();
+              snapRegionEl = null;
+            }
+            snapCaptureInFlight = true;
+            try {
+              const curZoom = targetBrowser.fullZoom || 1;
+              const scale = Math.min(2, (window.devicePixelRatio || 1) * curZoom);
+              const bmp = await wg.drawSnapshot(
+                new DOMRect(
+                  rx / curZoom,
+                  ry / curZoom,
+                  rw / curZoom,
+                  rh / curZoom
+                ),
+                scale,
+                "rgb(14,15,18)",
+                { drawView: true }
+              );
+              if (isCaptureStale()) {
+                bmp?.close?.();
+                return;
+              }
+              const canvas = document.createElementNS(XHTML_NS, "canvas");
+              canvas.width = bmp.width;
+              canvas.height = bmp.height;
+              canvas.getContext("2d").drawImage(bmp, 0, 0);
+              bmp.close();
+              openSnapEditor(canvas, "region");
+            } catch (err) {
+              if (isCaptureStale()) {
+                return;
+              }
+              console.error("[Loom:snap.region]", err);
+              closeSnapUi();
+              showToast(t("snap.errorToast"));
+            } finally {
+              if (token === snapSessionToken) {
+                snapCaptureInFlight = false;
+              }
+            }
+          },
+          regionSig
+        );
 
         document.documentElement.appendChild(snapRegionEl);
       }
     };
 
     const openSnapPicker = () => {
-      if (snapPickerEl || snapRegionEl || snapEditorEl) {
+      if (snapPickerEl || snapRegionEl || snapEditorEl || snapCaptureInFlight) {
         closeSnapUi();
         return;
       }
-      snapAC = new AbortController();
-      const pickerSig = { signal: snapAC.signal };
+      closeAppMenu();
+      closeExtensionsMenu();
+      captureSnapFocusAnchor();
+      snapPickerAC = new AbortController();
+      const pickerSig = { signal: snapPickerAC.signal };
       const makePickBtn = (iconName, label, mode) =>
         el(
           "button",
@@ -8046,7 +8587,7 @@
         );
       snapPickerEl = el(
         "div",
-        { id: "loom-snap-picker", role: "toolbar" },
+        { id: "loom-snap-picker", role: "toolbar", tabindex: "-1" },
         makePickBtn("rectTool", t("snap.pickRegion"), "region"),
         makePickBtn("camera", t("snap.pickVisible"), "visible"),
         makePickBtn("layers", t("snap.pickFull"), "full"),
@@ -8062,7 +8603,11 @@
         )
       );
       document.documentElement.appendChild(snapPickerEl);
-      window.addEventListener("blur", closeSnapUi, pickerSig);
+      const firstPickBtn = snapPickerEl.querySelector(".loom-snap-pick-btn");
+      try {
+        (firstPickBtn || snapPickerEl).focus({ preventScroll: true });
+      } catch {}
+      window.addEventListener("blur", () => closeSnapUi(), pickerSig);
       window.addEventListener(
         "mousedown",
         ev => {
@@ -8070,7 +8615,7 @@
             closeSnapUi();
           }
         },
-        { capture: true, signal: snapAC.signal }
+        { capture: true, signal: snapPickerAC.signal }
       );
     };
 
@@ -8510,7 +9055,7 @@
         if (!getPref("loom.ui.fullscreenTransition.enabled", "bool", true)) {
           return;
         }
-        if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
+        if (isMotionReduced()) {
           return;
         }
         clearFsFx();
@@ -8535,6 +9080,7 @@
           "div",
           {
             id: "loom-fs-fx",
+            className: "is-active",
             popover: "manual",
             "aria-hidden": "true",
           },
@@ -8988,7 +9534,7 @@
             closeCommandBar();
             return;
           }
-          if (snapEditorEl || snapRegionEl || snapPickerEl) {
+          if (snapEditorEl || snapRegionEl || snapPickerEl || snapCaptureInFlight) {
             e.preventDefault();
             e.stopPropagation();
             closeSnapUi();
@@ -9019,6 +9565,10 @@
         }
 
         if (isAltGraph) {
+          return;
+        }
+
+        if (handleSnapEditorKeyDownHook?.(e)) {
           return;
         }
 
@@ -9067,6 +9617,15 @@
           }
           return true;
         };
+
+        if (isSnapBlockingShortcutsHook?.()) {
+          if (matchesShortcut(e, hotShortcuts.snap)) {
+            e.preventDefault();
+            e.stopPropagation();
+            closeSnapUi();
+          }
+          return;
+        }
 
         if (
           hotPrefs.commandBar &&
@@ -9233,6 +9792,7 @@
       "TabSelect",
       ev => {
         hideSelectionBar();
+        closeSnapPickerOrRegion();
         hideTabPreview();
         const prevTab = ev.detail?.previousTab;
         if (prevTab?.linkedBrowser) {
@@ -9273,6 +9833,7 @@
           browserEditableFocusMap.delete(browser);
           if (browser === gBrowser?.selectedBrowser) {
             hideSelectionBar();
+            closeSnapPickerOrRegion();
             safeRun("dark.locChange", syncDarkModeButton);
           }
         }
@@ -9327,10 +9888,13 @@
         } catch {}
         try {
           hideSelectionBar();
-          closeSnapUi();
+          closeSnapUi({ restoreFocus: false });
           hideTabPreview();
           tabThumbCache.clear();
         } catch {}
+        closeSnapPickerOrRegionHook = null;
+        handleSnapEditorKeyDownHook = null;
+        isSnapBlockingShortcutsHook = null;
         try {
           Services.prefs.removeObserver("sidebar.position_start", prefObserver);
         } catch {}

@@ -76,6 +76,97 @@
   --loom-nt-well: #060607;
 }
 
+:root[data-loom-mood="midnight"] {
+  --loom-nt-bg: #0d121f;
+  --loom-nt-bg-top: #141c30;
+  --loom-nt-surface: #141b2e;
+  --loom-nt-surface-elevated: #1b243d;
+  --loom-nt-surface-hover: #222d4b;
+  --loom-nt-well: #090d17;
+  --loom-nt-text: #eef2fc;
+  --loom-nt-text-soft: #cfd7ec;
+  --loom-nt-muted: #94a3c7;
+}
+
+:root[data-loom-mood="aurora"] {
+  --loom-nt-bg: #13101b;
+  --loom-nt-bg-top: #1d172a;
+  --loom-nt-surface: #1b1627;
+  --loom-nt-surface-elevated: #231d33;
+  --loom-nt-surface-hover: #2c243f;
+  --loom-nt-well: #0e0b14;
+  --loom-nt-text: #f3eefb;
+  --loom-nt-text-soft: #d7cde9;
+  --loom-nt-muted: #aa9cc7;
+}
+
+:root[data-loom-mood="contrast-dark"] {
+  --loom-nt-bg: #000000;
+  --loom-nt-bg-top: #07080a;
+  --loom-nt-surface: #0a0b0e;
+  --loom-nt-surface-elevated: #13151b;
+  --loom-nt-surface-hover: #1d2029;
+  --loom-nt-well: #000000;
+  --loom-nt-border: rgba(255, 255, 255, 0.28);
+  --loom-nt-border-subtle: rgba(255, 255, 255, 0.18);
+  --loom-nt-border-focus: rgba(255, 255, 255, 0.56);
+  --loom-nt-text: #ffffff;
+  --loom-nt-text-soft: #e6e9f2;
+  --loom-nt-muted: #c4cad6;
+}
+
+:root:is([data-loom-mood="alabaster"], [data-loom-mood="sage"], [data-loom-mood="contrast-light"]) {
+  color-scheme: light;
+  --loom-nt-specular: rgba(255, 255, 255, 0.65);
+  --loom-nt-accent: #1d222b;
+  --loom-nt-accent-ink: #ffffff;
+}
+
+:root[data-loom-mood="alabaster"] {
+  --loom-nt-bg: #f4f5f8;
+  --loom-nt-bg-top: #ffffff;
+  --loom-nt-surface: #ffffff;
+  --loom-nt-surface-elevated: #ebedf2;
+  --loom-nt-surface-hover: #e2e5ec;
+  --loom-nt-well: #eceef3;
+  --loom-nt-border: rgba(15, 23, 42, 0.12);
+  --loom-nt-border-subtle: rgba(15, 23, 42, 0.08);
+  --loom-nt-border-focus: rgba(15, 23, 42, 0.34);
+  --loom-nt-text: #14171f;
+  --loom-nt-text-soft: #2e3442;
+  --loom-nt-muted: #525a6b;
+}
+
+:root[data-loom-mood="sage"] {
+  --loom-nt-bg: #edf3ef;
+  --loom-nt-bg-top: #f7faf8;
+  --loom-nt-surface: #f7faf8;
+  --loom-nt-surface-elevated: #e3ece6;
+  --loom-nt-surface-hover: #d8e5dd;
+  --loom-nt-well: #e5ede7;
+  --loom-nt-border: rgba(19, 40, 26, 0.13);
+  --loom-nt-border-subtle: rgba(19, 40, 26, 0.085);
+  --loom-nt-border-focus: rgba(19, 40, 26, 0.34);
+  --loom-nt-text: #131d17;
+  --loom-nt-text-soft: #283a2f;
+  --loom-nt-muted: #445b4e;
+}
+
+:root[data-loom-mood="contrast-light"] {
+  --loom-nt-bg: #ffffff;
+  --loom-nt-bg-top: #f5f7fa;
+  --loom-nt-surface: #f5f7fa;
+  --loom-nt-surface-elevated: #eaedf2;
+  --loom-nt-surface-hover: #dfe3eb;
+  --loom-nt-well: #ffffff;
+  --loom-nt-border: rgba(5, 6, 8, 0.3);
+  --loom-nt-border-subtle: rgba(5, 6, 8, 0.2);
+  --loom-nt-border-focus: rgba(5, 6, 8, 0.62);
+  --loom-nt-text: #050608;
+  --loom-nt-text-soft: #1a1e26;
+  --loom-nt-muted: #2f3644;
+}
+
 /* ---- Accents ---- */
 :root[data-loom-accent="slate"] {
   --loom-nt-accent: #a6bdd8;
@@ -95,6 +186,72 @@
 
 :root[data-loom-accent="amber"] {
   --loom-nt-accent: #d9b485;
+}
+
+:root[data-loom-accent="rose"] {
+  --loom-nt-accent: #e6a8b8;
+}
+
+:root[data-loom-accent="mint"] {
+  --loom-nt-accent: #4fd1a5;
+}
+
+:root[data-loom-accent="cobalt"] {
+  --loom-nt-accent: #7ca8ff;
+}
+
+:root[data-loom-accent="coral"] {
+  --loom-nt-accent: #f09a82;
+}
+
+:root:is([data-loom-mood="alabaster"], [data-loom-mood="sage"], [data-loom-mood="contrast-light"])[data-loom-accent="mono"] {
+  --loom-nt-accent: #1d222b;
+  --loom-nt-accent-ink: #ffffff;
+}
+
+:root:is([data-loom-mood="alabaster"], [data-loom-mood="sage"], [data-loom-mood="contrast-light"])[data-loom-accent="slate"] {
+  --loom-nt-accent: #2b5278;
+  --loom-nt-accent-ink: #ffffff;
+}
+
+:root:is([data-loom-mood="alabaster"], [data-loom-mood="sage"], [data-loom-mood="contrast-light"])[data-loom-accent="pine"] {
+  --loom-nt-accent: #1f6142;
+  --loom-nt-accent-ink: #ffffff;
+}
+
+:root:is([data-loom-mood="alabaster"], [data-loom-mood="sage"], [data-loom-mood="contrast-light"])[data-loom-accent="sand"] {
+  --loom-nt-accent: #6e4f28;
+  --loom-nt-accent-ink: #ffffff;
+}
+
+:root:is([data-loom-mood="alabaster"], [data-loom-mood="sage"], [data-loom-mood="contrast-light"])[data-loom-accent="indigo"] {
+  --loom-nt-accent: #3f4a8f;
+  --loom-nt-accent-ink: #ffffff;
+}
+
+:root:is([data-loom-mood="alabaster"], [data-loom-mood="sage"], [data-loom-mood="contrast-light"])[data-loom-accent="amber"] {
+  --loom-nt-accent: #7d4d12;
+  --loom-nt-accent-ink: #ffffff;
+}
+
+:root:is([data-loom-mood="alabaster"], [data-loom-mood="sage"], [data-loom-mood="contrast-light"])[data-loom-accent="rose"] {
+  --loom-nt-accent: #8f2e4f;
+  --loom-nt-accent-ink: #ffffff;
+}
+
+:root:is([data-loom-mood="alabaster"], [data-loom-mood="sage"], [data-loom-mood="contrast-light"])[data-loom-accent="mint"] {
+  --loom-nt-accent: #0f6b4b;
+  --loom-nt-accent-ink: #ffffff;
+}
+
+:root:is([data-loom-mood="alabaster"], [data-loom-mood="sage"], [data-loom-mood="contrast-light"])[data-loom-accent="cobalt"] {
+  --loom-nt-accent: #1d4ed8;
+  --loom-nt-accent-ink: #ffffff;
+}
+
+:root:is([data-loom-mood="alabaster"], [data-loom-mood="sage"], [data-loom-mood="contrast-light"])[data-loom-accent="coral"] {
+  --loom-nt-accent: #9a3922;
+  --loom-nt-accent-ink: #ffffff;
 }
 
 /* ==========================================================================
@@ -1528,6 +1685,37 @@ dialog.customize-menu,
   *,
   *::before,
   *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* Layout containment & graduated performance tier overrides */
+.loom-nt-links,
+.loom-nt-card,
+.loom-nt-timer-ring {
+  contain: layout style;
+}
+
+:root[data-loom-perf="quality"][data-loom-perf-blur="true"] .loom-nt-card,
+:root[data-loom-perf="quality"][data-loom-perf-blur="true"] .search-wrapper moz-urlbar {
+  backdrop-filter: blur(18px) saturate(135%);
+}
+
+:root:is([data-loom-perf="ultra"], [data-loom-perf-blur="false"]) .loom-nt-card,
+:root:is([data-loom-perf="ultra"], [data-loom-perf-blur="false"]) .search-wrapper moz-urlbar {
+  backdrop-filter: none !important;
+}
+
+:root:is([data-loom-perf="ultra"], [data-loom-perf-shadows="false"]) * {
+  box-shadow: none !important;
+}
+
+:root:is([data-loom-reduce-motion="true"], [data-loom-perf="ultra"], [data-loom-perf-anim="false"]) {
+  &,
+  & *,
+  & *::before,
+  & *::after {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
   }

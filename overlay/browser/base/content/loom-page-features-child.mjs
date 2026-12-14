@@ -7,7 +7,7 @@
  *   1. Loom Dark Mode (per-site intelligent Obsidian dark filter, top-frame http/https only)
  *   2. Loom Smart Selection Bar (reliable top-frame selection detection & viewport geometry)
  *   3. Editable focus reporting for centralized shortcut gating (http/https/file + Shadow DOM)
- *   4. Loom Snap full-page metrics (top-frame http/https only)
+ *   4. Loom Snap full-page metrics (top-frame http/https/file)
  */
 
 const LOOM_DARK_STYLE_ID = "loom-dark-style-v1";
@@ -80,6 +80,15 @@ export class LoomPageFeaturesChild extends JSWindowActorChild {
     try {
       const proto = this.document?.location?.protocol;
       return proto === "http:" || proto === "https:";
+    } catch {
+      return false;
+    }
+  }
+
+  _isWebOrFile() {
+    try {
+      const proto = this.document?.location?.protocol;
+      return proto === "http:" || proto === "https:" || proto === "file:";
     } catch {
       return false;
     }
@@ -396,7 +405,7 @@ export class LoomPageFeaturesChild extends JSWindowActorChild {
         return true;
 
       case "LoomPage:GetPageMetrics": {
-        if (!this._isTopContent() || !this._isHttpOrHttps()) {
+        if (!this._isTopContent() || !this._isWebOrFile()) {
           return null;
         }
         const win = this.contentWindow;

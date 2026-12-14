@@ -22,8 +22,38 @@
   const HEX_COLOR_RE =
     /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
 
-  const VALID_MOODS = new Set(["obsidian", "slate", "noir", "pine", "graphite"]);
-  const VALID_ACCENTS = new Set(["mono", "slate", "pine", "sand", "indigo", "amber"]);
+  const VALID_MOODS = new Set([
+    "obsidian",
+    "slate",
+    "noir",
+    "pine",
+    "graphite",
+    "midnight",
+    "aurora",
+    "alabaster",
+    "sage",
+    "contrast-dark",
+    "contrast-light",
+  ]);
+  const VALID_ACCENTS = new Set([
+    "mono",
+    "slate",
+    "pine",
+    "sand",
+    "indigo",
+    "amber",
+    "rose",
+    "mint",
+    "cobalt",
+    "coral",
+  ]);
+  const VALID_PERF_MODES = new Set([
+    "ultra",
+    "balanced",
+    "normal",
+    "quality",
+    "custom",
+  ]);
   const VALID_LAYOUTS = new Set(["centered", "editorial"]);
   const VALID_SEARCH_STYLES = new Set(["rounded", "pill", "minimal"]);
   const VALID_BACKDROPS = new Set(["vignette", "matte", "grid", "horizon", "custom"]);
@@ -816,6 +846,32 @@
 
       document.documentElement.setAttribute("data-loom-mood", mood);
       document.documentElement.setAttribute("data-loom-accent", accent);
+      const rawPerf = rpmStr("loom.perf.mode", "normal");
+      const perfMode =
+        rawPerf === "eco"
+          ? "ultra"
+          : rawPerf === "performance"
+            ? "quality"
+            : VALID_PERF_MODES.has(rawPerf)
+              ? rawPerf
+              : "normal";
+      document.documentElement.setAttribute("data-loom-perf", perfMode);
+      document.documentElement.setAttribute(
+        "data-loom-reduce-motion",
+        String(rpmBool("loom.perf.reduceMotion", false))
+      );
+      document.documentElement.setAttribute(
+        "data-loom-perf-blur",
+        String(rpmBool("loom.perf.blur", true))
+      );
+      document.documentElement.setAttribute(
+        "data-loom-perf-shadows",
+        String(rpmBool("loom.perf.shadows", true))
+      );
+      document.documentElement.setAttribute(
+        "data-loom-perf-anim",
+        String(rpmBool("loom.perf.animations", true))
+      );
       document.documentElement.setAttribute("data-loom-nt-layout", layout);
       document.documentElement.setAttribute("data-loom-nt-search-style", searchStyle);
       document.documentElement.setAttribute(

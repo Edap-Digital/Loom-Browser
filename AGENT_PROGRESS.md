@@ -221,3 +221,22 @@
   - `node scripts/test-loom.mjs`: **28 passed, 0 failed**
   - `cd firefox && $(uv python find 3.12) ./mach build faster && ../scripts/install-locales.sh`: **0 errors, 0 warnings**
   - `python3 scripts/test-loom-e2e.py`: **15 passed, 0 failed (0 Loom JS console errors)**
+
+
+---
+
+## Phase 10: Sync Unification, Expanded Themes (WCAG AA/AAA), `null` Leak Fix & 4-Tier Performance Profiles — **COMPLETED**
+
+- **Sync & About Consolidation + `null` Bug Fix:**
+  - Removed the legacy Account & Sync button/description from About (`_buildAboutTab()`), added a unified `paneSync` bridge, and enhanced `#loom-tabpanel-sync` (`loom-studio.mjs`) with live `weave:service:sync:*` error/status banners, active engine counters, Browser Data Importer access, broken-avatar fallback, and accurate theme reset copy.
+  - Fixed the literal `"null"` text leak in the Sync account card caused by native `accountCard.append(..., confirmBox)` by introducing `appendSafe(...)`, and eliminated duplicate email lines when `displayName` is empty.
+- **Expanded Theme Palette (11 Moods, 10 Accents, WCAG Verified):**
+  - Added 6 new moods (`midnight`, `aurora`, `alabaster`, `sage`, `contrast-dark`, `contrast-light`) and 4 new accents (`rose`, `mint`, `cobalt`, `coral`) with full light-mode `color-scheme` and contrast-safe light accent overrides across `loom-ui.css`, `loom-preferences.css`, `loom-newtab.css`, `contentAreaDownloadsView.css`, `loom-studio.mjs`, `loom-experience.js`, `loom-newtab.js`, and `loom-i18n.mjs` (`en-US` & `tr`, 804/804 parity).
+- **4-Tier Graduated Performance Profiles, Customization & Optional Reduce Motion:**
+  - Default startup profile set to **`normal`** (`loom.perf.mode = "normal"`) with optional **`loom.perf.reduceMotion = false`** (off by default).
+  - Implemented 4 preset cards (**Saf Performans / `ultra`**, **Dengeli Performans / `balanced`**, **Normal / `normal`**, **Maksimum Görsellik / `quality`**) plus the **Özelleştirme / Customization** panel (auto-switching to `"custom"` on manual toggle) and GPU compositor / `contain: layout style` / interaction-only `will-change` / `rAF` throttling optimizations.
+- **Verification:**
+  - `./scripts/sync-from-firefox.sh` + `git -C firefox apply --reverse --check ../patches/loom.patch`: **0 errors**
+  - `node scripts/test-loom.mjs`: **35 passed, 0 failed**
+  - `cd firefox && $(uv python find 3.12) ./mach build faster && ../scripts/install-locales.sh`: **0 errors, 0 warnings**
+  - `python3 scripts/test-loom-e2e.py`: **21 passed, 0 failed (0 Loom JS console errors)**

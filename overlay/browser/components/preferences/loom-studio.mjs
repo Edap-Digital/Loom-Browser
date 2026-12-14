@@ -63,7 +63,7 @@ const STUDIO_TABS = [
 const MOODS = [
   {
     id: "obsidian",
-    name: "Obsidian",
+    nameKey: "mood.obsidian.name",
     descKey: "mood.obsidian.desc",
     bg: "#0e0f12",
     surface: "#17191e",
@@ -71,7 +71,7 @@ const MOODS = [
   },
   {
     id: "slate",
-    name: "Slate",
+    nameKey: "mood.slate.name",
     descKey: "mood.slate.desc",
     bg: "#0e1217",
     surface: "#161c24",
@@ -79,7 +79,7 @@ const MOODS = [
   },
   {
     id: "noir",
-    name: "Warm Noir",
+    nameKey: "mood.noir.name",
     descKey: "mood.noir.desc",
     bg: "#121010",
     surface: "#1c1919",
@@ -87,7 +87,7 @@ const MOODS = [
   },
   {
     id: "pine",
-    name: "Pine",
+    nameKey: "mood.pine.name",
     descKey: "mood.pine.desc",
     bg: "#0d1210",
     surface: "#151d1a",
@@ -95,11 +95,59 @@ const MOODS = [
   },
   {
     id: "graphite",
-    name: "Graphite",
+    nameKey: "mood.graphite.name",
     descKey: "mood.graphite.desc",
     bg: "#0a0a0b",
     surface: "#141416",
     dot: "#9ea2aa",
+  },
+  {
+    id: "midnight",
+    nameKey: "mood.midnight.name",
+    descKey: "mood.midnight.desc",
+    bg: "#0d121f",
+    surface: "#141b2e",
+    dot: "#94a3c7",
+  },
+  {
+    id: "aurora",
+    nameKey: "mood.aurora.name",
+    descKey: "mood.aurora.desc",
+    bg: "#13101b",
+    surface: "#1b1627",
+    dot: "#c7b2ea",
+  },
+  {
+    id: "alabaster",
+    nameKey: "mood.alabaster.name",
+    descKey: "mood.alabaster.desc",
+    bg: "#f4f5f8",
+    surface: "#ffffff",
+    dot: "#2e3442",
+  },
+  {
+    id: "sage",
+    nameKey: "mood.sage.name",
+    descKey: "mood.sage.desc",
+    bg: "#edf3ef",
+    surface: "#f7faf8",
+    dot: "#2e5440",
+  },
+  {
+    id: "contrast-dark",
+    nameKey: "mood.contrast-dark.name",
+    descKey: "mood.contrast-dark.desc",
+    bg: "#000000",
+    surface: "#13151b",
+    dot: "#ffffff",
+  },
+  {
+    id: "contrast-light",
+    nameKey: "mood.contrast-light.name",
+    descKey: "mood.contrast-light.desc",
+    bg: "#ffffff",
+    surface: "#eaedf2",
+    dot: "#050608",
   },
 ];
 
@@ -110,6 +158,37 @@ const ACCENTS = [
   { id: "sand", labelKey: "accent.sand", color: "#d3bfa7" },
   { id: "indigo", labelKey: "accent.indigo", color: "#adb5e2" },
   { id: "amber", labelKey: "accent.amber", color: "#d9b485" },
+  { id: "rose", labelKey: "accent.rose", color: "#e6a8b8" },
+  { id: "mint", labelKey: "accent.mint", color: "#4fd1a5" },
+  { id: "cobalt", labelKey: "accent.cobalt", color: "#7ca8ff" },
+  { id: "coral", labelKey: "accent.coral", color: "#f09a82" },
+];
+
+const PERF_MODES = [
+  {
+    id: "ultra",
+    titleKey: "system.perfMode.ultra",
+    badgeKey: "system.perfMode.ultraBadge",
+    descKey: "system.perfMode.ultraDesc",
+  },
+  {
+    id: "balanced",
+    titleKey: "system.perfMode.balanced",
+    badgeKey: "system.perfMode.balancedBadge",
+    descKey: "system.perfMode.balancedDesc",
+  },
+  {
+    id: "normal",
+    titleKey: "system.perfMode.normal",
+    badgeKey: "system.perfMode.normalBadge",
+    descKey: "system.perfMode.normalDesc",
+  },
+  {
+    id: "quality",
+    titleKey: "system.perfMode.quality",
+    badgeKey: "system.perfMode.qualityBadge",
+    descKey: "system.perfMode.qualityDesc",
+  },
 ];
 
 const SPACE_COLORS = [
@@ -257,6 +336,23 @@ const SIDEBAR_WIDTHS = [
 
 const SLEEP_MINUTES = [2, 3, 5, 10, 30];
 
+function appendSafe(parent, ...children) {
+  if (!parent) {
+    return parent;
+  }
+  for (const child of children) {
+    if (child === null || child === undefined || child === false) {
+      continue;
+    }
+    if (typeof child === "string" || typeof child === "number") {
+      parent.appendChild(document.createTextNode(String(child)));
+    } else {
+      parent.appendChild(child);
+    }
+  }
+  return parent;
+}
+
 function el(tag, attrs = {}, ...children) {
   const node = document.createElementNS(XHTML_NS, tag);
   for (const [k, v] of Object.entries(attrs)) {
@@ -273,16 +369,7 @@ function el(tag, attrs = {}, ...children) {
       node.setAttribute(k, String(v));
     }
   }
-  for (const child of children) {
-    if (child === null || child === undefined) {
-      continue;
-    }
-    if (typeof child === "string") {
-      node.appendChild(document.createTextNode(child));
-    } else {
-      node.appendChild(child);
-    }
-  }
+  appendSafe(node, ...children);
   return node;
 }
 
@@ -718,10 +805,38 @@ async function sampleLiveMemory() {
   }
 }
 
+function normalizePerfMode(raw) {
+  if (raw === "eco") {
+    return "ultra";
+  }
+  if (raw === "performance") {
+    return "quality";
+  }
+  if (
+    raw === "ultra" ||
+    raw === "balanced" ||
+    raw === "normal" ||
+    raw === "quality" ||
+    raw === "custom"
+  ) {
+    return raw;
+  }
+  return "normal";
+}
+
 function applyPerformanceMode(mode) {
-  const m = mode === "eco" || mode === "performance" ? mode : "balanced";
+  const m = normalizePerfMode(mode);
+  if (m === "custom") {
+    setPref("loom.perf.mode", "string", "custom");
+    return;
+  }
   setPref("loom.perf.mode", "string", m);
-  if (m === "eco") {
+  if (m === "ultra") {
+    setPref("loom.perf.blur", "bool", false);
+    setPref("loom.perf.shadows", "bool", false);
+    setPref("loom.perf.animations", "bool", false);
+    setPref("loom.perf.tabPreviewAnim", "bool", false);
+    setPref("general.smoothScroll", "bool", false);
     setPref("loom.tabs.autoDiscard.enabled", "bool", true);
     setPref("loom.tabs.autoDiscard.timeoutMs", "int", 2 * 60 * 1000);
     setPref("dom.ipc.processCount", "int", 2);
@@ -731,26 +846,52 @@ function applyPerformanceMode(mode) {
     setPref("browser.cache.memory.capacity", "int", 8192);
     setPref("image.mem.surfacecache.max_size_kb", "int", 32768);
     setPref("image.mem.surfacecache.min_expiration_ms", "int", 10000);
-  } else if (m === "performance") {
+  } else if (m === "balanced") {
+    setPref("loom.perf.blur", "bool", false);
+    setPref("loom.perf.shadows", "bool", true);
+    setPref("loom.perf.animations", "bool", true);
+    setPref("loom.perf.tabPreviewAnim", "bool", false);
+    setPref("general.smoothScroll", "bool", true);
     setPref("loom.tabs.autoDiscard.enabled", "bool", true);
-    setPref("loom.tabs.autoDiscard.timeoutMs", "int", 15 * 60 * 1000);
+    setPref("loom.tabs.autoDiscard.timeoutMs", "int", 3 * 60 * 1000);
+    setPref("dom.ipc.processCount", "int", 3);
+    setPref("dom.ipc.processCount.webIsolated", "int", 2);
+    setPref("dom.ipc.processPrelaunch.enabled", "bool", false);
+    setPref("dom.ipc.processPrelaunch.fission.number", "int", 0);
+    setPref("browser.cache.memory.capacity", "int", 32768);
+    setPref("image.mem.surfacecache.max_size_kb", "int", 65536);
+    setPref("image.mem.surfacecache.min_expiration_ms", "int", 15000);
+  } else if (m === "quality") {
+    setPref("loom.perf.blur", "bool", true);
+    setPref("loom.perf.shadows", "bool", true);
+    setPref("loom.perf.animations", "bool", true);
+    setPref("loom.perf.tabPreviewAnim", "bool", true);
+    setPref("general.smoothScroll", "bool", true);
+    setPref("loom.tabs.autoDiscard.enabled", "bool", true);
+    setPref("loom.tabs.autoDiscard.timeoutMs", "int", 10 * 60 * 1000);
     setPref("dom.ipc.processCount", "int", 6);
     setPref("dom.ipc.processCount.webIsolated", "int", 2);
     setPref("dom.ipc.processPrelaunch.enabled", "bool", true);
     setPref("dom.ipc.processPrelaunch.fission.number", "int", 1);
-    setPref("browser.cache.memory.capacity", "int", 49152);
-    setPref("image.mem.surfacecache.max_size_kb", "int", 196608);
+    setPref("browser.cache.memory.capacity", "int", 98304);
+    setPref("image.mem.surfacecache.max_size_kb", "int", 262144);
     setPref("image.mem.surfacecache.min_expiration_ms", "int", 45000);
   } else {
+    // Normal (Default): smooth Loom visual identity with video-safe RAM defaults
+    setPref("loom.perf.blur", "bool", true);
+    setPref("loom.perf.shadows", "bool", true);
+    setPref("loom.perf.animations", "bool", true);
+    setPref("loom.perf.tabPreviewAnim", "bool", true);
+    setPref("general.smoothScroll", "bool", true);
     setPref("loom.tabs.autoDiscard.enabled", "bool", true);
     setPref("loom.tabs.autoDiscard.timeoutMs", "int", 3 * 60 * 1000);
-    setPref("dom.ipc.processCount", "int", 3);
-    setPref("dom.ipc.processCount.webIsolated", "int", 1);
+    setPref("dom.ipc.processCount", "int", 4);
+    setPref("dom.ipc.processCount.webIsolated", "int", 2);
     setPref("dom.ipc.processPrelaunch.enabled", "bool", false);
     setPref("dom.ipc.processPrelaunch.fission.number", "int", 0);
-    setPref("browser.cache.memory.capacity", "int", 16384);
-    setPref("image.mem.surfacecache.max_size_kb", "int", 65536);
-    setPref("image.mem.surfacecache.min_expiration_ms", "int", 15000);
+    setPref("browser.cache.memory.capacity", "int", 65536);
+    setPref("image.mem.surfacecache.max_size_kb", "int", 131072);
+    setPref("image.mem.surfacecache.min_expiration_ms", "int", 30000);
   }
 }
 
@@ -779,10 +920,23 @@ function safeStudio(label, fn, fallback = undefined) {
 
 function syncDocumentThemeAttrs() {
   try {
+    const root = document.documentElement;
     const mood = getPref("loom.ui.mood", "string", "obsidian");
     const accent = getPref("loom.ui.accent", "string", "mono");
-    document.documentElement.setAttribute("data-loom-mood", mood);
-    document.documentElement.setAttribute("data-loom-accent", accent);
+    const perfMode = normalizePerfMode(getPref("loom.perf.mode", "string", "normal"));
+    const reduceMotion = getPref("loom.perf.reduceMotion", "bool", false);
+    const perfBlur = getPref("loom.perf.blur", "bool", true);
+    const perfShadows = getPref("loom.perf.shadows", "bool", true);
+    const perfAnim = getPref("loom.perf.animations", "bool", true);
+    const perfPreviewAnim = getPref("loom.perf.tabPreviewAnim", "bool", true);
+    root.setAttribute("data-loom-mood", mood);
+    root.setAttribute("data-loom-accent", accent);
+    root.setAttribute("data-loom-perf", perfMode);
+    root.setAttribute("data-loom-reduce-motion", String(reduceMotion));
+    root.setAttribute("data-loom-perf-blur", String(perfBlur));
+    root.setAttribute("data-loom-perf-shadows", String(perfShadows));
+    root.setAttribute("data-loom-perf-anim", String(perfAnim));
+    root.setAttribute("data-loom-perf-preview-anim", String(perfPreviewAnim));
   } catch {}
 }
 
@@ -864,11 +1018,13 @@ function initLoomSettingsShell() {
     }
   });
 
-  // Keep sticky preview card offset dynamically synced with #search-container height (handles notices)
+  // Keep sticky preview card offset dynamically synced with #search-container height (rAF-batched)
   let stickyResizeObserver = null;
+  let stickyRaf = 0;
   safeStudio("stickyObserver", () => {
     if (searchContainer && typeof ResizeObserver === "function") {
-      const updateStickyTop = () => {
+      const updateStickyTopNow = () => {
+        stickyRaf = 0;
         safeStudio("updateStickyTop", () => {
           const h = Math.ceil(searchContainer.getBoundingClientRect().height);
           if (h > 0) {
@@ -876,9 +1032,14 @@ function initLoomSettingsShell() {
           }
         });
       };
-      stickyResizeObserver = new ResizeObserver(updateStickyTop);
+      const scheduleStickyTop = () => {
+        if (!stickyRaf) {
+          stickyRaf = window.requestAnimationFrame(updateStickyTopNow);
+        }
+      };
+      stickyResizeObserver = new ResizeObserver(scheduleStickyTop);
       stickyResizeObserver.observe(searchContainer);
-      updateStickyTop();
+      updateStickyTopNow();
     }
   });
 
@@ -901,15 +1062,22 @@ function initLoomSettingsShell() {
   };
   syncTopbarLang();
 
-  // 2. Scroll hairline state on .main-content
+  // 2. Scroll hairline state on .main-content (passive + rAF-throttled)
   const mainContent = document.querySelector(".main-content");
   let onMainScroll = null;
+  let mainScrollRaf = 0;
   if (mainContent) {
-    onMainScroll = () => {
+    const flushMainScroll = () => {
+      mainScrollRaf = 0;
       mainContent.classList.toggle("is-scrolled", mainContent.scrollTop > 8);
     };
+    onMainScroll = () => {
+      if (!mainScrollRaf) {
+        mainScrollRaf = window.requestAnimationFrame(flushMainScroll);
+      }
+    };
     mainContent.addEventListener("scroll", onMainScroll, { passive: true });
-    onMainScroll();
+    flushMainScroll();
   }
 
   // 3. Unified Firefox-independent Loom Settings left rail + Edap Digital signature
@@ -1076,6 +1244,14 @@ function initLoomSettingsShell() {
           descKey: "bridge.langDesc",
           tabId: "appearance",
         },
+        {
+          category: "paneSync",
+          id: "loom-bridge-sync",
+          icon: "cloud",
+          titleKey: "sync.bridgeTitle",
+          descKey: "sync.bridgeDesc",
+          tabId: "sync",
+        },
       ];
 
       for (const cfg of bridges) {
@@ -1231,6 +1407,7 @@ function initLoomSettingsShell() {
       cat === "paneHome" ||
       cat === "paneTabsBrowsing" ||
       cat === "paneLanguages" ||
+      cat === "paneSync" ||
       cat === "paneAbout"
     ) {
       window.requestAnimationFrame(syncNativePaneBridges);
@@ -1255,6 +1432,7 @@ function initLoomSettingsShell() {
   try {
     Services.prefs.addObserver("loom.ui.mood", shellPrefObs);
     Services.prefs.addObserver("loom.ui.accent", shellPrefObs);
+    Services.prefs.addObserver("loom.perf.", shellPrefObs);
     Services.obs.addObserver(shellLocaleObs, "intl:app-locales-changed");
   } catch (err) {
     console.error("[LoomStudio:shellObservers]", err);
@@ -1269,6 +1447,17 @@ function initLoomSettingsShell() {
       try {
         Services.prefs.removeObserver("loom.ui.accent", shellPrefObs);
       } catch {}
+      try {
+        Services.prefs.removeObserver("loom.perf.", shellPrefObs);
+      } catch {}
+      if (stickyRaf) {
+        window.cancelAnimationFrame(stickyRaf);
+        stickyRaf = 0;
+      }
+      if (mainScrollRaf) {
+        window.cancelAnimationFrame(mainScrollRaf);
+        mainScrollRaf = 0;
+      }
       try {
         Services.obs.removeObserver(shellLocaleObs, "intl:app-locales-changed");
       } catch {}
@@ -1872,6 +2061,11 @@ export const gLoomPane = {
             "loom.newtab.showSpaceBadge",
             "loom.newtab.showBrandFooter",
             "loom.perf.mode",
+            "loom.perf.reduceMotion",
+            "loom.perf.blur",
+            "loom.perf.shadows",
+            "loom.perf.animations",
+            "loom.perf.tabPreviewAnim",
             "browser.contentblocking.category",
           ];
           this._batching = true;
@@ -1881,7 +2075,7 @@ export const gLoomPane = {
                 Services.prefs.clearUserPref(p);
               } catch {}
             }
-            applyPerformanceMode("balanced");
+            applyPerformanceMode("normal");
             setPref("sidebar.visibility", "string", "expand-on-hover");
             setPref("sidebar.position_start", "bool", true);
             setPref(
@@ -2209,7 +2403,7 @@ export const gLoomPane = {
         ? `${t("preview.floatingOn")} ${gap}px · R${radius}`
         : t("preview.floatingOff");
       const ambTxt = ambient ? t("preview.ambientOn") : t("preview.ambientOff");
-      specsEl.textContent = `${moodObj.name} · ${t(accentObj.labelKey)} · ${floatTxt} · ${ambTxt}`;
+      specsEl.textContent = `${t(moodObj.nameKey)} · ${t(accentObj.labelKey)} · ${floatTxt} · ${ambTxt}`;
     });
 
     let folded = false;
@@ -2283,7 +2477,7 @@ export const gLoomPane = {
           onClick: () => setPref("loom.ui.mood", "string", mood.id),
         },
         preview,
-        el("span", { className: "loom-mood-name" }, mood.name),
+        el("span", { className: "loom-mood-name" }, t(mood.nameKey)),
         el("span", { className: "loom-mood-desc" }, t(mood.descKey))
       );
       moodButtons.push(btn);
@@ -4674,6 +4868,7 @@ export const gLoomPane = {
             }, 2500);
           } catch (err) {
             console.error("[LoomStudio:sync.deviceName]", err);
+            deviceStatus.textContent = t("sync.deviceSaveError");
           }
         },
       },
@@ -4737,21 +4932,25 @@ export const gLoomPane = {
           return;
         }
         for (const dev of list.slice(0, 10)) {
+          const devName =
+            typeof dev?.name === "string" && dev.name.trim()
+              ? dev.name.trim()
+              : typeof dev?.type === "string" && dev.type.trim()
+                ? dev.type.trim()
+                : t("sync.unnamedDevice");
+          const devType =
+            typeof dev?.type === "string" && dev.type.trim()
+              ? dev.type.trim()
+              : "desktop";
           devicesListEl.appendChild(
             el(
               "div",
               { className: "loom-sync-device-item" },
-              el(
-                "span",
-                { className: "loom-sync-device-name" },
-                String(dev.name || dev.type || "Device")
-              ),
+              el("span", { className: "loom-sync-device-name" }, devName),
               el(
                 "span",
                 { className: "loom-sync-device-meta" },
-                dev.isCurrentDevice
-                  ? t("sync.currentBadge")
-                  : String(dev.type || "desktop")
+                dev?.isCurrentDevice ? t("sync.currentBadge") : devType
               )
             )
           );
@@ -4759,6 +4958,7 @@ export const gLoomPane = {
       } catch {}
     };
 
+    let syncFeedbackMsg = "";
     const renderAccountState = () => {
       let state = { status: "not_configured" };
       try {
@@ -4768,12 +4968,30 @@ export const gLoomPane = {
       } catch {}
 
       accountCard.textContent = "";
+      const fxaEnabled = getPref("identity.fxaccounts.enabled", "bool", true);
+      if (!fxaEnabled) {
+        deviceSection.hidden = true;
+        showDisconnectConfirm = false;
+        appendSafe(
+          accountCard,
+          el(
+            "div",
+            { className: "loom-sync-signedout" },
+            el("div", { className: "loom-sync-badge is-warn" }, t("sync.statusDisabled")),
+            el("h3", { className: "loom-sync-heading" }, t("sync.statusDisabled")),
+            el("p", { className: "loom-sync-sub" }, t("sync.disabledDesc"))
+          )
+        );
+        return;
+      }
+
       const status = state.status || "not_configured";
 
       if (status === "not_configured") {
         deviceSection.hidden = true;
         showDisconnectConfirm = false;
-        accountCard.append(
+        appendSafe(
+          accountCard,
           el(
             "div",
             { className: "loom-sync-signedout" },
@@ -4812,17 +5030,33 @@ export const gLoomPane = {
       const isSyncEnabled = Boolean(state.syncEnabled);
       const isSyncing = Boolean(state.syncing);
 
+      let serviceErrCode = "";
+      try {
+        const svcStatus = WeaveMod?.Status?.service;
+        const okStatus = WeaveMod?.STATUS_OK;
+        if (svcStatus && okStatus && svcStatus !== okStatus && isSignedIn && isSyncEnabled) {
+          serviceErrCode = String(svcStatus);
+        }
+      } catch {}
+
       let badgeText = t("sync.statusSignedIn");
       let badgeCls = "is-ok";
+      let errorBannerText = "";
       if (status === "not_verified") {
         badgeText = t("sync.statusNotVerified");
         badgeCls = "is-warn";
+        errorBannerText = t("sync.errorVerifyDesc");
       } else if (status === "login_failed") {
         badgeText = t("sync.statusLoginFailed");
         badgeCls = "is-warn";
+        errorBannerText = t("sync.errorLoginDesc");
       } else if (!isSyncEnabled) {
         badgeText = t("sync.statusPaused");
         badgeCls = "is-idle";
+      } else if (serviceErrCode) {
+        badgeText = t("sync.statusError");
+        badgeCls = "is-warn";
+        errorBannerText = t("sync.errorServiceDesc", { code: serviceErrCode });
       }
 
       const lastSyncStr =
@@ -4840,6 +5074,11 @@ export const gLoomPane = {
         src: state.avatarURL || "chrome://browser/skin/fxa/avatar-color.svg",
         alt: "",
       });
+      avatarImg.addEventListener("error", () => {
+        if (!avatarImg.src.endsWith("avatar-color.svg")) {
+          avatarImg.src = "chrome://browser/skin/fxa/avatar-color.svg";
+        }
+      });
 
       const primaryBtn = isSignedIn && isSyncEnabled
         ? el(
@@ -4850,9 +5089,13 @@ export const gLoomPane = {
               disabled: isSyncing ? "true" : null,
               onClick: async () => {
                 try {
+                  syncFeedbackMsg = t("sync.toastSynced");
                   fxAccounts?.commands?.pollDeviceCommands?.().catch(() => {});
                   WeaveMod?.Service?.queueSync?.("loom-studio");
-                } catch {}
+                  renderAccountState();
+                } catch (err) {
+                  console.error("[LoomStudio:sync.now]", err);
+                }
               },
             },
             isSyncing ? t("sync.syncingBtn") : t("sync.syncNowBtn")
@@ -4946,7 +5189,16 @@ export const gLoomPane = {
           )
         : null;
 
-      accountCard.append(
+      const rawDisplayName =
+        typeof state.displayName === "string" ? state.displayName.trim() : "";
+      const rawEmail =
+        typeof state.email === "string" ? state.email.trim() : "";
+      const primaryTitle =
+        rawDisplayName || rawEmail || t("sync.defaultAccountName");
+      const showSecondaryEmail = Boolean(rawEmail && rawEmail !== primaryTitle);
+
+      appendSafe(
+        accountCard,
         el(
           "div",
           { className: "loom-sync-profile-head" },
@@ -4957,19 +5209,22 @@ export const gLoomPane = {
             el(
               "div",
               { className: "loom-sync-profile-name-row" },
-              el(
-                "span",
-                { className: "loom-sync-name" },
-                state.displayName || state.email || "Mozilla"
-              ),
+              el("span", { className: "loom-sync-name" }, primaryTitle),
               el("span", { className: `loom-sync-badge ${badgeCls}` }, badgeText)
             ),
-            state.email
-              ? el("div", { className: "loom-sync-email" }, state.email)
+            showSecondaryEmail
+              ? el("div", { className: "loom-sync-email" }, rawEmail)
               : null,
-            el("div", { className: "loom-sync-last" }, lastSyncStr)
+            el(
+              "div",
+              { className: "loom-sync-last" },
+              syncFeedbackMsg ? `${lastSyncStr} · ${syncFeedbackMsg}` : lastSyncStr
+            )
           )
         ),
+        errorBannerText
+          ? el("div", { className: "loom-sync-error-banner", role: "status" }, errorBannerText)
+          : null,
         el(
           "div",
           { className: "loom-sync-btn-row" },
@@ -5018,34 +5273,54 @@ export const gLoomPane = {
       refreshDevices();
     };
 
-    // Observe live UIState updates cleanly
-    if (UIStateMod?.ON_UPDATE) {
-      if (this._syncUiObs) {
+    // Observe live UIState & Weave Sync lifecycle topics cleanly
+    const syncTopics = [
+      ...(UIStateMod?.ON_UPDATE ? [UIStateMod.ON_UPDATE] : []),
+      "weave:service:sync:start",
+      "weave:service:sync:finish",
+      "weave:service:sync:error",
+    ];
+    if (this._syncUiObs && Array.isArray(this._syncUiTopics)) {
+      for (const tp of this._syncUiTopics) {
         try {
-          Services.obs.removeObserver(this._syncUiObs, UIStateMod.ON_UPDATE);
+          Services.obs.removeObserver(this._syncUiObs, tp);
         } catch {}
       }
-      this._syncUiObs = {
-        observe: () => safeStudio("syncUiState", renderAccountState),
-      };
-      Services.obs.addObserver(this._syncUiObs, UIStateMod.ON_UPDATE);
-      window.addEventListener(
-        "unload",
-        () => {
-          if (this._syncUiObs) {
-            try {
-              Services.obs.removeObserver(this._syncUiObs, UIStateMod.ON_UPDATE);
-            } catch {}
-            this._syncUiObs = null;
+    }
+    this._syncUiTopics = syncTopics;
+    this._syncUiObs = {
+      observe: (_subj, topic) =>
+        safeStudio("syncUiState", () => {
+          if (topic === "weave:service:sync:finish") {
+            syncFeedbackMsg = "";
           }
-        },
-        { once: true }
-      );
-      if (UIStateMod.refresh) {
-        UIStateMod.refresh()
-          .then(() => safeStudio("syncUiRefresh", renderAccountState))
-          .catch(() => {});
-      }
+          renderAccountState();
+        }),
+    };
+    for (const tp of syncTopics) {
+      try {
+        Services.obs.addObserver(this._syncUiObs, tp);
+      } catch {}
+    }
+    window.addEventListener(
+      "unload",
+      () => {
+        if (this._syncUiObs && Array.isArray(this._syncUiTopics)) {
+          for (const tp of this._syncUiTopics) {
+            try {
+              Services.obs.removeObserver(this._syncUiObs, tp);
+            } catch {}
+          }
+          this._syncUiObs = null;
+          this._syncUiTopics = null;
+        }
+      },
+      { once: true }
+    );
+    if (UIStateMod?.refresh) {
+      UIStateMod.refresh()
+        .then(() => safeStudio("syncUiRefresh", renderAccountState))
+        .catch(() => {});
     }
     this._syncCallbacks.push(() => safeStudio("syncUiSyncCb", renderAccountState));
 
@@ -5059,6 +5334,20 @@ export const gLoomPane = {
       { id: "addresses", defaultVal: false, availPref: "services.sync.engine.addresses.available" },
       { id: "creditcards", defaultVal: false, availPref: "services.sync.engine.creditcards.available" },
     ];
+
+    const engineCountBadge = el("span", { className: "loom-perf-status-pill" }, "");
+    const updateEngineCount = () => {
+      let active = 0;
+      for (const eng of ENGINE_DEFS) {
+        if (Services.prefs.getBoolPref(`services.sync.engine.${eng.id}`, eng.defaultVal)) {
+          active++;
+        }
+      }
+      engineCountBadge.textContent = t("sync.activeEnginesCount", {
+        active,
+        total: ENGINE_DEFS.length,
+      });
+    };
 
     const engineGrid = el(
       "div",
@@ -5081,6 +5370,7 @@ export const gLoomPane = {
                 }
                 Services.prefs.setBoolPref(prefName, next);
                 syncBtn();
+                updateEngineCount();
                 WeaveMod?.Service?.queueSync?.("cwts");
               } catch {}
             },
@@ -5092,7 +5382,10 @@ export const gLoomPane = {
           toggleBtn.classList.toggle("is-on", checked);
           toggleBtn.setAttribute("aria-checked", String(checked));
         };
-        this._syncCallbacks.push(syncBtn);
+        this._syncCallbacks.push(() => {
+          syncBtn();
+          updateEngineCount();
+        });
         syncBtn();
         return el(
           "div",
@@ -5107,6 +5400,7 @@ export const gLoomPane = {
         );
       })
     );
+    updateEngineCount();
 
     const resetThemeStatus = el("span", { className: "loom-sync-inline-note" }, "");
     const resetThemeBtn = el(
@@ -5146,13 +5440,43 @@ export const gLoomPane = {
         "div",
         { className: "loom-row-copy" },
         el("div", { className: "loom-row-title" }, t("sync.resetThemeBtn")),
-        el("div", { className: "loom-row-desc" }, t("sync.protectThemeDesc"))
+        el("div", { className: "loom-row-desc" }, t("sync.resetThemeDesc"))
       ),
       el(
         "div",
         { className: "loom-sync-btn-row" },
         resetThemeStatus,
         resetThemeBtn
+      )
+    );
+
+    const importBrowserRow = el(
+      "div",
+      { className: "loom-row" },
+      el(
+        "div",
+        { className: "loom-row-copy" },
+        el("div", { className: "loom-row-title" }, t("sync.importBrowserTitle")),
+        el("div", { className: "loom-row-desc" }, t("sync.importBrowserDesc"))
+      ),
+      el(
+        "button",
+        {
+          type: "button",
+          className: "loom-btn-secondary",
+          onClick: () => {
+            safeStudio("syncImportBrowser", () => {
+              const { MigrationUtils } = ChromeUtils.importESModule(
+                "resource:///modules/MigrationUtils.sys.mjs"
+              );
+              const topWin = window.browsingContext?.topChromeWindow || window;
+              MigrationUtils.showMigrationWizard(topWin, {
+                entrypoint: MigrationUtils.MIGRATION_ENTRYPOINTS?.PREFERENCES,
+              });
+            });
+          },
+        },
+        t("sync.importBrowserBtn")
       )
     );
 
@@ -5172,7 +5496,12 @@ export const gLoomPane = {
       el(
         "section",
         { className: "loom-group" },
-        el("h2", { className: "loom-group-title" }, t("sync.enginesGroup")),
+        el(
+          "div",
+          { className: "loom-sync-engines-head" },
+          el("h2", { className: "loom-group-title" }, t("sync.enginesGroup")),
+          engineCountBadge
+        ),
         el("p", { className: "loom-group-subtitle" }, t("sync.enginesDesc")),
         engineGrid
       ),
@@ -5215,7 +5544,8 @@ export const gLoomPane = {
             desc: t("sync.allowThemesDesc"),
             pref: "loom.sync.allowExternalThemes",
             defaultValue: false,
-          })
+          }),
+          importBrowserRow
         )
       )
     );
@@ -5226,44 +5556,100 @@ export const gLoomPane = {
    * ------------------------------------------------------------------------ */
 
   _buildSystemTab() {
-    const perfGroup = el("div", { className: "loom-segmented" });
-    const perfBtns = [
-      { id: "eco", label: t("system.perfMode.eco") },
-      { id: "balanced", label: t("system.perfMode.balanced") },
-      { id: "performance", label: t("system.perfMode.performance") },
-    ].map(opt => {
-      const b = el(
+    const perfStatusPill = el("span", {
+      className: "loom-perf-status-pill",
+      "data-loom-perf-status": "normal",
+    });
+
+    const perfGrid = el("div", { className: "loom-perf-grid" });
+    const perfCards = PERF_MODES.map(opt => {
+      const card = el(
         "button",
         {
           type: "button",
-          className: "loom-seg-btn",
-          onClick: () => applyPerformanceMode(opt.id),
+          className: "loom-perf-card",
+          "data-perf-mode": opt.id,
+          onClick: () => {
+            this._batching = true;
+            try {
+              applyPerformanceMode(opt.id);
+            } finally {
+              this._batching = false;
+            }
+            syncDocumentThemeAttrs();
+            this._refreshAll("loom.perf.mode");
+          },
         },
-        opt.label
+        el(
+          "div",
+          { className: "loom-perf-card-top" },
+          el("span", { className: "loom-perf-card-title" }, t(opt.titleKey)),
+          el("span", { className: "loom-perf-badge" }, t(opt.badgeKey))
+        ),
+        el("span", { className: "loom-perf-card-desc" }, t(opt.descKey))
       );
-      perfGroup.appendChild(b);
-      return { btn: b, value: opt.id };
+      perfGrid.appendChild(card);
+      return { card, value: opt.id };
     });
 
     this._syncCallbacks.push(() => {
-      const mode = getPref("loom.perf.mode", "string", "balanced");
-      for (const { btn, value } of perfBtns) {
+      const mode = normalizePerfMode(getPref("loom.perf.mode", "string", "normal"));
+      perfStatusPill.textContent = t(`system.perfMode.${mode}`);
+      perfStatusPill.classList.toggle("is-custom", mode === "custom");
+      perfStatusPill.setAttribute("data-loom-perf-status", mode);
+      for (const { card, value } of perfCards) {
         const active = mode === value;
-        btn.classList.toggle("is-active", active);
-        btn.setAttribute("aria-pressed", String(active));
+        card.classList.toggle("is-active", active);
+        card.setAttribute("aria-pressed", String(active));
       }
     });
 
-    const perfModeRow = el(
-      "div",
-      { className: "loom-row loom-row-wrap" },
-      el(
+    const makePerfCustomToggle = ({ title, desc, pref, defaultValue, inverted = false, markCustom = true }) => {
+      const toggleBtn = el(
+        "button",
+        {
+          type: "button",
+          role: "switch",
+          className: "loom-switch",
+          "aria-label": title,
+          "data-perf-pref": pref,
+          onClick: () => {
+            const cur = getPref(pref, "bool", defaultValue);
+            setPref(pref, "bool", !cur);
+            if (markCustom) {
+              setPref("loom.perf.mode", "string", "custom");
+            }
+            syncDocumentThemeAttrs();
+          },
+        },
+        el("span", { className: "loom-switch-thumb" })
+      );
+
+      this._syncCallbacks.push(() => {
+        const raw = getPref(pref, "bool", defaultValue);
+        const checked = inverted ? !raw : raw;
+        toggleBtn.classList.toggle("is-on", checked);
+        toggleBtn.setAttribute("aria-checked", String(checked));
+      });
+
+      return el(
         "div",
-        { className: "loom-row-copy" },
-        el("div", { className: "loom-row-title" }, t("system.perfModeTitle")),
-        el("div", { className: "loom-row-desc" }, t("system.perfModeDesc"))
-      ),
-      perfGroup
+        { className: "loom-row" },
+        el(
+          "div",
+          { className: "loom-row-copy" },
+          el("div", { className: "loom-row-title" }, title),
+          el("div", { className: "loom-row-desc" }, desc)
+        ),
+        toggleBtn
+      );
+    };
+
+    const perfCustomSection = el(
+      "div",
+      { className: "loom-perf-custom-header" },
+      el("div", { className: "loom-row-title" }, t("system.perfCustomGroup")),
+      el("div", { className: "loom-row-desc" }, t("system.perfCustomDesc"))
     );
 
     const proxyRow = el(
@@ -5824,19 +6210,64 @@ export const gLoomPane = {
       { className: "loom-tab-stack" },
       el(
         "section",
-        { className: "loom-group" },
-        el("h2", { className: "loom-group-title" }, t("system.perfGroup")),
+        { className: "loom-group", "data-loom-perf-section": "true" },
+        el(
+          "div",
+          { className: "loom-perf-head-row" },
+          el("h2", { className: "loom-group-title" }, t("system.perfGroup")),
+          perfStatusPill
+        ),
+        el("p", { className: "loom-group-subtitle" }, t("system.perfGroupDesc")),
         el(
           "div",
           { className: "loom-surface-panel" },
-          perfModeRow,
-          this._makeInvertedToggleRow({
+          el("div", { className: "loom-panel-pad" }, perfGrid),
+          perfCustomSection,
+          makePerfCustomToggle({
+            title: t("system.perfBlurTitle"),
+            desc: t("system.perfBlurDesc"),
+            pref: "loom.perf.blur",
+            defaultValue: true,
+          }),
+          makePerfCustomToggle({
+            title: t("system.perfShadowsTitle"),
+            desc: t("system.perfShadowsDesc"),
+            pref: "loom.perf.shadows",
+            defaultValue: true,
+          }),
+          makePerfCustomToggle({
+            title: t("system.perfAnimTitle"),
+            desc: t("system.perfAnimDesc"),
+            pref: "loom.perf.animations",
+            defaultValue: true,
+          }),
+          makePerfCustomToggle({
+            title: t("system.perfPreviewAnimTitle"),
+            desc: t("system.perfPreviewAnimDesc"),
+            pref: "loom.perf.tabPreviewAnim",
+            defaultValue: true,
+          }),
+          makePerfCustomToggle({
+            title: t("system.reduceMotionTitle"),
+            desc: t("system.reduceMotionDesc"),
+            pref: "loom.perf.reduceMotion",
+            defaultValue: false,
+            markCustom: false,
+          }),
+          makePerfCustomToggle({
+            title: t("system.autoSleepTitle"),
+            desc: t("system.autoSleepDesc"),
+            pref: "loom.tabs.autoDiscard.enabled",
+            defaultValue: true,
+          }),
+          makePerfCustomToggle({
             title: t("system.hwAccelTitle"),
             desc: t("system.hwAccelDesc"),
             pref: "layers.acceleration.disabled",
             defaultValue: false,
+            inverted: true,
           }),
-          this._makeToggleRow({
+          makePerfCustomToggle({
             title: t("system.smoothScrollTitle"),
             desc: t("system.smoothScrollDesc"),
             pref: "general.smoothScroll",
@@ -5851,12 +6282,6 @@ export const gLoomPane = {
         el(
           "div",
           { className: "loom-surface-panel" },
-          this._makeToggleRow({
-            title: t("system.autoSleepTitle"),
-            desc: t("system.autoSleepDesc"),
-            pref: "loom.tabs.autoDiscard.enabled",
-            defaultValue: true,
-          }),
           this._makeSegmentedRow({
             title: t("system.sleepTimeoutTitle"),
             desc: t("system.sleepTimeoutDesc"),
@@ -6131,19 +6556,6 @@ export const gLoomPane = {
       el(
         "div",
         { className: "loom-btn-group" },
-        el(
-          "button",
-          {
-            type: "button",
-            className: "loom-btn-secondary",
-            onClick: () => {
-              if (typeof window.gotoPref === "function") {
-                window.gotoPref("sync");
-              }
-            },
-          },
-          t("about.openSyncBtn")
-        ),
         el(
           "button",
           {

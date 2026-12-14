@@ -52,7 +52,7 @@ index c06993a8f543..15a851e44551 100644
      var where = lazy.BrowserUtils.whereToOpenLink(data);
      if (where == "current") {
 diff --git a/browser/app/profile/firefox.js b/browser/app/profile/firefox.js
-index 58b364b49e21..643f2d2fa505 100644
+index 58b364b49e21..a556639ff0b2 100644
 --- a/browser/app/profile/firefox.js
 +++ b/browser/app/profile/firefox.js
 @@ -82,10 +82,8 @@ pref("extensions.dataCollectionPermissions.enabled", true);
@@ -229,7 +229,7 @@ index 58b364b49e21..643f2d2fa505 100644
  pref("browser.ml.chat.hideLocalhost", true);
  pref("browser.ml.chat.maxLength", 7000);
  pref("browser.ml.chat.menu", true);
-@@ -4005,3 +4117,209 @@ pref("distribution.mozillaonline.ignore", true);
+@@ -4005,3 +4117,221 @@ pref("distribution.mozillaonline.ignore", true);
  #ifdef XP_MACOSX
    pref("browser.macAppMenu.setAsDefaultShown", false);
  #endif
@@ -281,8 +281,15 @@ index 58b364b49e21..643f2d2fa505 100644
 +// Enable Gecko Multi-Account Containers for optional per-Workspace session isolation.
 +pref("privacy.userContext.enabled", true);
 +
-+// Loom Performance Profile ("eco" | "balanced" | "performance")
-+pref("loom.perf.mode", "balanced");
++// Loom Performance Profile ("ultra" | "balanced" | "normal" | "quality" | "custom")
++pref("loom.perf.mode", "normal");
++// Optional Reduce Motion switch (always off by default unless user enables it)
++pref("loom.perf.reduceMotion", false);
++// Granular visual & performance customization flags (matched to "normal" preset by default)
++pref("loom.perf.blur", true);
++pref("loom.perf.shadows", true);
++pref("loom.perf.animations", true);
++pref("loom.perf.tabPreviewAnim", true);
 +
 +// Loom Adaptive Tab Auto-Sleep: 3 min default for hot tabs, 60s for overflow background tabs (>3)
 +pref("loom.tabs.autoDiscard.enabled", true);
@@ -425,6 +432,11 @@ index 58b364b49e21..643f2d2fa505 100644
 +pref("services.sync.prefs.sync.loom.features.devkit.enabled", true);
 +pref("services.sync.prefs.sync.loom.features.cleanCopy.enabled", true);
 +pref("services.sync.prefs.sync.loom.perf.mode", true);
++pref("services.sync.prefs.sync.loom.perf.reduceMotion", true);
++pref("services.sync.prefs.sync.loom.perf.blur", true);
++pref("services.sync.prefs.sync.loom.perf.shadows", true);
++pref("services.sync.prefs.sync.loom.perf.animations", true);
++pref("services.sync.prefs.sync.loom.perf.tabPreviewAnim", true);
 +pref("services.sync.prefs.sync.loom.tabs.autoDiscard.enabled", true);
 +pref("services.sync.prefs.sync.loom.tabs.autoDiscard.timeoutMs", true);
 +pref("services.sync.prefs.sync.loom.tabs.autoDiscard.checkIntervalMs", true);
@@ -2664,10 +2676,10 @@ index 7d6462dfd2eb..8ccac8e89b71 100644
  
  .menuitem-preferences {
 diff --git a/browser/components/downloads/content/contentAreaDownloadsView.js b/browser/components/downloads/content/contentAreaDownloadsView.js
-index 3f9c4ad956d7..26ed013528a1 100644
+index 3f9c4ad956d7..f204f01b7a09 100644
 --- a/browser/components/downloads/content/contentAreaDownloadsView.js
 +++ b/browser/components/downloads/content/contentAreaDownloadsView.js
-@@ -7,6 +7,556 @@
+@@ -7,6 +7,573 @@
  const { PrivateBrowsingUtils } = ChromeUtils.importESModule(
    "resource://gre/modules/PrivateBrowsingUtils.sys.mjs"
  );
@@ -2836,12 +2848,17 @@ index 3f9c4ad956d7..26ed013528a1 100644
 +
 +    this.prefObserver = {
 +      observe: (_sub, _topic, data) => {
-+        if (data === "loom.ui.mood" || data === "loom.ui.accent") {
++        if (
++          data === "loom.ui.mood" ||
++          data === "loom.ui.accent" ||
++          (typeof data === "string" && data.startsWith("loom.perf."))
++        ) {
 +          loomSafeDl("syncTheme", () => this.syncTheme());
 +        }
 +      },
 +    };
 +    Services.prefs.addObserver("loom.ui.", this.prefObserver);
++    Services.prefs.addObserver("loom.perf.", this.prefObserver);
 +
 +    this.localeObserver = {
 +      observe: () => {
@@ -2987,10 +3004,19 @@ index 3f9c4ad956d7..26ed013528a1 100644
 +  },
 +
 +  syncTheme() {
++    const root = document.documentElement;
 +    const mood = Services.prefs.getStringPref("loom.ui.mood", "obsidian");
 +    const accent = Services.prefs.getStringPref("loom.ui.accent", "mono");
-+    document.documentElement.setAttribute("data-loom-mood", mood || "obsidian");
-+    document.documentElement.setAttribute("data-loom-accent", accent || "mono");
++    const rawPerf = Services.prefs.getStringPref("loom.perf.mode", "normal");
++    const perfMode =
++      rawPerf === "eco" ? "ultra" : rawPerf === "performance" ? "quality" : rawPerf || "normal";
++    const reduceMotion = Services.prefs.getBoolPref("loom.perf.reduceMotion", false);
++    const perfAnim = Services.prefs.getBoolPref("loom.perf.animations", true);
++    root.setAttribute("data-loom-mood", mood || "obsidian");
++    root.setAttribute("data-loom-accent", accent || "mono");
++    root.setAttribute("data-loom-perf", perfMode);
++    root.setAttribute("data-loom-reduce-motion", String(reduceMotion));
++    root.setAttribute("data-loom-perf-anim", String(perfAnim));
 +  },
 +
 +  localize() {
@@ -3201,6 +3227,9 @@ index 3f9c4ad956d7..26ed013528a1 100644
 +      try {
 +        Services.prefs.removeObserver("loom.ui.", this.prefObserver);
 +      } catch {}
++      try {
++        Services.prefs.removeObserver("loom.perf.", this.prefObserver);
++      } catch {}
 +      this.prefObserver = null;
 +    }
 +    if (this.localeObserver) {
@@ -3224,7 +3253,7 @@ index 3f9c4ad956d7..26ed013528a1 100644
  
  var ContentAreaDownloadsView = {
    init() {
-@@ -15,32 +565,47 @@ var ContentAreaDownloadsView = {
+@@ -15,32 +582,47 @@ var ContentAreaDownloadsView = {
      box.addEventListener(
        "InitialDownloadsLoaded",
        () => {
@@ -4516,10 +4545,10 @@ index c9da6610fc32..38e2506e5dc7 100644
  :root,
  body {
 diff --git a/browser/themes/shared/downloads/contentAreaDownloadsView.css b/browser/themes/shared/downloads/contentAreaDownloadsView.css
-index 57d8b74cbbac..bc570d0eba0c 100644
+index 57d8b74cbbac..9d9e2dc8bf9b 100644
 --- a/browser/themes/shared/downloads/contentAreaDownloadsView.css
 +++ b/browser/themes/shared/downloads/contentAreaDownloadsView.css
-@@ -2,10 +2,394 @@
+@@ -2,10 +2,527 @@
   * License, v. 2.0. If a copy of the MPL was not distributed with this
   * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
  
@@ -4575,6 +4604,80 @@ index 57d8b74cbbac..bc570d0eba0c 100644
 +  --loom-dl-well: #060607;
 +}
 +
++:root[data-loom-mood="midnight"] {
++  --loom-dl-bg: #0d121f;
++  --loom-dl-surface: #141b2e;
++  --loom-dl-surface-elevated: #1b243d;
++  --loom-dl-surface-hover: #222d4b;
++  --loom-dl-well: #090d17;
++  --loom-dl-text: #eef2fc;
++  --loom-dl-muted: #94a3c7;
++}
++
++:root[data-loom-mood="aurora"] {
++  --loom-dl-bg: #13101b;
++  --loom-dl-surface: #1b1627;
++  --loom-dl-surface-elevated: #231d33;
++  --loom-dl-surface-hover: #2c243f;
++  --loom-dl-well: #0e0b14;
++  --loom-dl-text: #f3eefb;
++  --loom-dl-muted: #aa9cc7;
++}
++
++:root[data-loom-mood="contrast-dark"] {
++  --loom-dl-bg: #000000;
++  --loom-dl-surface: #0a0b0e;
++  --loom-dl-surface-elevated: #13151b;
++  --loom-dl-surface-hover: #1d2029;
++  --loom-dl-well: #000000;
++  --loom-dl-border: rgba(255, 255, 255, 0.28);
++  --loom-dl-border-strong: rgba(255, 255, 255, 0.48);
++  --loom-dl-text: #ffffff;
++  --loom-dl-muted: #c4cad6;
++}
++
++:root:is([data-loom-mood="alabaster"], [data-loom-mood="sage"], [data-loom-mood="contrast-light"]) {
++  color-scheme: light !important;
++  --loom-dl-accent: #1d222b;
++  --loom-dl-accent-ink: #ffffff;
++}
++
++:root[data-loom-mood="alabaster"] {
++  --loom-dl-bg: #f4f5f8;
++  --loom-dl-surface: #ffffff;
++  --loom-dl-surface-elevated: #ebedf2;
++  --loom-dl-surface-hover: #e2e5ec;
++  --loom-dl-well: #eceef3;
++  --loom-dl-border: rgba(15, 23, 42, 0.12);
++  --loom-dl-border-strong: rgba(15, 23, 42, 0.24);
++  --loom-dl-text: #14171f;
++  --loom-dl-muted: #525a6b;
++}
++
++:root[data-loom-mood="sage"] {
++  --loom-dl-bg: #edf3ef;
++  --loom-dl-surface: #f7faf8;
++  --loom-dl-surface-elevated: #e3ece6;
++  --loom-dl-surface-hover: #d8e5dd;
++  --loom-dl-well: #e5ede7;
++  --loom-dl-border: rgba(19, 40, 26, 0.13);
++  --loom-dl-border-strong: rgba(19, 40, 26, 0.26);
++  --loom-dl-text: #131d17;
++  --loom-dl-muted: #445b4e;
++}
++
++:root[data-loom-mood="contrast-light"] {
++  --loom-dl-bg: #ffffff;
++  --loom-dl-surface: #f5f7fa;
++  --loom-dl-surface-elevated: #eaedf2;
++  --loom-dl-surface-hover: #dfe3eb;
++  --loom-dl-well: #ffffff;
++  --loom-dl-border: rgba(5, 6, 8, 0.3);
++  --loom-dl-border-strong: rgba(5, 6, 8, 0.56);
++  --loom-dl-text: #050608;
++  --loom-dl-muted: #2f3644;
++}
++
 +:root[data-loom-accent="slate"] {
 +  --loom-dl-accent: #a6bdd8;
 +}
@@ -4593,6 +4696,65 @@ index 57d8b74cbbac..bc570d0eba0c 100644
 +
 +:root[data-loom-accent="amber"] {
 +  --loom-dl-accent: #d9b485;
++}
++
++:root[data-loom-accent="rose"] {
++  --loom-dl-accent: #e6a8b8;
++}
++
++:root[data-loom-accent="mint"] {
++  --loom-dl-accent: #4fd1a5;
++}
++
++:root[data-loom-accent="cobalt"] {
++  --loom-dl-accent: #7ca8ff;
++}
++
++:root[data-loom-accent="coral"] {
++  --loom-dl-accent: #f09a82;
++}
++
++:root:is([data-loom-mood="alabaster"], [data-loom-mood="sage"], [data-loom-mood="contrast-light"])[data-loom-accent="slate"] {
++  --loom-dl-accent: #2b5278;
++}
++
++:root:is([data-loom-mood="alabaster"], [data-loom-mood="sage"], [data-loom-mood="contrast-light"])[data-loom-accent="pine"] {
++  --loom-dl-accent: #1f6142;
++}
++
++:root:is([data-loom-mood="alabaster"], [data-loom-mood="sage"], [data-loom-mood="contrast-light"])[data-loom-accent="sand"] {
++  --loom-dl-accent: #6e4f28;
++}
++
++:root:is([data-loom-mood="alabaster"], [data-loom-mood="sage"], [data-loom-mood="contrast-light"])[data-loom-accent="indigo"] {
++  --loom-dl-accent: #3f4a8f;
++}
++
++:root:is([data-loom-mood="alabaster"], [data-loom-mood="sage"], [data-loom-mood="contrast-light"])[data-loom-accent="amber"] {
++  --loom-dl-accent: #7d4d12;
++}
++
++:root:is([data-loom-mood="alabaster"], [data-loom-mood="sage"], [data-loom-mood="contrast-light"])[data-loom-accent="rose"] {
++  --loom-dl-accent: #8f2e4f;
++}
++
++:root:is([data-loom-mood="alabaster"], [data-loom-mood="sage"], [data-loom-mood="contrast-light"])[data-loom-accent="mint"] {
++  --loom-dl-accent: #0f6b4b;
++}
++
++:root:is([data-loom-mood="alabaster"], [data-loom-mood="sage"], [data-loom-mood="contrast-light"])[data-loom-accent="cobalt"] {
++  --loom-dl-accent: #1d4ed8;
++}
++
++:root:is([data-loom-mood="alabaster"], [data-loom-mood="sage"], [data-loom-mood="contrast-light"])[data-loom-accent="coral"] {
++  --loom-dl-accent: #9a3922;
++}
++
++:root:is([data-loom-reduce-motion="true"], [data-loom-perf="ultra"], [data-loom-perf-anim="false"]) *,
++:root:is([data-loom-reduce-motion="true"], [data-loom-perf="ultra"], [data-loom-perf-anim="false"]) *::before,
++:root:is([data-loom-reduce-motion="true"], [data-loom-perf="ultra"], [data-loom-perf-anim="false"]) *::after {
++  animation-duration: 0.01ms !important;
++  transition-duration: 0.01ms !important;
 +}
 +
 +@media not (forced-colors: active) {
@@ -4915,7 +5077,7 @@ index 57d8b74cbbac..bc570d0eba0c 100644
  }
  
  #downloadsListBox:empty {
-@@ -13,14 +397,140 @@
+@@ -13,14 +530,140 @@
    background-color: transparent;
  }
  
@@ -6120,10 +6282,10 @@ index f5bd0ad0277e..24377cbbd3d0 100644
  
  export class AsyncPrefsParent extends JSProcessActorParent {
 diff --git a/toolkit/modules/RemotePageAccessManager.sys.mjs b/toolkit/modules/RemotePageAccessManager.sys.mjs
-index ceb8c7a6864c..060b5542818b 100644
+index ceb8c7a6864c..2fe8de1a5e78 100644
 --- a/toolkit/modules/RemotePageAccessManager.sys.mjs
 +++ b/toolkit/modules/RemotePageAccessManager.sys.mjs
-@@ -73,6 +73,37 @@ export let RemotePageAccessManager = {
+@@ -73,6 +73,43 @@ export let RemotePageAccessManager = {
        RPMSendAsyncMessage: ["ActivityStream:ContentToMain"],
        RPMAddMessageListener: ["ActivityStream:MainToContent"],
        RPMGetFormatURLPref: ["app.support.baseURL"],
@@ -6139,11 +6301,17 @@ index ceb8c7a6864c..060b5542818b 100644
 +        "loom.newtab.showFocusTimer",
 +        "loom.newtab.showSpaceBadge",
 +        "loom.newtab.showBrandFooter",
++        "loom.perf.reduceMotion",
++        "loom.perf.blur",
++        "loom.perf.shadows",
++        "loom.perf.animations",
++        "loom.perf.tabPreviewAnim",
 +      ],
 +      RPMGetStringPref: [
 +        "loom.ui.locale",
 +        "loom.ui.mood",
 +        "loom.ui.accent",
++        "loom.perf.mode",
 +        "loom.newtab.clockStyle",
 +        "loom.newtab.clockSize",
 +        "loom.newtab.userName",
@@ -6161,7 +6329,7 @@ index ceb8c7a6864c..060b5542818b 100644
      },
      "about:httpsonlyerror": {
        RPMGetFormatURLPref: ["app.support.baseURL"],
-@@ -166,6 +197,37 @@ export let RemotePageAccessManager = {
+@@ -166,6 +203,43 @@ export let RemotePageAccessManager = {
        RPMSendAsyncMessage: ["ActivityStream:ContentToMain"],
        RPMAddMessageListener: ["ActivityStream:MainToContent"],
        RPMGetFormatURLPref: ["app.support.baseURL"],
@@ -6177,11 +6345,17 @@ index ceb8c7a6864c..060b5542818b 100644
 +        "loom.newtab.showFocusTimer",
 +        "loom.newtab.showSpaceBadge",
 +        "loom.newtab.showBrandFooter",
++        "loom.perf.reduceMotion",
++        "loom.perf.blur",
++        "loom.perf.shadows",
++        "loom.perf.animations",
++        "loom.perf.tabPreviewAnim",
 +      ],
 +      RPMGetStringPref: [
 +        "loom.ui.locale",
 +        "loom.ui.mood",
 +        "loom.ui.accent",
++        "loom.perf.mode",
 +        "loom.newtab.clockStyle",
 +        "loom.newtab.clockSize",
 +        "loom.newtab.userName",

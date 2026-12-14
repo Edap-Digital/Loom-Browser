@@ -107,6 +107,26 @@ class LocalTestHandler(http.server.BaseHTTPRequestHandler):
                 b'<textarea id="web-textarea" style="width:200px;height:60px;"></textarea>'
                 b"</body></html>"
             )
+        elif self.path == "/snap-test":
+            body = (
+                b"<!doctype html><html><head><title>Loom Snap Test Page</title><style>"
+                b"*{box-sizing:border-box;margin:0;padding:0;}"
+                b"body{background:rgb(16,185,129);font-family:sans-serif;}"
+                b"#snap-fixed-header{position:fixed;top:0;left:0;right:0;height:56px;z-index:9999;"
+                b"background:rgb(220,38,38);color:#fff;display:flex;align-items:center;padding:0 20px;}"
+                b".snap-sec-top{height:1000px;background:rgb(16,185,129);padding:76px 24px 24px;}"
+                b".snap-sec-mid{height:1000px;background:rgb(59,130,246);padding:32px 24px;}"
+                b".snap-sec-bot{height:1000px;background:rgb(245,158,11);padding:32px 24px;}"
+                b"#snap-focus-anchor{display:inline-block;padding:8px 14px;background:rgb(15,23,42);color:#fff;}"
+                b"#snap-blur-target{width:360px;height:140px;margin-top:14px;"
+                b"background:repeating-linear-gradient(45deg,rgb(255,255,255) 0 10px,rgb(15,23,42) 10px 20px);}"
+                b"</style></head><body>"
+                b'<header id="snap-fixed-header">FIXED HEADER</header>'
+                b'<section class="snap-sec-top"><h1 id="snap-focus-anchor" tabindex="0">Top Section</h1><div id="snap-blur-target"></div></section>'
+                b'<section class="snap-sec-mid"><h2>Middle Section</h2></section>'
+                b'<section class="snap-sec-bot"><h2>Bottom Section</h2></section>'
+                b"</body></html>"
+            )
         else:
             body = b"<!doctype html><html><head><title>Loom Test Home</title></head><body><h1>Hello Loom</h1></body></html>"
         self.send_response(200)
@@ -238,6 +258,38 @@ class MarionetteClient:
             self.cmd("WebDriver:ReleaseActions", {})
         except Exception:
             pass
+
+    def pointer_actions(self, actions: list[dict], release: bool = False):
+        self.cmd(
+            "WebDriver:PerformActions",
+            {
+                "actions": [
+                    {
+                        "type": "pointer",
+                        "id": "mouse",
+                        "parameters": {"pointerType": "mouse"},
+                        "actions": actions,
+                    }
+                ]
+            },
+        )
+        if release:
+            try:
+                self.cmd("WebDriver:ReleaseActions", {})
+            except Exception:
+                pass
+
+    def drag_pointer(self, x1: int, y1: int, x2: int, y2: int, steps: int = 4):
+        actions = [
+            {"type": "pointerMove", "duration": 0, "x": int(x1), "y": int(y1)},
+            {"type": "pointerDown", "button": 0},
+        ]
+        for i in range(1, steps + 1):
+            nx = int(round(x1 + (x2 - x1) * (i / steps)))
+            ny = int(round(y1 + (y2 - y1) * (i / steps)))
+            actions.append({"type": "pointerMove", "duration": 20, "x": nx, "y": ny})
+        actions.append({"type": "pointerUp", "button": 0})
+        self.pointer_actions(actions, release=True)
 
     def exec_chrome(self, script: str, args: list | None = None):
         self.set_context("chrome")
@@ -990,7 +1042,7 @@ def main() -> int:
         # TEST 10: Fault-isolation under corrupted prefs + rapid tab burst + optimized Gecko prefs
         def test_resilience_and_optimizations():
             staged_prefs = (BIN_DIR / "browser" / "defaults" / "preferences" / "firefox.js").read_text(encoding="utf-8")
-            assert 'pref("browser.tabs.unloadOnLowMemory", true);' in staged_prefs.splitlines()[-160:], (
+            assert 'pref("browser.tabs.unloadOnLowMemory", true);' in staged_prefs.splitlines()[-220:], (
                 "Staged firefox.js missing Loom unloadOnLowMemory=true override"
             )
             res = client.exec_chrome(
@@ -1610,7 +1662,914 @@ def main() -> int:
 
         run_test("Crash / Security Scenario 5: Invalid wallpaper & malformed IPC inputs", test_crash_and_ipc_security)
 
-        # TEST 17: Check Browser Console for any Loom JS errors (errorFlag is 0x0 in nsIScriptError!)
+        # TEST 17: Loom Snap Picker shortcut (Ctrl+Shift+S), Escape, focus & console hygiene
+        def test_snap_picker_shortcut_and_focus():
+            orig_handle = client.open_web_tab(base_url + "/snap-test")
+            try:
+                client.exec_chrome(
+                    """
+                    const win = Services.wm.getMostRecentWindow("navigator:browser");
+                    const br = win.gBrowser.selectedTab.linkedBrowser;
+                    const deadline = Date.now() + 8000;
+                    while (Date.now() < deadline && (br.webProgress?.isLoadingDocument || !(br.currentURI?.spec || "").includes("/snap-test"))) {
+                      await new Promise(r => win.setTimeout(r, 60));
+                    }
+                    win.gBrowser.selectedBrowser.focus();
+                    await new Promise(r => win.setTimeout(r, 150));
+                    """
+                )
+                client.set_context("chrome")
+                client.press_shortcut(["ctrl", "shift"], "s")
+                opened = client.exec_chrome(
+                    """
+                    const win = Services.wm.getMostRecentWindow("navigator:browser");
+                    const doc = win.document;
+                    const deadline = Date.now() + 2500;
+                    while (Date.now() < deadline && !doc.getElementById("loom-snap-picker")) {
+                      await new Promise(r => win.setTimeout(r, 40));
+                    }
+                    const picker = doc.getElementById("loom-snap-picker");
+                    if (!picker) throw new Error("Ctrl+Shift+S did not open #loom-snap-picker");
+                    const btns = picker.querySelectorAll(".loom-snap-pick-btn");
+                    return {
+                      btnCount: btns.length,
+                      tabIndex: picker.tabIndex,
+                      focusInside: picker.contains(doc.activeElement),
+                    };
+                    """
+                )
+                assert opened["btnCount"] == 4, f"Expected 4 picker buttons, got {opened}"
+                assert opened["tabIndex"] == -1, f"Expected picker tabIndex=-1, got {opened}"
+                assert opened["focusInside"], f"Focus did not move into #loom-snap-picker: {opened}"
+
+                client.press_shortcut([], "\uE00C")
+                closed_esc = client.exec_chrome(
+                    """
+                    const win = Services.wm.getMostRecentWindow("navigator:browser");
+                    const doc = win.document;
+                    const deadline = Date.now() + 1500;
+                    while (Date.now() < deadline && doc.getElementById("loom-snap-picker")) {
+                      await new Promise(r => win.setTimeout(r, 40));
+                    }
+                    return !doc.getElementById("loom-snap-picker");
+                    """
+                )
+                assert closed_esc, "Escape did not close #loom-snap-picker"
+
+                # Re-open and close via Cancel button
+                client.press_shortcut(["ctrl", "shift"], "s")
+                closed_cancel = client.exec_chrome(
+                    """
+                    const win = Services.wm.getMostRecentWindow("navigator:browser");
+                    const doc = win.document;
+                    const deadline = Date.now() + 2000;
+                    while (Date.now() < deadline && !doc.getElementById("loom-snap-picker")) {
+                      await new Promise(r => win.setTimeout(r, 40));
+                    }
+                    const cancelBtn = doc.querySelector("#loom-snap-picker .loom-snap-pick-btn.is-cancel");
+                    if (!cancelBtn) throw new Error("Missing picker cancel button");
+                    cancelBtn.click();
+                    return !doc.getElementById("loom-snap-picker");
+                    """
+                )
+                assert closed_cancel, "Picker Cancel button did not close #loom-snap-picker"
+                return f"Ctrl+Shift+S=OK, btns={opened['btnCount']}, focusInside=OK, Esc+Cancel=OK"
+            finally:
+                try:
+                    client.exec_chrome(
+                        """
+                        const doc = Services.wm.getMostRecentWindow("navigator:browser").document;
+                        doc.querySelector("#loom-snap-editor .loom-snap-btn.is-icon")?.click();
+                        doc.querySelector("#loom-snap-picker .loom-snap-pick-btn.is-cancel")?.click();
+                        """
+                    )
+                    if client.exec_chrome(
+                        """
+                        const doc = Services.wm.getMostRecentWindow("navigator:browser").document;
+                        return Boolean(doc.getElementById("loom-snap-picker") || doc.getElementById("loom-snap-region-overlay") || doc.getElementById("loom-snap-editor"));
+                        """
+                    ):
+                        client.set_context("chrome")
+                        client.press_shortcut([], "\uE00C")
+                except Exception:
+                    pass
+                client.close_current_web_tab(orig_handle)
+
+        run_test("Loom Snap Picker Ctrl+Shift+S open, focus & Escape close", test_snap_picker_shortcut_and_focus)
+
+        # TEST 18: Loom Snap Region Overlay real pointer drag, clamping & zoomed capture
+        def test_snap_region_overlay_drag_and_zoom():
+            orig_handle = client.open_web_tab(base_url + "/snap-test")
+            try:
+                client.exec_chrome(
+                    """
+                    const win = Services.wm.getMostRecentWindow("navigator:browser");
+                    const br = win.gBrowser.selectedTab.linkedBrowser;
+                    const deadline = Date.now() + 8000;
+                    while (Date.now() < deadline && (br.webProgress?.isLoadingDocument || !(br.currentURI?.spec || "").includes("/snap-test"))) {
+                      await new Promise(r => win.setTimeout(r, 60));
+                    }
+                    win.LoomBrowser.openSnapPicker();
+                    const pickBtn = win.document.querySelector("#loom-snap-picker .loom-snap-pick-btn");
+                    if (!pickBtn) throw new Error("Missing Region picker button");
+                    pickBtn.click();
+                    """
+                )
+                ov_info = client.exec_chrome(
+                    """
+                    const win = Services.wm.getMostRecentWindow("navigator:browser");
+                    const ov = win.document.getElementById("loom-snap-region-overlay");
+                    if (!ov) throw new Error("#loom-snap-region-overlay did not mount");
+                    const r = ov.getBoundingClientRect();
+                    const cs = win.getComputedStyle(ov);
+                    return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height, overflow: cs.overflow };
+                    """
+                )
+                assert ov_info["width"] > 100 and ov_info["height"] > 100, f"Invalid overlay bounds: {ov_info}"
+                assert ov_info["overflow"] == "hidden", f"Overlay overflow must be hidden: {ov_info}"
+
+                x1 = int(round(ov_info["left"] + 60))
+                y1 = int(round(ov_info["top"] + 80))
+                x2 = int(round(ov_info["left"] + 280))
+                y2 = int(round(ov_info["top"] + 220))
+
+                client.set_context("chrome")
+                client.pointer_actions(
+                    [
+                        {"type": "pointerMove", "duration": 0, "x": x1, "y": y1},
+                        {"type": "pointerDown", "button": 0},
+                        {"type": "pointerMove", "duration": 30, "x": x2, "y": y2},
+                    ],
+                    release=False,
+                )
+                mid_state = client.exec_chrome(
+                    """
+                    const win = Services.wm.getMostRecentWindow("navigator:browser");
+                    const ov = win.document.getElementById("loom-snap-region-overlay");
+                    const box = ov.querySelector(".loom-snap-sel-box");
+                    const dim = ov.querySelector(".loom-snap-sel-dim");
+                    const br = box.getBoundingClientRect();
+                    const dr = dim.getBoundingClientRect();
+                    return {
+                      isDragging: ov.classList.contains("is-dragging"),
+                      boxHidden: box.hidden,
+                      dimHidden: dim.hidden,
+                      boxW: Math.round(br.width),
+                      boxH: Math.round(br.height),
+                      dimText: dim.textContent,
+                      dimRight: dr.right,
+                      dimTop: dr.top,
+                    };
+                    """
+                )
+                assert mid_state["isDragging"], f"Missing .is-dragging during region drag: {mid_state}"
+                assert not mid_state["boxHidden"] and mid_state["boxW"] >= 180 and mid_state["boxH"] >= 100, f"Selection box invalid: {mid_state}"
+                assert not mid_state["dimHidden"] and "px" in mid_state["dimText"], f"Dimension badge invalid: {mid_state}"
+
+                # Drag near right/top edge to verify .loom-snap-sel-dim stays clamped inside overlay
+                edge_x = int(round(ov_info["right"] - 6))
+                edge_y = int(round(ov_info["top"] + 12))
+                client.pointer_actions(
+                    [{"type": "pointerMove", "duration": 20, "x": edge_x, "y": edge_y}],
+                    release=False,
+                )
+                edge_state = client.exec_chrome(
+                    """
+                    const win = Services.wm.getMostRecentWindow("navigator:browser");
+                    const ov = win.document.getElementById("loom-snap-region-overlay");
+                    const dim = ov.querySelector(".loom-snap-sel-dim");
+                    const or = ov.getBoundingClientRect();
+                    const dr = dim.getBoundingClientRect();
+                    return {
+                      dimLeft: dr.left,
+                      dimRight: dr.right,
+                      dimTop: dr.top,
+                      ovLeft: or.left,
+                      ovRight: or.right,
+                      ovTop: or.top,
+                    };
+                    """
+                )
+                assert edge_state["dimRight"] <= edge_state["ovRight"] + 1, f"Dimension badge overflowed right edge: {edge_state}"
+                assert edge_state["dimTop"] >= edge_state["ovTop"] - 1, f"Dimension badge clipped top edge: {edge_state}"
+
+                # Move back to final target and release to capture region
+                client.pointer_actions(
+                    [
+                        {"type": "pointerMove", "duration": 20, "x": x2, "y": y2},
+                        {"type": "pointerUp", "button": 0},
+                    ],
+                    release=True,
+                )
+                editor_res = client.exec_chrome(
+                    """
+                    const win = Services.wm.getMostRecentWindow("navigator:browser");
+                    const doc = win.document;
+                    const deadline = Date.now() + 5000;
+                    while (Date.now() < deadline && !doc.getElementById("loom-snap-editor")) {
+                      await new Promise(r => win.setTimeout(r, 50));
+                    }
+                    const ed = doc.getElementById("loom-snap-editor");
+                    const canvas = ed?.querySelector(".loom-snap-canvas");
+                    if (!ed || !canvas) throw new Error("Region capture did not open #loom-snap-editor");
+                    const overlayLeft = Boolean(doc.getElementById("loom-snap-region-overlay"));
+                    const info = { w: canvas.width, h: canvas.height, isTall: canvas.classList.contains("is-tall"), overlayLeft };
+                    const closeBtn = ed.querySelector(".loom-snap-btn.is-icon");
+                    if (!closeBtn) throw new Error("Missing editor close button");
+                    closeBtn.click();
+                    if (doc.getElementById("loom-snap-editor")) throw new Error("Editor close button did not close #loom-snap-editor");
+                    return info;
+                    """
+                )
+                assert not editor_res["overlayLeft"], "Region overlay remained mounted after capture"
+                assert editor_res["w"] > 100 and editor_res["h"] > 80 and not editor_res["isTall"], f"Unexpected region canvas: {editor_res}"
+
+                # Zoomed page (150%) region capture sanity
+                client.exec_chrome(
+                    """
+                    const win = Services.wm.getMostRecentWindow("navigator:browser");
+                    win.gBrowser.selectedBrowser.fullZoom = 1.5;
+                    win.LoomBrowser.captureSnap("region");
+                    """
+                )
+                client.set_context("chrome")
+                client.drag_pointer(x1, y1, x1 + 200, y1 + 120)
+                zoom_res = client.exec_chrome(
+                    """
+                    const win = Services.wm.getMostRecentWindow("navigator:browser");
+                    const doc = win.document;
+                    const deadline = Date.now() + 5000;
+                    while (Date.now() < deadline && !doc.getElementById("loom-snap-editor")) {
+                      await new Promise(r => win.setTimeout(r, 50));
+                    }
+                    const canvas = doc.querySelector("#loom-snap-editor .loom-snap-canvas");
+                    if (!canvas) throw new Error("Zoomed region capture did not open editor");
+                    const res = { w: canvas.width, h: canvas.height };
+                    doc.querySelector("#loom-snap-editor .loom-snap-btn.is-icon")?.click();
+                    return res;
+                    """
+                )
+                ratio = zoom_res["w"] / max(1, zoom_res["h"])
+                assert 1.3 <= ratio <= 2.1, f"Zoomed region aspect ratio skewed: {zoom_res}"
+                return f"overlay={int(ov_info['width'])}x{int(ov_info['height'])}, regionCanvas={editor_res['w']}x{editor_res['h']}, zoom150={zoom_res['w']}x{zoom_res['h']}"
+            finally:
+                try:
+                    client.exec_chrome(
+                        """
+                        const win = Services.wm.getMostRecentWindow("navigator:browser");
+                        const doc = win.document;
+                        try { win.gBrowser.selectedBrowser.fullZoom = 1; } catch {}
+                        doc.querySelector("#loom-snap-editor .loom-snap-btn.is-icon")?.click();
+                        doc.querySelector("#loom-snap-picker .loom-snap-pick-btn.is-cancel")?.click();
+                        """
+                    )
+                    if client.exec_chrome(
+                        """
+                        const doc = Services.wm.getMostRecentWindow("navigator:browser").document;
+                        return Boolean(doc.getElementById("loom-snap-picker") || doc.getElementById("loom-snap-region-overlay") || doc.getElementById("loom-snap-editor"));
+                        """
+                    ):
+                        client.set_context("chrome")
+                        client.press_shortcut([], "\uE00C")
+                except Exception:
+                    pass
+                client.close_current_web_tab(orig_handle)
+
+        run_test("Loom Snap Region Overlay pointer drag, clamping & zoomed capture", test_snap_region_overlay_drag_and_zoom)
+
+        # TEST 19: Loom Snap Visible & Full-Page scrolled capture (fixed-header non-duplication + .is-tall)
+        def test_snap_visible_and_full_page_capture():
+            orig_handle = client.open_web_tab(base_url + "/snap-test")
+            try:
+                client.exec_chrome(
+                    """
+                    const win = Services.wm.getMostRecentWindow("navigator:browser");
+                    const br = win.gBrowser.selectedTab.linkedBrowser;
+                    const deadline = Date.now() + 8000;
+                    while (Date.now() < deadline && (br.webProgress?.isLoadingDocument || !(br.currentURI?.spec || "").includes("/snap-test"))) {
+                      await new Promise(r => win.setTimeout(r, 60));
+                    }
+                    await new Promise(r => win.setTimeout(r, 150));
+                    """
+                )
+                # 1. Visible capture
+                vis_res = client.exec_chrome(
+                    """
+                    const win = Services.wm.getMostRecentWindow("navigator:browser");
+                    const doc = win.document;
+                    win.LoomBrowser.openSnapPicker();
+                    const btns = doc.querySelectorAll("#loom-snap-picker .loom-snap-pick-btn");
+                    btns[1].click();
+                    const deadline = Date.now() + 5000;
+                    while (Date.now() < deadline && !doc.getElementById("loom-snap-editor")) {
+                      await new Promise(r => win.setTimeout(r, 50));
+                    }
+                    const canvas = doc.querySelector("#loom-snap-editor .loom-snap-canvas");
+                    if (!canvas) throw new Error("Visible capture did not open editor");
+                    const out = { w: canvas.width, h: canvas.height, isTall: canvas.classList.contains("is-tall") };
+                    doc.querySelector("#loom-snap-editor .loom-snap-btn.is-icon")?.click();
+                    return out;
+                    """
+                )
+                assert vis_res["w"] > 200 and vis_res["h"] > 200 and not vis_res["isTall"], f"Unexpected visible canvas: {vis_res}"
+
+                # 2. Scroll to mid-page and run Full-Page capture
+                client.set_context("content")
+                scroll_y = client.cmd(
+                    "WebDriver:ExecuteScript",
+                    {"script": "window.scrollTo(0, 1200); return window.scrollY;", "args": []},
+                )["value"]
+                assert scroll_y >= 1000, f"Failed to scroll /snap-test: scrollY={scroll_y}"
+
+                full_res = client.exec_chrome(
+                    """
+                    const win = Services.wm.getMostRecentWindow("navigator:browser");
+                    const doc = win.document;
+                    win.LoomBrowser.openSnapPicker();
+                    const btns = doc.querySelectorAll("#loom-snap-picker .loom-snap-pick-btn");
+                    btns[2].click();
+                    const deadline = Date.now() + 8000;
+                    while (Date.now() < deadline && !doc.getElementById("loom-snap-editor")) {
+                      await new Promise(r => win.setTimeout(r, 60));
+                    }
+                    const canvas = doc.querySelector("#loom-snap-editor .loom-snap-canvas");
+                    if (!canvas) throw new Error("Full-page capture did not open editor");
+                    const rect = canvas.getBoundingClientRect();
+                    const ctx = canvas.getContext("2d");
+                    const scale = canvas.height / 3000;
+                    const sample = (px, py) => {
+                      const d = ctx.getImageData(
+                        Math.max(0, Math.min(canvas.width - 1, Math.floor(px))),
+                        Math.max(0, Math.min(canvas.height - 1, Math.floor(py))),
+                        1,
+                        1
+                      ).data;
+                      return [d[0], d[1], d[2], d[3]];
+                    };
+                    const topPx = sample(200 * scale, 20 * scale);
+                    const midPx = sample(200 * scale, 1220 * scale);
+                    const botPx = sample(200 * scale, 2220 * scale);
+                    const out = {
+                      w: canvas.width,
+                      h: canvas.height,
+                      isTall: canvas.classList.contains("is-tall"),
+                      rectW: Math.round(rect.width),
+                      rectH: Math.round(rect.height),
+                      topPx,
+                      midPx,
+                      botPx,
+                    };
+                    doc.querySelector("#loom-snap-editor .loom-snap-btn.is-icon")?.click();
+                    return out;
+                    """
+                )
+                assert full_res["isTall"], f"Full-page canvas missing .is-tall: {full_res}"
+                assert full_res["h"] >= 2600, f"Full-page canvas height too small: {full_res}"
+                assert full_res["rectW"] >= 300 and full_res["rectH"] >= 800, f"Full-page canvas crushed in stage: {full_res}"
+                tr, tg, tb, _ = full_res["topPx"]
+                mr, mg, mb, _ = full_res["midPx"]
+                assert tr > 180 and tg < 80 and tb < 80, f"Fixed header missing at page top: {full_res['topPx']}"
+                assert mb > 180 and mr < 100, f"Fixed header duplicated or wrong color at scrolled mid-page y=1220: {full_res['midPx']}"
+                return f"visible={vis_res['w']}x{vis_res['h']}, full={full_res['w']}x{full_res['h']} (rendered {full_res['rectW']}x{full_res['rectH']}), fixedHeaderTopOnly=OK"
+            finally:
+                try:
+                    client.exec_chrome(
+                        """
+                        const doc = Services.wm.getMostRecentWindow("navigator:browser").document;
+                        doc.querySelector("#loom-snap-editor .loom-snap-btn.is-icon")?.click();
+                        doc.querySelector("#loom-snap-picker .loom-snap-pick-btn.is-cancel")?.click();
+                        """
+                    )
+                    if client.exec_chrome(
+                        """
+                        const doc = Services.wm.getMostRecentWindow("navigator:browser").document;
+                        return Boolean(doc.getElementById("loom-snap-picker") || doc.getElementById("loom-snap-region-overlay") || doc.getElementById("loom-snap-editor"));
+                        """
+                    ):
+                        client.set_context("chrome")
+                        client.press_shortcut([], "\uE00C")
+                except Exception:
+                    pass
+                client.close_current_web_tab(orig_handle)
+
+        run_test("Loom Snap Visible & Full-Page scrolled capture (fixed header + .is-tall)", test_snap_visible_and_full_page_capture)
+
+        # TEST 20: Loom Snap Editor tools, swatches, Undo/Redo/Clear, Copy & Save PNG
+        def test_snap_editor_tools_undo_redo_copy_save():
+            orig_handle = client.open_web_tab(base_url + "/snap-test")
+            try:
+                client.exec_chrome(
+                    """
+                    const win = Services.wm.getMostRecentWindow("navigator:browser");
+                    const br = win.gBrowser.selectedTab.linkedBrowser;
+                    const deadline = Date.now() + 8000;
+                    while (Date.now() < deadline && (br.webProgress?.isLoadingDocument || !(br.currentURI?.spec || "").includes("/snap-test"))) {
+                      await new Promise(r => win.setTimeout(r, 60));
+                    }
+                    await win.LoomBrowser.captureSnap("visible");
+                    const deadlineEd = Date.now() + 5000;
+                    while (Date.now() < deadlineEd && !win.document.getElementById("loom-snap-editor")) {
+                      await new Promise(r => win.setTimeout(r, 40));
+                    }
+                    """
+                )
+
+                init = client.exec_chrome(
+                    """
+                    const win = Services.wm.getMostRecentWindow("navigator:browser");
+                    const doc = win.document;
+                    const ed = doc.getElementById("loom-snap-editor");
+                    if (!ed) throw new Error("#loom-snap-editor not open");
+                    const swatches = [...ed.querySelectorAll(".loom-snap-swatch")];
+                    const swStyles = swatches.map(s => {
+                      const cs = win.getComputedStyle(s);
+                      return { bg: cs.backgroundColor, pad: cs.paddingTop, box: cs.boxSizing };
+                    });
+                    const tools = [...ed.querySelectorAll(".loom-snap-tool")];
+                    const actions = [...ed.querySelectorAll(".loom-snap-actions .loom-snap-btn")];
+                    const canvas = ed.querySelector(".loom-snap-canvas");
+                    const cr = canvas.getBoundingClientRect();
+                    const hashCanvas = () => {
+                      const ctx = canvas.getContext("2d");
+                      const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+                      let h = 2166136261;
+                      for (let i = 0; i < data.length; i += 97) {
+                        h = Math.imul(h ^ data[i], 16777619) >>> 0;
+                      }
+                      return h;
+                    };
+                    win.__loomTestCanvasHash = hashCanvas;
+                    return {
+                      tabIndex: ed.tabIndex,
+                      focusInEditor: ed === doc.activeElement || ed.contains(doc.activeElement),
+                      swatchCount: swatches.length,
+                      swStyles,
+                      toolCount: tools.length,
+                      actionCount: actions.length,
+                      undoDisabled: actions[0]?.disabled,
+                      clearDisabled: actions[1]?.disabled,
+                      baseHash: hashCanvas(),
+                      canvasRect: { left: cr.left, top: cr.top, width: cr.width, height: cr.height },
+                    };
+                    """
+                )
+                assert init["tabIndex"] == -1 and init["focusInEditor"], f"Editor focus setup failed: {init}"
+                assert init["swatchCount"] == 5 and init["toolCount"] == 4 and init["actionCount"] >= 5, f"Toolbar controls missing: {init}"
+                assert init["undoDisabled"] and init["clearDisabled"], f"Undo/Clear must start disabled: {init}"
+                distinct_bgs = {s["bg"] for s in init["swStyles"]}
+                assert len(distinct_bgs) >= 4 and all(s["bg"] not in ("", "transparent", "rgba(0, 0, 0, 0)") for s in init["swStyles"]), f"Swatches missing colors: {init['swStyles']}"
+                assert all(s["pad"] == "0px" and s["box"] == "border-box" for s in init["swStyles"]), f"Swatch box-sizing/padding wrong: {init['swStyles']}"
+
+                # Select 2nd swatch (#ef4444) and verify aria-pressed
+                client.exec_chrome(
+                    """
+                    const doc = Services.wm.getMostRecentWindow("navigator:browser").document;
+                    const sw2 = doc.querySelectorAll("#loom-snap-editor .loom-snap-swatch")[1];
+                    sw2.click();
+                    if (!sw2.classList.contains("is-active") || sw2.getAttribute("aria-pressed") !== "true") {
+                      throw new Error("Swatch click did not set active + aria-pressed");
+                    }
+                    """
+                )
+
+                # Exercise all 4 annotation tools via real pointer drags
+                cr = init["canvasRect"]
+                hashes = [init["baseHash"]]
+                client.set_context("chrome")
+                for idx in range(4):
+                    client.exec_chrome(
+                        """
+                        const idx = arguments[0];
+                        const doc = Services.wm.getMostRecentWindow("navigator:browser").document;
+                        const toolBtn = doc.querySelectorAll("#loom-snap-editor .loom-snap-tool")[idx];
+                        toolBtn.click();
+                        if (!toolBtn.classList.contains("is-active") || toolBtn.getAttribute("aria-pressed") !== "true") {
+                          throw new Error("Tool button " + idx + " did not activate");
+                        }
+                        """,
+                        [idx],
+                    )
+                    if idx == 3:
+                        # Drag Blur across the fixed-header/content boundary + striped #snap-blur-target
+                        dx1 = int(round(cr["left"] + 24))
+                        dy1 = int(round(cr["top"] + 24))
+                        dx2 = int(round(cr["left"] + min(cr["width"] - 20, 220)))
+                        dy2 = int(round(cr["top"] + min(cr["height"] - 20, 150)))
+                    else:
+                        dx1 = int(round(cr["left"] + 40 + idx * 70))
+                        dy1 = int(round(cr["top"] + 80 + idx * 30))
+                        dx2 = int(round(dx1 + 55))
+                        dy2 = int(round(dy1 + 45))
+                    client.drag_pointer(dx1, dy1, dx2, dy2)
+                    step = client.exec_chrome(
+                        """
+                        const win = Services.wm.getMostRecentWindow("navigator:browser");
+                        const actions = win.document.querySelectorAll("#loom-snap-editor .loom-snap-actions .loom-snap-btn");
+                        return {
+                          hash: win.__loomTestCanvasHash(),
+                          undoDisabled: actions[0].disabled,
+                          clearDisabled: actions[1].disabled,
+                        };
+                        """
+                    )
+                    assert step["hash"] != hashes[-1], f"Tool {idx} drag did not change canvas pixels"
+                    assert not step["undoDisabled"] and not step["clearDisabled"], f"Undo/Clear remained disabled after tool {idx}"
+                    hashes.append(step["hash"])
+
+                # Ctrl+Z undo -> Ctrl+Shift+Z redo -> Ctrl+Z -> Ctrl+Y redo
+                client.set_context("chrome")
+                client.press_shortcut(["ctrl"], "z")
+                h_undo1 = client.exec_chrome('return Services.wm.getMostRecentWindow("navigator:browser").__loomTestCanvasHash();')
+                assert h_undo1 == hashes[3], f"Ctrl+Z did not revert 4th annotation: got {h_undo1}, expected {hashes[3]}"
+
+                client.press_shortcut(["ctrl", "shift"], "z")
+                h_redo1 = client.exec_chrome('return Services.wm.getMostRecentWindow("navigator:browser").__loomTestCanvasHash();')
+                assert h_redo1 == hashes[4], f"Ctrl+Shift+Z did not redo 4th annotation: got {h_redo1}, expected {hashes[4]}"
+
+                client.press_shortcut(["ctrl"], "z")
+                client.press_shortcut(["ctrl"], "y")
+                h_redo2 = client.exec_chrome('return Services.wm.getMostRecentWindow("navigator:browser").__loomTestCanvasHash();')
+                assert h_redo2 == hashes[4], f"Ctrl+Y did not redo 4th annotation: got {h_redo2}, expected {hashes[4]}"
+
+                # Undo button click -> Clear button click
+                after_clear = client.exec_chrome(
+                    """
+                    const win = Services.wm.getMostRecentWindow("navigator:browser");
+                    const actions = win.document.querySelectorAll("#loom-snap-editor .loom-snap-actions .loom-snap-btn");
+                    actions[0].click();
+                    const hBtnUndo = win.__loomTestCanvasHash();
+                    actions[1].click();
+                    const hClear = win.__loomTestCanvasHash();
+                    return {
+                      hBtnUndo,
+                      hClear,
+                      undoDisabled: actions[0].disabled,
+                      clearDisabled: actions[1].disabled,
+                    };
+                    """
+                )
+                assert after_clear["hBtnUndo"] == hashes[3], "Undo button did not revert one annotation"
+                assert after_clear["hClear"] == hashes[0], "Clear button did not restore baseline canvas"
+                assert after_clear["undoDisabled"] and after_clear["clearDisabled"], "Undo/Clear not disabled after Clear"
+
+                # Draw one Rect and test Copy to Clipboard
+                client.set_context("chrome")
+                client.exec_chrome('Services.wm.getMostRecentWindow("navigator:browser").document.querySelectorAll("#loom-snap-editor .loom-snap-tool")[1].click();')
+                client.drag_pointer(int(round(cr["left"] + 60)), int(round(cr["top"] + 90)), int(round(cr["left"] + 160)), int(round(cr["top"] + 160)))
+                copy_res = client.exec_chrome(
+                    """
+                    const win = Services.wm.getMostRecentWindow("navigator:browser");
+                    Cc["@mozilla.org/widget/clipboardhelper;1"]
+                      .getService(Ci.nsIClipboardHelper)
+                      .copyString("loom-clear");
+                    const copyBtn = win.document.querySelectorAll("#loom-snap-editor .loom-snap-actions .loom-snap-btn")[2];
+                    copyBtn.click();
+                    const deadline = Date.now() + 3000;
+                    while (Date.now() < deadline && win.document.getElementById("loom-snap-editor")) {
+                      await new Promise(r => win.setTimeout(r, 50));
+                    }
+                    const closed = !win.document.getElementById("loom-snap-editor");
+                    const hasPng = Services.clipboard.hasDataMatchingFlavors(["image/png"], Ci.nsIClipboard.kGlobalClipboard);
+                    return { closed, hasPng };
+                    """
+                )
+                assert copy_res["closed"] and copy_res["hasPng"], f"Copy to clipboard failed: {copy_res}"
+
+                # Re-open Visible capture, draw Rect, and test Save PNG export pipeline via temporary mock nsIFilePicker
+                save_res = client.exec_chrome(
+                    """
+                    const win = Services.wm.getMostRecentWindow("navigator:browser");
+                    await win.LoomBrowser.captureSnap("visible");
+                    const deadlineEd = Date.now() + 4000;
+                    while (Date.now() < deadlineEd && !win.document.getElementById("loom-snap-editor")) {
+                      await new Promise(r => win.setTimeout(r, 40));
+                    }
+                    const registrar = Components.manager.QueryInterface(Ci.nsIComponentRegistrar);
+                    const contractId = "@mozilla.org/filepicker;1";
+                    const origCid = registrar.contractIDToCID(contractId);
+                    const tempCid = Services.uuid.generateUUID();
+                    const tmpFile = Services.dirsvc.get("TmpD", Ci.nsIFile);
+                    tmpFile.append("loom-snap-e2e-" + Date.now());
+                    const basePath = tmpFile.path;
+                    const expectedPngPath = basePath + ".png";
+                    const fpState = { defaultExtension: "" };
+                    const mockFactory = {
+                      QueryInterface: ChromeUtils.generateQI(["nsIFactory"]),
+                      createInstance(iid) {
+                        const inst = {
+                          QueryInterface: ChromeUtils.generateQI(["nsIFilePicker"]),
+                          defaultExtension: "",
+                          defaultString: "",
+                          file: tmpFile,
+                          init() {},
+                          appendFilter() {},
+                          open(cb) {
+                            fpState.defaultExtension = this.defaultExtension;
+                            win.setTimeout(() => {
+                              if (typeof cb === "function") cb(Ci.nsIFilePicker.returnOK);
+                              else cb.done(Ci.nsIFilePicker.returnOK);
+                            }, 10);
+                          },
+                        };
+                        return inst.QueryInterface(iid);
+                      },
+                    };
+                    registrar.registerFactory(tempCid, "LoomSnapTestFilePicker", contractId, mockFactory);
+                    try {
+                      const saveBtn = win.document.querySelectorAll("#loom-snap-editor .loom-snap-actions .loom-snap-btn")[3];
+                      saveBtn.click();
+                      const deadline = Date.now() + 4000;
+                      while (Date.now() < deadline && win.document.getElementById("loom-snap-editor")) {
+                        await new Promise(r => win.setTimeout(r, 50));
+                      }
+                      const closed = !win.document.getElementById("loom-snap-editor");
+                      const writtenPath = (await IOUtils.exists(expectedPngPath))
+                        ? expectedPngPath
+                        : (await IOUtils.exists(basePath))
+                          ? basePath
+                          : "";
+                      let header = [];
+                      let size = 0;
+                      if (writtenPath) {
+                        const bytes = await IOUtils.read(writtenPath);
+                        size = bytes.length;
+                        header = [...bytes.slice(0, 8)];
+                        await IOUtils.remove(writtenPath, { ignoreAbsent: true });
+                      }
+                      return { closed, defaultExtension: fpState.defaultExtension, writtenPath, size, header };
+                    } finally {
+                      registrar.registerFactory(origCid, "", contractId, null);
+                      try { registrar.unregisterFactory(tempCid, mockFactory); } catch {}
+                      await IOUtils.remove(expectedPngPath, { ignoreAbsent: true });
+                      await IOUtils.remove(basePath, { ignoreAbsent: true });
+                    }
+                    """
+                )
+                assert save_res["closed"], f"Save PNG did not close editor: {save_res}"
+                assert save_res["defaultExtension"] == "png", f"Missing fp.defaultExtension='png': {save_res}"
+                assert save_res["writtenPath"].endswith(".png"), f"Save PNG did not ensure .png extension: {save_res}"
+                assert save_res["header"] == [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A] and save_res["size"] > 100, f"Invalid PNG output: {save_res}"
+                return f"swatches=5, tools=4, undo/redo/clear=OK, copyPNG=OK, savePNG={save_res['size']}B"
+            finally:
+                try:
+                    client.exec_chrome(
+                        """
+                        const win = Services.wm.getMostRecentWindow("navigator:browser");
+                        const doc = win.document;
+                        delete win.__loomTestCanvasHash;
+                        doc.querySelector("#loom-snap-editor .loom-snap-btn.is-icon")?.click();
+                        doc.querySelector("#loom-snap-picker .loom-snap-pick-btn.is-cancel")?.click();
+                        """
+                    )
+                    if client.exec_chrome(
+                        """
+                        const doc = Services.wm.getMostRecentWindow("navigator:browser").document;
+                        return Boolean(doc.getElementById("loom-snap-picker") || doc.getElementById("loom-snap-region-overlay") || doc.getElementById("loom-snap-editor"));
+                        """
+                    ):
+                        client.set_context("chrome")
+                        client.press_shortcut([], "\uE00C")
+                except Exception:
+                    pass
+                client.close_current_web_tab(orig_handle)
+
+        run_test("Loom Snap Editor tools, swatches, Undo/Redo/Clear, Copy & Save PNG", test_snap_editor_tools_undo_redo_copy_save)
+
+        # TEST 21: Loom Snap responsive layout at narrow (520x700) & wide (1280x800) viewports
+        def test_snap_responsive_viewports():
+            orig_handle = client.open_web_tab(base_url + "/snap-test")
+            try:
+                client.exec_chrome(
+                    """
+                    const win = Services.wm.getMostRecentWindow("navigator:browser");
+                    const br = win.gBrowser.selectedTab.linkedBrowser;
+                    const deadline = Date.now() + 8000;
+                    while (Date.now() < deadline && (br.webProgress?.isLoadingDocument || !(br.currentURI?.spec || "").includes("/snap-test"))) {
+                      await new Promise(r => win.setTimeout(r, 60));
+                    }
+                    """
+                )
+                results = []
+                for w, h in [(520, 700), (1280, 800)]:
+                    client.set_context("chrome")
+                    client.cmd("WebDriver:SetWindowRect", {"width": w, "height": h})
+                    time.sleep(0.25)
+                    res = client.exec_chrome(
+                        """
+                        const win = Services.wm.getMostRecentWindow("navigator:browser");
+                        const doc = win.document;
+                        const checkControls = (selector) => {
+                          const els = [...doc.querySelectorAll(selector)];
+                          if (!els.length) throw new Error("No elements matched " + selector);
+                          const rects = els.map(e => e.getBoundingClientRect());
+                          for (let i = 0; i < rects.length; i++) {
+                            const r = rects[i];
+                            if (r.width <= 0 || r.height <= 0 || r.left < -1 || r.right > win.innerWidth + 1 || r.bottom > win.innerHeight + 1) {
+                              throw new Error(`Control clipped at ${win.innerWidth}x${win.innerHeight}: ${selector}[${i}] = ${JSON.stringify(r)}`);
+                            }
+                            for (let j = i + 1; j < rects.length; j++) {
+                              const b = rects[j];
+                              const overlap = r.left < b.right - 1 && r.right > b.left + 1 && r.top < b.bottom - 1 && r.bottom > b.top + 1;
+                              if (overlap) {
+                                throw new Error(`Controls overlapped at ${win.innerWidth}x${win.innerHeight}: ${selector}[${i}] & [${j}]`);
+                              }
+                            }
+                          }
+                          return rects.length;
+                        };
+
+                        win.LoomBrowser.openSnapPicker();
+                        const pickerBtns = checkControls("#loom-snap-picker .loom-snap-pick-btn");
+                        doc.querySelector("#loom-snap-picker .loom-snap-pick-btn.is-cancel")?.click();
+
+                        await win.LoomBrowser.captureSnap("visible");
+                        const deadlineEd = Date.now() + 4000;
+                        while (Date.now() < deadlineEd && !doc.getElementById("loom-snap-editor")) {
+                          await new Promise(r => win.setTimeout(r, 40));
+                        }
+                        const editorControls = checkControls("#loom-snap-editor .loom-snap-tool, #loom-snap-editor .loom-snap-swatch, #loom-snap-editor .loom-snap-btn");
+                        const stageR = doc.querySelector("#loom-snap-editor .loom-snap-stage").getBoundingClientRect();
+                        const canvasR = doc.querySelector("#loom-snap-editor .loom-snap-canvas").getBoundingClientRect();
+                        if (stageR.height < 120 || canvasR.width > stageR.width + 2) {
+                          throw new Error(`Stage/canvas overflow at ${win.innerWidth}x${win.innerHeight}: stage=${stageR.width}x${stageR.height}, canvas=${canvasR.width}x${canvasR.height}`);
+                        }
+                        doc.querySelector("#loom-snap-editor .loom-snap-btn.is-icon")?.click();
+                        return { iw: win.innerWidth, ih: win.innerHeight, pickerBtns, editorControls };
+                        """
+                    )
+                    results.append(f"{res['iw']}x{res['ih']}(pick={res['pickerBtns']},ed={res['editorControls']})")
+                return ", ".join(results)
+            finally:
+                try:
+                    client.set_context("chrome")
+                    client.cmd("WebDriver:SetWindowRect", {"width": 1280, "height": 800})
+                except Exception:
+                    pass
+                try:
+                    client.exec_chrome(
+                        """
+                        const doc = Services.wm.getMostRecentWindow("navigator:browser").document;
+                        doc.querySelector("#loom-snap-editor .loom-snap-btn.is-icon")?.click();
+                        doc.querySelector("#loom-snap-picker .loom-snap-pick-btn.is-cancel")?.click();
+                        """
+                    )
+                except Exception:
+                    pass
+                client.close_current_web_tab(orig_handle)
+
+        run_test("Loom Snap responsive layout at narrow (520x700) & wide (1280x800)", test_snap_responsive_viewports)
+
+        # TEST 22: Unified Sync/About (no null text, no Sync in About), Expanded Themes & 4-Tier Performance Profiles
+        def test_sync_unification_themes_and_perf_profiles():
+            res = client.exec_chrome(
+                """
+                const win = Services.wm.getMostRecentWindow("navigator:browser");
+                const chromeRoot = win.document.documentElement;
+
+                // 1. Default startup performance profile MUST be 'normal' and reduceMotion MUST be false
+                const defPerf = Services.prefs.getStringPref("loom.perf.mode", "");
+                const defReduce = Services.prefs.getBoolPref("loom.perf.reduceMotion", true);
+                if (defPerf !== "normal" || defReduce !== false) {
+                  throw new Error(`Unexpected startup perf defaults: mode=${defPerf}, reduceMotion=${defReduce}`);
+                }
+                if (chromeRoot.getAttribute("data-loom-perf") !== "normal" || chromeRoot.getAttribute("data-loom-reduce-motion") !== "false") {
+                  throw new Error(`Chrome root perf attrs mismatch: perf=${chromeRoot.getAttribute("data-loom-perf")}, rm=${chromeRoot.getAttribute("data-loom-reduce-motion")}`);
+                }
+
+                // Open Loom Studio
+                win.LoomBrowser.openStudioTab("about");
+                const prefTab = win.gBrowser.selectedTab;
+                const deadline = Date.now() + 8000;
+                let pDoc = null;
+                while (Date.now() < deadline) {
+                  const d = prefTab.linkedBrowser.contentDocument;
+                  if (d && d.readyState === "complete" && d.getElementById("loom-tabpanel-about")) {
+                    pDoc = d;
+                    break;
+                  }
+                  await new Promise(r => win.setTimeout(r, 120));
+                }
+                if (!pDoc) throw new Error("Loom Studio did not load for About/Sync/Perf test");
+
+                try {
+                  // 2. About tab must NOT contain Account & Sync controls
+                  const aboutPanel = pDoc.getElementById("loom-tabpanel-about");
+                  const aboutBtns = [...aboutPanel.querySelectorAll("button")].map(b => b.textContent.trim());
+                  if (aboutBtns.some(txt => /sync|eşitleme/i.test(txt))) {
+                    throw new Error("About tab still contains Account & Sync button: " + JSON.stringify(aboutBtns));
+                  }
+
+                  // 3. Sync tab must render zero literal "null" / "undefined" text nodes
+                  pDoc.getElementById("loom-tab-sync").click();
+                  await new Promise(r => win.setTimeout(r, 150));
+                  const syncPanel = pDoc.getElementById("loom-tabpanel-sync");
+                  const syncCardText = (syncPanel.querySelector(".loom-sync-account-card")?.textContent || "").trim();
+                  if (/\bnull\b|\bundefined\b/i.test(syncCardText)) {
+                    throw new Error("Literal null/undefined leaked into Sync account card: " + syncCardText);
+                  }
+
+                  // 4. Expanded Themes (11 moods, 10 accents) + Light & High Contrast live propagation
+                  pDoc.getElementById("loom-tab-appearance").click();
+                  await new Promise(r => win.setTimeout(r, 120));
+                  const moodCards = pDoc.querySelectorAll("#loom-tabpanel-appearance .loom-mood-card");
+                  const accentPills = pDoc.querySelectorAll("#loom-tabpanel-appearance .loom-accent-pill");
+                  if (moodCards.length !== 11 || accentPills.length !== 10) {
+                    throw new Error(`Expected 11 moods & 10 accents, got moods=${moodCards.length}, accents=${accentPills.length}`);
+                  }
+                  // Switch to Alabaster Light -> verify light color-scheme propagates to chrome & Studio
+                  pDoc.querySelector('#loom-tabpanel-appearance .loom-mood-card[data-mood="alabaster"]').click();
+                  await new Promise(r => win.setTimeout(r, 150));
+                  const lightChromeScheme = win.getComputedStyle(chromeRoot).colorScheme;
+                  const lightStudioScheme = pDoc.defaultView.getComputedStyle(pDoc.documentElement).colorScheme;
+                  if (lightChromeScheme !== "light" || lightStudioScheme !== "light") {
+                    throw new Error(`Light mood did not switch color-scheme: chrome=${lightChromeScheme}, studio=${lightStudioScheme}`);
+                  }
+                  // Switch to High Contrast Dark -> verify pure black background
+                  pDoc.querySelector('#loom-tabpanel-appearance .loom-mood-card[data-mood="contrast-dark"]').click();
+                  await new Promise(r => win.setTimeout(r, 150));
+                  const hcBg = win.getComputedStyle(chromeRoot).getPropertyValue("--loom-shell-bg").trim();
+                  if (hcBg !== "#000000") {
+                    throw new Error("High Contrast Dark did not apply #000000 shell bg: " + hcBg);
+                  }
+                  // Restore obsidian
+                  pDoc.querySelector('#loom-tabpanel-appearance .loom-mood-card[data-mood="obsidian"]').click();
+                  await new Promise(r => win.setTimeout(r, 120));
+
+                  // 5. 4-Tier Performance Profiles + Customization -> Custom + Reduce Motion (0.01ms)
+                  pDoc.getElementById("loom-tab-system").click();
+                  await new Promise(r => win.setTimeout(r, 150));
+                  const perfCards = pDoc.querySelectorAll("#loom-tabpanel-system .loom-perf-card");
+                  if (perfCards.length !== 4) {
+                    throw new Error("Expected 4 performance profile cards, got " + perfCards.length);
+                  }
+                  const normalCard = pDoc.querySelector('#loom-tabpanel-system .loom-perf-card[data-perf-mode="normal"]');
+                  if (!normalCard?.classList.contains("is-active")) {
+                    throw new Error("Normal performance card is not active by default");
+                  }
+
+                  // Select Ultra -> verify animations collapse to 0.01ms
+                  pDoc.querySelector('#loom-tabpanel-system .loom-perf-card[data-perf-mode="ultra"]').click();
+                  await new Promise(r => win.setTimeout(r, 150));
+                  const ultraDur = win.getComputedStyle(chromeRoot).getPropertyValue("--loom-duration-normal").trim();
+                  if (ultraDur !== "0.01ms" || chromeRoot.getAttribute("data-loom-perf") !== "ultra") {
+                    throw new Error(`Ultra profile failed: attr=${chromeRoot.getAttribute("data-loom-perf")}, dur=${ultraDur}`);
+                  }
+
+                  // Select Quality -> verify rich animations restore
+                  pDoc.querySelector('#loom-tabpanel-system .loom-perf-card[data-perf-mode="quality"]').click();
+                  await new Promise(r => win.setTimeout(r, 150));
+                  const qualDur = win.getComputedStyle(chromeRoot).getPropertyValue("--loom-duration-normal").trim();
+                  if (qualDur === "0.01ms" || chromeRoot.getAttribute("data-loom-perf") !== "quality") {
+                    throw new Error(`Quality profile failed: attr=${chromeRoot.getAttribute("data-loom-perf")}, dur=${qualDur}`);
+                  }
+
+                  // Toggle Blur manually -> must switch profile to "custom"
+                  pDoc.querySelector('#loom-tabpanel-system button[data-perf-pref="loom.perf.blur"]').click();
+                  await new Promise(r => win.setTimeout(r, 150));
+                  const customMode = Services.prefs.getStringPref("loom.perf.mode", "");
+                  if (customMode !== "custom") {
+                    throw new Error("Manual customization toggle did not switch mode to custom: " + customMode);
+                  }
+
+                  // Restore Normal, then enable Optional Reduce Motion -> verify 0.01ms transition duration
+                  normalCard.click();
+                  await new Promise(r => win.setTimeout(r, 150));
+                  const rmSwitch = pDoc.querySelector('#loom-tabpanel-system button[data-perf-pref="loom.perf.reduceMotion"]');
+                  rmSwitch.click();
+                  await new Promise(r => win.setTimeout(r, 150));
+                  const rmDur = win.getComputedStyle(chromeRoot).getPropertyValue("--loom-duration-normal").trim();
+                  if (rmDur !== "0.01ms" || chromeRoot.getAttribute("data-loom-reduce-motion") !== "true") {
+                    throw new Error(`Optional Reduce Motion failed: dur=${rmDur}, attr=${chromeRoot.getAttribute("data-loom-reduce-motion")}`);
+                  }
+                  // Turn Reduce Motion back off cleanly
+                  rmSwitch.click();
+                  await new Promise(r => win.setTimeout(r, 120));
+
+                  return {
+                    moods: moodCards.length,
+                    accents: accentPills.length,
+                    perfCards: perfCards.length,
+                    ultraDur,
+                    qualDur,
+                    rmDur,
+                  };
+                } finally {
+                  Services.prefs.setStringPref("loom.ui.mood", "obsidian");
+                  Services.prefs.setStringPref("loom.perf.mode", "normal");
+                  Services.prefs.setBoolPref("loom.perf.reduceMotion", false);
+                  Services.prefs.setBoolPref("loom.perf.blur", true);
+                  Services.prefs.setBoolPref("loom.perf.shadows", true);
+                  Services.prefs.setBoolPref("loom.perf.animations", true);
+                  Services.prefs.setBoolPref("loom.perf.tabPreviewAnim", true);
+                  win.gBrowser.removeTab(prefTab);
+                }
+                """
+            )
+            return f"aboutClean+syncNoNull=OK, moods={res['moods']}, accents={res['accents']}, perf={res['perfCards']}(ultra={res['ultraDur']}, quality={res['qualDur']}, reduceMotion={res['rmDur']})"
+
+        run_test("Unified Sync/About, 11 Moods & 10 Accents, 4-Tier Perf Profiles & Optional Reduce Motion", test_sync_unification_themes_and_perf_profiles)
+
+        # TEST 23: Check Browser Console for any Loom JS errors (errorFlag is 0x0 in nsIScriptError!)
         def test_zero_loom_console_errors():
             errors = client.exec_chrome(
                 """

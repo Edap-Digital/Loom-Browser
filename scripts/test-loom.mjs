@@ -177,8 +177,17 @@ const studioSrc = readLoomFile("browser/components/preferences/loom-studio.mjs")
 function extractFn(source, name) {
   const start = source.indexOf(`function ${name}(`);
   assert.ok(start >= 0, `Function ${name} not found`);
+  let pDepth = 0;
+  let i = source.indexOf("(", start);
+  for (; i < source.length; i++) {
+    if (source[i] === "(") pDepth++;
+    else if (source[i] === ")") {
+      pDepth--;
+      if (pDepth === 0) break;
+    }
+  }
   let depth = 0;
-  let i = source.indexOf("{", start);
+  i = source.indexOf("{", i);
   for (; i < source.length; i++) {
     if (source[i] === "{") depth++;
     else if (source[i] === "}") {
@@ -780,6 +789,339 @@ test("runQuickTranslate uses AbortController + credentials:omit, i18n drops .ps1
       dlJsSrc.includes('"pagehide"') &&
       dlJsSrc.includes("LoomDownloadsHub.destroy()"),
     "contentAreaDownloadsView.js must clean up visibilitychange and destroy LoomDownloadsHub on pagehide/unload"
+  );
+});
+
+// ---------------------------------------------------------------------------
+// 9. Loom Snap Logic, Actor Metrics & CSS Invariants
+// ---------------------------------------------------------------------------
+console.log("\n[9/9] Loom Snap Logic, Actor Metrics & CSS Invariants");
+
+test("el() applies plain style objects via node.style without breaking string style attributes", () => {
+  const makeMockDoc = () => ({
+    createElementNS(ns, tag) {
+      return {
+        namespaceURI: ns,
+        tagName: tag,
+        className: "",
+        attrs: {},
+        style: {},
+        listeners: {},
+        children: [],
+        setAttribute(k, v) {
+          this.attrs[k] = v;
+        },
+        addEventListener(type, fn) {
+          this.listeners[type] = fn;
+        },
+        appendChild(child) {
+          this.children.push(child);
+        },
+      };
+    },
+    createTextNode(text) {
+      return { nodeType: 3, textContent: text };
+    },
+  });
+  const elFn = new Function(
+    "document",
+    "XHTML_NS",
+    `${extractFn(expSrc, "el")}; return el;`
+  )(makeMockDoc(), "http://www.w3.org/1999/xhtml");
+
+  const objStyled = elFn(
+    "div",
+    {
+      id: "loom-snap-region-overlay",
+      className: "overlay-cls",
+      style: { left: "12px", top: "24px", width: "400px", backgroundColor: "#ef4444" },
+      hidden: false,
+      "aria-modal": "true",
+      onClick: () => "clicked",
+    },
+    "hello",
+    null,
+    undefined
+  );
+  assert.equal(objStyled.attrs.id, "loom-snap-region-overlay");
+  assert.equal(objStyled.className, "overlay-cls");
+  assert.equal(objStyled.attrs.style, undefined, "Plain style object must not serialize to [object Object]");
+  assert.equal(objStyled.style.left, "12px");
+  assert.equal(objStyled.style.top, "24px");
+  assert.equal(objStyled.style.width, "400px");
+  assert.equal(objStyled.style.backgroundColor, "#ef4444");
+  assert.equal("hidden" in objStyled.attrs, false);
+  assert.equal(objStyled.attrs["aria-modal"], "true");
+  assert.equal(typeof objStyled.listeners.click, "function");
+  assert.equal(objStyled.children.length, 1);
+  assert.equal(objStyled.children[0].textContent, "hello");
+
+  const strStyled = elFn("span", { style: "color: #fff; opacity: 0.5;", hidden: true });
+  assert.equal(strStyled.attrs.style, "color: #fff; opacity: 0.5;");
+  assert.equal(strStyled.attrs.hidden, "");
+});
+
+test("Loom Snap preserves drawView, resetScrollPosition, Math.floor tiling, defaultExtension=png, and snapSessionToken", () => {
+  const snapStart = expSrc.indexOf("// 17. Loom Snap");
+  const snapEnd = expSrc.indexOf("// 18. Live Tab Hover Preview Card");
+  assert.ok(snapStart > 0 && snapEnd > snapStart, "Could not locate Section 17 Loom Snap in loom-experience.js");
+  const snapSection = expSrc.slice(snapStart, snapEnd);
+
+  assert.ok(
+    /drawSnapshot\([\s\S]{0,500}drawView\s*:\s*true/.test(snapSection),
+    "Region capture must pass { drawView: true } to wg.drawSnapshot"
+  );
+  assert.ok(
+    /drawSnapshot\([\s\S]{0,240}resetScrollPosition\s*:\s*true/.test(snapSection),
+    "Full-page capture must pass { resetScrollPosition: true } to wg.drawSnapshot"
+  );
+  assert.ok(
+    /drawImage\(\s*bmp\s*,\s*Math\.floor\(\s*x\s*\*\s*scale\s*\)\s*,\s*Math\.floor\(\s*y\s*\*\s*scale\s*\)\s*\)/.test(
+      snapSection
+    ),
+    "Full-page tiling must draw tiles at (Math.floor(x * scale), Math.floor(y * scale)) with native tile size"
+  );
+  assert.ok(
+    /fp\.defaultExtension\s*=\s*["']png["']/.test(snapSection),
+    'Save PNG nsIFilePicker must set fp.defaultExtension = "png"'
+  );
+  assert.ok(
+    snapSection.includes("snapSessionToken") &&
+      /(?:\+\+snapSessionToken|snapSessionToken\+\+)/.test(snapSection),
+    "Loom Snap must track monotonic snapSessionToken to cancel stale async captures"
+  );
+});
+
+test("LoomPageFeaturesChild GetPageMetrics supports http, https, and file:// top-frame documents only", () => {
+  const strippedChild = childSrc.replace(
+    "export class LoomPageFeaturesChild extends JSWindowActorChild",
+    "class LoomPageFeaturesChild extends JSWindowActorChild"
+  );
+  const ChildClass = new Function(
+    "JSWindowActorChild",
+    `${strippedChild}\nreturn LoomPageFeaturesChild;`
+  )(class {});
+
+  const makeChild = (protocol, isTop = true) => {
+    const inst = new ChildClass();
+    const topBc = { id: 1, isContent: true };
+    topBc.top = topBc;
+    const subBc = { id: 2, isContent: true, top: topBc };
+    Object.defineProperty(inst, "browsingContext", {
+      value: isTop ? topBc : subBc,
+      configurable: true,
+    });
+    Object.defineProperty(inst, "document", {
+      value: {
+        location: { protocol },
+        documentElement: { scrollWidth: 1280, scrollHeight: 3200 },
+        body: { scrollWidth: 1280, scrollHeight: 3200 },
+      },
+      configurable: true,
+    });
+    Object.defineProperty(inst, "contentWindow", {
+      value: { innerWidth: 1280, innerHeight: 800, scrollX: 0, scrollY: 420, devicePixelRatio: 1.5 },
+      configurable: true,
+    });
+    return inst;
+  };
+
+  for (const proto of ["http:", "https:", "file:"]) {
+    const m = makeChild(proto, true).receiveMessage({ name: "LoomPage:GetPageMetrics", data: {} });
+    assert.ok(m && m.scrollWidth === 1280 && m.scrollHeight === 3200, `Expected metrics for ${proto}`);
+    assert.equal(m.scrollY, 420);
+  }
+  assert.equal(
+    makeChild("about:", true).receiveMessage({ name: "LoomPage:GetPageMetrics", data: {} }),
+    null,
+    "about: pages should return null for GetPageMetrics"
+  );
+  assert.equal(
+    makeChild("file:", false).receiveMessage({ name: "LoomPage:GetPageMetrics", data: {} }),
+    null,
+    "Subframe file: documents must return null for GetPageMetrics"
+  );
+});
+
+test("loom-ui.css enforces Loom Snap toast layering, tall canvas, swatch box-sizing, and region overlay rules", () => {
+  const extractCssBlock = (css, selector) => {
+    const start = css.indexOf(`${selector} {`);
+    assert.ok(start >= 0, `Missing CSS block for ${selector}`);
+    let depth = 0;
+    for (let i = css.indexOf("{", start); i < css.length; i++) {
+      if (css[i] === "{") depth++;
+      else if (css[i] === "}") {
+        depth--;
+        if (depth === 0) return css.slice(start, i + 1);
+      }
+    }
+    throw new Error(`Unclosed CSS block for ${selector}`);
+  };
+  const getZIndex = block => {
+    const m = block.match(/z-index:\s*(\d+)\s*;/);
+    assert.ok(m, `Missing numeric z-index in block: ${block.slice(0, 60)}`);
+    return Number(m[1]);
+  };
+
+  const toastBlock = extractCssBlock(uiCss, "#loom-toast");
+  const pickerBlock = extractCssBlock(uiCss, "#loom-snap-picker");
+  const regionBlock = extractCssBlock(uiCss, "#loom-snap-region-overlay");
+  const editorBlock = extractCssBlock(uiCss, "#loom-snap-editor");
+
+  const toastZ = getZIndex(toastBlock);
+  assert.ok(
+    toastZ > getZIndex(pickerBlock) &&
+      toastZ > getZIndex(regionBlock) &&
+      toastZ > getZIndex(editorBlock),
+    `#loom-toast z-index (${toastZ}) must sit above all Loom Snap overlays`
+  );
+
+  const canvasBlock = extractCssBlock(uiCss, ".loom-snap-canvas");
+  assert.ok(
+    /&\.is-tall\s*\{[^}]*max-height:\s*none\s*;/.test(canvasBlock) ||
+      /\.loom-snap-canvas\.is-tall\s*\{[^}]*max-height:\s*none\s*;/.test(uiCss),
+    "Missing .loom-snap-canvas.is-tall { max-height: none; } rule"
+  );
+  assert.ok(
+    /box-sizing:\s*border-box\s*;/.test(canvasBlock) && /margin:\s*auto\s*;/.test(canvasBlock),
+    ".loom-snap-canvas must set box-sizing: border-box and margin: auto"
+  );
+
+  const swatchBlock = extractCssBlock(uiCss, ".loom-snap-swatch");
+  assert.ok(
+    /box-sizing:\s*border-box\s*;/.test(swatchBlock) && /padding:\s*0\s*;/.test(swatchBlock),
+    ".loom-snap-swatch must set box-sizing: border-box and padding: 0"
+  );
+
+  assert.ok(
+    /overflow:\s*hidden\s*;/.test(regionBlock),
+    "#loom-snap-region-overlay must set overflow: hidden"
+  );
+  assert.ok(
+    /&\.is-dragging\s*\{/.test(regionBlock) || /#loom-snap-region-overlay\.is-dragging\s*\{/.test(uiCss),
+    "Missing #loom-snap-region-overlay.is-dragging state rule"
+  );
+});
+
+// ---------------------------------------------------------------------------
+// 10. Sync Consolidation, Expanded Themes WCAG Contrast & 4-Tier Performance
+// ---------------------------------------------------------------------------
+console.log("\n[10/10] Sync Unification, Expanded Themes (WCAG) & 4-Tier Performance Tests");
+
+test("Sync is removed from About, uses null-safe appendSafe, and deduplicates email display", () => {
+  const studioSrc = readLoomFile("browser/components/preferences/loom-studio.mjs");
+  const aboutStart = studioSrc.indexOf("  _buildAboutTab() {");
+  const aboutEnd = studioSrc.indexOf("  _makeInvertedToggleRow(", aboutStart);
+  const aboutBlock = studioSrc.slice(aboutStart, aboutEnd);
+  assert.ok(aboutStart > 0 && aboutEnd > aboutStart, "Could not locate _buildAboutTab()");
+  assert.ok(!aboutBlock.includes('gotoPref("sync")'), "About tab must not contain legacy Sync button");
+  assert.ok(!aboutBlock.includes("about.openSyncBtn"), "about.openSyncBtn must be removed from About tab");
+
+  const syncStart = studioSrc.indexOf("  _buildSyncTab() {");
+  const syncEnd = studioSrc.indexOf("  _buildSystemTab() {", syncStart);
+  const syncBlock = studioSrc.slice(syncStart, syncEnd);
+  assert.ok(syncStart > 0 && syncEnd > syncStart, "Could not locate _buildSyncTab()");
+  assert.ok(!syncBlock.includes("accountCard.append("), "Sync accountCard must use appendSafe instead of native .append()");
+  assert.ok(/appendSafe\(\s*accountCard/.test(syncBlock), "Sync accountCard must render via appendSafe");
+  assert.ok(syncBlock.includes("showSecondaryEmail"), "Sync card must prevent duplicate email lines");
+  assert.ok(syncBlock.includes("loom-sync-error-banner"), "Sync card must render error/status banner");
+  assert.ok(syncBlock.includes("weave:service:sync:error"), "Sync tab must observe Weave sync error events");
+});
+
+test("All 11 Moods & 10 Accents stay in parity across Studio, Chrome, NewTab, Downloads, CSS & WCAG AA/AAA contrast", () => {
+  const expectedMoods = [
+    "obsidian", "slate", "noir", "pine", "graphite",
+    "midnight", "aurora", "alabaster", "sage", "contrast-dark", "contrast-light",
+  ];
+  const expectedAccents = [
+    "mono", "slate", "pine", "sand", "indigo", "amber", "rose", "mint", "cobalt", "coral",
+  ];
+  const studioSrc = readLoomFile("browser/components/preferences/loom-studio.mjs");
+  const expSrc = readLoomFile("browser/base/content/loom-experience.js");
+  const ntSrc = readLoomFile("browser/base/content/loom-newtab.js");
+  const uiCss = readLoomFile("browser/themes/shared/loom-ui.css");
+  const prefCss = readLoomFile("browser/themes/shared/loom-preferences.css");
+  const ntCss = readLoomFile("browser/themes/shared/loom-newtab.css");
+  const dlCss = readLoomFile("browser/themes/shared/downloads/contentAreaDownloadsView.css");
+
+  for (const m of expectedMoods) {
+    assert.ok(studioSrc.includes(`id: "${m}"`), `Missing mood ${m} in loom-studio.mjs`);
+    assert.ok(expSrc.includes(`"${m}"`) || expSrc.includes(`${m}:`), `Missing mood ${m} in loom-experience.js`);
+    assert.ok(ntSrc.includes(`"${m}"`), `Missing mood ${m} in loom-newtab.js`);
+    if (m !== "obsidian") {
+      assert.ok(uiCss.includes(`[data-loom-mood="${m}"]`), `Missing mood ${m} in loom-ui.css`);
+      assert.ok(prefCss.includes(`[data-loom-mood="${m}"]`), `Missing mood ${m} in loom-preferences.css`);
+      assert.ok(ntCss.includes(`[data-loom-mood="${m}"]`), `Missing mood ${m} in loom-newtab.css`);
+      assert.ok(dlCss.includes(`[data-loom-mood="${m}"]`), `Missing mood ${m} in contentAreaDownloadsView.css`);
+    }
+  }
+  for (const a of expectedAccents) {
+    assert.ok(studioSrc.includes(`id: "${a}"`), `Missing accent ${a} in loom-studio.mjs`);
+    assert.ok(ntSrc.includes(`"${a}"`), `Missing accent ${a} in loom-newtab.js`);
+    if (a !== "mono") {
+      assert.ok(uiCss.includes(`[data-loom-accent="${a}"]`), `Missing accent ${a} in loom-ui.css`);
+      assert.ok(prefCss.includes(`[data-loom-accent="${a}"]`), `Missing accent ${a} in loom-preferences.css`);
+      assert.ok(ntCss.includes(`[data-loom-accent="${a}"]`), `Missing accent ${a} in loom-newtab.css`);
+      assert.ok(dlCss.includes(`[data-loom-accent="${a}"]`), `Missing accent ${a} in contentAreaDownloadsView.css`);
+    }
+  }
+
+  // Programmatic WCAG 2.1 contrast ratio verification for all 11 moods
+  const lum = hex => {
+    const h = hex.replace("#", "");
+    const [r, g, b] = [0, 2, 4].map(i => {
+      const c = parseInt(h.slice(i, i + 2), 16) / 255;
+      return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (a, b) => {
+    const l1 = lum(a), l2 = lum(b);
+    return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+  };
+  const palettePairs = [
+    ["obsidian", "#0b0c0f", "#121419", "#edeff3", "#8e94a2", 4.5],
+    ["slate", "#0b0f14", "#121821", "#edeff3", "#8e94a2", 4.5],
+    ["noir", "#100e0d", "#181514", "#edeff3", "#8e94a2", 4.5],
+    ["pine", "#0a0f0d", "#121a16", "#edeff3", "#8e94a2", 4.5],
+    ["graphite", "#080809", "#111114", "#edeff3", "#8e94a2", 4.5],
+    ["midnight", "#0d121f", "#141b2e", "#eef2fc", "#94a3c7", 4.5],
+    ["aurora", "#13101b", "#1b1627", "#f3eefb", "#aa9cc7", 4.5],
+    ["alabaster", "#f4f5f8", "#ffffff", "#14171f", "#525a6b", 4.5],
+    ["sage", "#edf3ef", "#f7faf8", "#131d17", "#445b4e", 4.5],
+    ["contrast-dark", "#000000", "#0a0b0e", "#ffffff", "#c4cad6", 10.0],
+    ["contrast-light", "#ffffff", "#f5f7fa", "#050608", "#2f3644", 10.0],
+  ];
+  for (const [id, bg, surf, text, muted, minMuted] of palettePairs) {
+    assert.ok(contrast(text, bg) >= 12, `${id} primary text/bg contrast too low`);
+    assert.ok(contrast(text, surf) >= 12, `${id} primary text/surface contrast too low`);
+    assert.ok(contrast(muted, surf) >= minMuted, `${id} muted/surface contrast below ${minMuted}:1`);
+  }
+});
+
+test("4-tier Performance Profiles default to Normal, Reduce Motion defaults OFF, and CSS enforces GPU/containment rules", () => {
+  const { text: ffPrefs } = readGeckoOrPatch("browser/app/profile/firefox.js");
+  const uiCss = readLoomFile("browser/themes/shared/loom-ui.css");
+  const prefCss = readLoomFile("browser/themes/shared/loom-preferences.css");
+  const ntCss = readLoomFile("browser/themes/shared/loom-newtab.css");
+
+  assert.ok(ffPrefs.includes('pref("loom.perf.mode", "normal");'), "Default performance profile must be 'normal'");
+  assert.ok(ffPrefs.includes('pref("loom.perf.reduceMotion", false);'), "Reduce Motion must default to false");
+  assert.ok(ffPrefs.includes('pref("loom.perf.blur", true);'), "Missing loom.perf.blur default");
+  assert.ok(ffPrefs.includes('pref("loom.perf.shadows", true);'), "Missing loom.perf.shadows default");
+  assert.ok(ffPrefs.includes('pref("loom.perf.animations", true);'), "Missing loom.perf.animations default");
+
+  assert.ok(!uiCss.includes("transition: width 160ms"), "Reflowing width transition must be replaced with GPU transform");
+  assert.ok(uiCss.includes("contain: layout style;"), "loom-ui.css must apply contain: layout style");
+  assert.ok(prefCss.includes("contain: layout style;"), "loom-preferences.css must apply contain: layout style");
+  assert.ok(ntCss.includes("contain: layout style;"), "loom-newtab.css must apply contain: layout style");
+  assert.ok(
+    uiCss.includes('[data-loom-reduce-motion="true"], [data-loom-perf="ultra"], [data-loom-perf-anim="false"]'),
+    "loom-ui.css must collapse transitions on reduceMotion/ultra/perf-anim=false"
+  );
+  assert.ok(
+    !uiCss.includes("#loom-fs-fx .loom-fs-black {\n  position: absolute;\n  inset: 0;\n  background-color: #000000;\n  opacity: 0;\n  will-change: opacity;"),
+    "Idle #loom-fs-fx must not permanently keep will-change"
   );
 });
 
