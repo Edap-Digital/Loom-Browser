@@ -195,6 +195,8 @@
 /* Light, Pastel Light & High Contrast Light Chrome Tokens */
 :root[loom-ui="true"]:is([data-loom-mood="alabaster"], [data-loom-mood="sage"], [data-loom-mood="contrast-light"]) {
   color-scheme: light !important;
+  --loom-ambient-bg-alpha: 0;
+  --loom-ambient-sidebar-alpha: 0;
   --loom-accent: #1c2230;
   --loom-accent-ink: #ffffff;
   --loom-rim: rgba(255, 255, 255, 0.78);
@@ -4893,14 +4895,21 @@
   }
 
   /* Sidebar Space Header, Utility Buttons, Spaces Bar & New Tab Button */
+  & .loom-sidebar-identity,
   & #loom-space-label {
     color: var(--loom-light-ink);
 
     &:hover {
       background-color: var(--loom-light-pill-hover);
+      color: var(--loom-light-ink);
     }
   }
 
+  & .loom-header-space-name {
+    color: var(--loom-light-ink);
+  }
+
+  & .loom-util-btn,
   & .loom-sb-btn {
     color: var(--loom-light-icon);
 
@@ -4911,6 +4920,18 @@
     }
   }
 
+  & .loom-space-active-pill {
+    background-color: var(--loom-surface-elevated);
+    border-color: var(--loom-border);
+    color: var(--loom-light-ink);
+
+    &:hover {
+      background-color: var(--loom-light-pill-hover);
+      border-color: var(--loom-border-strong);
+      color: var(--loom-light-ink);
+    }
+  }
+
   & .loom-nav-pill-btn {
     color: var(--loom-light-icon);
 
@@ -4918,6 +4939,12 @@
       background-color: var(--loom-light-pill-hover);
       color: var(--loom-light-ink);
     }
+  }
+
+  & #loom-dark-btn.is-active {
+    color: #92400e;
+    background-color: rgba(217, 119, 6, 0.14);
+    border-color: rgba(217, 119, 6, 0.38);
   }
 
   & #loom-spaces-bar {
@@ -4932,6 +4959,7 @@
       background-color: var(--loom-light-pill-hover);
     }
 
+    &.is-active,
     &[data-active="true"] {
       color: var(--loom-light-ink);
       background-color: var(--loom-surface-elevated);
@@ -4990,6 +5018,8 @@
     border-color: var(--loom-border);
     color: var(--loom-light-ink);
 
+    & .loom-media-jump,
+    & .loom-media-title,
     & .loom-md-title {
       color: var(--loom-light-ink);
     }
@@ -4998,6 +5028,7 @@
       color: var(--loom-light-muted);
     }
 
+    & .loom-media-mute,
     & .loom-md-btn {
       color: var(--loom-light-icon);
 

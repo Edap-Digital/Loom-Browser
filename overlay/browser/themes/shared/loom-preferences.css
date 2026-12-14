@@ -3482,11 +3482,17 @@ setting-pane[data-category="paneAbout"] setting-group,
     color: var(--loom-pref-text);
   }
 
-  & .loom-unified-nav-item.is-active {
-    background-color: var(--loom-pref-surface);
-    color: var(--loom-pref-text);
-    border-color: var(--loom-pref-border);
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.07);
+  & .loom-unified-nav-item.is-active,
+  & .loom-unified-nav-item.is-active:hover {
+    background-color: var(--loom-pref-accent);
+    color: var(--loom-pref-accent-ink);
+    border-color: transparent;
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--loom-pref-accent) 28%, transparent);
+  }
+
+  & .loom-unified-nav-item.is-active svg,
+  & .loom-unified-nav-item.is-active .loom-unified-nav-label {
+    color: var(--loom-pref-accent-ink);
   }
 
   & .loom-bridge-btn {
@@ -3563,7 +3569,9 @@ setting-pane[data-category="paneAbout"] setting-group,
   }
 
   & #loomStudioPane .loom-studio-tab:hover,
-  & #loomStudioPane .loom-studio-tab.is-active {
+  & #loomStudioPane .loom-studio-tab.is-active,
+  & #loomStudioPane .loom-studio-tab.is-active:enabled:hover,
+  & #loomStudioPane .loom-studio-tab.is-active:enabled:hover:active {
     background-color: var(--loom-pref-surface);
     border-color: var(--loom-pref-border-strong);
     color: var(--loom-pref-text);
@@ -3578,12 +3586,15 @@ setting-pane[data-category="paneAbout"] setting-group,
   & #loomStudioPane .loom-seg-btn {
     color: var(--loom-pref-text-secondary);
 
-    &:hover {
+    &:hover,
+    &:enabled:hover:active:not(.is-active) {
       background-color: var(--loom-pref-hover);
       color: var(--loom-pref-text);
     }
 
-    &.is-active {
+    &.is-active,
+    &.is-active:enabled:hover,
+    &.is-active:enabled:hover:active {
       background-color: var(--loom-pref-surface);
       border-color: var(--loom-pref-border-strong);
       color: var(--loom-pref-text);
@@ -3598,9 +3609,22 @@ setting-pane[data-category="paneAbout"] setting-group,
     color: var(--loom-pref-text);
   }
 
-  & #loomStudioPane .loom-kbd-btn:hover {
+  & #loomStudioPane .loom-kbd-btn:hover,
+  & #loomStudioPane .loom-preview-fold-btn:enabled:hover,
+  & #loomStudioPane .loom-icon-mini:enabled:hover,
+  & #loomStudioPane .loom-icon-choice:enabled:hover,
+  & #loomStudioPane .loom-icon-choice.is-active {
     background-color: var(--loom-pref-surface-hover);
     color: var(--loom-pref-text);
+  }
+
+  & #loomStudioPane .loom-color-choice.is-active,
+  & #loomStudioPane .loom-color-choice.is-active:enabled:hover {
+    border-color: var(--loom-pref-text);
+  }
+
+  & #loomStudioPane .loom-accent-pill[data-accent="mono"] .loom-accent-swatch {
+    background-color: #1c2230 !important;
   }
 
   & #loomStudioPane .loom-mood-name,
@@ -3615,11 +3639,44 @@ setting-pane[data-category="paneAbout"] setting-group,
     border-color: var(--loom-pref-accent);
   }
 
-  /* Live Browser Preview Card (adapts to light shell instead of hardcoded dark!) */
+  /* Live Browser Preview Card (crisp miniature skeleton inks on light surfaces) */
+  & #loomStudioPane .loom-live-preview-card,
   & #loomStudioPane .loom-live-preview,
   & #loomStudioPane .loom-preview-shell {
-    background-color: var(--loom-pref-bg);
     border-color: var(--loom-pref-border-strong);
+  }
+
+  & #loomStudioPane .loom-preview-dots span {
+    background-color: rgba(15, 23, 42, 0.28);
+  }
+
+  & #loomStudioPane .loom-pv-icons span {
+    background-color: rgba(15, 23, 42, 0.22);
+  }
+
+  & #loomStudioPane .loom-pv-tab {
+    background-color: rgba(15, 23, 42, 0.045);
+
+    &::after {
+      background-color: rgba(15, 23, 42, 0.2);
+    }
+
+    &.is-active {
+      background-color: var(--loom-pref-surface);
+      border-color: var(--loom-pref-border);
+
+      &::after {
+        background-color: rgba(15, 23, 42, 0.56);
+      }
+    }
+  }
+
+  & #loomStudioPane .loom-pv-line-lg {
+    background-color: rgba(15, 23, 42, 0.26);
+  }
+
+  & #loomStudioPane .loom-pv-line-md {
+    background-color: rgba(15, 23, 42, 0.14);
   }
 
   & #loomStudioPane .loom-preview-sidebar {
@@ -3630,15 +3687,6 @@ setting-pane[data-category="paneAbout"] setting-group,
   & #loomStudioPane .loom-preview-canvas {
     background-color: var(--loom-pref-surface);
     border-color: var(--loom-pref-border);
-  }
-
-  & #loomStudioPane .loom-preview-pill,
-  & #loomStudioPane .loom-preview-line {
-    background-color: rgba(15, 23, 42, 0.14);
-  }
-
-  & #loomStudioPane .loom-preview-dot {
-    background-color: rgba(15, 23, 42, 0.28);
   }
 
   /* Custom Switches */

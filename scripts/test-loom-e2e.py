@@ -2510,6 +2510,25 @@ def main() -> int:
                     if (secLum !== null && secLum > 0.45) {
                       throw new Error(`${lightMood} Studio secondary button text too light (lum=${secLum.toFixed(2)}): ${pDoc.defaultView.getComputedStyle(secBtn).color}`);
                     }
+                    const sbIdentity = win.document.querySelector(".loom-sidebar-identity");
+                    const sbIdLum = sbIdentity ? parseRgbLum(win.getComputedStyle(sbIdentity).color) : 0;
+                    if (sbIdLum !== null && sbIdLum > 0.4) {
+                      throw new Error(`${lightMood} sidebar space identity ('Genel') too light (lum=${sbIdLum.toFixed(2)}): ${win.getComputedStyle(sbIdentity).color}`);
+                    }
+                    const activeSpaceBtn = win.document.querySelector(".loom-space-btn.is-active");
+                    const spBtnLum = activeSpaceBtn ? parseRgbLum(win.getComputedStyle(activeSpaceBtn).color) : 0;
+                    if (spBtnLum !== null && spBtnLum > 0.4) {
+                      throw new Error(`${lightMood} active space button too light (lum=${spBtnLum.toFixed(2)}): ${win.getComputedStyle(activeSpaceBtn).color}`);
+                    }
+                    const activeNav = pDoc.querySelector(".loom-unified-nav-item.is-active");
+                    if (activeNav) {
+                      const navBgLum = parseRgbLum(pDoc.defaultView.getComputedStyle(activeNav).backgroundColor);
+                      const navLabel = activeNav.querySelector(".loom-unified-nav-label") || activeNav;
+                      const navFgLum = parseRgbLum(pDoc.defaultView.getComputedStyle(navLabel).color);
+                      if (navBgLum !== null && navFgLum !== null && Math.abs(navBgLum - navFgLum) < 0.4) {
+                        throw new Error(`${lightMood} active Studio nav pill has low contrast: bgLum=${navBgLum.toFixed(2)} fgLum=${navFgLum.toFixed(2)}`);
+                      }
+                    }
                   }
                   // Switch to High Contrast Dark -> verify pure black background
                   pDoc.querySelector('#loom-tabpanel-appearance .loom-mood-card[data-mood="contrast-dark"]').click();
