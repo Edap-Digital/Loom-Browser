@@ -979,6 +979,16 @@
       const verticalTabsEnabled = getPref("sidebar.verticalTabs", "bool", true);
       root.toggleAttribute("loom-horizontal-tabs", !verticalTabsEnabled);
       const mood = getPref("loom.ui.mood", "string", "obsidian");
+      if (changedPref === "loom.ui.mood") {
+        const isLightMood =
+          mood === "alabaster" || mood === "sage" || mood === "contrast-light";
+        try {
+          Services.prefs.setIntPref(
+            "layout.css.prefers-color-scheme.content-override",
+            isLightMood ? 1 : 0
+          );
+        } catch {}
+      }
       const accent = getPref("loom.ui.accent", "string", "mono");
       const density = getPref("loom.ui.density", "string", "normal");
       const ambientEnabled = getPref("loom.ui.ambientTint.enabled", "bool", true);

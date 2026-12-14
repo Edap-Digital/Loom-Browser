@@ -1764,6 +1764,23 @@ dialog.customize-menu,
     }
   }
 
+  & #loom-nt-time:not([data-style="split"]) .loom-nt-time-hh,
+  & #loom-nt-time:not([data-style="split"]) .loom-nt-time-mm {
+    background: linear-gradient(180deg, var(--loom-nt-text) 15%, var(--loom-nt-text-soft) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  & #loom-nt-time[data-style="split"] .loom-nt-time-hh,
+  & #loom-nt-time[data-style="split"] .loom-nt-time-mm {
+    color: var(--loom-nt-text);
+    box-shadow:
+      0 6px 18px rgba(15, 23, 42, 0.08),
+      inset 0 1px 0 var(--loom-nt-specular);
+  }
+
+  & .loom-nt-timer-ring-track,
   & .loom-nt-timer-track {
     stroke: rgba(15, 23, 42, 0.14);
   }

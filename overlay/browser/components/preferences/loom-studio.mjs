@@ -2474,7 +2474,18 @@ export const gLoomPane = {
           type: "button",
           className: "loom-mood-card",
           "data-mood": mood.id,
-          onClick: () => setPref("loom.ui.mood", "string", mood.id),
+          onClick: () => {
+            setPref("loom.ui.mood", "string", mood.id);
+            const isLightMood =
+              mood.id === "alabaster" ||
+              mood.id === "sage" ||
+              mood.id === "contrast-light";
+            setPref(
+              "layout.css.prefers-color-scheme.content-override",
+              "int",
+              isLightMood ? 1 : 0
+            );
+          },
         },
         preview,
         el("span", { className: "loom-mood-name" }, t(mood.nameKey)),

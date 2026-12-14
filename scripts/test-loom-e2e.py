@@ -2487,8 +2487,9 @@ def main() -> int:
                     await new Promise(r => win.setTimeout(r, 150));
                     const lightChromeScheme = win.getComputedStyle(chromeRoot).colorScheme;
                     const lightStudioScheme = pDoc.defaultView.getComputedStyle(pDoc.documentElement).colorScheme;
-                    if (lightChromeScheme !== "light" || lightStudioScheme !== "light") {
-                      throw new Error(`${lightMood} did not switch color-scheme: chrome=${lightChromeScheme}, studio=${lightStudioScheme}`);
+                    const contentThemePref = Services.prefs.getIntPref("layout.css.prefers-color-scheme.content-override", -1);
+                    if (lightChromeScheme !== "light" || lightStudioScheme !== "light" || contentThemePref !== 1) {
+                      throw new Error(`${lightMood} did not switch light scheme/websites: chrome=${lightChromeScheme}, studio=${lightStudioScheme}, contentOverride=${contentThemePref}`);
                     }
                     const sbEl = win.document.getElementById("sidebar-container");
                     const sbIconFill = sbEl ? win.getComputedStyle(sbEl).getPropertyValue("--toolbarbutton-icon-fill").trim() : "";
