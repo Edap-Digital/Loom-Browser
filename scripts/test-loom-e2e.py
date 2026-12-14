@@ -2476,13 +2476,40 @@ def main() -> int:
                   if (moodCards.length !== 11 || accentPills.length !== 10) {
                     throw new Error(`Expected 11 moods & 10 accents, got moods=${moodCards.length}, accents=${accentPills.length}`);
                   }
-                  // Switch to Alabaster Light -> verify light color-scheme propagates to chrome & Studio
-                  pDoc.querySelector('#loom-tabpanel-appearance .loom-mood-card[data-mood="alabaster"]').click();
-                  await new Promise(r => win.setTimeout(r, 150));
-                  const lightChromeScheme = win.getComputedStyle(chromeRoot).colorScheme;
-                  const lightStudioScheme = pDoc.defaultView.getComputedStyle(pDoc.documentElement).colorScheme;
-                  if (lightChromeScheme !== "light" || lightStudioScheme !== "light") {
-                    throw new Error(`Light mood did not switch color-scheme: chrome=${lightChromeScheme}, studio=${lightStudioScheme}`);
+                  // Switch through all 3 light moods -> verify light color-scheme AND dark ink/icon contrast (no white-on-white!)
+                  const parseRgbLum = (str) => {
+                    const m = String(str || "").match(/rgba?\\(\\s*(\\d+)\\s*,\\s*(\\d+)\\s*,\\s*(\\d+)/i);
+                    if (!m) return null;
+                    return (0.2126 * Number(m[1]) + 0.7152 * Number(m[2]) + 0.0722 * Number(m[3])) / 255;
+                  };
+                  for (const lightMood of ["alabaster", "sage", "contrast-light"]) {
+                    pDoc.querySelector(`#loom-tabpanel-appearance .loom-mood-card[data-mood="${lightMood}"]`).click();
+                    await new Promise(r => win.setTimeout(r, 150));
+                    const lightChromeScheme = win.getComputedStyle(chromeRoot).colorScheme;
+                    const lightStudioScheme = pDoc.defaultView.getComputedStyle(pDoc.documentElement).colorScheme;
+                    if (lightChromeScheme !== "light" || lightStudioScheme !== "light") {
+                      throw new Error(`${lightMood} did not switch color-scheme: chrome=${lightChromeScheme}, studio=${lightStudioScheme}`);
+                    }
+                    const sbEl = win.document.getElementById("sidebar-container");
+                    const sbIconFill = sbEl ? win.getComputedStyle(sbEl).getPropertyValue("--toolbarbutton-icon-fill").trim() : "";
+                    if (!sbIconFill || sbIconFill === "#c6cbd6" || sbIconFill === "#c8cdd8" || sbIconFill === "#ffffff") {
+                      throw new Error(`${lightMood} sidebar icon fill bled pale/white: ${sbIconFill}`);
+                    }
+                    const urlbarEl = win.document.getElementById("urlbar");
+                    const urlbarFocusBg = urlbarEl ? win.getComputedStyle(urlbarEl).getPropertyValue("--urlbar-background-color-focus").trim() : "";
+                    if (urlbarFocusBg === "#16181d") {
+                      throw new Error(`${lightMood} urlbar focus bg bled dark: ${urlbarFocusBg}`);
+                    }
+                    const ntBtn = win.document.getElementById("tabs-newtab-button");
+                    const ntLum = ntBtn ? parseRgbLum(win.getComputedStyle(ntBtn).color) : 0;
+                    if (ntLum !== null && ntLum > 0.45) {
+                      throw new Error(`${lightMood} new-tab button text too light (lum=${ntLum.toFixed(2)}): ${win.getComputedStyle(ntBtn).color}`);
+                    }
+                    const secBtn = pDoc.querySelector("#loomStudioPane .loom-btn-secondary");
+                    const secLum = secBtn ? parseRgbLum(pDoc.defaultView.getComputedStyle(secBtn).color) : 0;
+                    if (secLum !== null && secLum > 0.45) {
+                      throw new Error(`${lightMood} Studio secondary button text too light (lum=${secLum.toFixed(2)}): ${pDoc.defaultView.getComputedStyle(secBtn).color}`);
+                    }
                   }
                   // Switch to High Contrast Dark -> verify pure black background
                   pDoc.querySelector('#loom-tabpanel-appearance .loom-mood-card[data-mood="contrast-dark"]').click();

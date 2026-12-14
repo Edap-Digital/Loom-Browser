@@ -4843,16 +4843,16 @@
 
     const MOOD_CHOICES = [
       { id: "obsidian", label: t("mood.obsidian.name"), bg: "#0c0d10" },
-      { id: "slate", label: t("mood.slate.name"), bg: "#0c1015" },
-      { id: "noir", label: t("mood.noir.name"), bg: "#100e0e" },
-      { id: "pine", label: t("mood.pine.name"), bg: "#0b100e" },
-      { id: "graphite", label: t("mood.graphite.name"), bg: "#09090a" },
-      { id: "midnight", label: t("mood.midnight.name"), bg: "#0d121f" },
-      { id: "aurora", label: t("mood.aurora.name"), bg: "#13101b" },
-      { id: "alabaster", label: t("mood.alabaster.name"), bg: "#f4f5f8" },
-      { id: "sage", label: t("mood.sage.name"), bg: "#edf3ef" },
+      { id: "slate", label: t("mood.slate.name"), bg: "#0a0f16" },
+      { id: "noir", label: t("mood.noir.name"), bg: "#110e0d" },
+      { id: "pine", label: t("mood.pine.name"), bg: "#09100d" },
+      { id: "graphite", label: t("mood.graphite.name"), bg: "#080809" },
+      { id: "midnight", label: t("mood.midnight.name"), bg: "#0a1020" },
+      { id: "aurora", label: t("mood.aurora.name"), bg: "#130f1e" },
+      { id: "alabaster", label: t("mood.alabaster.name"), bg: "#e6e9ef" },
+      { id: "sage", label: t("mood.sage.name"), bg: "#dae6df" },
       { id: "contrast-dark", label: t("mood.contrast-dark.name"), bg: "#000000" },
-      { id: "contrast-light", label: t("mood.contrast-light.name"), bg: "#ffffff" },
+      { id: "contrast-light", label: t("mood.contrast-light.name"), bg: "#e5e9f0" },
     ];
     const ACCENT_CHOICES = [
       { id: "mono", hex: "#e5e7ec" },
