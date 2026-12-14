@@ -34,10 +34,29 @@
     localizeSpaceName,
     getDefaultSpacesForLocale,
   } = _loomI18n;
+  const _loomShortcuts = ChromeUtils.importESModule(
+    "chrome://browser/content/loom-shortcuts.mjs"
+  );
+  const {
+    LOOM_SHORTCUT_DEFS,
+    DEFAULT_SHORTCUTS,
+    parseShortcutSpec,
+    matchesShortcut,
+  } = _loomShortcuts;
+  const isMacPlatform =
+    typeof _loomI18n.isMacOS === "function"
+      ? _loomI18n.isMacOS()
+      : AppConstants?.platform === "macosx";
   const formatShortcut =
-    typeof _loomI18n.formatShortcut === "function"
-      ? _loomI18n.formatShortcut
-      : shortcut => String(shortcut || "");
+    typeof _loomShortcuts.formatShortcut === "function"
+      ? spec => _loomShortcuts.formatShortcut(spec, isMacPlatform)
+      : typeof _loomI18n.formatShortcut === "function"
+        ? _loomI18n.formatShortcut
+        : shortcut => String(shortcut || "");
+  const SHORTCUT_DEF_MAP = Object.create(null);
+  for (const def of LOOM_SHORTCUT_DEFS) {
+    SHORTCUT_DEF_MAP[def.id] = def;
+  }
 
   const MOOD_ACCENTS = Object.assign(Object.create(null), {
     obsidian: "184, 192, 210",
@@ -352,17 +371,6 @@
     showSpaceName: true,
   };
 
-  const DEFAULT_SHORTCUTS = Object.freeze({
-    commandBar: "Ctrl+K",
-    focusMode: "Alt+Z",
-    splitView: "Alt+Shift+S",
-    snap: "Ctrl+Shift+S",
-    cleanCopy: "Alt+Shift+C",
-    devKit: "Alt+Shift+D",
-    darkMode: "Alt+Shift+M",
-    shield: "Alt+Shift+K",
-  });
-
   function getActiveShortcutSpec(id) {
     try {
       const parsed = JSON.parse(getPref("loom.shortcuts.custom", "string", "{}"));
@@ -375,26 +383,6 @@
 
   function getActiveShortcutLabel(id) {
     return formatShortcut(getActiveShortcutSpec(id));
-  }
-
-  function parseShortcutSpec(spec, fallbackSpec) {
-    const raw = String(spec || fallbackSpec || "").trim();
-    const parts = raw
-      .split("+")
-      .map(p => p.trim().toLowerCase())
-      .filter(Boolean);
-    if (!parts.length) {
-      return null;
-    }
-    const key = parts[parts.length - 1];
-    const mods = new Set(parts.slice(0, -1));
-    const accel = mods.has("ctrl") || mods.has("cmd") || mods.has("meta");
-    const alt = mods.has("alt") || mods.has("option");
-    const shift = mods.has("shift");
-    if (!accel && !alt) {
-      return null;
-    }
-    return { accel, alt, shift, key };
   }
 
   function loadHotShortcuts() {
@@ -421,41 +409,56 @@
     cleanCopy: parseShortcutSpec(DEFAULT_SHORTCUTS.cleanCopy),
     devKit: parseShortcutSpec(DEFAULT_SHORTCUTS.devKit),
     darkMode: parseShortcutSpec(DEFAULT_SHORTCUTS.darkMode),
-    shield: parseShortcutSpec(DEFAULT_SHORTCUTS.shield),
   };
 
-  function matchesShortcut(e, binding) {
-    if (!binding) {
-      return false;
+  function syncNativeKeysetConflicts() {
+    const keySearch = document.getElementById("key_search");
+    if (keySearch) {
+      const b = hotShortcuts.commandBar;
+      const ownsCtrlK = Boolean(
+        hotPrefs.commandBar &&
+          b &&
+          b.accel &&
+          !b.alt &&
+          !b.shift &&
+          b.key === "k"
+      );
+      if (ownsCtrlK) {
+        keySearch.setAttribute("disabled", "true");
+      } else {
+        keySearch.removeAttribute("disabled");
+      }
     }
-    const accel = e.ctrlKey || e.metaKey;
-    if (
-      accel !== binding.accel ||
-      e.altKey !== binding.alt ||
-      e.shiftKey !== binding.shift
-    ) {
-      return false;
+
+    const keyScreenshot = document.getElementById("key_screenshot");
+    if (keyScreenshot) {
+      const b = hotShortcuts.snap;
+      const ownsCtrlShiftS = Boolean(
+        b && b.accel && !b.alt && b.shift && b.key === "s"
+      );
+      if (ownsCtrlShiftS) {
+        keyScreenshot.setAttribute("disabled", "true");
+      } else {
+        keyScreenshot.removeAttribute("disabled");
+      }
     }
-    const evKey = (e.key || "").toLowerCase();
-    if (evKey === binding.key) {
-      return true;
-    }
-    if (
-      binding.key.length === 1 &&
-      /^[a-z]$/.test(binding.key) &&
-      e.code === `Key${binding.key.toUpperCase()}`
-    ) {
-      return true;
-    }
-    return false;
   }
 
   let onboardingOverlayEl = null;
   let onboardingTimer = null;
+  let onboardingAC = null;
+  let onboardingMigObserver = null;
 
   function safeRun(label, fn, fallback = undefined) {
     try {
-      return fn();
+      const res = fn();
+      if (res && typeof res.then === "function") {
+        return res.catch(err => {
+          console.error(`[Loom:${label}]`, err);
+          return fallback;
+        });
+      }
+      return res;
     } catch (err) {
       console.error(`[Loom:${label}]`, err);
       return fallback;
@@ -1003,6 +1006,7 @@
       hotPrefs.devkit = devkitEnabled;
       hotPrefs.showSpaceName = showSpaceName;
       hotShortcuts = loadHotShortcuts();
+      syncNativeKeysetConflicts();
 
       root.setAttribute("data-loom-mood", mood);
       root.setAttribute("data-loom-accent", accent);
@@ -3670,18 +3674,9 @@
       },
       {
         kind: "action",
-        iconName: "shield",
-        title: t("shield.title"),
-        subtitle: t("shield.tooltip"),
-        keywords: "kalkan shield reklam takipci cerez cookie tracker gizlilik",
-        badge: getActiveShortcutLabel("shield"),
-        run: () => window.LoomBrowser?.toggleShieldPanel?.(),
-      },
-      {
-        kind: "action",
         iconName: "sleep",
         title: t("dark.tooltip"),
-        subtitle: t("shield.darkSiteTitle"),
+        subtitle: t("dark.globalTitle"),
         keywords: "gece modu dark mode karanlik tema site",
         badge: getActiveShortcutLabel("darkMode"),
         run: () => window.LoomBrowser?.toggleSiteDarkMode?.(),
@@ -4032,6 +4027,8 @@
     if (!getPref("loom.features.commandBar.enabled", "bool", true)) {
       return;
     }
+    closeAppMenu();
+    closeExtensionsMenu();
     mountCommandBar();
     if (!commandOverlayEl || !commandInputEl) {
       return;
@@ -4339,15 +4336,79 @@
    * 13. Public Window API & Lifecycle
    * ------------------------------------------------------------------------ */
 
+  const NON_TEXT_INPUT_TYPES = new Set([
+    "button",
+    "submit",
+    "reset",
+    "checkbox",
+    "radio",
+    "range",
+    "color",
+    "file",
+    "image",
+    "hidden",
+  ]);
+
+  function deepActiveElement(rootDoc) {
+    let curDoc = rootDoc || document;
+    let active = null;
+    const seen = new Set();
+    for (let depth = 0; depth < 16 && curDoc; depth++) {
+      let node = null;
+      try {
+        node = curDoc.activeElement;
+      } catch {
+        break;
+      }
+      if (!node || seen.has(node)) {
+        break;
+      }
+      seen.add(node);
+      active = node;
+      while (
+        active?.shadowRoot?.activeElement &&
+        !seen.has(active.shadowRoot.activeElement)
+      ) {
+        active = active.shadowRoot.activeElement;
+        seen.add(active);
+      }
+      let innerDoc = null;
+      try {
+        if (
+          (active.localName === "iframe" || active.localName === "browser") &&
+          active.contentDocument &&
+          active.contentDocument !== curDoc
+        ) {
+          innerDoc = active.contentDocument;
+        }
+      } catch {
+        innerDoc = null;
+      }
+      if (!innerDoc) {
+        break;
+      }
+      curDoc = innerDoc;
+    }
+    return active;
+  }
+
   function isEditableChromeElement(el) {
     if (!el) {
       return false;
     }
     const tag = el.localName;
-    if (tag === "input" || tag === "textarea" || tag === "select") {
+    if (tag === "textarea" || tag === "select") {
       return true;
     }
-    return Boolean(el.isContentEditable);
+    if (tag === "input") {
+      const inputType = String(el.type || "text").toLowerCase();
+      return !NON_TEXT_INPUT_TYPES.has(inputType);
+    }
+    if (el.isContentEditable) {
+      return true;
+    }
+    const role = el.getAttribute?.("role");
+    return role === "textbox" || role === "combobox";
   }
 
   let activeSplashCleanup = null;
@@ -4669,6 +4730,18 @@
       window.clearTimeout(onboardingTimer);
       onboardingTimer = null;
     }
+    if (onboardingAC) {
+      try {
+        onboardingAC.abort();
+      } catch {}
+      onboardingAC = null;
+    }
+    if (onboardingMigObserver) {
+      try {
+        Services.obs.removeObserver(onboardingMigObserver, "domwindowclosed");
+      } catch {}
+      onboardingMigObserver = null;
+    }
     if (markComplete) {
       try {
         Services.prefs.setBoolPref("loom.onboarding.completed", true);
@@ -4688,9 +4761,9 @@
       return false;
     }
     if (onboardingOverlayEl) {
-      onboardingOverlayEl.remove();
-      onboardingOverlayEl = null;
+      closeOnboarding(false);
     }
+    onboardingAC = new AbortController();
 
     let step = 1;
     const importStates = {
@@ -4944,6 +5017,12 @@
               migWin.focus();
             } catch {}
             // Track true outer-window close via domwindowclosed (survives initial about:blank swap)
+            if (onboardingMigObserver) {
+              try {
+                Services.obs.removeObserver(onboardingMigObserver, "domwindowclosed");
+              } catch {}
+              onboardingMigObserver = null;
+            }
             const onMigClosed = subject => {
               if (subject !== migWin) {
                 return;
@@ -4951,6 +5030,9 @@
               try {
                 Services.obs.removeObserver(onMigClosed, "domwindowclosed");
               } catch {}
+              if (onboardingMigObserver === onMigClosed) {
+                onboardingMigObserver = null;
+              }
               if (!window.closed) {
                 setCardState("browser", "ok", t("onboarding.importBrowserDone"));
                 try {
@@ -4958,16 +5040,8 @@
                 } catch {}
               }
             };
+            onboardingMigObserver = onMigClosed;
             Services.obs.addObserver(onMigClosed, "domwindowclosed");
-            window.addEventListener(
-              "unload",
-              () => {
-                try {
-                  Services.obs.removeObserver(onMigClosed, "domwindowclosed");
-                } catch {}
-              },
-              { once: true }
-            );
           });
         };
 
@@ -6743,50 +6817,84 @@
         if (!installDir) {
           return;
         }
-        if (AppConstants.platform === "win") {
-          const procFile = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
-          if (updState.stagedPath.toLowerCase().endsWith(".exe")) {
-            procFile.initWithPath(updState.stagedPath);
-            const proc = Cc["@mozilla.org/process/util;1"].createInstance(Ci.nsIProcess);
-            proc.init(procFile);
-            proc.run(false, ["/S"], 1);
-          } else {
-            const cmdPath = PathUtils.join(PathUtils.tempDir, "loom-self-update.cmd");
-            const script =
-              `@echo off\r\n` +
-              `timeout /t 2 /nobreak >nul\r\n` +
-              `powershell -NoProfile -Command "Expand-Archive -Force '${updState.stagedPath}' '${installDir}'"\r\n` +
-              `start "" "${installDir}\\loom.exe"\r\n`;
-            await IOUtils.writeUTF8(cmdPath, script);
-            procFile.initWithPath(Services.env.get("ComSpec") || "C:\\Windows\\System32\\cmd.exe");
-            const proc = Cc["@mozilla.org/process/util;1"].createInstance(Ci.nsIProcess);
-            proc.init(procFile);
-            proc.run(false, ["/c", cmdPath], 2);
-          }
-        } else {
-          const shPath = PathUtils.join(PathUtils.tempDir, "loom-self-update.sh");
-          const script = [
-            "#!/bin/sh",
-            "sleep 1.5",
-            `ARCHIVE='${updState.stagedPath.replace(/'/g, "'\\''")}'`,
-            `DEST='${installDir.replace(/'/g, "'\\''")}'`,
-            "TMPD=$(mktemp -d /tmp/loom-selfupd-XXXXXX)",
-            'tar -xJf "$ARCHIVE" -C "$TMPD" || exit 1',
-            'SRC=$(find "$TMPD" -maxdepth 2 -type d -name loom | head -n 1)',
-            '[ -d "$SRC" ] || exit 1',
-            'rm -rf "${DEST}.old" && mv "$DEST" "${DEST}.old" && mv "$SRC" "$DEST" && rm -rf "${DEST}.old" "$TMPD" "$ARCHIVE"',
-            'touch "${DEST}/browser/.purgecaches" 2>/dev/null || true',
-            'nohup "${DEST}/loom" >/dev/null 2>&1 &',
-          ].join("\n");
-          await IOUtils.writeUTF8(shPath, script + "\n");
-          await IOUtils.setPermissions(shPath, 0o755);
-          const shBin = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
-          shBin.initWithPath("/bin/sh");
-          const proc = Cc["@mozilla.org/process/util;1"].createInstance(Ci.nsIProcess);
-          proc.init(shBin);
-          proc.run(false, [shPath], 1);
+        const tempDir = PathUtils.normalize(PathUtils.tempDir);
+        const stagedNorm = PathUtils.normalize(updState.stagedPath);
+        const stagedName = PathUtils.filename(stagedNorm);
+        const parentNorm = PathUtils.parent(stagedNorm);
+        const validStaged =
+          typeof stagedName === "string" &&
+          /^[A-Za-z0-9._-]+$/.test(stagedName) &&
+          !stagedName.includes("..") &&
+          parentNorm === tempDir &&
+          (await IOUtils.exists(stagedNorm));
+        if (!validStaged) {
+          updState.status = "error";
+          updState.stagedPath = "";
+          notifyUpdaterChanged();
+          showToast(t("update.error"));
+          return;
         }
-        Services.startup.quit(Ci.nsIAppStartup.eAttemptQuit);
+
+        let launched = false;
+        try {
+          if (AppConstants.platform === "win") {
+            const escPs = s => String(s).replace(/'/g, "''");
+            const escCmd = s => String(s).replace(/["\r\n]/g, "");
+            const procFile = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
+            if (stagedNorm.toLowerCase().endsWith(".exe")) {
+              procFile.initWithPath(stagedNorm);
+              const proc = Cc["@mozilla.org/process/util;1"].createInstance(Ci.nsIProcess);
+              proc.init(procFile);
+              proc.run(false, ["/S"], 1);
+              launched = true;
+            } else {
+              const cmdPath = PathUtils.join(PathUtils.tempDir, "loom-self-update.cmd");
+              const script =
+                `@echo off\r\n` +
+                `timeout /t 2 /nobreak >nul\r\n` +
+                `powershell -NoProfile -Command "Expand-Archive -Force '${escPs(stagedNorm)}' '${escPs(installDir)}'"\r\n` +
+                `start "" "${escCmd(installDir)}\\loom.exe"\r\n`;
+              await IOUtils.writeUTF8(cmdPath, script);
+              procFile.initWithPath(Services.env.get("ComSpec") || "C:\\Windows\\System32\\cmd.exe");
+              const proc = Cc["@mozilla.org/process/util;1"].createInstance(Ci.nsIProcess);
+              proc.init(procFile);
+              proc.run(false, ["/c", cmdPath], 2);
+              launched = true;
+            }
+          } else {
+            const shPath = PathUtils.join(PathUtils.tempDir, "loom-self-update.sh");
+            const script = [
+              "#!/bin/sh",
+              "sleep 1.5",
+              `ARCHIVE='${stagedNorm.replace(/'/g, "'\\''")}'`,
+              `DEST='${installDir.replace(/'/g, "'\\''")}'`,
+              "TMPD=$(mktemp -d /tmp/loom-selfupd-XXXXXX)",
+              'tar -xJf "$ARCHIVE" -C "$TMPD" || exit 1',
+              'SRC=$(find "$TMPD" -maxdepth 2 -type d -name loom | head -n 1)',
+              '[ -d "$SRC" ] || exit 1',
+              'rm -rf "${DEST}.old" && mv "$DEST" "${DEST}.old" && mv "$SRC" "$DEST" && rm -rf "${DEST}.old" "$TMPD" "$ARCHIVE"',
+              'touch "${DEST}/browser/.purgecaches" 2>/dev/null || true',
+              'nohup "${DEST}/loom" >/dev/null 2>&1 &',
+            ].join("\n");
+            await IOUtils.writeUTF8(shPath, script + "\n");
+            await IOUtils.setPermissions(shPath, 0o755);
+            const shBin = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
+            shBin.initWithPath("/bin/sh");
+            const proc = Cc["@mozilla.org/process/util;1"].createInstance(Ci.nsIProcess);
+            proc.init(shBin);
+            proc.run(false, [shPath], 1);
+            launched = true;
+          }
+        } catch (err) {
+          console.error("[Loom:updater.launch]", err);
+          updState.status = "error";
+          notifyUpdaterChanged();
+          showToast(t("update.error"));
+          return;
+        }
+        if (launched) {
+          Services.startup.quit(Ci.nsIAppStartup.eAttemptQuit);
+        }
       });
     };
 
@@ -6941,7 +7049,7 @@
     );
 
     // =========================================================================
-    // 15. Loom Page Actor + Loom Kalkan (Shield) + Loom Dark Mode
+    // 15. Loom Page Actor + Per-Site Loom Dark Mode (#loom-dark-btn)
     // =========================================================================
     try {
       ChromeUtils.registerWindowActor("LoomPageFeatures", {
@@ -6952,31 +7060,23 @@
           esModuleURI: "chrome://browser/content/loom-page-features-child.mjs",
           events: {
             DOMContentLoaded: { capture: true },
+            pageshow: { capture: true },
             mouseup: { capture: true },
             keyup: { capture: true },
+            focusin: { capture: true },
+            focusout: { capture: true },
           },
         },
-        allFrames: false,
+        allFrames: true,
         includeChrome: false,
-        matches: ["http://*/*", "https://*/*"],
+        matches: ["http://*/*", "https://*/*", "file://*/*"],
         messageManagerGroups: ["browsers"],
         safeForUntrustedWebProcess: true,
       });
     } catch {}
 
-    let ContentBlockingAllowListMod = null;
-    try {
-      ContentBlockingAllowListMod = ChromeUtils.importESModule(
-        "moz-src:///toolkit/components/antitracking/ContentBlockingAllowList.sys.mjs"
-      ).ContentBlockingAllowList;
-    } catch {}
-
-    const cookieBannerCounts = new WeakMap();
-    const cosmeticAdCounts = new WeakMap();
     const browserLastUrlMap = new WeakMap();
-    let shieldBtnEl = null;
-    let shieldBadgeEl = null;
-    let shieldPanelBackdrop = null;
+    const browserEditableFocusMap = new WeakMap();
     let darkBtnEl = null;
 
     const getActiveWebHost = (browser = gBrowser?.selectedBrowser) => {
@@ -7013,12 +7113,36 @@
 
     const pushActorMessageToBrowser = (browser, msgName, data) => {
       try {
-        const actor =
-          browser?.browsingContext?.currentWindowGlobal?.getActor(
-            "LoomPageFeatures"
-          );
-        actor?.sendAsyncMessage(msgName, data);
+        const bc = browser?.browsingContext;
+        if (!bc) {
+          return;
+        }
+        const contexts =
+          typeof bc.getAllBrowsingContextsInSubtree === "function"
+            ? bc.getAllBrowsingContextsInSubtree()
+            : [bc];
+        for (const ctx of contexts) {
+          try {
+            const actor = ctx?.currentWindowGlobal?.getActor("LoomPageFeatures");
+            actor?.sendAsyncMessage(msgName, data);
+          } catch {}
+        }
       } catch {}
+    };
+
+    const syncDarkModeButton = () => {
+      const browser = gBrowser?.selectedBrowser;
+      const host = getActiveWebHost(browser);
+
+      if (darkBtnEl) {
+        darkBtnEl.setAttribute(
+          "title",
+          `${t("dark.tooltip")} (${getActiveShortcutLabel("darkMode")})`
+        );
+        const darkOn = Boolean(host) && isDarkActiveForHost(host);
+        darkBtnEl.classList.toggle("is-active", darkOn);
+        darkBtnEl.classList.toggle("is-disabled", !host);
+      }
     };
 
     const toggleSiteDarkMode = (targetBrowser = gBrowser?.selectedBrowser) => {
@@ -7032,394 +7156,20 @@
       try {
         Services.prefs.setStringPref("loom.darkMode.sites", JSON.stringify(map));
       } catch {}
-      // Push live to all tabs matching this host
       for (const tab of gBrowser?.tabs || []) {
         const br = tab.linkedBrowser;
         if (getActiveWebHost(br) === host) {
           pushActorMessageToBrowser(br, "LoomPage:SetDarkMode", { enabled: next });
         }
       }
-      syncShieldAndDarkButtons();
+      syncDarkModeButton();
       showToast(
         t(next ? "dark.enabledToast" : "dark.disabledToast", { host })
       );
       return next;
     };
 
-    const parseBlockingStats = browser => {
-      const stats = {
-        trackers: 0,
-        cookies: 0,
-        fingerprinters: 0,
-        cookieBanners: cookieBannerCounts.get(browser) || 0,
-        total: 0,
-      };
-      if (!browser) {
-        return stats;
-      }
-      try {
-        const raw = browser.getContentBlockingLog?.();
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          const WPL = Ci.nsIWebProgressListener;
-          const TRACKER_MASK =
-            (WPL.STATE_BLOCKED_TRACKING_CONTENT || 0) |
-            (WPL.STATE_BLOCKED_EMAILTRACKING_CONTENT || 0) |
-            (WPL.STATE_BLOCKED_SOCIALTRACKING_CONTENT || 0);
-          const COOKIE_MASK =
-            (WPL.STATE_COOKIES_BLOCKED_TRACKER || 0) |
-            (WPL.STATE_COOKIES_BLOCKED_SOCIALTRACKER || 0) |
-            (WPL.STATE_COOKIES_BLOCKED_FOREIGN || 0) |
-            (WPL.STATE_COOKIES_BLOCKED_ALL || 0) |
-            (WPL.STATE_COOKIES_BLOCKED_BY_PERMISSION || 0) |
-            (WPL.STATE_COOKIES_PARTITIONED_TRACKER || 0);
-          const FP_MASK =
-            (WPL.STATE_BLOCKED_FINGERPRINTING_CONTENT || 0) |
-            (WPL.STATE_BLOCKED_SUSPICIOUS_FINGERPRINTING || 0) |
-            (WPL.STATE_BLOCKED_CRYPTOMINING_CONTENT || 0);
-
-          const trackerOrigins = new Set();
-          const cookieOrigins = new Set();
-          const fpOrigins = new Set();
-
-          for (const [origin, entries] of Object.entries(parsed || {})) {
-            if (!Array.isArray(entries)) {
-              continue;
-            }
-            for (const item of entries) {
-              if (!Array.isArray(item)) {
-                continue;
-              }
-              const [flag, blocked] = item;
-              if (!blocked && !(flag & (WPL.STATE_COOKIES_PARTITIONED_TRACKER || 0))) {
-                continue;
-              }
-              if (flag & TRACKER_MASK) {
-                trackerOrigins.add(origin);
-              }
-              if (flag & COOKIE_MASK) {
-                cookieOrigins.add(origin);
-              }
-              if (flag & FP_MASK) {
-                fpOrigins.add(origin);
-              }
-            }
-          }
-          stats.trackers = trackerOrigins.size + (cosmeticAdCounts.get(browser) || 0);
-          stats.cookies = cookieOrigins.size;
-          stats.fingerprinters = fpOrigins.size;
-        } else {
-          stats.trackers = cosmeticAdCounts.get(browser) || 0;
-        }
-      } catch {
-        stats.trackers = cosmeticAdCounts.get(browser) || 0;
-      }
-      stats.total =
-        stats.trackers +
-        stats.cookies +
-        stats.fingerprinters +
-        stats.cookieBanners;
-      return stats;
-    };
-
-    const isShieldPausedForBrowser = browser => {
-      try {
-        if (
-          ContentBlockingAllowListMod &&
-          browser &&
-          ContentBlockingAllowListMod.canHandle(browser)
-        ) {
-          return ContentBlockingAllowListMod.includes(browser);
-        }
-      } catch {}
-      return false;
-    };
-
-    const closeShieldPanel = () => {
-      if (shieldPanelBackdrop) {
-        shieldPanelBackdrop.remove();
-        shieldPanelBackdrop = null;
-      }
-    };
-
-    const syncShieldAndDarkButtons = () => {
-      const browser = gBrowser?.selectedBrowser;
-      const host = getActiveWebHost(browser);
-
-      if (shieldBtnEl) {
-        shieldBtnEl.setAttribute(
-          "title",
-          `${t("shield.tooltip")} (${getActiveShortcutLabel("shield")})`
-        );
-        const paused = Boolean(host) && isShieldPausedForBrowser(browser);
-        const stats = host ? parseBlockingStats(browser) : { total: 0 };
-        shieldBtnEl.classList.toggle("is-paused", paused);
-        shieldBtnEl.classList.toggle("has-blocks", !paused && stats.total > 0);
-        if (shieldBadgeEl) {
-          if (!paused && stats.total > 0) {
-            shieldBadgeEl.textContent = stats.total > 99 ? "99+" : String(stats.total);
-            shieldBadgeEl.hidden = false;
-          } else {
-            shieldBadgeEl.textContent = "";
-            shieldBadgeEl.hidden = true;
-          }
-        }
-      }
-
-      if (darkBtnEl) {
-        darkBtnEl.setAttribute(
-          "title",
-          `${t("dark.tooltip")} (${getActiveShortcutLabel("darkMode")})`
-        );
-        const darkOn = Boolean(host) && isDarkActiveForHost(host);
-        darkBtnEl.classList.toggle("is-active", darkOn);
-        darkBtnEl.classList.toggle("is-disabled", !host);
-      }
-    };
-
-    const openShieldPanel = () => {
-      if (shieldPanelBackdrop) {
-        closeShieldPanel();
-        return;
-      }
-      const browser = gBrowser?.selectedBrowser;
-      const host = getActiveWebHost(browser);
-      const scheme = browser?.currentURI?.scheme || "";
-      const isHttps = scheme === "https";
-      const canToggleSite =
-        Boolean(host) &&
-        Boolean(ContentBlockingAllowListMod?.canHandle?.(browser));
-      const paused = canToggleSite && isShieldPausedForBrowser(browser);
-      const stats = host ? parseBlockingStats(browser) : {
-        trackers: 0,
-        cookies: 0,
-        fingerprinters: 0,
-        cookieBanners: 0,
-        total: 0,
-      };
-
-      const makeSwitchRow = (title, desc, checked, onChange, disabled = false) => {
-        let isOn = Boolean(checked);
-        const swBtn = el(
-          "button",
-          {
-            type: "button",
-            role: "switch",
-            className: `loom-sh-switch-btn${isOn ? " is-on" : ""}`,
-            "aria-checked": String(isOn),
-            "aria-label": title,
-            disabled: disabled ? "true" : null,
-            onClick: e => {
-              e.stopPropagation();
-              if (disabled) {
-                return;
-              }
-              isOn = !isOn;
-              swBtn.classList.toggle("is-on", isOn);
-              swBtn.setAttribute("aria-checked", String(isOn));
-              onChange(isOn);
-            },
-          },
-          el("span", { className: "loom-sh-switch-thumb" })
-        );
-        return el(
-          "div",
-          { className: `loom-sh-toggle-row${disabled ? " is-disabled" : ""}` },
-          el(
-            "div",
-            { className: "loom-sh-toggle-copy" },
-            el("div", { className: "loom-sh-toggle-title" }, title),
-            desc ? el("div", { className: "loom-sh-toggle-desc" }, desc) : null
-          ),
-          swBtn
-        );
-      };
-
-      const makeStatTile = (label, num) =>
-        el(
-          "div",
-          { className: "loom-sh-stat" },
-          el("span", { className: "loom-sh-stat-num" }, String(num)),
-          el("span", { className: "loom-sh-stat-label" }, label)
-        );
-
-      const httpsChip = host
-        ? el(
-            "span",
-            {
-              className: `loom-sh-pill ${isHttps ? "is-secure" : "is-warn"}`,
-            },
-            t(isHttps ? "shield.httpsSecure" : "shield.httpsInsecure")
-          )
-        : el("span", { className: "loom-sh-pill" }, t("shield.internalPage"));
-
-      const lifetimeEl = el("div", { className: "loom-sh-lifetime" }, "");
-      try {
-        const tdb = Cc["@mozilla.org/tracking-db-service;1"].getService(
-          Ci.nsITrackingDBService
-        );
-        tdb
-          .sumAllEvents()
-          .then(total => {
-            if (lifetimeEl.isConnected && Number.isFinite(total)) {
-              lifetimeEl.textContent = t("shield.lifetimeTotal", {
-                count: Number(total).toLocaleString(),
-              });
-            }
-          })
-          .catch(() => {});
-      } catch {}
-
-      const cookieDismissOn = getPref("loom.shield.cookieDismiss.enabled", "bool", true);
-      const strictOn =
-        getPref("browser.contentblocking.category", "string", "standard") === "strict";
-      const darkOn = Boolean(host) && isDarkActiveForHost(host);
-
-      const panel = el(
-        "div",
-        {
-          id: "loom-shield-panel",
-          role: "dialog",
-          "aria-label": t("shield.title"),
-          onClick: e => e.stopPropagation(),
-          onMousedown: e => e.stopPropagation(),
-        },
-        el(
-          "div",
-          { className: "loom-sh-head" },
-          el(
-            "div",
-            { className: "loom-sh-title-wrap" },
-            el(
-              "span",
-              { className: `loom-sh-icon${paused ? " is-paused" : ""}` },
-              svgIcon("shield", 16)
-            ),
-            el(
-              "div",
-              {},
-              el("div", { className: "loom-sh-title" }, t("shield.title")),
-              el(
-                "div",
-                { className: "loom-sh-host" },
-                host || t("shield.internalPage")
-              )
-            )
-          ),
-          httpsChip
-        ),
-        canToggleSite
-          ? makeSwitchRow(
-              paused ? t("shield.paused") : t("shield.active"),
-              t("shield.siteToggleDesc", { host }),
-              !paused,
-              enabled => {
-                try {
-                  if (enabled) {
-                    ContentBlockingAllowListMod.remove(browser);
-                  } else {
-                    ContentBlockingAllowListMod.add(browser);
-                  }
-                  browser.reload?.();
-                } catch {}
-                closeShieldPanel();
-                syncShieldAndDarkButtons();
-              }
-            )
-          : null,
-        el(
-          "div",
-          { className: "loom-sh-stats-grid" },
-          makeStatTile(t("shield.trackers"), stats.trackers),
-          makeStatTile(t("shield.cookies"), stats.cookies),
-          makeStatTile(t("shield.fingerprinters"), stats.fingerprinters),
-          makeStatTile(t("shield.cookieBanners"), stats.cookieBanners)
-        ),
-        el(
-          "div",
-          { className: "loom-sh-switches" },
-          makeSwitchRow(
-            t("shield.cookieDismissTitle"),
-            t("shield.cookieDismissDesc"),
-            cookieDismissOn,
-            enabled => {
-              Services.prefs.setBoolPref(
-                "loom.shield.cookieDismiss.enabled",
-                enabled
-              );
-              pushActorMessageToBrowser(browser, "LoomPage:RunCookieDismiss", {
-                enabled,
-              });
-            }
-          ),
-          makeSwitchRow(
-            t("shield.strictModeTitle"),
-            t("shield.strictModeDesc"),
-            strictOn,
-            enabled => {
-              try {
-                Services.prefs.setStringPref(
-                  "browser.contentblocking.category",
-                  enabled ? "strict" : "standard"
-                );
-                Services.prefs.setBoolPref("privacy.trackingprotection.enabled", true);
-                Services.prefs.setBoolPref(
-                  "privacy.trackingprotection.socialtracking.enabled",
-                  true
-                );
-                Services.prefs.setBoolPref(
-                  "privacy.trackingprotection.emailtracking.enabled",
-                  true
-                );
-                Services.prefs.setBoolPref(
-                  "privacy.trackingprotection.cryptomining.enabled",
-                  true
-                );
-                Services.prefs.setBoolPref(
-                  "privacy.trackingprotection.fingerprinting.enabled",
-                  true
-                );
-                Services.prefs.setBoolPref(
-                  "privacy.fingerprintingProtection",
-                  enabled
-                );
-                Services.prefs.setIntPref("network.cookie.cookieBehavior", 5);
-                if (host) {
-                  browser?.reload?.();
-                }
-              } catch {}
-            }
-          ),
-          host
-            ? makeSwitchRow(t("shield.darkSiteTitle"), "", darkOn, () => {
-                toggleSiteDarkMode(browser);
-              })
-            : null
-        ),
-        lifetimeEl
-      );
-
-      if (shieldBtnEl) {
-        const rect = shieldBtnEl.getBoundingClientRect();
-        panel.style.top = `${Math.max(40, Math.round(rect.bottom + 8))}px`;
-        panel.style.right = `${Math.max(
-          10,
-          Math.round(window.innerWidth - rect.right)
-        )}px`;
-      }
-
-      shieldPanelBackdrop = el(
-        "div",
-        {
-          id: "loom-shield-backdrop",
-          onClick: () => closeShieldPanel(),
-        },
-        panel
-      );
-      document.documentElement.appendChild(shieldPanelBackdrop);
-    };
-
-    const mountShieldAndDarkButtons = () => {
+    const mountDarkModeButton = () => {
       const extBtn = document.getElementById("unified-extensions-button");
       const updBtn = document.getElementById("loom-update-btn");
       const anchor = updBtn || extBtn;
@@ -7429,34 +7179,6 @@
         document.getElementById("nav-bar");
       if (!navTarget) {
         return;
-      }
-
-      if (!document.getElementById("loom-shield-btn")) {
-        shieldBadgeEl = el("span", {
-          className: "loom-sh-btn-badge",
-          hidden: "true",
-        });
-        shieldBtnEl = el(
-          "button",
-          {
-            id: "loom-shield-btn",
-            type: "button",
-            className: "loom-nav-pill-btn",
-            title: t("shield.tooltip"),
-            "aria-label": t("shield.tooltip"),
-            onClick: e => {
-              e.stopPropagation();
-              openShieldPanel();
-            },
-          },
-          svgIcon("shield", 14),
-          shieldBadgeEl
-        );
-        if (anchor && anchor.parentElement === navTarget) {
-          navTarget.insertBefore(shieldBtnEl, anchor);
-        } else {
-          navTarget.appendChild(shieldBtnEl);
-        }
       }
 
       if (!document.getElementById("loom-dark-btn")) {
@@ -7475,15 +7197,14 @@
           },
           svgIcon("sleep", 14)
         );
-        const refNode = shieldBtnEl || anchor;
-        if (refNode && refNode.parentElement === navTarget) {
-          navTarget.insertBefore(darkBtnEl, refNode);
+        if (anchor && anchor.parentElement === navTarget) {
+          navTarget.insertBefore(darkBtnEl, anchor);
         } else {
           navTarget.appendChild(darkBtnEl);
         }
       }
 
-      syncShieldAndDarkButtons();
+      syncDarkModeButton();
     };
 
     // =========================================================================
@@ -7492,8 +7213,15 @@
     let selBarEl = null;
     let selCurrentData = null;
     let selTranslateBox = null;
+    let selTranslateAC = null;
 
     const hideSelectionBar = () => {
+      if (selTranslateAC) {
+        try {
+          selTranslateAC.abort();
+        } catch {}
+        selTranslateAC = null;
+      }
       selCurrentData = null;
       selTranslateBox = null;
       if (selBarEl) {
@@ -7523,9 +7251,25 @@
     };
 
     const runQuickTranslate = async (text, boxEl) => {
-      if (!boxEl || !boxEl.isConnected) {
+      if (!boxEl || !boxEl.isConnected || window.closed) {
         return;
       }
+      if (selTranslateAC) {
+        try {
+          selTranslateAC.abort();
+        } catch {}
+        selTranslateAC = null;
+      }
+      const ac = new AbortController();
+      selTranslateAC = ac;
+      let timedOut = false;
+      const timeoutId = window.setTimeout(() => {
+        timedOut = true;
+        try {
+          ac.abort();
+        } catch {}
+      }, 8000);
+
       boxEl.hidden = false;
       boxEl.replaceChildren(
         el("div", { className: "loom-sel-trans-status" }, t("sel.translating"))
@@ -7544,6 +7288,8 @@
       try {
         const res = await fetch(apiUrl, {
           headers: { Accept: "application/json" },
+          credentials: "omit",
+          signal: ac.signal,
         });
         if (!res.ok) {
           throw new Error(`HTTP ${res.status}`);
@@ -7558,7 +7304,7 @@
         if (!translated) {
           throw new Error("Empty translation");
         }
-        if (!boxEl.isConnected) {
+        if (ac.signal.aborted || window.closed || !boxEl.isConnected) {
           return;
         }
         const copyTransBtn = el(
@@ -7592,6 +7338,9 @@
           el("div", { className: "loom-sel-trans-body" }, translated)
         );
       } catch {
+        if (window.closed || (!timedOut && (ac.signal.aborted || !boxEl.isConnected))) {
+          return;
+        }
         hideSelectionBar();
         showToast(t("sel.translateError"));
         openGlance(
@@ -7599,6 +7348,11 @@
             text.slice(0, 600)
           )}`
         );
+      } finally {
+        window.clearTimeout(timeoutId);
+        if (selTranslateAC === ac) {
+          selTranslateAC = null;
+        }
       }
     };
 
@@ -7708,8 +7462,15 @@
     let snapPickerEl = null;
     let snapRegionEl = null;
     let snapEditorEl = null;
+    let snapAC = null;
 
     const closeSnapUi = () => {
+      if (snapAC) {
+        try {
+          snapAC.abort();
+        } catch {}
+        snapAC = null;
+      }
       if (snapPickerEl) {
         snapPickerEl.remove();
         snapPickerEl = null;
@@ -7726,6 +7487,8 @@
 
     const openSnapEditor = sourceCanvas => {
       closeSnapUi();
+      snapAC = new AbortController();
+      const snapSig = { signal: snapAC.signal };
       const baseCanvas = document.createElementNS(XHTML_NS, "canvas");
       baseCanvas.width = sourceCanvas.width;
       baseCanvas.height = sourceCanvas.height;
@@ -7855,7 +7618,7 @@
           };
         }
         render();
-      });
+      }, snapSig);
 
       viewCanvas.addEventListener("pointermove", ev => {
         if (!draft) {
@@ -7869,7 +7632,7 @@
           draft.y2 = y;
         }
         render();
-      });
+      }, snapSig);
 
       const finishDraft = () => {
         if (!draft) {
@@ -7885,8 +7648,8 @@
         draft = null;
         render();
       };
-      viewCanvas.addEventListener("pointerup", finishDraft);
-      viewCanvas.addEventListener("pointercancel", finishDraft);
+      viewCanvas.addEventListener("pointerup", finishDraft, snapSig);
+      viewCanvas.addEventListener("pointercancel", finishDraft, snapSig);
 
       const exportPngBuffer = () =>
         new Promise((resolve, reject) => {
@@ -8159,6 +7922,8 @@
       }
 
       if (mode === "region") {
+        snapAC = new AbortController();
+        const regionSig = { signal: snapAC.signal };
         const brRect = browser.getBoundingClientRect();
         const boxEl = el("div", { className: "loom-snap-sel-box", hidden: "true" });
         const dimEl = el("div", { className: "loom-snap-sel-dim", hidden: "true" });
@@ -8194,7 +7959,7 @@
           boxEl.hidden = false;
           dimEl.hidden = false;
           snapRegionEl.setPointerCapture?.(ev.pointerId);
-        });
+        }, regionSig);
 
         snapRegionEl.addEventListener("pointermove", ev => {
           if (!dragging) {
@@ -8213,7 +7978,7 @@
           dimEl.textContent = `${Math.round(rw)} × ${Math.round(rh)} px`;
           dimEl.style.left = `${Math.round(rx)}px`;
           dimEl.style.top = `${Math.max(8, Math.round(ry - 28))}px`;
-        });
+        }, regionSig);
 
         snapRegionEl.addEventListener("pointerup", async ev => {
           if (!dragging) {
@@ -8255,7 +8020,7 @@
             console.error("[Loom:snap.region]", err);
             showToast(t("snap.errorToast"));
           }
-        });
+        }, regionSig);
 
         document.documentElement.appendChild(snapRegionEl);
       }
@@ -8266,6 +8031,8 @@
         closeSnapUi();
         return;
       }
+      snapAC = new AbortController();
+      const pickerSig = { signal: snapAC.signal };
       const makePickBtn = (iconName, label, mode) =>
         el(
           "button",
@@ -8295,6 +8062,16 @@
         )
       );
       document.documentElement.appendChild(snapPickerEl);
+      window.addEventListener("blur", closeSnapUi, pickerSig);
+      window.addEventListener(
+        "mousedown",
+        ev => {
+          if (snapPickerEl && !snapPickerEl.contains(ev.target)) {
+            closeSnapUi();
+          }
+        },
+        { capture: true, signal: snapAC.signal }
+      );
     };
 
     // =========================================================================
@@ -8590,8 +8367,6 @@
       showToast(t("sync.themeResetToast"));
       return changed;
     };
-    window.LoomBrowser.toggleShieldPanel = () =>
-      safeRun("api.toggleShieldPanel", openShieldPanel);
     window.LoomBrowser.toggleSiteDarkMode = () =>
       safeRun("api.toggleSiteDarkMode", () => toggleSiteDarkMode());
     window.LoomBrowser.openSnapPicker = () =>
@@ -8602,28 +8377,41 @@
       safeRun("api.closeDuplicateTabs", closeDuplicateTabs, 0);
     window.LoomBrowser.groupTabsByDomain = () =>
       safeRun("api.groupTabsByDomain", groupTabsByDomain, false);
-    window.LoomBrowser._handlePageSelection = (browser, data) =>
-      safeRun("api.pageSelection", () => handlePageSelection(browser, data));
-    window.LoomBrowser._hideSelectionBar = () =>
-      safeRun("api.hideSelectionBar", hideSelectionBar);
-    window.LoomBrowser._handleCookieDismissed = (browser, count) =>
-      safeRun("api.cookieDismissed", () => {
-        const prev = cookieBannerCounts.get(browser) || 0;
-        cookieBannerCounts.set(browser, prev + (count || 1));
-        if (browser === gBrowser?.selectedBrowser) {
-          syncShieldAndDarkButtons();
+    window.LoomBrowser.onSelection = (browserOrData, maybeData) =>
+      safeRun("api.pageSelection", () => {
+        if (maybeData !== undefined) {
+          return handlePageSelection(browserOrData, maybeData);
+        }
+        return handlePageSelection(gBrowser?.selectedBrowser, browserOrData);
+      });
+    window.LoomBrowser.onSelectionClear = browser =>
+      safeRun("api.hideSelectionBar", () => {
+        if (!browser || browser === gBrowser?.selectedBrowser) {
+          hideSelectionBar();
         }
       });
-    window.LoomBrowser._handleCosmeticAdBlocked = (browser, count) =>
-      safeRun("api.adBlocked", () => {
-        const prev = cosmeticAdCounts.get(browser) || 0;
-        if (count > prev) {
-          cosmeticAdCounts.set(browser, count);
-          if (browser === gBrowser?.selectedBrowser) {
-            syncShieldAndDarkButtons();
+    window.LoomBrowser.onWebEditableFocus = (browser, editable, frameId = 0) =>
+      safeRun("api.webEditableFocus", () => {
+        if (!browser) {
+          return;
+        }
+        const fid = Number.isFinite(Number(frameId)) ? Number(frameId) : 0;
+        let frames = browserEditableFocusMap.get(browser);
+        if (editable) {
+          if (!frames) {
+            frames = new Set();
+            browserEditableFocusMap.set(browser, frames);
+          }
+          frames.add(fid);
+        } else if (frames) {
+          frames.delete(fid);
+          if (frames.size === 0) {
+            browserEditableFocusMap.delete(browser);
           }
         }
       });
+    window.LoomBrowser._handlePageSelection = window.LoomBrowser.onSelection;
+    window.LoomBrowser._hideSelectionBar = window.LoomBrowser.onSelectionClear;
 
     safeRun("syncLocale", syncLoomLocalePref);
     safeRun("cleanTheme", ensureCleanLoomTheme);
@@ -8636,7 +8424,7 @@
     safeRun("mountTabContextSpaceMenu", mountTabContextSpaceMenu);
     safeRun("mountLoomToolbarMenus", mountLoomToolbarMenus);
     safeRun("mountUpdateButton", mountUpdateButton);
-    safeRun("mountShieldAndDarkButtons", mountShieldAndDarkButtons);
+    safeRun("mountDarkModeButton", mountDarkModeButton);
     safeRun("mountLoomContextMenus", mountLoomContextMenus);
     safeRun("applyAllPrefs", () => applyAllPrefs());
 
@@ -9000,6 +8788,11 @@
     const onTabClose = event => {
       safeRun("onTabClose", () => {
         const closedTab = event.target;
+        const closedBrowser = closedTab?.linkedBrowser;
+        if (closedBrowser) {
+          browserEditableFocusMap.delete(closedBrowser);
+          browserLastUrlMap.delete(closedBrowser);
+        }
         if (
           !isSyncingSpaces &&
           closedTab &&
@@ -9152,8 +8945,16 @@
       });
     };
 
+    let isStudioRecordingShortcut = false;
+    const shortcutRecordObserver = {
+      observe(_subject, _topic, data) {
+        isStudioRecordingShortcut = data === "1";
+      },
+    };
+    Services.obs.addObserver(shortcutRecordObserver, "loom-shortcut-recording");
+
     const onKeyDown = e => {
-      if (e.defaultPrevented) {
+      if (e.defaultPrevented || isStudioRecordingShortcut) {
         return;
       }
       const accel = e.ctrlKey || e.metaKey;
@@ -9193,10 +8994,16 @@
             closeSnapUi();
             return;
           }
-          if (shieldPanelBackdrop) {
+          if (appMenuBackdrop) {
             e.preventDefault();
             e.stopPropagation();
-            closeShieldPanel();
+            closeAppMenu();
+            return;
+          }
+          if (extMenuBackdrop) {
+            e.preventDefault();
+            e.stopPropagation();
+            closeExtensionsMenu();
             return;
           }
           if (selBarEl) {
@@ -9211,72 +9018,113 @@
           return;
         }
 
-        const inEditableChrome = isEditableChromeElement(document.activeElement);
+        if (isAltGraph) {
+          return;
+        }
 
-        if (hotPrefs.commandBar && matchesShortcut(e, hotShortcuts.commandBar)) {
+        const chromeActiveEl = deepActiveElement(document);
+        const inChromeEdit = isEditableChromeElement(chromeActiveEl);
+        const selectedBrowser = gBrowser?.selectedBrowser;
+        const webEditFrames = selectedBrowser
+          ? browserEditableFocusMap.get(selectedBrowser)
+          : null;
+        const inWebEdit =
+          !inChromeEdit &&
+          Boolean(webEditFrames && webEditFrames.size > 0) &&
+          (!chromeActiveEl ||
+            chromeActiveEl === selectedBrowser ||
+            chromeActiveEl === document.documentElement ||
+            chromeActiveEl === document.body);
+
+        const canTriggerAction = actionId => {
+          const def = SHORTCUT_DEF_MAP[actionId];
+          if (inWebEdit && !def?.allowInWebEditable) {
+            return false;
+          }
+          if (inChromeEdit) {
+            const rule = def?.allowInChromeEditable;
+            if (rule === "toggle-or-urlbar") {
+              const isCmdOpen = Boolean(
+                commandOverlayEl && !commandOverlayEl.hidden
+              );
+              const isUrlBar = Boolean(
+                chromeActiveEl?.id === "urlbar-input" ||
+                  chromeActiveEl?.closest?.("#urlbar")
+              );
+              const isCmdInput = chromeActiveEl?.id === "loom-cmd-input";
+              return isCmdOpen || isUrlBar || isCmdInput;
+            }
+            if (rule === "when-open") {
+              const isDevKitOpen = Boolean(
+                devkitDrawerEl && !devkitDrawerEl.hidden
+              );
+              return (
+                isDevKitOpen &&
+                Boolean(chromeActiveEl?.closest?.("#loom-devkit-drawer"))
+              );
+            }
+            return Boolean(rule);
+          }
+          return true;
+        };
+
+        if (
+          hotPrefs.commandBar &&
+          matchesShortcut(e, hotShortcuts.commandBar) &&
+          canTriggerAction("commandBar")
+        ) {
           e.preventDefault();
           e.stopPropagation();
           toggleCommandBar();
         } else if (
-          !isAltGraph &&
-          !inEditableChrome &&
           hotPrefs.focusMode &&
-          matchesShortcut(e, hotShortcuts.focusMode)
+          matchesShortcut(e, hotShortcuts.focusMode) &&
+          canTriggerAction("focusMode")
         ) {
           e.preventDefault();
           e.stopPropagation();
           toggleFocusMode();
         } else if (
-          !isAltGraph &&
           getPref("browser.tabs.splitView.enabled", "bool", true) &&
-          matchesShortcut(e, hotShortcuts.splitView)
+          matchesShortcut(e, hotShortcuts.splitView) &&
+          canTriggerAction("splitView")
         ) {
           e.preventDefault();
           e.stopPropagation();
           toggleSplitView();
         } else if (
-          !isAltGraph &&
-          !inEditableChrome &&
-          matchesShortcut(e, hotShortcuts.snap)
+          matchesShortcut(e, hotShortcuts.snap) &&
+          canTriggerAction("snap")
         ) {
           e.preventDefault();
           e.stopPropagation();
           openSnapPicker();
         } else if (
-          !isAltGraph &&
-          !inEditableChrome &&
           hotPrefs.cleanCopy &&
-          matchesShortcut(e, hotShortcuts.cleanCopy)
+          matchesShortcut(e, hotShortcuts.cleanCopy) &&
+          canTriggerAction("cleanCopy")
         ) {
           e.preventDefault();
           e.stopPropagation();
           cleanCopyUrl();
         } else if (
-          !isAltGraph &&
           hotPrefs.devkit &&
-          matchesShortcut(e, hotShortcuts.devKit)
+          matchesShortcut(e, hotShortcuts.devKit) &&
+          canTriggerAction("devKit")
         ) {
           e.preventDefault();
           e.stopPropagation();
           toggleDevKit();
         } else if (
-          !isAltGraph &&
-          !inEditableChrome &&
-          matchesShortcut(e, hotShortcuts.darkMode)
+          matchesShortcut(e, hotShortcuts.darkMode) &&
+          canTriggerAction("darkMode")
         ) {
           e.preventDefault();
           e.stopPropagation();
           toggleSiteDarkMode();
         } else if (
-          !isAltGraph &&
-          !inEditableChrome &&
-          matchesShortcut(e, hotShortcuts.shield)
-        ) {
-          e.preventDefault();
-          e.stopPropagation();
-          openShieldPanel();
-        } else if (
-          !isAltGraph &&
+          !inChromeEdit &&
+          !inWebEdit &&
           hotPrefs.spaces &&
           ((accel && e.altKey && !e.shiftKey) ||
             (e.altKey && e.shiftKey && !accel))
@@ -9310,10 +9158,9 @@
           }
           if (
             data === "loom.darkMode.sites" ||
-            data === "loom.darkMode.autoGlobal" ||
-            data === "loom.shield.cookieDismiss.enabled"
+            data === "loom.darkMode.autoGlobal"
           ) {
-            syncShieldAndDarkButtons();
+            syncDarkModeButton();
           }
           if (data === "loom.features.selectionBar.enabled") {
             const on = getPref("loom.features.selectionBar.enabled", "bool", true);
@@ -9340,7 +9187,7 @@
       observe() {
         safeRun("localeObserver", () => {
           updateLocalizedChromeStrings();
-          syncShieldAndDarkButtons();
+          syncDarkModeButton();
         });
       },
     };
@@ -9387,9 +9234,11 @@
       ev => {
         hideSelectionBar();
         hideTabPreview();
-        closeShieldPanel();
-        syncShieldAndDarkButtons();
         const prevTab = ev.detail?.previousTab;
+        if (prevTab?.linkedBrowser) {
+          browserEditableFocusMap.delete(prevTab.linkedBrowser);
+        }
+        syncDarkModeButton();
         if (prevTab) {
           cacheTabThumbnail(prevTab).catch(() => {});
         }
@@ -9414,26 +9263,17 @@
     );
 
     const tabsProgressListener = {
-      onContentBlockingEvent(browser) {
-        if (browser === gBrowser?.selectedBrowser) {
-          safeRun("shield.cbEvent", syncShieldAndDarkButtons);
-        }
-      },
       onLocationChange(browser, webProgress, _request, location, flags) {
         if (
           webProgress?.isTopLevel &&
           !(flags & Ci.nsIWebProgressListener.LOCATION_CHANGE_SAME_DOCUMENT)
         ) {
           const nextSpec = location?.spec || browser?.currentURI?.spec || "";
-          const prevSpec = browserLastUrlMap.get(browser) || "";
-          if (nextSpec !== prevSpec) {
-            browserLastUrlMap.set(browser, nextSpec);
-            cookieBannerCounts.delete(browser);
-            cosmeticAdCounts.delete(browser);
-          }
+          browserLastUrlMap.set(browser, nextSpec);
+          browserEditableFocusMap.delete(browser);
           if (browser === gBrowser?.selectedBrowser) {
             hideSelectionBar();
-            safeRun("shield.locChange", syncShieldAndDarkButtons);
+            safeRun("dark.locChange", syncDarkModeButton);
           }
         }
       },
@@ -9476,13 +9316,16 @@
           Services.prefs.removeObserver("loom.", prefObserver);
         } catch {}
         try {
+          Services.obs.removeObserver(shortcutRecordObserver, "loom-shortcut-recording");
+        } catch {}
+        isStudioRecordingShortcut = false;
+        try {
           Services.prefs.removeObserver("extensions.activeThemeID", themeGuardObserver);
         } catch {}
         try {
           gBrowser.removeTabsProgressListener(tabsProgressListener);
         } catch {}
         try {
-          closeShieldPanel();
           hideSelectionBar();
           closeSnapUi();
           hideTabPreview();
@@ -9532,6 +9375,14 @@
         if (mediaDockRaf) {
           window.cancelAnimationFrame(mediaDockRaf);
           mediaDockRaf = 0;
+        }
+        if (glanceOpenRaf) {
+          window.cancelAnimationFrame(glanceOpenRaf);
+          glanceOpenRaf = 0;
+        }
+        if (commandFocusRaf) {
+          window.cancelAnimationFrame(commandFocusRaf);
+          commandFocusRaf = 0;
         }
         if (activeFaviconImg) {
           activeFaviconImg.onload = null;

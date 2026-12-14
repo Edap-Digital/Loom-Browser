@@ -19,6 +19,7 @@ from pathlib import Path
 OVERLAY_TO_BROWSER_OMNI = {
     "browser/base/content/loom-experience.js": "chrome/browser/content/browser/loom-experience.js",
     "browser/base/content/loom-i18n.mjs": "chrome/browser/content/browser/loom-i18n.mjs",
+    "browser/base/content/loom-shortcuts.mjs": "chrome/browser/content/browser/loom-shortcuts.mjs",
     "browser/base/content/loom-newtab.js": "chrome/browser/content/browser/loom-newtab.js",
     "browser/base/content/loom-page-features-parent.mjs": "chrome/browser/content/browser/loom-page-features-parent.mjs",
     "browser/base/content/loom-page-features-child.mjs": "chrome/browser/content/browser/loom-page-features-child.mjs",

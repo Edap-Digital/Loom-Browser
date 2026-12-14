@@ -52,7 +52,7 @@ index c06993a8f543..15a851e44551 100644
      var where = lazy.BrowserUtils.whereToOpenLink(data);
      if (where == "current") {
 diff --git a/browser/app/profile/firefox.js b/browser/app/profile/firefox.js
-index 58b364b49e21..18fb85695f99 100644
+index 58b364b49e21..643f2d2fa505 100644
 --- a/browser/app/profile/firefox.js
 +++ b/browser/app/profile/firefox.js
 @@ -82,10 +82,8 @@ pref("extensions.dataCollectionPermissions.enabled", true);
@@ -229,7 +229,7 @@ index 58b364b49e21..18fb85695f99 100644
  pref("browser.ml.chat.hideLocalhost", true);
  pref("browser.ml.chat.maxLength", 7000);
  pref("browser.ml.chat.menu", true);
-@@ -4005,3 +4117,218 @@ pref("distribution.mozillaonline.ignore", true);
+@@ -4005,3 +4117,209 @@ pref("distribution.mozillaonline.ignore", true);
  #ifdef XP_MACOSX
    pref("browser.macAppMenu.setAsDefaultShown", false);
  #endif
@@ -360,15 +360,7 @@ index 58b364b49e21..18fb85695f99 100644
 +pref("loom.sync.syncLoomPrefs", true);
 +pref("services.sync.perDeviceEngineChoices", true);
 +
-+// Loom Shield, Dark Mode, Selection Bar & Tab Preview Defaults
-+// Enable real Enhanced Tracking Protection in normal windows so Loom Shield actively blocks trackers/ads out of the box
-+pref("privacy.trackingprotection.enabled", true);
-+pref("privacy.trackingprotection.socialtracking.enabled", true);
-+pref("privacy.trackingprotection.emailtracking.enabled", true);
-+pref("privacy.trackingprotection.cryptomining.enabled", true);
-+pref("privacy.trackingprotection.fingerprinting.enabled", true);
-+pref("loom.shield.cookieDismiss.enabled", true);
-+pref("loom.shield.adBlock.enabled", true);
++// Loom Dark Mode, Selection Bar & Tab Preview Defaults
 +pref("loom.darkMode.sites", "{}");
 +pref("loom.darkMode.autoGlobal", false);
 +pref("loom.features.selectionBar.enabled", true);
@@ -425,7 +417,6 @@ index 58b364b49e21..18fb85695f99 100644
 +pref("services.sync.prefs.sync.loom.boosts.rules", true);
 +pref("services.sync.prefs.sync.loom.darkMode.sites", true);
 +pref("services.sync.prefs.sync.loom.darkMode.autoGlobal", true);
-+pref("services.sync.prefs.sync.loom.shield.cookieDismiss.enabled", true);
 +pref("services.sync.prefs.sync.loom.features.selectionBar.enabled", true);
 +pref("services.sync.prefs.sync.loom.features.commandBar.enabled", true);
 +pref("services.sync.prefs.sync.loom.features.focusMode.enabled", true);
@@ -501,15 +492,16 @@ index 61a4c0694b71..02e3ac0cb533 100644
  
    <!-- Menu -->
 diff --git a/browser/base/jar.mn b/browser/base/jar.mn
-index 769a943bea58..84ebb94307d4 100644
+index 769a943bea58..038c8ae9363e 100644
 --- a/browser/base/jar.mn
 +++ b/browser/base/jar.mn
-@@ -50,6 +50,11 @@ browser.jar:
+@@ -50,6 +50,12 @@ browser.jar:
          content/browser/browser-gestureSupport.js           (content/browser-gestureSupport.js)
          content/browser/browser-init.js                     (content/browser-init.js)
          content/browser/browser-main.js                     (content/browser-main.js)
 +        content/browser/loom-experience.js                  (content/loom-experience.js)
 +        content/browser/loom-i18n.mjs                       (content/loom-i18n.mjs)
++        content/browser/loom-shortcuts.mjs                  (content/loom-shortcuts.mjs)
 +        content/browser/loom-newtab.js                      (content/loom-newtab.js)
 +        content/browser/loom-page-features-parent.mjs       (content/loom-page-features-parent.mjs)
 +        content/browser/loom-page-features-child.mjs        (content/loom-page-features-child.mjs)
@@ -2672,10 +2664,10 @@ index 7d6462dfd2eb..8ccac8e89b71 100644
  
  .menuitem-preferences {
 diff --git a/browser/components/downloads/content/contentAreaDownloadsView.js b/browser/components/downloads/content/contentAreaDownloadsView.js
-index 3f9c4ad956d7..e44f2b8bb8a4 100644
+index 3f9c4ad956d7..26ed013528a1 100644
 --- a/browser/components/downloads/content/contentAreaDownloadsView.js
 +++ b/browser/components/downloads/content/contentAreaDownloadsView.js
-@@ -7,6 +7,555 @@
+@@ -7,6 +7,556 @@
  const { PrivateBrowsingUtils } = ChromeUtils.importESModule(
    "resource://gre/modules/PrivateBrowsingUtils.sys.mjs"
  );
@@ -3226,12 +3218,13 @@ index 3f9c4ad956d7..e44f2b8bb8a4 100644
 +      } catch {}
 +      this.ac = null;
 +    }
++    this.box = null;
 +  },
 +};
  
  var ContentAreaDownloadsView = {
    init() {
-@@ -15,16 +564,18 @@ var ContentAreaDownloadsView = {
+@@ -15,32 +565,47 @@ var ContentAreaDownloadsView = {
      box.addEventListener(
        "InitialDownloadsLoaded",
        () => {
@@ -3255,7 +3248,30 @@ index 3f9c4ad956d7..e44f2b8bb8a4 100644
        },
        { once: true }
      );
-@@ -41,6 +592,7 @@ var ContentAreaDownloadsView = {
+     let view = new DownloadsPlacesView(box, true, suppressionFlag);
+-    document.addEventListener("visibilitychange", () => {
++    const onVisibilityChange = () => {
+       let indicator = DownloadsCommon.getIndicatorData(window);
+       if (document.visibilityState === "visible") {
+         indicator.attentionSuppressed |= suppressionFlag;
+       } else {
+         indicator.attentionSuppressed &= ~suppressionFlag;
+       }
+-    });
++    };
++    document.addEventListener("visibilitychange", onVisibilityChange);
++    const onCleanup = ev => {
++      if (ev?.type === "pagehide" && ev.persisted) {
++        return;
++      }
++      document.removeEventListener("visibilitychange", onVisibilityChange);
++      window.removeEventListener("pagehide", onCleanup);
++      window.removeEventListener("unload", onCleanup);
++      LoomDownloadsHub.destroy();
++    };
++    window.addEventListener("pagehide", onCleanup);
++    window.addEventListener("unload", onCleanup);
+     // Do not display the Places downloads in private windows
      if (!PrivateBrowsingUtils.isContentWindowPrivate(window)) {
        view.place = "place:transition=7&sort=4";
      }

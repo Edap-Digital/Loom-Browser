@@ -47,13 +47,76 @@ class LocalTestHandler(http.server.BaseHTTPRequestHandler):
             body = b"<!doctype html><html><head><title>Loom Target Page</title></head><body><h1>Target OK</h1></body></html>"
         elif self.path == "/page2":
             body = b"<!doctype html><html><head><title>Loom Page Two</title></head><body><p>Page 2</p></body></html>"
+        elif self.path == "/adframe":
+            body = (
+                b"<!doctype html><html><head><title>Ad Frame</title></head><body>"
+                b'<div class="ad-banner" id="iframe-ad" style="width:160px;height:60px;">Iframe Ad Banner</div>'
+                b"</body></html>"
+            )
+        elif self.path == "/kalkan-ads":
+            body = (
+                b"<!doctype html><html><head><title>Kalkan Ads</title></head><body>"
+                b"<h1>Main Content</h1>"
+                b'<div data-ad-slot="top" id="ad-top" style="width:300px;height:100px;">Top Ad</div>'
+                b'<div class="ad-slot" id="ad-mid" style="width:300px;height:80px;">Mid Ad</div>'
+                b"</body></html>"
+            )
+        elif self.path == "/kalkan-full":
+            body = (
+                b"<!doctype html><html><head><title>Kalkan Full</title></head><body>"
+                b'<div id="onetrust-consent-sdk" style="width:320px;height:120px;background:#222;">'
+                b"<p>Cookies</p>"
+                b'<button id="onetrust-reject-all-handler" onclick="window.__cookieRejected=true;document.getElementById(\'onetrust-consent-sdk\').style.display=\'none\';">Reject All</button>'
+                b"</div>"
+                b'<div data-ad-slot="main" id="full-ad-1" style="width:200px;height:60px;">Ad 1</div>'
+                b'<div class="ad-slot" id="full-ad-2" style="width:200px;height:60px;">Ad 2</div>'
+                b'<iframe src="/adframe" id="test-ad-iframe" width="220" height="80"></iframe>'
+                b"</body></html>"
+            )
+        elif self.path == "/kalkan-shadow-spa":
+            body = (
+                b"<!doctype html><html><head><title>Kalkan Shadow SPA</title></head><body>"
+                b'<div id="usercentrics-root" style="width:300px;height:100px;"></div>'
+                b'<p id="sel-target" style="font-size:18px;padding:24px;user-select:text;">Loom Browser selection text test paragraph for selection bar</p>'
+                b'<iframe src="/adframe" id="spa-ad-iframe" width="220" height="80"></iframe>'
+                b"<script>"
+                b'const host = document.getElementById("usercentrics-root");'
+                b'const sr = host.attachShadow({ mode: "open" });'
+                b'const btn = document.createElement("button");'
+                b'btn.setAttribute("data-testid", "uc-deny-all-button");'
+                b'btn.textContent = "Deny All";'
+                b'btn.style.cssText = "display:inline-block;width:120px;height:36px;";'
+                b'btn.addEventListener("click", () => { window.__ucDenied = true; host.style.display = "none"; });'
+                b"sr.appendChild(btn);"
+                b"setTimeout(() => {"
+                b'  const dyn = document.createElement("div");'
+                b'  dyn.id = "spa-dyn-ad";'
+                b'  dyn.className = "ad-slot";'
+                b'  dyn.style.cssText = "width:220px;height:60px;";'
+                b'  dyn.textContent = "SPA Dynamic Ad";'
+                b"  document.body.appendChild(dyn);"
+                b"}, 250);"
+                b"</script>"
+                b"</body></html>"
+            )
+        elif self.path == "/shortcut-form":
+            body = (
+                b"<!doctype html><html><head><title>Shortcut Focus Form</title></head><body>"
+                b'<h1 id="non-edit-heading" tabindex="0">Heading</h1>'
+                b'<input id="web-input" type="text" value="" style="width:200px;height:30px;">'
+                b'<textarea id="web-textarea" style="width:200px;height:60px;"></textarea>'
+                b"</body></html>"
+            )
         else:
             body = b"<!doctype html><html><head><title>Loom Test Home</title></head><body><h1>Hello Loom</h1></body></html>"
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
-        self.wfile.write(body)
+        try:
+            self.wfile.write(body)
+        except BrokenPipeError:
+            pass
 
 
 class MarionetteClient:
@@ -104,6 +167,77 @@ class MarionetteClient:
 
     def set_context(self, ctx: str):
         return self.cmd("Marionette:SetContext", {"value": ctx})
+
+    def get_window_handles(self) -> list[str]:
+        self.set_context("content")
+        return self.cmd("WebDriver:GetWindowHandles")
+
+    def switch_to_window(self, handle: str):
+        self.set_context("content")
+        return self.cmd("WebDriver:SwitchToWindow", {"handle": handle})
+
+    def open_web_tab(self, url: str, trusted: bool = False) -> str:
+        before_list = self.get_window_handles()
+        before = set(before_list)
+        self.exec_chrome(
+            """
+            const [url, trusted] = arguments;
+            const win = Services.wm.getMostRecentWindow("navigator:browser");
+            const tab = trusted ? win.gBrowser.addTrustedTab(url) : win.gBrowser.addWebTab(url);
+            win.gBrowser.selectedTab = tab;
+            """,
+            [url, trusted],
+        )
+        deadline = time.time() + 5.0
+        new_handle = None
+        while time.time() < deadline:
+            after = [h for h in self.get_window_handles() if h not in before]
+            if after:
+                new_handle = after[0]
+                break
+            time.sleep(0.05)
+        if not new_handle:
+            raise RuntimeError(f"Timed out waiting for new Marionette tab handle for {url}")
+        self.switch_to_window(new_handle)
+        return before_list[0] if before_list else new_handle
+
+    def close_current_web_tab(self, fallback_handle: str = ""):
+        try:
+            self.exec_chrome(
+                """
+                const win = Services.wm.getMostRecentWindow("navigator:browser");
+                if (win.gBrowser.tabs.length > 1) {
+                  win.gBrowser.removeTab(win.gBrowser.selectedTab, { animate: false });
+                }
+                """
+            )
+        finally:
+            try:
+                handles = self.get_window_handles()
+                target = fallback_handle if fallback_handle in handles else (handles[0] if handles else "")
+                if target:
+                    self.switch_to_window(target)
+            except Exception:
+                pass
+
+    def press_shortcut(self, modifiers: list[str], key: str):
+        mod_map = {"ctrl": "\uE009", "shift": "\uE008", "alt": "\uE00A"}
+        actions = []
+        codes = [mod_map[m.lower()] for m in modifiers]
+        for code in codes:
+            actions.append({"type": "keyDown", "value": code})
+        actions.append({"type": "keyDown", "value": key})
+        actions.append({"type": "keyUp", "value": key})
+        for code in reversed(codes):
+            actions.append({"type": "keyUp", "value": code})
+        self.cmd(
+            "WebDriver:PerformActions",
+            {"actions": [{"type": "key", "id": "keyboard", "actions": actions}]},
+        )
+        try:
+            self.cmd("WebDriver:ReleaseActions", {})
+        except Exception:
+            pass
 
     def exec_chrome(self, script: str, args: list | None = None):
         self.set_context("chrome")
@@ -1025,7 +1159,7 @@ def main() -> int:
 
         run_test("Fault isolation (corrupted prefs + tab burst) & RAM/CPU defaults", test_resilience_and_optimizations)
 
-        # TEST 11: Loom Shield, Dark Mode, Snap Picker, Tab Cleaner & Sync Studio Tab
+        # TEST 11: Dark Mode, Snap Picker, Tab Cleaner & Sync Studio Tab (Loom Shield removed)
         def test_new_power_features_and_sync():
             res = client.exec_chrome(
                 """
@@ -1033,22 +1167,15 @@ def main() -> int:
                 const win = Services.wm.getMostRecentWindow("navigator:browser");
                 const doc = win.document;
 
-                const shieldBtn = doc.getElementById("loom-shield-btn");
+                if (doc.getElementById("loom-shield-btn") || doc.getElementById("loom-shield-panel")) {
+                  throw new Error("Loom Shield button/panel should be removed");
+                }
                 const darkBtn = doc.getElementById("loom-dark-btn");
-                if (!shieldBtn || !darkBtn) {
-                  throw new Error("Missing #loom-shield-btn or #loom-dark-btn in nav-bar");
+                if (!darkBtn) {
+                  throw new Error("Missing #loom-dark-btn in nav-bar");
                 }
 
-                // 1. Open & close Loom Shield popover
-                shieldBtn.click();
-                const shieldPanel = doc.getElementById("loom-shield-panel");
-                if (!shieldPanel) throw new Error("#loom-shield-panel did not open");
-                win.LoomBrowser.toggleShieldPanel();
-                if (doc.getElementById("loom-shield-panel")) {
-                  throw new Error("#loom-shield-panel did not close");
-                }
-
-                // 2. Open & close Loom Snap picker
+                // 1. Open & close Loom Snap picker
                 win.LoomBrowser.openSnapPicker();
                 if (!doc.getElementById("loom-snap-picker")) {
                   throw new Error("#loom-snap-picker did not open");
@@ -1058,7 +1185,7 @@ def main() -> int:
                   throw new Error("#loom-snap-picker did not close");
                 }
 
-                // 3. Duplicate tab cleaner + domain grouper + site dark mode on real HTTP tab
+                // 2. Duplicate tab cleaner + domain grouper + site dark mode on real HTTP tab
                 const t1 = win.gBrowser.addTrustedTab(base + "/page-a");
                 const t2 = win.gBrowser.addTrustedTab(base + "/page-a");
                 win.gBrowser.selectedTab = t1;
@@ -1076,7 +1203,7 @@ def main() -> int:
                 win.LoomBrowser.toggleSiteDarkMode();
                 win.gBrowser.removeTab(t1);
 
-                // 4. Sync protections & Studio Sync tab rendering
+                // 3. Sync protections & Studio Sync tab rendering
                 const protectTheme = Services.prefs.getBoolPref("loom.sync.protectTheme", false);
                 const allowThemes = Services.prefs.getBoolPref("loom.sync.allowExternalThemes", true);
                 const perDevice = Services.prefs.getBoolPref("services.sync.perDeviceEngineChoices", false);
@@ -1106,11 +1233,8 @@ def main() -> int:
                   throw new Error(`Sync account card rendered empty (buttons=${accBtns})`);
                 }
                 const vulkanOff = Services.prefs.getBoolPref("media.hardware-video-decoding-vulkan.enabled", true) === false;
-                const shieldOn =
-                  Services.prefs.getBoolPref("loom.shield.adBlock.enabled", false) === true &&
-                  Services.prefs.getBoolPref("loom.shield.cookieDismiss.enabled", false) === true;
-                if (!vulkanOff || !shieldOn) {
-                  throw new Error(`Expected vulkanOff=true & shieldOn=true, got ${vulkanOff}/${shieldOn}`);
+                if (!vulkanOff) {
+                  throw new Error("Expected vulkanOff=true");
                 }
                 win.gBrowser.removeTab(prefTab);
 
@@ -1118,11 +1242,375 @@ def main() -> int:
                 """,
                 [base_url],
             )
-            return f"shield+dark+snap=OK, dupesClosed={res['closedCount']}, syncEngines={res['engineCards']}, syncBtns={res['accBtns']}, guards=OK"
+            return f"dark+snap=OK, dupesClosed={res['closedCount']}, syncEngines={res['engineCards']}, syncBtns={res['accBtns']}, guards=OK"
 
-        run_test("Loom Shield, Dark Mode, Snap, Tab Cleaner & Sync Studio", test_new_power_features_and_sync)
+        run_test("Dark Mode, Snap, Tab Cleaner & Sync Studio", test_new_power_features_and_sync)
 
-        # TEST 12: Check Browser Console for any Loom JS errors (errorFlag is 0x0 in nsIScriptError!)
+        # TEST 12: Top-frame Dark Mode isolation & Smart Selection Bar trusted pointer drag
+        def test_dark_mode_and_selection_bar():
+            orig_handle = client.open_web_tab(base_url + "/kalkan-shadow-spa")
+            try:
+                client.exec_chrome(
+                    """
+                    const win = Services.wm.getMostRecentWindow("navigator:browser");
+                    const br = win.gBrowser.selectedTab.linkedBrowser;
+                    const deadline = Date.now() + 8000;
+                    while (Date.now() < deadline && (br.webProgress?.isLoadingDocument || !(br.currentURI?.spec || "").includes("/kalkan-shadow-spa"))) {
+                      await new Promise(r => win.setTimeout(r, 80));
+                    }
+                    await new Promise(r => win.setTimeout(r, 350));
+                    win.LoomBrowser.toggleSiteDarkMode();
+                    await new Promise(r => win.setTimeout(r, 200));
+                    """
+                )
+                client.set_context("content")
+                dom_state = client.cmd(
+                    "WebDriver:ExecuteScript",
+                    {
+                        "script": """
+                        const iframe = document.getElementById("spa-ad-iframe");
+                        const iframeDoc = iframe?.contentDocument;
+                        const topDark = Boolean(document.getElementById("loom-dark-style-v1"));
+                        const iframeDark = Boolean(iframeDoc?.getElementById("loom-dark-style-v1"));
+                        const p = document.getElementById("sel-target");
+                        const r = p.getBoundingClientRect();
+                        return {
+                          topDark,
+                          iframeDark,
+                          selRect: { x: Math.round(r.left + 12), y: Math.round(r.top + r.height / 2), endX: Math.round(r.left + 180) },
+                        };
+                        """,
+                        "args": [],
+                    },
+                )["value"]
+                assert dom_state["topDark"] and not dom_state["iframeDark"], f"Dark mode leaked into iframe: {dom_state}"
+
+                sr = dom_state["selRect"]
+                client.cmd(
+                    "WebDriver:PerformActions",
+                    {
+                        "actions": [
+                            {
+                                "type": "pointer",
+                                "id": "mouse",
+                                "parameters": {"pointerType": "mouse"},
+                                "actions": [
+                                    {"type": "pointerMove", "duration": 0, "x": sr["x"], "y": sr["y"]},
+                                    {"type": "pointerDown", "button": 0},
+                                    {"type": "pointerMove", "duration": 50, "x": sr["endX"], "y": sr["y"]},
+                                    {"type": "pointerUp", "button": 0},
+                                ],
+                            }
+                        ]
+                    },
+                )
+                try:
+                    client.cmd("WebDriver:ReleaseActions", {})
+                except Exception:
+                    pass
+
+                chrome_res = client.exec_chrome(
+                    """
+                    const win = Services.wm.getMostRecentWindow("navigator:browser");
+                    const doc = win.document;
+                    await new Promise(r => win.setTimeout(r, 260));
+                    const selBars = doc.querySelectorAll("#loom-sel-bar");
+                    if (selBars.length !== 1) {
+                      throw new Error("Expected exactly 1 #loom-sel-bar, found " + selBars.length);
+                    }
+                    win.LoomBrowser._hideSelectionBar();
+                    win.LoomBrowser.toggleSiteDarkMode();
+                    return { count: selBars.length };
+                    """
+                )
+                return f"topDarkOnly=OK, selBar={chrome_res['count']}"
+            finally:
+                try:
+                    client.exec_chrome('Services.prefs.clearUserPref("loom.darkMode.sites");')
+                except Exception:
+                    pass
+                client.close_current_web_tab(orig_handle)
+
+        run_test("Per-site Dark Mode iframe isolation & Smart Selection Bar", test_dark_mode_and_selection_bar)
+
+        # TEST 15 (Shortcut Scenario 4): Editable focus protection, Chrome toggle & Studio conflict rejection
+        def test_shortcuts_focus_and_conflicts():
+            orig_handle = client.open_web_tab(base_url + "/shortcut-form")
+            try:
+                client.exec_chrome(
+                    """
+                    const win = Services.wm.getMostRecentWindow("navigator:browser");
+                    win.LoomBrowser.switchSpace("general", false);
+                    const br = win.gBrowser.selectedTab.linkedBrowser;
+                    const deadline = Date.now() + 8000;
+                    while (Date.now() < deadline && (br.webProgress?.isLoadingDocument || !(br.currentURI?.spec || "").includes("/shortcut-form"))) {
+                      await new Promise(r => win.setTimeout(r, 80));
+                    }
+                    await new Promise(r => win.setTimeout(r, 250));
+                    """
+                )
+                # 1. Focus web <input> and synthesize Alt+Z, Alt+Shift+S, Alt+Shift+1 -> must NOT fire Loom actions
+                client.set_context("content")
+                client.cmd(
+                    "WebDriver:ExecuteScript",
+                    {"script": "document.getElementById('web-input').focus();", "args": []},
+                )
+                time.sleep(0.2)
+                client.set_context("chrome")
+                client.press_shortcut(["alt"], "z")
+                client.press_shortcut(["alt", "shift"], "s")
+                client.press_shortcut(["alt", "shift"], "1")
+                time.sleep(0.2)
+
+                state_while_input = client.exec_chrome(
+                    """
+                    const win = Services.wm.getMostRecentWindow("navigator:browser");
+                    return {
+                      focusMode: win.document.documentElement.hasAttribute("loom-focus-mode"),
+                      space: Services.prefs.getStringPref("loom.spaces.active", ""),
+                      splitView: win.gBrowser.selectedTab.hasAttribute("splitview") || Boolean(win.gBrowser.tabContainer.querySelector("tab-split-view-wrapper")),
+                    };
+                    """
+                )
+                assert not state_while_input["focusMode"], "Alt+Z fired while web <input> was focused!"
+                assert not state_while_input["splitView"], "Alt+Shift+S fired while web <input> was focused!"
+                assert state_while_input["space"] == "general", f"Alt+Shift+1 switched space while web <input> focused: {state_while_input}"
+
+                # 2. Blur input (focus non-editable heading) and synthesize Alt+Z -> Focus Mode MUST toggle ON then OFF
+                client.set_context("content")
+                client.cmd(
+                    "WebDriver:ExecuteScript",
+                    {"script": "document.getElementById('web-input').blur(); document.getElementById('non-edit-heading').focus();", "args": []},
+                )
+                time.sleep(0.2)
+                client.set_context("chrome")
+                client.press_shortcut(["alt"], "z")
+                time.sleep(0.2)
+                focus_on = client.exec_chrome(
+                    'return Services.wm.getMostRecentWindow("navigator:browser").document.documentElement.hasAttribute("loom-focus-mode");'
+                )
+                assert focus_on, "Alt+Z did not activate Focus Mode after blurring web input"
+                client.press_shortcut(["alt"], "z")
+                time.sleep(0.2)
+                focus_off = client.exec_chrome(
+                    'return !Services.wm.getMostRecentWindow("navigator:browser").document.documentElement.hasAttribute("loom-focus-mode");'
+                )
+                assert focus_off, "Alt+Z did not deactivate Focus Mode on second press"
+
+                # 3. Chrome toggle: Ctrl+K inside #urlbar-input opens Command Bar, Ctrl+K inside #loom-cmd-input closes it
+                client.set_context("chrome")
+                client.exec_chrome(
+                    'Services.wm.getMostRecentWindow("navigator:browser").gURLBar.focus();'
+                )
+                time.sleep(0.1)
+                client.press_shortcut(["ctrl"], "k")
+                time.sleep(0.15)
+                cmd_opened = client.exec_chrome(
+                    """
+                    const doc = Services.wm.getMostRecentWindow("navigator:browser").document;
+                    const ov = doc.getElementById("loom-command-overlay");
+                    const inp = doc.getElementById("loom-cmd-input");
+                    if (inp) inp.focus();
+                    return Boolean(ov && !ov.hidden);
+                    """
+                )
+                assert cmd_opened, "Ctrl+K did not open Command Bar from #urlbar-input"
+                client.press_shortcut(["ctrl"], "k")
+                time.sleep(0.15)
+                cmd_closed = client.exec_chrome(
+                    """
+                    const ov = Services.wm.getMostRecentWindow("navigator:browser").document.getElementById("loom-command-overlay");
+                    return Boolean(!ov || ov.hidden);
+                    """
+                )
+                assert cmd_closed, "Ctrl+K did not close Command Bar from #loom-cmd-input"
+            finally:
+                client.close_current_web_tab(orig_handle)
+
+            # 4. Studio shortcut recorder suppression + conflict rejection (Ctrl+T and Alt+Shift+1)
+            client.exec_chrome(
+                """
+                const win = Services.wm.getMostRecentWindow("navigator:browser");
+                win.LoomBrowser.openStudioTab("system");
+                await new Promise(r => win.setTimeout(r, 600));
+                const prefTab = win.gBrowser.selectedTab;
+                const pDoc = prefTab.linkedBrowser.contentDocument;
+                const deadline = Date.now() + 5000;
+                while (Date.now() < deadline && !pDoc?.querySelector("#loom-tabpanel-system .loom-kbd-btn")) {
+                  await new Promise(r => win.setTimeout(r, 100));
+                }
+                const btn = pDoc?.querySelector("#loom-tabpanel-system .loom-kbd-btn");
+                if (!btn) throw new Error("Studio shortcut recorder button not found");
+                btn.click();
+                if (!btn.classList.contains("is-recording")) throw new Error("Recorder did not enter is-recording state");
+                """
+            )
+            try:
+                client.press_shortcut(["ctrl"], "t")
+                time.sleep(0.15)
+                ctrl_t_res = client.exec_chrome(
+                    """
+                    const win = Services.wm.getMostRecentWindow("navigator:browser");
+                    const pDoc = win.gBrowser.selectedTab.linkedBrowser.contentDocument;
+                    const conflictEl = pDoc.querySelector("#loom-tabpanel-system .loom-shortcut-conflict");
+                    const custom = Services.prefs.getStringPref("loom.shortcuts.custom", "{}");
+                    pDoc.querySelector("#loom-tabpanel-system .loom-kbd-btn").click();
+                    return { visible: Boolean(conflictEl && !conflictEl.hidden), text: conflictEl?.textContent || "", custom, tabCount: win.gBrowser.tabs.length };
+                    """
+                )
+                assert ctrl_t_res["visible"] and "Ctrl+T" not in ctrl_t_res["custom"], f"Ctrl+T was not rejected by Studio recorder: {ctrl_t_res}"
+
+                client.press_shortcut(["alt", "shift"], "1")
+                time.sleep(0.15)
+                alt_shift_1_res = client.exec_chrome(
+                    """
+                    const win = Services.wm.getMostRecentWindow("navigator:browser");
+                    const pDoc = win.gBrowser.selectedTab.linkedBrowser.contentDocument;
+                    const conflictEl = pDoc.querySelector("#loom-tabpanel-system .loom-shortcut-conflict");
+                    const custom = Services.prefs.getStringPref("loom.shortcuts.custom", "{}");
+                    const space = Services.prefs.getStringPref("loom.spaces.active", "");
+                    return { visible: Boolean(conflictEl && !conflictEl.hidden), custom, space };
+                    """
+                )
+                assert alt_shift_1_res["visible"] and "Alt+Shift+1" not in alt_shift_1_res["custom"], f"Alt+Shift+1 not rejected: {alt_shift_1_res}"
+                assert alt_shift_1_res["space"] == "general", f"Alt+Shift+1 switched Space during Studio recording: {alt_shift_1_res}"
+            finally:
+                try:
+                    client.exec_chrome(
+                        """
+                        const win = Services.wm.getMostRecentWindow("navigator:browser");
+                        win.gBrowser.removeTab(win.gBrowser.selectedTab, { animate: false });
+                        Services.prefs.clearUserPref("loom.shortcuts.custom");
+                        """
+                    )
+                except Exception:
+                    pass
+            return "webInputProtected=OK, blurAltZ=OK, urlbarCtrlK=OK, studioConflicts(Ctrl+T,Alt+Shift+1)=rejected"
+
+        run_test("Shortcut Scenario 4: Editable focus protection, Chrome toggle & conflict rejection", test_shortcuts_focus_and_conflicts)
+
+        # TEST 16 (Crash / Security Scenario 5): Invalid wallpaper URL & malformed/oversized IPC inputs
+        def test_crash_and_ipc_security():
+            prev_wall = client.exec_chrome('return Services.prefs.getStringPref("loom.newtab.wallpaperUrl", "");')
+            try:
+                # 1. Inject malicious / insecure wallpaper URLs into remote about:newtab
+                for bad_url in [
+                    "javascript:alert(1)",
+                    "http://insecure.example/wall.jpg",
+                    'https://evil.example/a.jpg");* { display: none !important; }',
+                ]:
+                    client.exec_chrome(
+                        'Services.prefs.setStringPref("loom.newtab.wallpaperUrl", arguments[0]);',
+                        [bad_url],
+                    )
+                    fallback = client.open_web_tab("about:newtab", trusted=True)
+                    try:
+                        client.exec_chrome(
+                            """
+                            const win = Services.wm.getMostRecentWindow("navigator:browser");
+                            const br = win.gBrowser.selectedTab.linkedBrowser;
+                            const deadline = Date.now() + 6000;
+                            while (Date.now() < deadline) {
+                              if (
+                                (br.currentURI?.spec || "").startsWith("about:newtab") &&
+                                !br.webProgress?.isLoadingDocument &&
+                                br.browsingContext?.currentWindowGlobal
+                              ) {
+                                break;
+                              }
+                              await new Promise(r => win.setTimeout(r, 80));
+                            }
+                            await new Promise(r => win.setTimeout(r, 150));
+                            """
+                        )
+                        client.set_context("content")
+                        nt_res = client.cmd(
+                            "WebDriver:ExecuteAsyncScript",
+                            {
+                                "script": """
+                                const done = arguments[arguments.length - 1];
+                                const deadline = Date.now() + 6000;
+                                function check() {
+                                  const hero = document.getElementById("loom-nt-hero");
+                                  if (hero) {
+                                    done({
+                                      heroAlive: true,
+                                      wallProp: document.documentElement?.style?.getPropertyValue("--loom-nt-wallpaper") || "",
+                                    });
+                                    return;
+                                  }
+                                  if (Date.now() > deadline) {
+                                    done({ heroAlive: false, wallProp: "" });
+                                    return;
+                                  }
+                                  setTimeout(check, 100);
+                                }
+                                check();
+                                """,
+                                "args": [],
+                                "scriptTimeout": 8000,
+                            },
+                        )
+                        nt_val = nt_res.get("value") if isinstance(nt_res, dict) else None
+                        assert nt_val and nt_val["heroAlive"], f"NewTab failed to mount under bad wallpaper {bad_url}: {nt_res}"
+                        wall_prop = nt_val["wallProp"]
+                        assert (
+                            "javascript:" not in wall_prop
+                            and "insecure.example" not in wall_prop
+                            and "display: none" not in wall_prop
+                        ), f"Unsafe wallpaper leaked into NewTab: url={bad_url}, prop={wall_prop}"
+                    finally:
+                        client.close_current_web_tab(fallback)
+            finally:
+                client.exec_chrome(
+                    'Services.prefs.setStringPref("loom.newtab.wallpaperUrl", arguments[0]);',
+                    [prev_wall],
+                )
+
+            # 2. Fuzz LoomPageFeaturesParent.receiveMessage with oversized/malformed IPC inputs
+            res = client.exec_chrome(
+                """
+                const [base] = arguments;
+                const win = Services.wm.getMostRecentWindow("navigator:browser");
+                const tab = win.gBrowser.addWebTab(base + "/");
+                win.gBrowser.selectedTab = tab;
+                const br = tab.linkedBrowser;
+                const deadline = Date.now() + 6000;
+                while (
+                  Date.now() < deadline &&
+                  (!(br.currentURI?.spec || "").startsWith("http") ||
+                    br.webProgress?.isLoadingDocument ||
+                    !br.browsingContext?.currentWindowGlobal)
+                ) {
+                  await new Promise(r => win.setTimeout(r, 50));
+                }
+                const actor = br.browsingContext.currentWindowGlobal.getActor("LoomPageFeatures");
+                const badPayloads = [
+                  { name: "LoomPage:Unknown", data: {} },
+                  { name: "LoomPage:Selection", data: { text: "x".repeat(5000), rect: { x: NaN, y: 10, width: 100, height: 20 } } },
+                  { name: "LoomPage:Selection", data: { text: "ok", rect: { x: 10, y: 10, width: -5, height: 20 } } },
+                  { name: "LoomPage:AdBlocked", data: { count: -10 } },
+                  { name: "LoomPage:AdBlocked", data: { count: 999999, frameId: -1 } },
+                  { name: "LoomPage:CookieDismissed", data: { count: "invalid" } },
+                  { name: "LoomPage:EditableFocus", data: { editable: "yes" } },
+                ];
+                for (const msg of badPayloads) {
+                  actor.receiveMessage(msg);
+                }
+                const selBarOpened = Boolean(win.document.getElementById("loom-sel-bar"));
+                win.gBrowser.removeTab(tab, { animate: false });
+                if (selBarOpened) {
+                  throw new Error("Malformed LoomPage:Selection opened #loom-sel-bar!");
+                }
+                return { badWallpapersTested: 3, badIpcTested: badPayloads.length };
+                """,
+                [base_url],
+            )
+            return f"badWallpapers={res['badWallpapersTested']}, badIPC={res['badIpcTested']}, 0 crashes"
+
+        run_test("Crash / Security Scenario 5: Invalid wallpaper & malformed IPC inputs", test_crash_and_ipc_security)
+
+        # TEST 17: Check Browser Console for any Loom JS errors (errorFlag is 0x0 in nsIScriptError!)
         def test_zero_loom_console_errors():
             errors = client.exec_chrome(
                 """

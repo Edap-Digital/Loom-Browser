@@ -467,25 +467,320 @@ test("Loom Sync theme and preference protection invariants are enforced", () => 
   assert.ok(ffPrefs.includes('pref("services.sync.perDeviceEngineChoices", true);'), "Missing perDeviceEngineChoices default");
   assert.ok(ffPrefs.includes('pref("services.sync.prefs.sync.loom.ui.mood", true);'), "Missing Loom-to-Loom syncable prefs");
   assert.ok(ffPrefs.includes('pref("media.hardware-video-decoding-vulkan.enabled", false);'), "Vulkan video decode must be disabled to prevent YouTube Shorts freeze");
-  assert.ok(ffPrefs.includes('pref("privacy.trackingprotection.enabled", true);'), "Tracking protection must be enabled for Loom Shield");
 });
 
-test("All default Loom keyboard shortcuts are unique with zero collisions across experience & studio", () => {
-  const expBlock = expSrc.match(/const DEFAULT_SHORTCUTS = Object\.freeze\(\{([\s\S]*?)\}\);/);
-  const studioBlock = studioSrc.match(/const DEFAULT_CUSTOM_SHORTCUTS = \{([\s\S]*?)\};/);
-  assert.ok(expBlock && studioBlock, "Could not locate DEFAULT_SHORTCUTS maps");
-  const parsePairs = raw => {
-    const out = {};
-    for (const m of raw.matchAll(/(\w+):\s*"([^"]+)"/g)) {
-      out[m[1]] = m[2];
-    }
-    return out;
-  };
-  const expMap = parsePairs(expBlock[1]);
-  const studioMap = parsePairs(studioBlock[1]);
-  assert.deepEqual(expMap, studioMap, "loom-experience.js and loom-studio.mjs shortcuts diverged");
-  const vals = Object.values(expMap).map(v => v.toLowerCase());
+const shortcutsPath = path.join(LOOM_SRC_ROOT, "browser/base/content/loom-shortcuts.mjs");
+const shortcutsMod = await import(pathToFileURL(shortcutsPath).href);
+
+test("All default Loom keyboard shortcuts are centralized, normalized, and conflict-free across experience, studio, and packaging", () => {
+  const {
+    LOOM_SHORTCUT_DEFS,
+    DEFAULT_SHORTCUTS,
+    RESERVED_GECKO_SHORTCUTS,
+    normalizeEventKey,
+    findShortcutConflict,
+  } = shortcutsMod;
+
+  assert.equal(LOOM_SHORTCUT_DEFS.length, 7, "Expected 7 centralized Loom shortcut definitions");
+  const vals = Object.values(DEFAULT_SHORTCUTS).map(v => v.toLowerCase());
   assert.equal(new Set(vals).size, vals.length, `Duplicate default shortcuts found: ${vals.join(", ")}`);
+
+  for (const [id, spec] of Object.entries(DEFAULT_SHORTCUTS)) {
+    assert.equal(
+      findShortcutConflict(spec, id, DEFAULT_SHORTCUTS),
+      null,
+      `Default shortcut ${id}=${spec} has unexpected conflict`
+    );
+  }
+
+  assert.ok(RESERVED_GECKO_SHORTCUTS.includes("Ctrl+T"), "Missing Ctrl+T in RESERVED_GECKO_SHORTCUTS");
+  assert.ok(RESERVED_GECKO_SHORTCUTS.includes("Alt+Shift+1"), "Missing Spaces Alt+Shift+1 in RESERVED_GECKO_SHORTCUTS");
+  assert.ok(RESERVED_GECKO_SHORTCUTS.includes("Ctrl+Alt+9"), "Missing Spaces Ctrl+Alt+9 in RESERVED_GECKO_SHORTCUTS");
+
+  assert.equal(normalizeEventKey({ code: "KeyZ", key: "Ω" }), "Z");
+  assert.equal(normalizeEventKey({ code: "Digit1", key: "!" }), "1");
+  assert.equal(normalizeEventKey({ code: "Numpad5", key: "5" }), "5");
+  assert.equal(normalizeEventKey({ code: "Space", key: " " }), "Space");
+  assert.equal(normalizeEventKey({ code: "F12", key: "F12" }), "F12");
+  assert.equal(normalizeEventKey({ code: "ArrowLeft", key: "ArrowLeft" }), "ArrowLeft");
+  assert.equal(normalizeEventKey({ code: "ControlLeft", key: "Control" }), "");
+
+  assert.equal(findShortcutConflict("Alt+Z", "splitView", DEFAULT_SHORTCUTS)?.reason, "loom");
+  assert.equal(findShortcutConflict("Alt+Shift+1", "splitView", DEFAULT_SHORTCUTS)?.reason, "reserved");
+  assert.equal(findShortcutConflict("Ctrl+Alt+3", "splitView", DEFAULT_SHORTCUTS)?.reason, "reserved");
+  assert.equal(findShortcutConflict("Ctrl+T", "commandBar", DEFAULT_SHORTCUTS)?.reason, "reserved");
+  assert.equal(findShortcutConflict("Ctrl+Shift+C", "cleanCopy", DEFAULT_SHORTCUTS)?.reason, "reserved");
+
+  assert.ok(
+    studioSrc.includes("chrome://browser/content/loom-shortcuts.mjs"),
+    "loom-studio.mjs must import chrome://browser/content/loom-shortcuts.mjs"
+  );
+  assert.ok(
+    !studioSrc.includes("DEFAULT_CUSTOM_SHORTCUTS"),
+    "loom-studio.mjs must not keep duplicate DEFAULT_CUSTOM_SHORTCUTS"
+  );
+
+  const jarMn = readGeckoOrPatch("browser/base/jar.mn").text;
+  assert.ok(
+    jarMn.includes("content/browser/loom-shortcuts.mjs"),
+    "browser/base/jar.mn must register content/browser/loom-shortcuts.mjs"
+  );
+  const packOmniSrc = fs.readFileSync(path.join(ROOT, "scripts/pack_omni.py"), "utf8");
+  assert.ok(
+    packOmniSrc.includes('"browser/base/content/loom-shortcuts.mjs"'),
+    "scripts/pack_omni.py must include loom-shortcuts.mjs in OVERLAY_TO_BROWSER_OMNI"
+  );
+
+  assert.ok(
+    expSrc.includes("chrome://browser/content/loom-shortcuts.mjs"),
+    "loom-experience.js must import chrome://browser/content/loom-shortcuts.mjs"
+  );
+  assert.ok(
+    !/const DEFAULT_SHORTCUTS = Object\.freeze\(/.test(expSrc),
+    "loom-experience.js must not duplicate DEFAULT_SHORTCUTS once importing loom-shortcuts.mjs"
+  );
+});
+
+async function testAsync(name, fn) {
+  try {
+    await fn();
+    passed++;
+    console.log(`  PASS  ${name}`);
+  } catch (err) {
+    failed++;
+    console.error(`  FAIL  ${name}\n        ${err.message}`);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 6. R3 Centralized Shortcut Rules & Editable Gating
+// ---------------------------------------------------------------------------
+console.log("\n[6/8] R3 Centralized Shortcut Rules & Editable Gating");
+
+test("LOOM_SHORTCUT_DEF_MAP enforces granular chrome & web editable rules", () => {
+  const { LOOM_SHORTCUT_DEF_MAP } = shortcutsMod;
+  assert.equal(LOOM_SHORTCUT_DEF_MAP.commandBar?.allowInChromeEditable, "toggle-or-urlbar");
+  assert.equal(LOOM_SHORTCUT_DEF_MAP.devKit?.allowInChromeEditable, "when-open");
+  for (const id of ["focusMode", "splitView", "snap", "cleanCopy", "darkMode"]) {
+    assert.equal(LOOM_SHORTCUT_DEF_MAP[id]?.allowInChromeEditable, false, `${id} chrome editable rule`);
+  }
+  for (const def of shortcutsMod.LOOM_SHORTCUT_DEFS) {
+    assert.equal(def.allowInWebEditable, false, `${def.id} must never fire in web editable inputs`);
+  }
+});
+
+test("loom-shortcuts.mjs normalizes ev.code punctuation, parses specs, and rejects conflicts", () => {
+  const {
+    DEFAULT_SHORTCUTS,
+    normalizeEventKey,
+    parseShortcutSpec,
+    normalizeShortcutSpec,
+    matchesShortcut,
+    findShortcutConflict,
+  } = shortcutsMod;
+
+  for (const [code, expected, keyVal = "Unidentified"] of [
+    ["KeyA", "A"],
+    ["Digit9", "9"],
+    ["Numpad0", "0"],
+    ["Minus", "-"],
+    ["Equal", "="],
+    ["BracketLeft", "["],
+    ["BracketRight", "]"],
+    ["Slash", "/"],
+    ["Backslash", "\\"],
+    ["Comma", ","],
+    ["Period", "."],
+    ["Semicolon", ";"],
+    ["Quote", "'"],
+    ["Backquote", "`"],
+    ["ShiftLeft", "", "Shift"],
+    ["AltRight", "", "Alt"],
+  ]) {
+    assert.equal(normalizeEventKey({ code, key: keyVal }), expected, `code=${code}`);
+  }
+
+  assert.equal(normalizeShortcutSpec("cmd+shift+s"), "Ctrl+Shift+S");
+  assert.equal(normalizeShortcutSpec("option+z"), "Alt+Z");
+  assert.equal(parseShortcutSpec("A"), null, "Single non-modifier key must be rejected");
+  assert.equal(parseShortcutSpec("Shift+A"), null, "Shift-only shortcut must be rejected");
+
+  const altZ = parseShortcutSpec("Alt+Z");
+  assert.equal(matchesShortcut({ code: "KeyZ", key: "Ω", altKey: true, ctrlKey: false, metaKey: false, shiftKey: false }, altZ), true);
+  const cmdK = parseShortcutSpec("Ctrl+K");
+  assert.equal(matchesShortcut({ code: "KeyK", key: "k", ctrlKey: false, metaKey: true, altKey: false, shiftKey: false }, cmdK), true);
+
+  for (const reserved of ["Ctrl+W", "Ctrl+L", "Ctrl+N", "Alt+D", "Ctrl+Shift+T", "Alt+Shift+9", "Ctrl+Alt+1"]) {
+    assert.equal(findShortcutConflict(reserved, "focusMode", DEFAULT_SHORTCUTS)?.reason, "reserved", reserved);
+  }
+  assert.equal(findShortcutConflict("Alt+Z", "focusMode", DEFAULT_SHORTCUTS), null);
+  assert.equal(findShortcutConflict("Ctrl+Alt+Shift+J", "focusMode", DEFAULT_SHORTCUTS), null);
+});
+
+test("loom-experience.js integrates dynamic <key> de-confliction, recording guard & editable gating", () => {
+  assert.ok(expSrc.includes("function syncNativeKeysetConflicts()"), "Missing syncNativeKeysetConflicts");
+  assert.ok(expSrc.includes('"key_search"') && expSrc.includes('"key_screenshot"'), "Missing dynamic #key_search/#key_screenshot handling");
+  assert.ok(expSrc.includes('"loom-shortcut-recording"'), "Missing loom-shortcut-recording observer");
+  assert.ok(expSrc.includes("function deepActiveElement("), "Missing deepActiveElement");
+  assert.ok(expSrc.includes("browserEditableFocusMap"), "Missing browserEditableFocusMap");
+  assert.ok(studioSrc.includes('"loom-shortcut-recording"'), "loom-studio.mjs must notify loom-shortcut-recording");
+});
+
+// ---------------------------------------------------------------------------
+// 7. Page Actor Hygiene, Loom Kalkan Removal & IPC Validation Tests
+// ---------------------------------------------------------------------------
+console.log("\n[7/8] Page Actor Hygiene & IPC Validation Tests");
+
+const parentSrc = readLoomFile("browser/base/content/loom-page-features-parent.mjs");
+const childSrc = readLoomFile("browser/base/content/loom-page-features-child.mjs");
+const uiCss = readLoomFile("browser/themes/shared/loom-ui.css");
+
+test("Loom Kalkan UI, actors, and prefs are cleanly removed without regressions", () => {
+  assert.ok(!expSrc.includes("openShieldPanel"), "openShieldPanel should be removed");
+  assert.ok(!expSrc.includes("loom-shield-btn"), "#loom-shield-btn should be removed");
+  assert.ok(!uiCss.includes("#loom-shield-panel"), "#loom-shield-panel CSS should be removed");
+  assert.ok(!childSrc.includes("AD_SLOT_SELECTORS"), "Cosmetic adblock selectors should be removed");
+  assert.ok(!parentSrc.includes("LoomPage:AdBlocked"), "AdBlocked IPC should be removed");
+  assert.ok(expSrc.includes("allFrames: true"), "LoomPageFeatures actor must keep allFrames: true for editable focus");
+  assert.ok(expSrc.includes("mountDarkModeButton"), "Per-site Dark Mode button must remain active");
+});
+
+test("loom-page-features-child.mjs keeps single selection listener & accurate isEditableNode", () => {
+  const bindSection = childSrc.slice(
+    childSrc.indexOf("_bindDismissListeners()"),
+    childSrc.indexOf("_ensureInitialized()")
+  );
+  assert.ok(
+    !bindSection.includes('"mouseup"') && !bindSection.includes('"keyup"'),
+    "_bindDismissListeners must not attach duplicate mouseup/keyup listeners"
+  );
+
+  const nonTextSet = childSrc.slice(
+    childSrc.indexOf("const NON_TEXT_INPUT_TYPES"),
+    childSrc.indexOf("function isEditableNode")
+  );
+  const checkEditable = new Function(`${nonTextSet}\n${extractFn(childSrc, "isEditableNode")}; return isEditableNode;`)();
+  assert.equal(checkEditable({ nodeType: 1, localName: "input", type: "text" }), true);
+  assert.equal(checkEditable({ nodeType: 1, localName: "input", type: "search" }), true);
+  assert.equal(checkEditable({ nodeType: 1, localName: "input", type: "button" }), false);
+  assert.equal(checkEditable({ nodeType: 1, localName: "input", type: "checkbox" }), false);
+  assert.equal(checkEditable({ nodeType: 1, localName: "textarea" }), true);
+  assert.equal(checkEditable({ nodeType: 1, localName: "div", isContentEditable: true }), true);
+  assert.equal(checkEditable({ nodeType: 1, localName: "div", isContentEditable: false }), false);
+});
+
+test("LoomPageFeaturesParent strictly validates IPC message allowlist, bounds, and subframe restrictions", () => {
+  const strippedParent = parentSrc.replace(
+    "export class LoomPageFeaturesParent extends JSWindowActorParent",
+    "class LoomPageFeaturesParent"
+  );
+
+  const calls = [];
+  const fakeBrowser = { id: "top-browser" };
+  const fakeWin = {
+    gBrowser: { selectedBrowser: fakeBrowser },
+    LoomBrowser: {
+      _handlePageSelection(br, payload) { calls.push(["selection", br, payload]); },
+      _hideSelectionBar() { calls.push(["selectionClear"]); },
+      onWebEditableFocus(br, editable, frameId) { calls.push(["focus", br, editable, frameId]); },
+    },
+  };
+  const makeParent = new Function(
+    "JSWindowActorParent",
+    `${strippedParent}\nreturn LoomPageFeaturesParent;`
+  );
+  const ParentClass = makeParent(class {});
+  const topBc = { id: 7, isContent: true, embedderElement: fakeBrowser, topChromeWindow: fakeWin };
+  topBc.top = topBc;
+  const subBc = { id: 8, isContent: true, top: topBc };
+  const parent = new ParentClass();
+  parent.browsingContext = topBc;
+
+  assert.ok(
+    !/browsingContext\??\.isTopContent/.test(parentSrc) &&
+      !/browsingContext\??\.isTopContent/.test(childSrc),
+    "browsingContext.isTopContent does not exist on Gecko BrowsingContext"
+  );
+
+  assert.equal(parent.receiveMessage({ name: "LoomPage:Unknown", data: {} }), null);
+  assert.equal(parent.receiveMessage({ name: "LoomPage:AdBlocked", data: { count: 1 } }), null);
+  assert.equal(parent.receiveMessage({ name: "LoomPage:Selection", data: { text: "x".repeat(4500), rect: { x: 1, y: 1, width: 50, height: 20 } } }), null);
+  assert.equal(parent.receiveMessage({ name: "LoomPage:Selection", data: { text: "ok", rect: { x: Number.NaN, y: 1, width: 50, height: 20 } } }), null);
+  assert.equal(parent.receiveMessage({ name: "LoomPage:EditableFocus", data: { editable: "true" } }), null);
+
+  parent.browsingContext = subBc;
+  parent.receiveMessage({ name: "LoomPage:Selection", data: { text: "hello", rect: { x: 10, y: 20, width: 40, height: 15 } } });
+  parent.receiveMessage({ name: "LoomPage:EditableFocus", data: { editable: true } });
+  assert.equal(calls.filter(c => c[0] === "selection").length, 0, "Subframe Selection must be rejected");
+  assert.deepEqual(calls.find(c => c[0] === "focus"), ["focus", fakeBrowser, true, 8]);
+
+  parent.browsingContext = topBc;
+  parent.receiveMessage({
+    name: "LoomPage:Selection",
+    data: {
+      text: "  valid selection  ",
+      rect: { x: -20000, y: 30, width: 100, height: 20 },
+      pageUrl: "javascript:alert(1)",
+    },
+  });
+  const selCall = calls.find(c => c[0] === "selection");
+  assert.ok(selCall, "Valid selection must be forwarded");
+  assert.equal(selCall[2].text, "valid selection");
+  assert.equal(selCall[2].rect.x, -10000);
+  assert.equal(selCall[2].pageUrl, "");
+});
+
+// ---------------------------------------------------------------------------
+// 8. R4/R6b Security, Async Fault Isolation & Lifecycle Protections
+// ---------------------------------------------------------------------------
+console.log("\n[8/8] R4/R6b Fault Isolation, Security & Lifecycle Tests");
+
+await testAsync("safeRun and safeStudio catch both sync throws and rejected async promises", async () => {
+  const safeRun = new Function(`${extractFn(expSrc, "safeRun")}; return safeRun;`)();
+  const safeStudio = new Function(`${extractFn(studioSrc, "safeStudio")}; return safeStudio;`)();
+
+  const origErr = console.error;
+  console.error = () => {};
+  try {
+    assert.equal(safeRun("sync", () => { throw new Error("sync boom"); }, "fb1"), "fb1");
+    assert.equal(await safeRun("async", async () => { throw new Error("async boom"); }, "fb2"), "fb2");
+    assert.equal(safeStudio("sync", () => { throw new Error("sync boom"); }, "sfb1"), "sfb1");
+    assert.equal(await safeStudio("async", async () => { throw new Error("async boom"); }, "sfb2"), "sfb2");
+  } finally {
+    console.error = origErr;
+  }
+});
+
+test("validateWallpaperUrl enforces https: and escapes CSS url() breakout characters", () => {
+  const validateWallpaperUrl = new Function(`${extractFn(studioSrc, "validateWallpaperUrl")}; return validateWallpaperUrl;`)();
+  assert.equal(validateWallpaperUrl("http://example.com/a.jpg"), "");
+  assert.equal(validateWallpaperUrl("javascript:alert(1)"), "");
+  assert.equal(validateWallpaperUrl("https://example.com/a.jpg\nbad"), "");
+  assert.equal(
+    validateWallpaperUrl('https://cdn.example.com/a(1)"\' .jpg?k=\\'),
+    "https://cdn.example.com/a%281%29%22%27%20.jpg?k=%5C"
+  );
+});
+
+test("runQuickTranslate uses AbortController + credentials:omit, i18n drops .ps1, downloads hub cleans up listeners", () => {
+  const transSection = expSrc.slice(
+    expSrc.indexOf("const hideSelectionBar = () =>"),
+    expSrc.indexOf("const showSelectionBar =")
+  );
+  assert.ok(transSection.includes("new AbortController()"), "Missing AbortController in runQuickTranslate");
+  assert.ok(transSection.includes('credentials: "omit"'), "Missing credentials: omit in runQuickTranslate");
+  assert.ok(transSection.includes("selTranslateAC.abort()"), "hideSelectionBar must abort pending translation");
+
+  const i18nSrc = readLoomFile("browser/base/content/loom-i18n.mjs");
+  assert.ok(!i18nSrc.includes("install-locales.ps1"), "Stale install-locales.ps1 reference remains in loom-i18n.mjs");
+
+  const dlJsSrc = readGeckoOrPatch("browser/components/downloads/content/contentAreaDownloadsView.js").text;
+  assert.ok(
+    dlJsSrc.includes('removeEventListener("visibilitychange"') &&
+      dlJsSrc.includes('"pagehide"') &&
+      dlJsSrc.includes("LoomDownloadsHub.destroy()"),
+    "contentAreaDownloadsView.js must clean up visibilitychange and destroy LoomDownloadsHub on pagehide/unload"
+  );
 });
 
 console.log(`\nSummary: ${passed} passed, ${failed} failed.`);

@@ -286,7 +286,8 @@
         .replace(/"/g, "%22")
         .replace(/'/g, "%27")
         .replace(/\(/g, "%28")
-        .replace(/\)/g, "%29");
+        .replace(/\)/g, "%29")
+        .replace(/\s/g, "%20");
     } catch {
       return "";
     }
@@ -394,7 +395,7 @@
 
   function scheduleNextClockTick() {
     stopClockTimer();
-    if (document.visibilityState !== "visible") {
+    if (document.hidden || document.visibilityState !== "visible") {
       return;
     }
     const { showClock, showSeconds, showGreeting } = cachedHeaderSettings;
@@ -408,7 +409,7 @@
         : 60000 - (nowMs % 60000) + 50;
     clockTimer = window.setTimeout(() => {
       clockTimer = null;
-      if (document.visibilityState === "visible") {
+      if (!document.hidden && document.visibilityState === "visible") {
         safeNt("clockTick", () => {
           renderClockAndHeaderFromCache();
           scheduleNextClockTick();
@@ -1257,7 +1258,7 @@
 
     const armFocusInterval = () => {
       clearFocusInterval();
-      if (!focusRunning || document.visibilityState !== "visible") {
+      if (!focusRunning || document.hidden || document.visibilityState !== "visible") {
         return;
       }
       syncRunningFocusTick();
@@ -1403,68 +1404,104 @@
 
     syncSettings();
 
-    // Visibility-aware lifecycle: zero background polling, flush notes on hide/pagehide
-    document.addEventListener("visibilitychange", () => {
-      safeNt("visibilitychange", () => {
-        if (document.visibilityState === "visible") {
-          scheduleSyncSettings();
-          syncScratchFromPref();
-          if (focusRunning) {
-            armFocusInterval();
+    // Visibility-aware lifecycle: zero background polling, flush notes on hide/pagehide/unload
+    const lifecycleAC = new AbortController();
+    const listenerOpts = { signal: lifecycleAC.signal };
+
+    document.addEventListener(
+      "visibilitychange",
+      () => {
+        safeNt("visibilitychange", () => {
+          if (!document.hidden && document.visibilityState === "visible") {
+            scheduleSyncSettings();
+            syncScratchFromPref();
+            if (focusRunning) {
+              armFocusInterval();
+            }
+          } else {
+            stopClockTimer();
+            clearFocusInterval();
+            flushScratchpad();
           }
-        } else {
-          stopClockTimer();
-          clearFocusInterval();
-          flushScratchpad();
-        }
-      });
-    });
+        });
+      },
+      listenerOpts
+    );
 
-    window.addEventListener("focus", () => {
-      safeNt("focus", () => {
-        if (document.visibilityState === "visible") {
-          scheduleSyncSettings();
-          syncScratchFromPref();
-        }
-      });
-    });
-
-    window.addEventListener("storage", e => {
-      safeNt("storage", () => {
-        if (e.key === null || e.key === SCRATCH_KEY) {
-          if (scratchSaveTimer !== null) {
-            window.clearTimeout(scratchSaveTimer);
-            scratchSaveTimer = null;
+    window.addEventListener(
+      "focus",
+      () => {
+        safeNt("focus", () => {
+          if (!document.hidden && document.visibilityState === "visible") {
+            scheduleSyncSettings();
+            syncScratchFromPref();
           }
-          scratchDirty = false;
-          scratchArea.value = e.key === SCRATCH_KEY ? e.newValue || "" : "";
-          scratchClearBtn.hidden = !scratchArea.value.trim();
-          scratchState = scratchArea.value ? "saved" : "auto";
-          scratchStatus.textContent = msg(
-            scratchArea.value ? "scratchSaved" : "scratchAuto"
-          );
-        }
-      });
-    });
+        });
+      },
+      listenerOpts
+    );
 
-    window.addEventListener("pagehide", () => {
-      safeNt("pagehide", () => {
-        stopClockTimer();
-        clearFocusInterval();
-        flushScratchpad();
-      });
-    });
-
-    window.addEventListener("pageshow", e => {
-      safeNt("pageshow", () => {
-        if (e.persisted && document.visibilityState === "visible") {
-          scheduleSyncSettings();
-          if (focusRunning) {
-            armFocusInterval();
+    window.addEventListener(
+      "storage",
+      e => {
+        safeNt("storage", () => {
+          if (e.key === null || e.key === SCRATCH_KEY) {
+            if (scratchSaveTimer !== null) {
+              window.clearTimeout(scratchSaveTimer);
+              scratchSaveTimer = null;
+            }
+            scratchDirty = false;
+            scratchArea.value = e.key === SCRATCH_KEY ? e.newValue || "" : "";
+            scratchClearBtn.hidden = !scratchArea.value.trim();
+            scratchState = scratchArea.value ? "saved" : "auto";
+            scratchStatus.textContent = msg(
+              scratchArea.value ? "scratchSaved" : "scratchAuto"
+            );
           }
-        }
-      });
-    });
+        });
+      },
+      listenerOpts
+    );
+
+    const teardownNewTabLifecycle = () => {
+      stopClockTimer();
+      clearFocusInterval();
+      flushScratchpad();
+    };
+
+    window.addEventListener(
+      "pagehide",
+      () => {
+        safeNt("pagehide", teardownNewTabLifecycle);
+      },
+      listenerOpts
+    );
+
+    window.addEventListener(
+      "pageshow",
+      e => {
+        safeNt("pageshow", () => {
+          if (e.persisted && !document.hidden && document.visibilityState === "visible") {
+            scheduleSyncSettings();
+            if (focusRunning) {
+              armFocusInterval();
+            }
+          }
+        });
+      },
+      listenerOpts
+    );
+
+    window.addEventListener(
+      "unload",
+      () => {
+        safeNt("unload", () => {
+          teardownNewTabLifecycle();
+          lifecycleAC.abort();
+        });
+      },
+      { once: true }
+    );
   }
 
   if (document.readyState === "loading") {

@@ -5,6 +5,9 @@
 const _loomI18n = ChromeUtils.importESModule(
   "chrome://browser/content/loom-i18n.mjs"
 );
+const _loomShortcuts = ChromeUtils.importESModule(
+  "chrome://browser/content/loom-shortcuts.mjs"
+);
 const { AppConstants } = ChromeUtils.importESModule(
   "resource://gre/modules/AppConstants.sys.mjs"
 );
@@ -17,10 +20,18 @@ const {
   localizeSpaceName,
   getDefaultSpacesForLocale,
 } = _loomI18n;
+const {
+  DEFAULT_SHORTCUTS,
+  normalizeEventKey,
+  normalizeShortcutSpec,
+  findShortcutConflict,
+} = _loomShortcuts;
 const formatShortcut =
-  typeof _loomI18n.formatShortcut === "function"
-    ? _loomI18n.formatShortcut
-    : shortcut => String(shortcut || "");
+  typeof _loomShortcuts.formatShortcut === "function"
+    ? _loomShortcuts.formatShortcut
+    : typeof _loomI18n.formatShortcut === "function"
+      ? _loomI18n.formatShortcut
+      : shortcut => String(shortcut || "");
 
 const XHTML_NS = "http://www.w3.org/1999/xhtml";
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -341,7 +352,8 @@ function validateWallpaperUrl(raw) {
       .replace(/"/g, "%22")
       .replace(/'/g, "%27")
       .replace(/\(/g, "%28")
-      .replace(/\)/g, "%29");
+      .replace(/\)/g, "%29")
+      .replace(/\s/g, "%20");
   } catch {
     return "";
   }
@@ -357,6 +369,62 @@ function validateSpaceHomeUrl(raw) {
     return lower;
   }
   return validateQuickLinkUrl(trimmed);
+}
+
+function isBalancedSafeCss(css) {
+  if (typeof css !== "string" || css.length > 65536) {
+    return false;
+  }
+  if (/@-moz-document\b|@import\b/i.test(css)) {
+    return false;
+  }
+  let depth = 0;
+  let inSingle = false;
+  let inDouble = false;
+  let inComment = false;
+  for (let i = 0; i < css.length; i++) {
+    const ch = css[i];
+    const next = css[i + 1];
+    if (inComment) {
+      if (ch === "*" && next === "/") {
+        inComment = false;
+        i++;
+      }
+      continue;
+    }
+    if (inSingle) {
+      if (ch === "\\") {
+        i++;
+      } else if (ch === "'") {
+        inSingle = false;
+      }
+      continue;
+    }
+    if (inDouble) {
+      if (ch === "\\") {
+        i++;
+      } else if (ch === '"') {
+        inDouble = false;
+      }
+      continue;
+    }
+    if (ch === "/" && next === "*") {
+      inComment = true;
+      i++;
+    } else if (ch === "'") {
+      inSingle = true;
+    } else if (ch === '"') {
+      inDouble = true;
+    } else if (ch === "{") {
+      depth++;
+    } else if (ch === "}") {
+      depth--;
+      if (depth < 0) {
+        return false;
+      }
+    }
+  }
+  return depth === 0 && !inSingle && !inDouble && !inComment;
 }
 
 function countTabsBySpace(fallbackId) {
@@ -695,7 +763,14 @@ function applyShieldLevel(level) {
 
 function safeStudio(label, fn, fallback = undefined) {
   try {
-    return fn();
+    const res = fn();
+    if (res && typeof res.then === "function") {
+      return res.catch(err => {
+        console.error(`[LoomStudio:${label}]`, err);
+        return fallback;
+      });
+    }
+    return res;
   } catch (err) {
     console.error(`[LoomStudio:${label}]`, err);
     return fallback;
@@ -828,12 +903,13 @@ function initLoomSettingsShell() {
 
   // 2. Scroll hairline state on .main-content
   const mainContent = document.querySelector(".main-content");
+  let onMainScroll = null;
   if (mainContent) {
-    const onScroll = () => {
+    onMainScroll = () => {
       mainContent.classList.toggle("is-scrolled", mainContent.scrollTop > 8);
     };
-    mainContent.addEventListener("scroll", onScroll, { passive: true });
-    onScroll();
+    mainContent.addEventListener("scroll", onMainScroll, { passive: true });
+    onMainScroll();
   }
 
   // 3. Unified Firefox-independent Loom Settings left rail + Edap Digital signature
@@ -1202,6 +1278,11 @@ function initLoomSettingsShell() {
       try {
         document.removeEventListener("paneshown", onBridgePaneShown);
       } catch {}
+      if (mainContent && onMainScroll) {
+        try {
+          mainContent.removeEventListener("scroll", onMainScroll);
+        } catch {}
+      }
       if (syncSearchHasVal) {
         try {
           searchInput?.removeEventListener("input", syncSearchHasVal);
@@ -1348,19 +1429,13 @@ export const gLoomPane = {
       Services.obs.addObserver(tabTopicObserver, "loom-studio-select-tab");
       Services.obs.addObserver(localeObserver, "intl:app-locales-changed");
 
-      this._statsTimer = window.setInterval(() => {
-        if (
-          !window.closed &&
-          document.visibilityState === "visible" &&
-          this._container &&
-          !this._container.hidden
-        ) {
-          this._refreshStats();
-        }
-      }, 3000);
+      this._syncStatsTicker();
 
       const onVisibilityChange = () => {
-        safeStudio("visibilityChange", () => this._syncPreviewClockTicker());
+        safeStudio("visibilityChange", () => {
+          this._syncStatsTicker();
+          this._syncPreviewClockTicker();
+        });
       };
       document.addEventListener("visibilitychange", onVisibilityChange);
 
@@ -1426,17 +1501,28 @@ export const gLoomPane = {
             this._consumePendingTab();
             this._selectTab(this._activeTab);
             this._refreshAll();
+            this._syncStatsTicker();
             this._syncPreviewClockTicker();
           } else if (e.detail?.category === "paneSearchResults") {
+            this._stopStatsTicker();
             syncSearchVisibility();
           } else {
+            this._stopStatsTicker();
             this._stopPreviewClockTicker();
           }
         });
       };
 
+      const onPageHide = () => {
+        safeStudio("pagehide", () => {
+          this._stopStatsTicker();
+          this._stopPreviewClockTicker();
+        });
+      };
+
       window.addEventListener("PreferencesSearchCompleted", syncSearchVisibility);
       document.addEventListener("paneshown", onPaneShown);
+      window.addEventListener("pagehide", onPageHide);
 
       window.addEventListener(
         "unload",
@@ -1448,6 +1534,7 @@ export const gLoomPane = {
             );
             document.removeEventListener("paneshown", onPaneShown);
             document.removeEventListener("visibilitychange", onVisibilityChange);
+            window.removeEventListener("pagehide", onPageHide);
           } catch {}
           try {
             Services.prefs.removeObserver("loom.", prefObserver);
@@ -1487,10 +1574,7 @@ export const gLoomPane = {
           try {
             Services.obs.removeObserver(localeObserver, "intl:app-locales-changed");
           } catch {}
-          if (this._statsTimer) {
-            window.clearInterval(this._statsTimer);
-            this._statsTimer = null;
-          }
+          this._stopStatsTicker();
           this._stopPreviewClockTicker();
           if (this._resetBtnTimer) {
             window.clearTimeout(this._resetBtnTimer);
@@ -1509,6 +1593,39 @@ export const gLoomPane = {
     });
   },
 
+  _stopStatsTicker() {
+    if (this._statsTimer) {
+      window.clearInterval(this._statsTimer);
+      this._statsTimer = null;
+    }
+  },
+
+  _syncStatsTicker() {
+    this._stopStatsTicker();
+    if (
+      window.closed ||
+      document.hidden ||
+      document.visibilityState !== "visible" ||
+      !this._container ||
+      this._container.hidden
+    ) {
+      return;
+    }
+    this._statsTimer = window.setInterval(() => {
+      if (
+        !window.closed &&
+        !document.hidden &&
+        document.visibilityState === "visible" &&
+        this._container &&
+        !this._container.hidden
+      ) {
+        this._refreshStats();
+      } else {
+        this._stopStatsTicker();
+      }
+    }, 3000);
+  },
+
   _stopPreviewClockTicker() {
     if (this._previewClockTimer) {
       window.clearInterval(this._previewClockTimer);
@@ -1519,6 +1636,8 @@ export const gLoomPane = {
   _syncPreviewClockTicker() {
     this._stopPreviewClockTicker();
     if (
+      window.closed ||
+      document.hidden ||
       document.visibilityState !== "visible" ||
       !this._container ||
       this._container.hidden ||
@@ -1536,12 +1655,15 @@ export const gLoomPane = {
       () => {
         if (
           !window.closed &&
+          !document.hidden &&
           document.visibilityState === "visible" &&
           this._container &&
           !this._container.hidden &&
           this._activeTab === "newtab"
         ) {
           safeStudio("previewClock", () => this._updateNewTabPreviewClock?.());
+        } else {
+          this._stopPreviewClockTicker();
         }
       },
       showSeconds ? 1000 : 15000
@@ -4376,12 +4498,6 @@ export const gLoomPane = {
             ],
           }),
           this._makeToggleRow({
-            title: t("shield.cookieDismissTitle"),
-            desc: t("shield.cookieDismissDesc"),
-            pref: "loom.shield.cookieDismiss.enabled",
-            defaultValue: true,
-          }),
-          this._makeToggleRow({
             title: t("system.cleanCopyTitle"),
             desc: t("system.cleanCopyDesc"),
             pref: "loom.features.cleanCopy.enabled",
@@ -5172,17 +5288,6 @@ export const gLoomPane = {
       )
     );
 
-    const DEFAULT_CUSTOM_SHORTCUTS = {
-      commandBar: "Ctrl+K",
-      focusMode: "Alt+Z",
-      splitView: "Alt+Shift+S",
-      snap: "Ctrl+Shift+S",
-      cleanCopy: "Alt+Shift+C",
-      devKit: "Alt+Shift+D",
-      darkMode: "Alt+Shift+M",
-      shield: "Alt+Shift+K",
-    };
-
     const shortcutConflictEl = el("div", {
       className: "loom-shortcut-conflict",
       hidden: "",
@@ -5203,7 +5308,7 @@ export const gLoomPane = {
     };
 
     const makeEditableShortcutRow = (id, label) => {
-      const defSpec = DEFAULT_CUSTOM_SHORTCUTS[id];
+      const defSpec = DEFAULT_SHORTCUTS[id];
       const keyBtn = el(
         "button",
         {
@@ -5234,10 +5339,13 @@ export const gLoomPane = {
           return;
         }
         const cur = readCustomShortcutsMap();
-        const activeSpec = typeof cur[id] === "string" && cur[id] ? cur[id] : defSpec;
+        const activeSpec =
+          typeof cur[id] === "string" && normalizeShortcutSpec(cur[id])
+            ? normalizeShortcutSpec(cur[id])
+            : defSpec;
         keyBtn.textContent = formatShortcut(activeSpec);
         keyBtn.classList.remove("is-recording");
-        resetBtn.hidden = !cur[id] || cur[id] === defSpec;
+        resetBtn.hidden = !cur[id] || activeSpec === defSpec;
       };
       this._syncCallbacks.push(syncBtn);
 
@@ -5246,24 +5354,39 @@ export const gLoomPane = {
           return;
         }
         recording = true;
+        try {
+          Services.obs.notifyObservers(null, "loom-shortcut-recording", "1");
+        } catch {}
         keyBtn.textContent = t("system.shortcutPress");
         keyBtn.classList.add("is-recording");
+
+        const cleanup = () => {
+          if (!recording) {
+            return;
+          }
+          recording = false;
+          try {
+            Services.obs.notifyObservers(null, "loom-shortcut-recording", "0");
+          } catch {}
+          window.removeEventListener("keydown", onCapture, true);
+          keyBtn.removeEventListener("blur", cleanup);
+          window.removeEventListener("pagehide", cleanup);
+          window.removeEventListener("unload", cleanup);
+          syncBtn();
+        };
 
         const onCapture = ev => {
           ev.preventDefault();
           ev.stopPropagation();
-          const k = ev.key;
-          if (k === "Escape") {
+          if (ev.key === "Escape" || ev.code === "Escape") {
             cleanup();
             return;
           }
-          if (
-            k === "Control" ||
-            k === "Shift" ||
-            k === "Alt" ||
-            k === "Meta" ||
-            k === "AltGraph"
-          ) {
+          if (ev.getModifierState?.("AltGraph")) {
+            return;
+          }
+          const keyLabel = normalizeEventKey(ev);
+          if (!keyLabel) {
             return;
           }
           const accel = ev.ctrlKey || ev.metaKey;
@@ -5280,24 +5403,18 @@ export const gLoomPane = {
           if (ev.shiftKey) {
             parts.push("Shift");
           }
-          const keyLabel = k.length === 1 ? k.toUpperCase() : k;
           parts.push(keyLabel);
-          const candidate = parts.join("+");
+          const candidate = normalizeShortcutSpec(parts.join("+"));
+          if (!candidate) {
+            return;
+          }
           const next = readCustomShortcutsMap();
-          // Prevent duplicate Loom shortcut collisions
-          const norm = s => String(s || "").trim().toLowerCase();
-          const conflictId = Object.keys(DEFAULT_CUSTOM_SHORTCUTS).find(otherId => {
-            if (otherId === id) {
-              return false;
-            }
-            const activeOther =
-              typeof next[otherId] === "string" && next[otherId]
-                ? next[otherId]
-                : DEFAULT_CUSTOM_SHORTCUTS[otherId];
-            return norm(activeOther) === norm(candidate);
-          });
-          if (conflictId) {
-            shortcutConflictEl.textContent = `${candidate} — ${t("system.shortcutConflict")}`;
+          const conflict = findShortcutConflict(candidate, id, next);
+          if (conflict) {
+            shortcutConflictEl.textContent =
+              conflict.reason === "reserved"
+                ? t("system.shortcutReserved", { combo: formatShortcut(candidate) })
+                : `${formatShortcut(candidate)} — ${t("system.shortcutConflict")}`;
             shortcutConflictEl.hidden = false;
             cleanup();
             return;
@@ -5308,15 +5425,10 @@ export const gLoomPane = {
           writeCustomShortcutsMap(next);
         };
 
-        const cleanup = () => {
-          recording = false;
-          window.removeEventListener("keydown", onCapture, true);
-          keyBtn.removeEventListener("blur", cleanup);
-          syncBtn();
-        };
-
         window.addEventListener("keydown", onCapture, true);
         keyBtn.addEventListener("blur", cleanup, { once: true });
+        window.addEventListener("pagehide", cleanup, { once: true });
+        window.addEventListener("unload", cleanup, { once: true });
       });
 
       return el(
@@ -5361,7 +5473,6 @@ export const gLoomPane = {
         makeEditableShortcutRow("cleanCopy", t("shortcut.cleanCopy")),
         makeEditableShortcutRow("devKit", t("shortcut.devKit")),
         makeEditableShortcutRow("darkMode", t("shortcut.darkMode")),
-        makeEditableShortcutRow("shield", t("shortcut.shield")),
         this._makeShortcutRow(formatShortcut(t("shortcut.altClick")), t("shortcut.glance")),
         this._makeShortcutRow(formatShortcut("Alt + Shift + 1..9"), t("shortcut.spaces")),
         this._makeShortcutRow(formatShortcut("Ctrl + L"), t("shortcut.urlbar"))
@@ -5417,54 +5528,233 @@ export const gLoomPane = {
       });
     };
 
+    const sanitizeBackupStringPref = (k, rawVal) => {
+      if (typeof rawVal !== "string" || rawVal.length > 65536) {
+        return { ok: false, value: "" };
+      }
+      if (k === "loom.boosts.rules") {
+        try {
+          const obj = JSON.parse(rawVal);
+          if (!obj || typeof obj !== "object" || Array.isArray(obj)) {
+            return { ok: false, value: "" };
+          }
+          const clean = {};
+          for (const [host, css] of Object.entries(obj)) {
+            if (
+              typeof host !== "string" ||
+              !host ||
+              host.length > 255 ||
+              /[\s\x00-\x1f\x7f]/.test(host) ||
+              host === "__proto__" ||
+              host === "constructor" ||
+              host === "prototype"
+            ) {
+              continue;
+            }
+            if (isBalancedSafeCss(css)) {
+              clean[host] = css;
+            }
+          }
+          return { ok: true, value: JSON.stringify(clean) };
+        } catch {
+          return { ok: false, value: "" };
+        }
+      }
+      if (k === "loom.newtab.wallpaperUrl") {
+        const trimmed = rawVal.trim();
+        if (!trimmed) {
+          return { ok: true, value: "" };
+        }
+        const valid = validateWallpaperUrl(trimmed);
+        return valid ? { ok: true, value: valid } : { ok: false, value: "" };
+      }
+      if (k === "loom.newtab.quickLinks") {
+        try {
+          const arr = JSON.parse(rawVal);
+          if (!Array.isArray(arr)) {
+            return { ok: false, value: "" };
+          }
+          const clean = [];
+          for (const item of arr) {
+            if (!item || typeof item !== "object") {
+              continue;
+            }
+            const title = typeof item.title === "string" ? item.title.trim().slice(0, 120) : "";
+            const href = validateQuickLinkUrl(item.url);
+            if (title && href) {
+              clean.push({ title, url: href });
+            }
+          }
+          return { ok: true, value: JSON.stringify(clean) };
+        } catch {
+          return { ok: false, value: "" };
+        }
+      }
+      if (k === "loom.shortcuts.custom") {
+        try {
+          const obj = JSON.parse(rawVal);
+          if (!obj || typeof obj !== "object" || Array.isArray(obj)) {
+            return { ok: false, value: "" };
+          }
+          const clean = {};
+          for (const [actionId, spec] of Object.entries(obj)) {
+            if (!Object.hasOwn(DEFAULT_SHORTCUTS, actionId) || typeof spec !== "string") {
+              continue;
+            }
+            const normSpec = normalizeShortcutSpec(spec);
+            if (normSpec && !findShortcutConflict(normSpec, actionId, clean)) {
+              clean[actionId] = normSpec;
+            }
+          }
+          return { ok: true, value: JSON.stringify(clean) };
+        } catch {
+          return { ok: false, value: "" };
+        }
+      }
+      if (k === "loom.spaces.list") {
+        try {
+          const arr = JSON.parse(rawVal);
+          if (!Array.isArray(arr)) {
+            return { ok: false, value: "" };
+          }
+          const seen = new Set();
+          const clean = [];
+          for (const item of arr) {
+            if (!item || typeof item !== "object") {
+              continue;
+            }
+            let id = typeof item.id === "string" ? item.id.trim().slice(0, 64) : "";
+            if (!id || seen.has(id) || id === "__proto__" || id === "constructor" || id === "prototype") {
+              id = generateSpaceId(seen);
+            }
+            seen.add(id);
+            const name =
+              typeof item.name === "string" && item.name.trim()
+                ? item.name.trim().slice(0, 80)
+                : "";
+            if (!name) {
+              continue;
+            }
+            clean.push({
+              id,
+              name,
+              icon: Object.hasOwn(SPACE_ICONS, item.icon) ? item.icon : "grid",
+              color:
+                typeof item.color === "string" && HEX_COLOR_RE.test(item.color)
+                  ? item.color
+                  : "#d4d7df",
+              homeUrl: validateSpaceHomeUrl(item.homeUrl),
+              userContextId:
+                Number.isInteger(item.userContextId) &&
+                item.userContextId >= 0 &&
+                item.userContextId <= 4
+                  ? item.userContextId
+                  : 0,
+            });
+          }
+          return clean.length ? { ok: true, value: JSON.stringify(clean) } : { ok: false, value: "" };
+        } catch {
+          return { ok: false, value: "" };
+        }
+      }
+      if (k === "loom.darkMode.sites") {
+        try {
+          const obj = JSON.parse(rawVal);
+          if (!obj || typeof obj !== "object" || Array.isArray(obj)) {
+            return { ok: false, value: "" };
+          }
+          const clean = {};
+          for (const [host, enabled] of Object.entries(obj)) {
+            if (
+              typeof host !== "string" ||
+              !host ||
+              host.length > 255 ||
+              /[\s\x00-\x1f\x7f]/.test(host) ||
+              host === "__proto__" ||
+              host === "constructor" ||
+              host === "prototype" ||
+              typeof enabled !== "boolean"
+            ) {
+              continue;
+            }
+            clean[host] = enabled;
+          }
+          return { ok: true, value: JSON.stringify(clean) };
+        } catch {
+          return { ok: false, value: "" };
+        }
+      }
+      return { ok: true, value: rawVal };
+    };
+
     importInput.addEventListener("change", () => {
-      safeStudio("importBackup", () => {
+      safeStudio("importBackup", async () => {
         const file = importInput.files?.[0];
         importInput.value = "";
         if (!file) {
           return;
         }
-        file
-          .text()
-          .then(text => {
-            const parsed = JSON.parse(text);
-            if (
-              !parsed ||
-              parsed.app !== "Loom Browser" ||
-              !parsed.prefs ||
-              typeof parsed.prefs !== "object" ||
-              Array.isArray(parsed.prefs)
-            ) {
-              backupStatus.textContent = t("system.importInvalid");
-              return;
-            }
-            let applied = 0;
-            this._batching = true;
-            try {
-              for (const [k, v] of Object.entries(parsed.prefs)) {
-                if (!k.startsWith("loom.") || k.startsWith("loom.studio.")) {
-                  continue;
-                }
-                if (typeof v === "boolean") {
-                  Services.prefs.setBoolPref(k, v);
-                  applied++;
-                } else if (typeof v === "number" && Number.isInteger(v)) {
-                  Services.prefs.setIntPref(k, v);
-                  applied++;
-                } else if (typeof v === "string") {
-                  Services.prefs.setStringPref(k, v);
+        try {
+          const text = await file.text();
+          if (typeof text !== "string" || text.length > 1024 * 1024) {
+            backupStatus.textContent = t("system.importInvalid");
+            return;
+          }
+          const parsed = JSON.parse(text);
+          if (
+            !parsed ||
+            parsed.app !== "Loom Browser" ||
+            !parsed.prefs ||
+            typeof parsed.prefs !== "object" ||
+            Array.isArray(parsed.prefs)
+          ) {
+            backupStatus.textContent = t("system.importInvalid");
+            return;
+          }
+          let applied = 0;
+          this._batching = true;
+          try {
+            for (const [k, v] of Object.entries(parsed.prefs)) {
+              if (
+                typeof k !== "string" ||
+                !k.startsWith("loom.") ||
+                k.startsWith("loom.studio.") ||
+                k.length > 128 ||
+                /[\s\x00-\x1f\x7f]/.test(k) ||
+                k === "__proto__" ||
+                k === "constructor" ||
+                k === "prototype"
+              ) {
+                continue;
+              }
+              if (typeof v === "boolean") {
+                Services.prefs.setBoolPref(k, v);
+                applied++;
+              } else if (
+                typeof v === "number" &&
+                Number.isFinite(v) &&
+                Number.isInteger(v) &&
+                v >= -2147483648 &&
+                v <= 2147483647
+              ) {
+                Services.prefs.setIntPref(k, v);
+                applied++;
+              } else if (typeof v === "string") {
+                const sanitized = sanitizeBackupStringPref(k, v);
+                if (sanitized.ok && sanitized.value.length <= 65536) {
+                  Services.prefs.setStringPref(k, sanitized.value);
                   applied++;
                 }
               }
-            } finally {
-              this._batching = false;
             }
-            this._refreshAll();
-            backupStatus.textContent = t("system.importDone", { count: applied });
-          })
-          .catch(() => {
-            backupStatus.textContent = t("system.importInvalid");
-          });
+          } finally {
+            this._batching = false;
+          }
+          this._refreshAll();
+          backupStatus.textContent = t("system.importDone", { count: applied });
+        } catch {
+          backupStatus.textContent = t("system.importInvalid");
+        }
       });
     });
 

@@ -4,15 +4,13 @@
 
 /**
  * LoomPageFeaturesChild — lightweight web-process JSWindowActor providing:
- *   1. Loom Dark Mode (per-site intelligent Obsidian dark filter)
- *   2. Loom Shield (Cosmetic Ad Hider + CMP Cookie Banner Auto-Reject/Hide)
- *   3. Loom Smart Selection Bar (reliable selection detection & viewport geometry)
- *   4. Loom Snap full-page metrics
+ *   1. Loom Dark Mode (per-site intelligent Obsidian dark filter, top-frame http/https only)
+ *   2. Loom Smart Selection Bar (reliable top-frame selection detection & viewport geometry)
+ *   3. Editable focus reporting for centralized shortcut gating (http/https/file + Shadow DOM)
+ *   4. Loom Snap full-page metrics (top-frame http/https only)
  */
 
 const LOOM_DARK_STYLE_ID = "loom-dark-style-v1";
-const LOOM_COOKIE_STYLE_ID = "loom-cookie-hide-v1";
-const LOOM_ADBLOCK_STYLE_ID = "loom-adblock-style-v1";
 
 const LOOM_DARK_CSS = `
 html {
@@ -28,104 +26,28 @@ html :is(img, video, canvas, iframe, embed, object) :is(img, video, canvas, ifra
 }
 `;
 
-// Well-known, safe ad-slot cosmetic selectors (never matches video players or Shorts)
-const AD_SLOT_SELECTORS = [
-  "ins.adsbygoogle",
-  ".adsbygoogle",
-  "[id^='google_ads_iframe']",
-  "iframe[src*='doubleclick.net']",
-  "iframe[src*='googlesyndication.com']",
-  "iframe[src*='adnxs.com']",
-  "amp-ad",
-  "amp-sticky-ad",
-  "ytd-ad-slot-renderer",
-  "ytd-in-feed-ad-layout-renderer",
-  "ytd-banner-promo-renderer",
-  "#player-ads",
-  ".ytp-ad-overlay-container",
-  "[data-ad-slot]",
-];
+const NON_TEXT_INPUT_TYPES = new Set([
+  "button",
+  "submit",
+  "reset",
+  "image",
+  "checkbox",
+  "radio",
+  "file",
+  "hidden",
+  "color",
+  "range",
+]);
 
-const LOOM_ADBLOCK_CSS = `${AD_SLOT_SELECTORS.join(",\n")} {\n  display: none !important;\n  visibility: hidden !important;\n}\n`;
-
-// Known CMP "Reject All / Necessary Only" button selectors
-const CMP_REJECT_SELECTORS = [
-  "#onetrust-reject-all-handler",
-  ".ot-pc-refuse-all-handler",
-  "#CybotCookiebotDialogBodyButtonDecline",
-  "#CybotCookiebotDialogBodyLevelButtonLevelOptinDeclineAll",
-  "#didomi-notice-disagree-button",
-  "button.didomi-continue-without-agreeing",
-  ".qc-cmp2-summary-buttons button[mode='secondary']",
-  ".cky-btn-reject",
-  ".cmplz-deny",
-  "#truste-consent-required",
-  ".osano-cm-denyAll",
-  ".klaro .cm-btn-decline",
-  ".brlbs-btn-refuse-all",
-  ".fc-cta-do-not-consent",
-  "button[data-testid='uc-deny-all-button']",
-  "button[data-cookiefirst-action='reject']",
-  "form[action*='consent.google'] button[aria-label*='Reject' i]",
-  "form[action*='consent.google'] button[aria-label*='Reddet' i]",
-  "ytd-consent-bump-v2-lightbox button[aria-label*='Reject' i]",
-  "ytd-consent-bump-v2-lightbox button[aria-label*='Reddet' i]",
-];
-
-// Known CMP overlay containers for safe cosmetic fallback
-const CMP_CONTAINER_SELECTORS = [
-  "#onetrust-consent-sdk",
-  "#CybotCookiebotDialog",
-  "#CybotCookiebotDialogBodyUnderlay",
-  "#didomi-host",
-  ".qc-cmp2-container",
-  ".fc-consent-root",
-  ".cky-consent-container",
-  ".cky-overlay",
-  ".cmplz-cookiebanner-container",
-  "#truste-consent-track",
-  ".osano-cm-window",
-  "#usercentrics-root",
-  "#BorlabsCookieBox",
-];
-
-const REJECT_TEXT_RE =
-  /^(reject all|decline all|deny all|only necessary|essential only|continue without accepting|tümünü reddet|hepsini reddet|reddet|yalnızca gerekli|sadece gerekli|kabul etmeden devam)$/i;
-
-function isElementVisible(el) {
-  if (!el || !el.isConnected) {
-    return false;
-  }
-  try {
-    const win = el.ownerDocument?.defaultView;
-    if (!win) {
-      return false;
-    }
-    const style = win.getComputedStyle(el);
-    if (
-      style.display === "none" ||
-      style.visibility === "hidden" ||
-      Number(style.opacity) === 0
-    ) {
-      return false;
-    }
-    const rect = el.getBoundingClientRect();
-    return rect.width > 4 && rect.height > 4;
-  } catch {
-    return false;
-  }
-}
-
-function isEditableTarget(node) {
+function isEditableNode(node) {
   let el = node?.nodeType === 1 ? node : node?.parentElement;
   while (el) {
     const tag = el.localName;
-    if (
-      tag === "input" ||
-      tag === "textarea" ||
-      tag === "select" ||
-      el.isContentEditable
-    ) {
+    if (tag === "input") {
+      const inputType = String(el.type || "text").toLowerCase();
+      return !NON_TEXT_INPUT_TYPES.has(inputType);
+    }
+    if (tag === "textarea" || tag === "select" || el.isContentEditable) {
       return true;
     }
     const cls = typeof el.className === "string" ? el.className : "";
@@ -136,7 +58,7 @@ function isEditableTarget(node) {
     ) {
       return true;
     }
-    el = el.parentElement;
+    el = el.parentElement || el.getRootNode?.()?.host || null;
   }
   return false;
 }
@@ -146,73 +68,71 @@ export class LoomPageFeaturesChild extends JSWindowActorChild {
     super();
     this._initialized = false;
     this._initPromise = null;
-    this._selectionEnabled = true;
-    this._cookieDismissEnabled = false;
-    this._adBlockEnabled = false;
-    this._cookieDismissed = false;
-    this._reportedAdCount = 0;
+    this._selectionEnabled = false;
+    this._lastEditableFocus = false;
     this._selTimer = null;
-    this._scanTimers = [];
     this._listenersBound = false;
-    this._onMouseUp = null;
-    this._onKeyUp = null;
     this._onMouseDown = null;
     this._onScroll = null;
   }
 
-  _clearTimers() {
+  _isHttpOrHttps() {
     try {
-      if (this._selTimer && this.contentWindow) {
-        this.contentWindow.clearTimeout(this._selTimer);
+      const proto = this.document?.location?.protocol;
+      return proto === "http:" || proto === "https:";
+    } catch {
+      return false;
+    }
+  }
+
+  _isTopContent() {
+    try {
+      const bc = this.browsingContext;
+      return Boolean(bc && bc.isContent && bc.top === bc);
+    } catch {
+      return false;
+    }
+  }
+
+  _frameId() {
+    try {
+      const id = this.browsingContext?.id;
+      return Number.isInteger(id) && id >= 0 ? id : 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  _clearTimers() {
+    const win = this.contentWindow;
+    try {
+      if (this._selTimer && win) {
+        win.clearTimeout(this._selTimer);
       }
     } catch {}
     this._selTimer = null;
-    for (const id of this._scanTimers) {
-      try {
-        this.contentWindow?.clearTimeout(id);
-      } catch {}
-    }
-    this._scanTimers = [];
   }
 
   _bindDismissListeners() {
-    if (this._listenersBound || !this.contentWindow || !this.document) {
+    if (
+      !this._isTopContent() ||
+      !this._isHttpOrHttps() ||
+      this._listenersBound ||
+      !this.contentWindow ||
+      !this.document
+    ) {
       return;
     }
     this._listenersBound = true;
     const win = this.contentWindow;
     const doc = this.document;
 
-    this._onMouseUp = ev => {
-      if (ev.button !== 0) {
-        return;
-      }
-      this._scheduleSelectionCheck(ev.target);
-    };
-    this._onKeyUp = ev => {
-      if (ev.key === "Escape") {
-        this._sendSelectionClear();
-        return;
-      }
-      if (
-        ev.shiftKey ||
-        ev.key === "ArrowLeft" ||
-        ev.key === "ArrowRight" ||
-        ev.key === "ArrowUp" ||
-        ev.key === "ArrowDown"
-      ) {
-        this._scheduleSelectionCheck(ev.target);
-      }
-    };
     this._onMouseDown = () => {
       this._sendSelectionClear();
     };
     this._onScroll = () => {
       this._sendSelectionClear();
     };
-
-    doc.addEventListener("mouseup", this._onMouseUp, { passive: true });
-    doc.addEventListener("keyup", this._onKeyUp, { passive: true });
     doc.addEventListener("mousedown", this._onMouseDown, { passive: true });
     win.addEventListener("scroll", this._onScroll, {
       passive: true,
@@ -229,6 +149,10 @@ export class LoomPageFeaturesChild extends JSWindowActorChild {
     }
     this._bindDismissListeners();
     this._initPromise = (async () => {
+      if (!this._isTopContent() || !this._isHttpOrHttps()) {
+        this._initialized = true;
+        return;
+      }
       let config = null;
       try {
         config = await this.sendQuery("LoomPage:InitQuery", {
@@ -242,16 +166,8 @@ export class LoomPageFeaturesChild extends JSWindowActorChild {
       }
       this._initialized = true;
       this._selectionEnabled = Boolean(config.selectionBar);
-      this._cookieDismissEnabled = Boolean(config.cookieDismiss);
-      this._adBlockEnabled = Boolean(config.adBlock);
       if (config.darkMode) {
         this._applyDarkMode(true);
-      }
-      if (this._adBlockEnabled) {
-        this._applyCosmeticAdBlock(true);
-      }
-      if (this._cookieDismissEnabled) {
-        this._scheduleCookieScans();
       }
     })();
     return this._initPromise;
@@ -264,7 +180,12 @@ export class LoomPageFeaturesChild extends JSWindowActorChild {
   }
 
   _scheduleSelectionCheck(target) {
-    if (!this._selectionEnabled || !this.contentWindow) {
+    if (
+      !this._selectionEnabled ||
+      !this._isTopContent() ||
+      !this._isHttpOrHttps() ||
+      !this.contentWindow
+    ) {
       return;
     }
     if (this._selTimer) {
@@ -277,10 +198,16 @@ export class LoomPageFeaturesChild extends JSWindowActorChild {
   }
 
   _inspectSelection(target) {
-    if (!this._selectionEnabled || !this.contentWindow || !this.document) {
+    if (
+      !this._selectionEnabled ||
+      !this._isTopContent() ||
+      !this._isHttpOrHttps() ||
+      !this.contentWindow ||
+      !this.document
+    ) {
       return;
     }
-    if (isEditableTarget(target)) {
+    if (isEditableNode(target)) {
       this._sendSelectionClear();
       return;
     }
@@ -289,7 +216,7 @@ export class LoomPageFeaturesChild extends JSWindowActorChild {
       this._sendSelectionClear();
       return;
     }
-    if (isEditableTarget(sel.anchorNode) || isEditableTarget(sel.focusNode)) {
+    if (isEditableNode(sel.anchorNode) || isEditableNode(sel.focusNode)) {
       this._sendSelectionClear();
       return;
     }
@@ -322,15 +249,16 @@ export class LoomPageFeaturesChild extends JSWindowActorChild {
   }
 
   _applyDarkMode(enabled) {
+    if (!this._isTopContent() || !this._isHttpOrHttps()) {
+      return;
+    }
     const doc = this.document;
     if (!doc) {
       return;
     }
     const existing = doc.getElementById(LOOM_DARK_STYLE_ID);
     if (!enabled) {
-      if (existing) {
-        existing.remove();
-      }
+      existing?.remove();
       return;
     }
     if (existing) {
@@ -346,160 +274,104 @@ export class LoomPageFeaturesChild extends JSWindowActorChild {
     parent.appendChild(style);
   }
 
-  _countAndReportAds() {
-    if (!this._adBlockEnabled || !this.document) {
-      return;
-    }
-    let count = 0;
+  _handleEditableFocusIn(event) {
+    const target = event.composedPath?.()[0] || event.target;
+    const editable = isEditableNode(target);
+    this._lastEditableFocus = editable;
     try {
-      count = this.document.querySelectorAll(AD_SLOT_SELECTORS.join(",")).length;
+      this.sendAsyncMessage("LoomPage:EditableFocus", {
+        editable,
+        frameId: this._frameId(),
+      });
     } catch {}
-    if (count > this._reportedAdCount) {
-      this._reportedAdCount = count;
-      try {
-        this.sendAsyncMessage("LoomPage:AdBlocked", { count });
-      } catch {}
-    }
   }
 
-  _applyCosmeticAdBlock(enabled) {
-    const doc = this.document;
-    if (!doc) {
+  _handleEditableFocusOut(event) {
+    const related = event.relatedTarget;
+    if (related && isEditableNode(related)) {
       return;
     }
-    const existing = doc.getElementById(LOOM_ADBLOCK_STYLE_ID);
-    if (!enabled) {
-      if (existing) {
-        existing.remove();
-      }
-      return;
-    }
-    if (!existing) {
-      const parent = doc.head || doc.documentElement;
-      if (parent) {
-        const style = doc.createElement("style");
-        style.id = LOOM_ADBLOCK_STYLE_ID;
-        style.textContent = LOOM_ADBLOCK_CSS;
-        parent.appendChild(style);
-      }
-    }
-    this._countAndReportAds();
-    if (this.contentWindow) {
-      const id = this.contentWindow.setTimeout(() => {
-        this._countAndReportAds();
-      }, 1600);
-      this._scanTimers.push(id);
-    }
-  }
-
-  _tryDismissCookieBanners() {
-    if (!this._cookieDismissEnabled || this._cookieDismissed || !this.document) {
+    const target = event.composedPath?.()[0] || event.target;
+    if (!isEditableNode(target) && !this._lastEditableFocus) {
       return;
     }
     const doc = this.document;
-
-    for (const sel of CMP_REJECT_SELECTORS) {
-      let btn = null;
-      try {
-        btn = doc.querySelector(sel);
-      } catch {}
-      if (btn && isElementVisible(btn)) {
-        try {
-          btn.click();
-          this._cookieDismissed = true;
-          this.sendAsyncMessage("LoomPage:CookieDismissed", { count: 1 });
-          return;
-        } catch {}
-      }
-    }
-
-    const matchedContainers = [];
-    for (const sel of CMP_CONTAINER_SELECTORS) {
-      let node = null;
-      try {
-        node = doc.querySelector(sel);
-      } catch {}
-      if (node && isElementVisible(node)) {
-        const buttons = node.querySelectorAll("button, a[role='button']");
-        for (const btn of buttons) {
-          const label = String(
-            btn.getAttribute("aria-label") || btn.textContent || ""
-          )
-            .replace(/\s+/g, " ")
-            .trim();
-          if (REJECT_TEXT_RE.test(label) && isElementVisible(btn)) {
-            try {
-              btn.click();
-              this._cookieDismissed = true;
-              this.sendAsyncMessage("LoomPage:CookieDismissed", { count: 1 });
-              return;
-            } catch {}
-          }
-        }
-        matchedContainers.push(sel);
-      }
-    }
-
-    if (matchedContainers.length > 0 && !doc.getElementById(LOOM_COOKIE_STYLE_ID)) {
-      const parent = doc.head || doc.documentElement;
-      if (parent) {
-        const style = doc.createElement("style");
-        style.id = LOOM_COOKIE_STYLE_ID;
-        style.textContent = `${matchedContainers.join(", ")} { display: none !important; visibility: hidden !important; pointer-events: none !important; }\nhtml, body { overflow: auto !important; }`;
-        parent.appendChild(style);
-        this._cookieDismissed = true;
-        this.sendAsyncMessage("LoomPage:CookieDismissed", {
-          count: matchedContainers.length,
-        });
-      }
-    }
-  }
-
-  _scheduleCookieScans() {
-    if (!this._cookieDismissEnabled || !this.contentWindow) {
+    if (!related && doc?.hasFocus?.() && isEditableNode(doc.activeElement)) {
       return;
     }
-    this._tryDismissCookieBanners();
-    for (const delay of [750, 2200]) {
-      const id = this.contentWindow.setTimeout(() => {
-        this._tryDismissCookieBanners();
-      }, delay);
-      this._scanTimers.push(id);
-    }
+    this._lastEditableFocus = false;
+    try {
+      this.sendAsyncMessage("LoomPage:EditableFocus", {
+        editable: false,
+        frameId: this._frameId(),
+      });
+    } catch {}
   }
 
   async handleEvent(event) {
-    if (event.type === "DOMContentLoaded") {
-      if (event.target !== this.document) {
-        return;
-      }
-      await this._ensureInitialized();
-      return;
-    }
-
-    if (event.type === "mouseup") {
-      if (event.button !== 0) {
-        return;
-      }
-      await this._ensureInitialized();
-      this._scheduleSelectionCheck(event.target);
-      return;
-    }
-
-    if (event.type === "keyup") {
-      if (event.key === "Escape") {
-        this._sendSelectionClear();
-        return;
-      }
-      if (
-        event.shiftKey ||
-        event.key === "ArrowLeft" ||
-        event.key === "ArrowRight" ||
-        event.key === "ArrowUp" ||
-        event.key === "ArrowDown"
-      ) {
+    switch (event.type) {
+      case "DOMContentLoaded": {
+        if (event.target !== this.document) {
+          return;
+        }
         await this._ensureInitialized();
-        this._scheduleSelectionCheck(event.target);
+        return;
+      }
+
+      case "pageshow": {
+        if (!this._isHttpOrHttps()) {
+          return;
+        }
+        if (!this._initialized) {
+          await this._ensureInitialized();
+        }
+        return;
+      }
+
+      case "mouseup": {
+        if (
+          !this._isTopContent() ||
+          !this._isHttpOrHttps() ||
+          event.button !== 0
+        ) {
+          return;
+        }
+        await this._ensureInitialized();
+        const target = event.composedPath?.()[0] || event.target;
+        this._scheduleSelectionCheck(target);
+        return;
+      }
+
+      case "keyup": {
+        if (!this._isTopContent() || !this._isHttpOrHttps()) {
+          return;
+        }
+        if (event.key === "Escape") {
+          this._sendSelectionClear();
+          return;
+        }
+        if (
+          event.shiftKey ||
+          event.key === "ArrowLeft" ||
+          event.key === "ArrowRight" ||
+          event.key === "ArrowUp" ||
+          event.key === "ArrowDown"
+        ) {
+          await this._ensureInitialized();
+          const target = event.composedPath?.()[0] || event.target;
+          this._scheduleSelectionCheck(target);
+        }
+        return;
+      }
+
+      case "focusin": {
+        this._handleEditableFocusIn(event);
+        return;
+      }
+
+      case "focusout": {
+        this._handleEditableFocusOut(event);
+        return;
       }
     }
   }
@@ -507,33 +379,26 @@ export class LoomPageFeaturesChild extends JSWindowActorChild {
   receiveMessage(msg) {
     switch (msg.name) {
       case "LoomPage:SetDarkMode":
+        if (!this._isTopContent() || !this._isHttpOrHttps()) {
+          return false;
+        }
         this._applyDarkMode(Boolean(msg.data?.enabled));
         return true;
 
       case "LoomPage:SetSelectionBar":
+        if (!this._isTopContent() || !this._isHttpOrHttps()) {
+          return false;
+        }
         this._selectionEnabled = Boolean(msg.data?.enabled);
         if (!this._selectionEnabled) {
           this._sendSelectionClear();
         }
         return true;
 
-      case "LoomPage:RunCookieDismiss":
-        this._cookieDismissEnabled = Boolean(msg.data?.enabled);
-        if (!this._cookieDismissEnabled) {
-          this.document?.getElementById(LOOM_COOKIE_STYLE_ID)?.remove();
-          this._cookieDismissed = false;
-        } else {
-          this._cookieDismissed = false;
-          this._scheduleCookieScans();
-        }
-        return true;
-
-      case "LoomPage:SetAdBlock":
-        this._adBlockEnabled = Boolean(msg.data?.enabled);
-        this._applyCosmeticAdBlock(this._adBlockEnabled);
-        return true;
-
       case "LoomPage:GetPageMetrics": {
+        if (!this._isTopContent() || !this._isHttpOrHttps()) {
+          return null;
+        }
         const win = this.contentWindow;
         const doc = this.document;
         if (!win || !doc) {
@@ -567,8 +432,6 @@ export class LoomPageFeaturesChild extends JSWindowActorChild {
     this._clearTimers();
     try {
       if (this._listenersBound && this.document) {
-        this.document.removeEventListener("mouseup", this._onMouseUp);
-        this.document.removeEventListener("keyup", this._onKeyUp);
         this.document.removeEventListener("mousedown", this._onMouseDown);
       }
       if (this._listenersBound && this.contentWindow) {
@@ -578,5 +441,7 @@ export class LoomPageFeaturesChild extends JSWindowActorChild {
       }
     } catch {}
     this._listenersBound = false;
+    this._onMouseDown = null;
+    this._onScroll = null;
   }
 }

@@ -9,7 +9,7 @@
  * To add a new language in the future (e.g. "de", "fr", "es"):
  *   1. Append an entry to LOOM_LOCALES
  *   2. Add a matching dictionary block in MESSAGES
- *   3. Add the locale code to LOOM_LOCALES in scripts/install-locales.ps1 (Windows) or scripts/install-locales.sh (Linux)
+ *   3. Add the locale code to LOOM_LOCALES in scripts/install-locales.sh / scripts/stage_locales.py
  */
 
 export const LOOM_LOCALES = [
@@ -42,7 +42,7 @@ const MESSAGES = {
     "lang.rowDesc":
       "Applies uniformly to Loom Studio, menus, New Tab, and all native browser settings.",
     "lang.missingPack":
-      "{lang} language pack is not staged yet — run scripts/install-locales.ps1 (Windows) or ./scripts/install-locales.sh (Linux) and restart.",
+      "{lang} language pack is not staged yet — run ./scripts/install-locales.sh (or scripts/stage_locales.py) and restart.",
     "lang.switchedToast": "Language · {lang}",
 
     "studio.title": "Loom Studio",
@@ -253,7 +253,7 @@ const MESSAGES = {
       "Blocks Firefox sponsored shortcuts, Pocket stories, and homepage overrides from replacing Loom New Tab.",
     "sync.syncLoomPrefsTitle": "Sync Loom Preferences Between Loom Devices",
     "sync.syncLoomPrefsDesc":
-      "Syncs Mood, Accent, Workspaces, Quick Links, Atelier Notes, Dark Mode sites, and Loom Shield rules across your Loom devices.",
+      "Syncs Mood, Accent, Workspaces, Quick Links, Atelier Notes, and Dark Mode sites across your Loom devices.",
     "sync.perDeviceTitle": "Keep Sync Choices Local to This Device",
     "sync.perDeviceDesc":
       "Disabling a category here only affects this Loom installation and will not turn it off on your phone or other computers.",
@@ -261,31 +261,8 @@ const MESSAGES = {
     "sync.allowThemesDesc":
       "Off by default. Turn on only if you intentionally want to install or sync third-party Firefox themes.",
     "sync.syncedLoomList":
-      "Synced across Loom: Mood & Accent · Workspaces · Atelier Layout & Notes · Quick Links · Site Boosts · Dark Mode Sites · Shield Rules",
+      "Synced across Loom: Mood & Accent · Workspaces · Atelier Layout & Notes · Quick Links · Site Boosts · Dark Mode Sites",
     "sync.toastSynced": "Sync triggered",
-
-    // Loom Shield (Address bar privacy & cookie banner blocker)
-    "shield.tooltip": "Loom Shield — Trackers & Cookie Banners",
-    "shield.title": "Loom Shield",
-    "shield.active": "Shield Active",
-    "shield.paused": "Shield Paused on This Site",
-    "shield.httpsSecure": "HTTPS Encrypted",
-    "shield.httpsInsecure": "Not Encrypted (HTTP)",
-    "shield.internalPage": "Internal Loom Page",
-    "shield.siteToggle": "Shield on This Site",
-    "shield.siteToggleDesc": "Block trackers, ads, and cookie popups on {host}.",
-    "shield.trackers": "Trackers & Ads",
-    "shield.cookies": "Tracking Cookies",
-    "shield.fingerprinters": "Fingerprinters & Miners",
-    "shield.cookieBanners": "Cookie Popups",
-    "shield.cookieDismissTitle": "Auto-Dismiss Cookie Banners",
-    "shield.cookieDismissDesc":
-      "Automatically reject or hide intrusive cookie consent popups.",
-    "shield.strictModeTitle": "Strict Protection Mode",
-    "shield.strictModeDesc":
-      "Stronger tracker, cryptominer, and cross-site cookie isolation.",
-    "shield.darkSiteTitle": "Loom Dark on This Site",
-    "shield.lifetimeTotal": "Loom has blocked {count} trackers in total",
 
     // Per-site Loom Dark Mode
     "dark.tooltip": "Loom Dark Mode (Per-Site)",
@@ -347,8 +324,8 @@ const MESSAGES = {
     "tabCleaner.groupedToast": "Tabs organized by website",
     "shortcut.snap": "Loom Snap (Screenshot)",
     "shortcut.darkMode": "Site Dark Mode",
-    "shortcut.shield": "Loom Shield Panel",
     "system.shortcutConflict": "Already assigned to another action",
+    "system.shortcutReserved": "{combo} is reserved by the browser or Workspaces",
     "system.shortcutsResetAll": "Reset All Shortcuts",
 
     // Workspaces tab
@@ -931,7 +908,7 @@ const MESSAGES = {
     "lang.rowDesc":
       "Loom Studio, menüler, Yeni Sekme ve tüm yerleşik tarayıcı ayarlarına tek seferde uygulanır.",
     "lang.missingPack":
-      "{lang} dil paketi henüz kurulmamış — scripts/install-locales.ps1 (Windows) veya ./scripts/install-locales.sh (Linux) çalıştırıp yeniden başlatın.",
+      "{lang} dil paketi henüz kurulmamış — ./scripts/install-locales.sh (veya scripts/stage_locales.py) çalıştırıp yeniden başlatın.",
     "lang.switchedToast": "Dil · {lang}",
 
     "studio.title": "Loom Studio",
@@ -1141,7 +1118,7 @@ const MESSAGES = {
       "Firefox sponsorlu kısayolları, Pocket akışı ve eski ana sayfa ayarlarının Loom Yeni Sekme'yi ezmesini engeller.",
     "sync.syncLoomPrefsTitle": "Loom Ayarlarını Loom Cihazları Arasında Eşitle",
     "sync.syncLoomPrefsDesc":
-      "Ruh hali, vurgu rengi, Çalışma Alanları, Hızlı Bağlantılar, Atelier Notları, Gece Modu siteleri ve Kalkan kurallarını eşitler.",
+      "Ruh hali, vurgu rengi, Çalışma Alanları, Hızlı Bağlantılar, Atelier Notları ve Gece Modu sitelerini eşitler.",
     "sync.perDeviceTitle": "Eşitleme Seçimlerini Sadece Bu Cihaza Özel Tut",
     "sync.perDeviceDesc":
       "Burada bir kategoriyi kapatmak yalnızca bu Loom kurulumunu etkiler; telefonundaki veya diğer bilgisayarlarındaki eşitlemeyi kapatmaz.",
@@ -1149,31 +1126,8 @@ const MESSAGES = {
     "sync.allowThemesDesc":
       "Varsayılan kapalıdır. Yalnızca bilinçli olarak üçüncü parti Firefox teması kullanmak istiyorsan aç.",
     "sync.syncedLoomList":
-      "Loom'lar arası eşitlenenler: Ruh Hali ve Vurgu · Çalışma Alanları · Atelier Düzeni ve Notlar · Hızlı Bağlantılar · Site Boost'ları · Gece Modu Siteleri · Kalkan Kuralları",
+      "Loom'lar arası eşitlenenler: Ruh Hali ve Vurgu · Çalışma Alanları · Atelier Düzeni ve Notlar · Hızlı Bağlantılar · Site Boost'ları · Gece Modu Siteleri",
     "sync.toastSynced": "Eşitleme başlatıldı",
-
-    // Loom Shield (Address bar privacy & cookie banner blocker)
-    "shield.tooltip": "Loom Kalkan — Takipçi ve Çerez Engelleyici",
-    "shield.title": "Loom Kalkan",
-    "shield.active": "Kalkan Etkin",
-    "shield.paused": "Bu Sitede Kalkan Duraklatıldı",
-    "shield.httpsSecure": "HTTPS Şifreli",
-    "shield.httpsInsecure": "Şifresiz Bağlantı (HTTP)",
-    "shield.internalPage": "Dahili Loom Sayfası",
-    "shield.siteToggle": "Bu Sitede Kalkan",
-    "shield.siteToggleDesc": "{host} üzerinde takipçi, reklam ve çerez pencerelerini engelle.",
-    "shield.trackers": "Takipçi ve Reklam",
-    "shield.cookies": "İzleyici Çerez",
-    "shield.fingerprinters": "Parmak İzi / Madenci",
-    "shield.cookieBanners": "Çerez Penceresi",
-    "shield.cookieDismissTitle": "Çerez Pencerelerini Otomatik Engelle",
-    "shield.cookieDismissDesc":
-      "Rahatsız edici çerez onay pencerelerini otomatik reddeder veya gizler.",
-    "shield.strictModeTitle": "Sıkı Koruma Modu",
-    "shield.strictModeDesc":
-      "Daha güçlü takipçi, kripto madenci ve siteler arası çerez koruması.",
-    "shield.darkSiteTitle": "Bu Sitede Loom Gece Modu",
-    "shield.lifetimeTotal": "Loom toplam {count} izleyiciyi engelledi",
 
     // Per-site Loom Dark Mode
     "dark.tooltip": "Loom Gece Modu (Site Bazlı)",
@@ -1235,8 +1189,8 @@ const MESSAGES = {
     "tabCleaner.groupedToast": "Sekmeler alan adına göre düzenlendi",
     "shortcut.snap": "Loom Snap (Ekran Görüntüsü)",
     "shortcut.darkMode": "Site Gece Modu",
-    "shortcut.shield": "Loom Kalkan Paneli",
     "system.shortcutConflict": "Bu kısayol zaten başka bir eylemde kullanılıyor",
+    "system.shortcutReserved": "{combo} tarayıcı veya Çalışma Alanları için ayrılmıştır",
     "system.shortcutsResetAll": "Tüm Kısayolları Sıfırla",
 
     // Workspaces tab

@@ -5,12 +5,52 @@
 /**
  * LoomPageFeaturesParent — privileged chrome-side JSWindowActor bridging:
  *   1. Per-site Loom Dark Mode state
- *   2. Cookie Banner Auto-Dismiss & Cosmetic Ad Shield (respecting per-site Loom Shield exceptions)
- *   3. Smart Text Selection Bar coordinates & text
+ *   2. Smart Text Selection Bar coordinates & text
+ *   3. Editable focus state across remote frames (http/https/file)
  *   4. Full-page scroll metrics for Loom Snap
  */
 
-import { ContentBlockingAllowList } from "moz-src:///toolkit/components/antitracking/ContentBlockingAllowList.sys.mjs";
+const ALLOWED_MESSAGES = new Set([
+  "LoomPage:InitQuery",
+  "LoomPage:Selection",
+  "LoomPage:SelectionClear",
+  "LoomPage:EditableFocus",
+]);
+
+const MAX_SELECTION_TEXT_LEN = 4000;
+const MAX_URL_LEN = 4096;
+const MAX_TITLE_LEN = 512;
+const MIN_COORD = -10000;
+const MAX_COORD = 20000;
+
+function isPlainObject(value) {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function clampNumber(value, min, max) {
+  return Math.min(max, Math.max(min, value));
+}
+
+function parseFrameId(data, browsingContext) {
+  if (isPlainObject(data) && Object.hasOwn(data, "frameId") && data.frameId !== undefined) {
+    if (
+      typeof data.frameId !== "number" ||
+      !Number.isFinite(data.frameId) ||
+      !Number.isInteger(data.frameId) ||
+      data.frameId < 0
+    ) {
+      return null;
+    }
+  }
+  const bcId = browsingContext?.id;
+  if (typeof bcId === "number" && Number.isFinite(bcId) && Number.isInteger(bcId) && bcId >= 0) {
+    return bcId;
+  }
+  if (isPlainObject(data) && typeof data.frameId === "number") {
+    return data.frameId;
+  }
+  return 0;
+}
 
 function parseDarkSites() {
   try {
@@ -23,6 +63,9 @@ function parseDarkSites() {
 }
 
 function getHostFromUri(uriStr) {
+  if (typeof uriStr !== "string" || uriStr.length > MAX_URL_LEN) {
+    return "";
+  }
   try {
     const u = new URL(uriStr);
     if (u.protocol !== "http:" && u.protocol !== "https:") {
@@ -34,16 +77,101 @@ function getHostFromUri(uriStr) {
   }
 }
 
+function sanitizeHttpUrl(uriStr) {
+  if (typeof uriStr !== "string" || uriStr.length > MAX_URL_LEN) {
+    return "";
+  }
+  try {
+    const u = new URL(uriStr);
+    if (u.protocol !== "http:" && u.protocol !== "https:") {
+      return "";
+    }
+    return u.href;
+  } catch {
+    return "";
+  }
+}
+
+function sanitizeSelectionPayload(rawData) {
+  if (!isPlainObject(rawData) || typeof rawData.text !== "string") {
+    return null;
+  }
+  if (rawData.text.length > MAX_SELECTION_TEXT_LEN) {
+    return null;
+  }
+  const text = rawData.text.trim();
+  if (!text.length || text.length > MAX_SELECTION_TEXT_LEN) {
+    return null;
+  }
+  const rawRect = rawData.rect;
+  if (!isPlainObject(rawRect)) {
+    return null;
+  }
+  const rawX = Number.isFinite(rawRect.x) ? rawRect.x : rawRect.left;
+  const rawY = Number.isFinite(rawRect.y) ? rawRect.y : rawRect.top;
+  const rawW = rawRect.width;
+  const rawH = rawRect.height;
+  if (
+    typeof rawX !== "number" ||
+    !Number.isFinite(rawX) ||
+    typeof rawY !== "number" ||
+    !Number.isFinite(rawY) ||
+    typeof rawW !== "number" ||
+    !Number.isFinite(rawW) ||
+    typeof rawH !== "number" ||
+    !Number.isFinite(rawH) ||
+    rawW < 0 ||
+    rawH < 0 ||
+    (rawW < 1 && rawH < 1)
+  ) {
+    return null;
+  }
+
+  const x = clampNumber(rawX, MIN_COORD, MAX_COORD);
+  const y = clampNumber(rawY, MIN_COORD, MAX_COORD);
+  const width = clampNumber(rawW, 0, MAX_COORD);
+  const height = clampNumber(rawH, 0, MAX_COORD);
+  const right = Number.isFinite(rawRect.right)
+    ? clampNumber(rawRect.right, MIN_COORD, MAX_COORD)
+    : clampNumber(x + width, MIN_COORD, MAX_COORD);
+  const bottom = Number.isFinite(rawRect.bottom)
+    ? clampNumber(rawRect.bottom, MIN_COORD, MAX_COORD)
+    : clampNumber(y + height, MIN_COORD, MAX_COORD);
+
+  const pageTitle =
+    typeof rawData.pageTitle === "string"
+      ? rawData.pageTitle.slice(0, MAX_TITLE_LEN)
+      : "";
+  const pageUrl = sanitizeHttpUrl(rawData.pageUrl);
+
+  return {
+    text,
+    rect: {
+      x,
+      y,
+      left: x,
+      top: y,
+      right,
+      bottom,
+      width,
+      height,
+    },
+    pageTitle,
+    pageUrl,
+  };
+}
+
 export class LoomPageFeaturesParent extends JSWindowActorParent {
   _getBrowserAndWindow() {
     const topBC = this.browsingContext?.top;
-    const browser = topBC?.embedderElement || null;
+    const topBrowser =
+      topBC?.embedderElement || this.browsingContext?.embedderElement || null;
     const win =
       topBC?.topChromeWindow ||
-      browser?.ownerDocument?.defaultView ||
-      browser?.ownerGlobal ||
+      topBrowser?.ownerDocument?.defaultView ||
+      topBrowser?.ownerGlobal ||
       null;
-    return { browser, win };
+    return { topBrowser, win };
   }
 
   _isDarkEnabledForHost(host) {
@@ -57,82 +185,84 @@ export class LoomPageFeaturesParent extends JSWindowActorParent {
     return Services.prefs.getBoolPref("loom.darkMode.autoGlobal", false);
   }
 
-  _isShieldPausedForBrowser(browser) {
-    try {
-      if (
-        browser &&
-        ContentBlockingAllowList.canHandle(browser) &&
-        ContentBlockingAllowList.includes(browser)
-      ) {
-        return true;
-      }
-    } catch {}
-    return false;
-  }
-
   receiveMessage(msg) {
-    const { browser, win } = this._getBrowserAndWindow();
-    const loom = win?.LoomBrowser;
-
-    switch (msg.name) {
-      case "LoomPage:InitQuery": {
-        const host = getHostFromUri(msg.data?.url || "");
-        const shieldPaused = this._isShieldPausedForBrowser(browser);
-        return {
-          darkMode: this._isDarkEnabledForHost(host),
-          cookieDismiss:
-            !shieldPaused &&
-            Services.prefs.getBoolPref("loom.shield.cookieDismiss.enabled", true),
-          adBlock:
-            !shieldPaused &&
-            Services.prefs.getBoolPref("loom.shield.adBlock.enabled", true),
-          selectionBar: Services.prefs.getBoolPref(
-            "loom.features.selectionBar.enabled",
-            true
-          ),
-        };
+    try {
+      if (!msg || typeof msg.name !== "string" || !ALLOWED_MESSAGES.has(msg.name)) {
+        return null;
       }
-
-      case "LoomPage:Selection": {
-        if (
-          loom &&
-          typeof loom._handlePageSelection === "function" &&
-          browser &&
-          browser === win?.gBrowser?.selectedBrowser
-        ) {
-          loom._handlePageSelection(browser, msg.data);
-        }
+      const { topBrowser, win } = this._getBrowserAndWindow();
+      const loom = win?.LoomBrowser;
+      if (!topBrowser || !loom) {
         return null;
       }
 
-      case "LoomPage:SelectionClear": {
-        if (loom && typeof loom._hideSelectionBar === "function") {
-          loom._hideSelectionBar();
+      switch (msg.name) {
+        case "LoomPage:InitQuery": {
+          const host = getHostFromUri(msg.data?.url);
+          if (!host) {
+            return {
+              darkMode: false,
+              selectionBar: false,
+            };
+          }
+          return {
+            darkMode: this._isDarkEnabledForHost(host),
+            selectionBar: Services.prefs.getBoolPref(
+              "loom.features.selectionBar.enabled",
+              true
+            ),
+          };
         }
-        return null;
-      }
 
-      case "LoomPage:CookieDismissed": {
-        if (
-          loom &&
-          typeof loom._handleCookieDismissed === "function" &&
-          browser
-        ) {
-          loom._handleCookieDismissed(browser, Number(msg.data?.count || 1));
+        case "LoomPage:Selection": {
+          const bc = this.browsingContext;
+          if (!bc || !bc.isContent || bc.top !== bc) {
+            return null;
+          }
+          if (
+            typeof loom._handlePageSelection !== "function" ||
+            topBrowser !== win.gBrowser?.selectedBrowser
+          ) {
+            return null;
+          }
+          const sanitized = sanitizeSelectionPayload(msg.data);
+          if (!sanitized) {
+            return null;
+          }
+          loom._handlePageSelection(topBrowser, sanitized);
+          return null;
         }
-        return null;
-      }
 
-      case "LoomPage:AdBlocked": {
-        if (
-          loom &&
-          typeof loom._handleCosmeticAdBlocked === "function" &&
-          browser
-        ) {
-          loom._handleCosmeticAdBlocked(browser, Number(msg.data?.count || 0));
+        case "LoomPage:SelectionClear": {
+          const bc = this.browsingContext;
+          if (!bc || !bc.isContent || bc.top !== bc) {
+            return null;
+          }
+          if (
+            typeof loom._hideSelectionBar === "function" &&
+            (!win.gBrowser || topBrowser === win.gBrowser.selectedBrowser)
+          ) {
+            loom._hideSelectionBar();
+          }
+          return null;
         }
-        return null;
+
+        case "LoomPage:EditableFocus": {
+          if (!isPlainObject(msg.data) || typeof msg.data.editable !== "boolean") {
+            return null;
+          }
+          const frameId = parseFrameId(msg.data, this.browsingContext);
+          if (frameId === null) {
+            return null;
+          }
+          if (typeof loom.onWebEditableFocus === "function") {
+            loom.onWebEditableFocus(topBrowser, msg.data.editable, frameId);
+          }
+          return null;
+        }
       }
+    } catch {
+      return null;
     }
     return null;
   }
