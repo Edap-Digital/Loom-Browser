@@ -3941,6 +3941,163 @@ setting-pane[data-category="paneAbout"] setting-group,
   background-size: 100% 100%, 22px 22px, 22px 22px;
 }
 
+#loomStudioPane .loom-studio-h1,
+#loomStudioPane .loom-about-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.loom-beta-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.25;
+  text-transform: uppercase;
+  background-color: color-mix(in srgb, var(--loom-pref-accent) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--loom-pref-accent) 42%, transparent);
+  color: var(--loom-pref-accent);
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+.loom-beta-badge.is-xs {
+  padding: 1px 5px;
+  font-size: 9px;
+  letter-spacing: 0.07em;
+}
+
+.loom-beta-badge.is-lg {
+  padding: 3px 9px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+
+#loomStudioPane .loom-nt-pv-stage {
+  position: relative;
+}
+
+#loomStudioPane .loom-nt-pv-inner {
+  position: relative;
+  z-index: 2;
+}
+
+#loomStudioPane .loom-nt-pv-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 0;
+  pointer-events: none;
+}
+
+#loomStudioPane .loom-nt-pv-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(180deg, rgba(9, 10, 14, 0.38) 0%, rgba(9, 10, 14, 0.56) 100%);
+  pointer-events: none;
+}
+
+:root:is([data-loom-mood="alabaster"], [data-loom-mood="sage"], [data-loom-mood="contrast-light"]) #loomStudioPane .loom-nt-pv-veil {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--loom-pref-bg) 38%, transparent) 0%,
+    color-mix(in srgb, var(--loom-pref-bg) 54%, transparent) 100%
+  );
+}
+
+#loomStudioPane .loom-wp-section[hidden] {
+  display: none !important;
+}
+
+#loomStudioPane .loom-wp-gallery {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 4px 18px 14px;
+}
+
+#loomStudioPane .loom-wp-gallery[hidden] {
+  display: none !important;
+}
+
+#loomStudioPane .loom-wp-item {
+  position: relative;
+  width: 96px;
+  height: 60px;
+  padding: 0;
+  border-radius: 9px;
+  overflow: hidden;
+  border: 2px solid var(--loom-pref-border);
+  background-color: var(--loom-pref-well);
+  cursor: pointer;
+  transition: border-color 140ms var(--loom-pref-ease), transform 120ms var(--loom-pref-ease);
+}
+
+#loomStudioPane .loom-wp-item:hover {
+  border-color: var(--loom-pref-border-strong);
+  transform: translateY(-1px);
+}
+
+#loomStudioPane .loom-wp-item.is-active {
+  border-color: var(--loom-pref-accent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--loom-pref-accent) 45%, transparent);
+}
+
+#loomStudioPane .loom-wp-thumb-wrap,
+#loomStudioPane .loom-wp-thumb {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+#loomStudioPane .loom-wp-badge {
+  position: absolute;
+  left: 5px;
+  bottom: 5px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  background-color: rgba(0, 0, 0, 0.72);
+  color: #ffffff;
+}
+
+#loomStudioPane .loom-wp-remove {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: none;
+  padding: 0;
+  background-color: rgba(0, 0, 0, 0.72);
+  color: #ffffff;
+  font-size: 12px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 120ms var(--loom-pref-ease);
+}
+
+#loomStudioPane .loom-wp-item:hover .loom-wp-remove,
+#loomStudioPane .loom-wp-item:focus-within .loom-wp-remove {
+  opacity: 1;
+}
+
 /* ==========================================================================
  * 15. Performance Tier, Blur, Shadow & Reduce Motion Overrides
  * ========================================================================== */

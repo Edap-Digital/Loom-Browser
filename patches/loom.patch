@@ -1,3 +1,49 @@
+diff --git a/browser/actors/AboutNewTabParent.sys.mjs b/browser/actors/AboutNewTabParent.sys.mjs
+index 1b0427ef7444..7799bf2209a5 100644
+--- a/browser/actors/AboutNewTabParent.sys.mjs
++++ b/browser/actors/AboutNewTabParent.sys.mjs
+@@ -140,6 +140,41 @@ export class AboutNewTabParent extends JSWindowActorParent {
+         break;
+       }
+ 
++      case "Loom:ReadWallpaperMedia": {
++        const fileName = String(message.data?.file || "").trim();
++        if (!/^[a-z0-9_-]{4,64}\.(jpg|jpeg|png|webp|gif|mp4|webm)$/i.test(fileName)) {
++          return null;
++        }
++        try {
++          const fullPath = PathUtils.join(
++            PathUtils.profileDir,
++            "loom-wallpapers",
++            fileName
++          );
++          if (!(await IOUtils.exists(fullPath))) {
++            return null;
++          }
++          const bytes = await IOUtils.read(fullPath);
++          const ext = fileName.split(".").pop().toLowerCase();
++          const mimeMap = {
++            jpg: "image/jpeg",
++            jpeg: "image/jpeg",
++            png: "image/png",
++            webp: "image/webp",
++            gif: "image/gif",
++            mp4: "video/mp4",
++            webm: "video/webm",
++          };
++          return {
++            ok: true,
++            bytes,
++            mime: mimeMap[ext] || "application/octet-stream",
++          };
++        } catch {
++          return null;
++        }
++      }
++
+       case "AssignRenderer": {
+         // This could have been called by the remote renderer host document
+         // early during startup, before we've had a chance to have
 diff --git a/browser/actors/ClickHandlerParent.sys.mjs b/browser/actors/ClickHandlerParent.sys.mjs
 index c06993a8f543..15a851e44551 100644
 --- a/browser/actors/ClickHandlerParent.sys.mjs
@@ -52,7 +98,7 @@ index c06993a8f543..15a851e44551 100644
      var where = lazy.BrowserUtils.whereToOpenLink(data);
      if (where == "current") {
 diff --git a/browser/app/profile/firefox.js b/browser/app/profile/firefox.js
-index 58b364b49e21..5261d0ac8b1e 100644
+index 58b364b49e21..626453849576 100644
 --- a/browser/app/profile/firefox.js
 +++ b/browser/app/profile/firefox.js
 @@ -82,10 +82,8 @@ pref("extensions.dataCollectionPermissions.enabled", true);
@@ -79,7 +125,7 @@ index 58b364b49e21..5261d0ac8b1e 100644
  pref("browser.startup.homepage.abouthome_cache.loglevel", "Warn");
  
  // Whether we should skip the homepage when opening the first-run page
-@@ -2354,22 +2352,137 @@ pref("pdfjs.handleOctetStream", true);
+@@ -2354,22 +2352,140 @@ pref("pdfjs.handleOctetStream", true);
  pref("sidebar.position_start", true);
  pref("sidebar.revamp", true);
  pref("sidebar.animation.enabled", true);
@@ -210,6 +256,9 @@ index 58b364b49e21..5261d0ac8b1e 100644
 +pref("loom.newtab.searchStyle", "rounded");
 +pref("loom.newtab.backdrop", "vignette");
 +pref("loom.newtab.wallpaperUrl", "");
++pref("loom.newtab.wallpaperGallery", "[]");
++pref("loom.newtab.wallpaperActiveId", "");
++pref("loom.newtab.wallpaperInterval", 0);
 +pref("loom.newtab.showQuickLinks", true);
 +pref("loom.newtab.quickLinks", "[{\"title\":\"GitHub\",\"url\":\"https://github.com\"},{\"title\":\"YouTube\",\"url\":\"https://youtube.com\"},{\"title\":\"MDN Docs\",\"url\":\"https://developer.mozilla.org\"},{\"title\":\"Wikipedia\",\"url\":\"https://wikipedia.org\"}]");
 +pref("loom.newtab.showScratchpad", true);
@@ -221,7 +270,7 @@ index 58b364b49e21..5261d0ac8b1e 100644
  // Sidebar UI state is stored per-window via session restore. Use this pref
  // as a backup to restore the sidebar UI state when a user has PPB mode on
  // or has history cleared on browser close.
-@@ -2407,7 +2520,7 @@ pref(
+@@ -2407,7 +2523,7 @@ pref(
    '{"visibilityPref":"browser.resourceMonitor.enabled"}'
  );
  
@@ -230,7 +279,7 @@ index 58b364b49e21..5261d0ac8b1e 100644
  pref("browser.ml.chat.hideLocalhost", true);
  pref("browser.ml.chat.maxLength", 7000);
  pref("browser.ml.chat.menu", true);
-@@ -4005,3 +4118,222 @@ pref("distribution.mozillaonline.ignore", true);
+@@ -4005,3 +4121,222 @@ pref("distribution.mozillaonline.ignore", true);
  #ifdef XP_MACOSX
    pref("browser.macAppMenu.setAsDefaultShown", false);
  #endif
@@ -4503,9 +4552,18 @@ index 7f040d461158..f34831d9257d 100644
        case at.OPEN_WEBEXT_SETTINGS:
          action._target.window.BrowserAddonUI.openAddonsMgr(
 diff --git a/browser/extensions/newtab/prerendered/activity-stream-debug.html b/browser/extensions/newtab/prerendered/activity-stream-debug.html
-index 7e1cbee72d7e..1bda0bab0c0f 100644
+index 7e1cbee72d7e..a239c2a1f210 100644
 --- a/browser/extensions/newtab/prerendered/activity-stream-debug.html
 +++ b/browser/extensions/newtab/prerendered/activity-stream-debug.html
+@@ -10,7 +10,7 @@
+     <meta charset="utf-8" />
+     <meta
+       http-equiv="Content-Security-Policy"
+-      content="default-src 'none'; object-src 'none'; script-src resource: chrome:; connect-src https:; img-src https: data: blob: chrome:; media-src chrome:; style-src 'unsafe-inline'; frame-src https://*.merino.nonprod.webservices.mozgcp.net https://*.merino.prod.webservices.mozgcp.net moz-extension:;"
++      content="default-src 'none'; object-src 'none'; script-src resource: chrome:; connect-src https:; img-src https: data: blob: chrome:; media-src chrome: blob:; style-src 'unsafe-inline'; frame-src https://*.merino.nonprod.webservices.mozgcp.net https://*.merino.prod.webservices.mozgcp.net moz-extension:;"
+     />
+     <meta name="color-scheme" content="light dark" />
+     <meta name="viewport" content="width=device-width, initial-scale=1" />
 @@ -33,6 +33,10 @@
        rel="stylesheet"
        href="chrome://newtab/content/css/activity-stream.css"
@@ -4526,9 +4584,18 @@ index 7e1cbee72d7e..1bda0bab0c0f 100644
        async
        type="module"
 diff --git a/browser/extensions/newtab/prerendered/activity-stream-noscripts.html b/browser/extensions/newtab/prerendered/activity-stream-noscripts.html
-index bf97c368573b..743fc52eb8e4 100644
+index bf97c368573b..240455daea48 100644
 --- a/browser/extensions/newtab/prerendered/activity-stream-noscripts.html
 +++ b/browser/extensions/newtab/prerendered/activity-stream-noscripts.html
+@@ -10,7 +10,7 @@
+     <meta charset="utf-8" />
+     <meta
+       http-equiv="Content-Security-Policy"
+-      content="default-src 'none'; object-src 'none'; script-src resource: chrome:; connect-src https:; img-src https: data: blob: chrome:; media-src chrome:; style-src 'unsafe-inline'; frame-src https://*.merino.nonprod.webservices.mozgcp.net https://*.merino.prod.webservices.mozgcp.net moz-extension:;"
++      content="default-src 'none'; object-src 'none'; script-src resource: chrome:; connect-src https:; img-src https: data: blob: chrome:; media-src chrome: blob:; style-src 'unsafe-inline'; frame-src https://*.merino.nonprod.webservices.mozgcp.net https://*.merino.prod.webservices.mozgcp.net moz-extension:;"
+     />
+     <meta name="color-scheme" content="light dark" />
+     <meta name="viewport" content="width=device-width, initial-scale=1" />
 @@ -33,9 +33,14 @@
        rel="stylesheet"
        href="chrome://newtab/content/css/activity-stream.css"
@@ -4545,9 +4612,18 @@ index bf97c368573b..743fc52eb8e4 100644
        async
        type="module"
 diff --git a/browser/extensions/newtab/prerendered/activity-stream.html b/browser/extensions/newtab/prerendered/activity-stream.html
-index 7e1cbee72d7e..1bda0bab0c0f 100644
+index 7e1cbee72d7e..a239c2a1f210 100644
 --- a/browser/extensions/newtab/prerendered/activity-stream.html
 +++ b/browser/extensions/newtab/prerendered/activity-stream.html
+@@ -10,7 +10,7 @@
+     <meta charset="utf-8" />
+     <meta
+       http-equiv="Content-Security-Policy"
+-      content="default-src 'none'; object-src 'none'; script-src resource: chrome:; connect-src https:; img-src https: data: blob: chrome:; media-src chrome:; style-src 'unsafe-inline'; frame-src https://*.merino.nonprod.webservices.mozgcp.net https://*.merino.prod.webservices.mozgcp.net moz-extension:;"
++      content="default-src 'none'; object-src 'none'; script-src resource: chrome:; connect-src https:; img-src https: data: blob: chrome:; media-src chrome: blob:; style-src 'unsafe-inline'; frame-src https://*.merino.nonprod.webservices.mozgcp.net https://*.merino.prod.webservices.mozgcp.net moz-extension:;"
+     />
+     <meta name="color-scheme" content="light dark" />
+     <meta name="viewport" content="width=device-width, initial-scale=1" />
 @@ -33,6 +33,10 @@
        rel="stylesheet"
        href="chrome://newtab/content/css/activity-stream.css"
@@ -6764,10 +6840,10 @@ index f5bd0ad0277e..24377cbbd3d0 100644
  
  export class AsyncPrefsParent extends JSProcessActorParent {
 diff --git a/toolkit/modules/RemotePageAccessManager.sys.mjs b/toolkit/modules/RemotePageAccessManager.sys.mjs
-index ceb8c7a6864c..2fe8de1a5e78 100644
+index ceb8c7a6864c..ed6e7d5c0b5d 100644
 --- a/toolkit/modules/RemotePageAccessManager.sys.mjs
 +++ b/toolkit/modules/RemotePageAccessManager.sys.mjs
-@@ -73,6 +73,43 @@ export let RemotePageAccessManager = {
+@@ -73,6 +73,47 @@ export let RemotePageAccessManager = {
        RPMSendAsyncMessage: ["ActivityStream:ContentToMain"],
        RPMAddMessageListener: ["ActivityStream:MainToContent"],
        RPMGetFormatURLPref: ["app.support.baseURL"],
@@ -6802,16 +6878,20 @@ index ceb8c7a6864c..2fe8de1a5e78 100644
 +        "loom.newtab.searchStyle",
 +        "loom.newtab.backdrop",
 +        "loom.newtab.wallpaperUrl",
++        "loom.newtab.wallpaperGallery",
++        "loom.newtab.wallpaperActiveId",
 +        "loom.newtab.quickLinks",
 +        "loom.newtab.scratchpad",
 +        "loom.spaces.active",
 +        "loom.spaces.list",
 +      ],
++      RPMGetIntPref: ["loom.newtab.wallpaperInterval"],
++      RPMSendQuery: ["Loom:ReadWallpaperMedia"],
 +      RPMSetPref: ["loom.newtab.quickLinks", "loom.newtab.scratchpad"],
      },
      "about:httpsonlyerror": {
        RPMGetFormatURLPref: ["app.support.baseURL"],
-@@ -166,6 +203,43 @@ export let RemotePageAccessManager = {
+@@ -166,6 +207,47 @@ export let RemotePageAccessManager = {
        RPMSendAsyncMessage: ["ActivityStream:ContentToMain"],
        RPMAddMessageListener: ["ActivityStream:MainToContent"],
        RPMGetFormatURLPref: ["app.support.baseURL"],
@@ -6846,11 +6926,15 @@ index ceb8c7a6864c..2fe8de1a5e78 100644
 +        "loom.newtab.searchStyle",
 +        "loom.newtab.backdrop",
 +        "loom.newtab.wallpaperUrl",
++        "loom.newtab.wallpaperGallery",
++        "loom.newtab.wallpaperActiveId",
 +        "loom.newtab.quickLinks",
 +        "loom.newtab.scratchpad",
 +        "loom.spaces.active",
 +        "loom.spaces.list",
 +      ],
++      RPMGetIntPref: ["loom.newtab.wallpaperInterval"],
++      RPMSendQuery: ["Loom:ReadWallpaperMedia"],
 +      RPMSetPref: ["loom.newtab.quickLinks", "loom.newtab.scratchpad"],
      },
      "about:privatebrowsing": {

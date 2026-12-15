@@ -427,6 +427,50 @@ body.activity-stream {
   background-attachment: fixed !important;
 }
 
+/* Hardware-accelerated Video & Custom Media Background Layer */
+#loom-nt-bg-media {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+#loom-nt-bg-media[hidden] {
+  display: none !important;
+}
+
+.loom-nt-bg-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.loom-nt-bg-veil {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(9, 10, 14, 0.42) 0%, rgba(9, 10, 14, 0.58) 100%);
+  pointer-events: none;
+}
+
+:root:is([data-loom-mood="alabaster"], [data-loom-mood="sage"], [data-loom-mood="contrast-light"]) .loom-nt-bg-veil {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--loom-nt-bg) 42%, transparent) 0%,
+    color-mix(in srgb, var(--loom-nt-bg) 56%, transparent) 100%
+  );
+}
+
+#loom-nt-hero,
+#loom-nt-workspace,
+#loom-nt-footer {
+  position: relative;
+  z-index: 2;
+}
+
 /* Editorial-Left Alignment Mode */
 :root[data-loom-nt-layout="editorial"] #loom-nt-hero {
   align-items: flex-start;

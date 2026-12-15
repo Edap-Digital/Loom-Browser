@@ -3496,7 +3496,37 @@ def main() -> int:
                 if wall_info["backdrop"] != "custom" or "data:image/png;base64," not in wall_info["wallVar"]:
                     raise AssertionError(f"Local data-URI wallpaper did not apply: {wall_info}")
 
-                # Verify Loom-branded about:sessionrestore in dark & light themes
+                # Also verify profile-folder local wallpaper gallery -> Loom:ReadWallpaperMedia IPC -> blob: URL
+                client.exec_chrome(
+                    f"""
+                    const dir = PathUtils.join(PathUtils.profileDir, "loom-wallpapers");
+                    await IOUtils.makeDirectory(dir, {{ ignoreExisting: true }});
+                    const raw = atob("{_RED_PNG_B64}");
+                    const bytes = new Uint8Array(raw.length);
+                    for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+                    await IOUtils.write(PathUtils.join(dir, "wp_test01.png"), bytes);
+                    const gallery = [{{ id: "wp_test01", name: "test.png", type: "image", mime: "image/png", file: "wp_test01.png" }}];
+                    Services.prefs.setStringPref("loom.newtab.wallpaperUrl", "");
+                    Services.prefs.setStringPref("loom.newtab.wallpaperGallery", JSON.stringify(gallery));
+                    Services.prefs.setStringPref("loom.newtab.wallpaperActiveId", "wp_test01");
+                    Services.prefs.setStringPref("loom.newtab.backdrop", "custom");
+                    """
+                )
+                client.set_context("content")
+                client.cmd("WebDriver:Navigate", {"url": "about:newtab"})
+                blob_wall = ""
+                for _ in range(25):
+                    blob_wall = client.cmd(
+                        "WebDriver:ExecuteScript",
+                        {"script": 'return document.documentElement.style.getPropertyValue("--loom-nt-wallpaper");'},
+                    )["value"]
+                    if "blob:" in str(blob_wall):
+                        break
+                    time.sleep(0.12)
+                if "blob:" not in str(blob_wall):
+                    raise AssertionError(f"Local gallery wallpaper IPC did not produce blob: URL: {blob_wall}")
+
+                # Verify Loom-branded about:sessionrestore in dark & light themes + Beta badges in Studio
                 sr_res = client.exec_chrome(
                     """
                     const win = Services.wm.getMostRecentWindow("navigator:browser");
@@ -3527,11 +3557,13 @@ def main() -> int:
                       Services.prefs.setStringPref("loom.ui.mood", "obsidian");
                       Services.prefs.setStringPref("loom.newtab.backdrop", "vignette");
                       Services.prefs.setStringPref("loom.newtab.wallpaperUrl", "");
+                      Services.prefs.setStringPref("loom.newtab.wallpaperGallery", "[]");
+                      Services.prefs.setStringPref("loom.newtab.wallpaperActiveId", "");
                       win.gBrowser.removeTab(srTab);
                     }
                     """
                 )
-                return f"gridRepeat=OK, dots+aurora+localDataURI=OK, sessionRestore={sr_res['brandName']}({sr_res['darkScheme']}/{sr_res['lightScheme']})"
+                return f"gridRepeat=OK, dots+aurora+localGalleryBlobIPC=OK, sessionRestore={sr_res['brandName']}({sr_res['darkScheme']}/{sr_res['lightScheme']})"
             finally:
                 client.close_current_web_tab(orig_handle)
 

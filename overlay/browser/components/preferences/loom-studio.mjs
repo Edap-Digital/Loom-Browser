@@ -421,6 +421,82 @@ function validateQuickLinkUrl(raw) {
   return "";
 }
 
+const WALLPAPER_MIME_MAP = {
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+  gif: "image/gif",
+  mp4: "video/mp4",
+  webm: "video/webm",
+};
+
+const WALLPAPER_VIDEO_EXTS = new Set(["mp4", "webm"]);
+const wallpaperBlobCache = new Map();
+
+function readWallpaperGallery() {
+  try {
+    const raw = getPref("loom.newtab.wallpaperGallery", "string", "[]");
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+    return parsed
+      .filter(
+        it =>
+          it &&
+          typeof it.id === "string" &&
+          typeof it.file === "string" &&
+          /^[a-z0-9_-]{4,64}\.(jpg|jpeg|png|webp|gif|mp4|webm)$/i.test(it.file) &&
+          (it.type === "image" || it.type === "video")
+      )
+      .slice(0, 12);
+  } catch {
+    return [];
+  }
+}
+
+function writeWallpaperGallery(items) {
+  const clean = (Array.isArray(items) ? items : []).slice(0, 12);
+  setPref("loom.newtab.wallpaperGallery", "string", JSON.stringify(clean));
+}
+
+async function getWallpaperBlobUrl(file, mime) {
+  if (!file) {
+    return "";
+  }
+  if (wallpaperBlobCache.has(file)) {
+    return wallpaperBlobCache.get(file);
+  }
+  try {
+    const fullPath = PathUtils.join(
+      PathUtils.profileDir,
+      "loom-wallpapers",
+      file
+    );
+    if (!(await IOUtils.exists(fullPath))) {
+      return "";
+    }
+    const bytes = await IOUtils.read(fullPath);
+    const url = URL.createObjectURL(
+      new Blob([bytes], { type: mime || "application/octet-stream" })
+    );
+    wallpaperBlobCache.set(file, url);
+    return url;
+  } catch {
+    return "";
+  }
+}
+
+window.addEventListener("unload", () => {
+  for (const url of wallpaperBlobCache.values()) {
+    try {
+      URL.revokeObjectURL(url);
+    } catch {}
+  }
+  wallpaperBlobCache.clear();
+});
+
 function validateWallpaperUrl(raw) {
   const trimmed = String(raw || "").trim();
   if (!trimmed || /[\x00-\x1f\x7f]/.test(trimmed)) {
@@ -1224,7 +1300,8 @@ function initLoomSettingsShell() {
           "span",
           { className: "loom-rail-signature-left" },
           railMark,
-          el("span", { className: "loom-rail-signature-brand" }, "Loom")
+          el("span", { className: "loom-rail-signature-brand" }, "Loom"),
+          el("span", { className: "loom-beta-badge is-xs" }, "BETA")
         ),
         el("span", { className: "loom-rail-signature-tag" }, "Edap Digital")
       );
@@ -1372,7 +1449,12 @@ function initLoomSettingsShell() {
               "div",
               { className: "loom-about-head-copy" },
               el("div", { className: "loom-about-eyebrow" }, "EDAP DIGITAL"),
-              el("div", { className: "loom-about-name" }, "Loom Browser"),
+              el(
+            "div",
+            { className: "loom-about-name" },
+            el("span", {}, "Loom Browser"),
+            el("span", { className: "loom-beta-badge" }, "BETA")
+          ),
               el("div", { className: "loom-about-sub" }, t("about.subtitle"))
             )
           ),
@@ -2155,7 +2237,12 @@ export const gLoomPane = {
           }),
           el("span", {}, "LOOM STUDIO · EDAP DIGITAL")
         ),
-        el("h1", { className: "loom-studio-h1" }, t("studio.title")),
+        el(
+          "h1",
+          { className: "loom-studio-h1" },
+          el("span", {}, t("studio.title")),
+          el("span", { className: "loom-beta-badge is-lg" }, "BETA")
+        ),
         el("p", { className: "loom-studio-subtitle" }, t("studio.subtitle"))
       ),
       resetBtn
@@ -3533,11 +3620,24 @@ export const gLoomPane = {
       pvBrandFoot
     );
 
+    const pvVideo = document.createElementNS("http://www.w3.org/1999/xhtml", "video");
+    pvVideo.className = "loom-nt-pv-video";
+    pvVideo.muted = true;
+    pvVideo.loop = true;
+    pvVideo.autoplay = true;
+    pvVideo.playsInline = true;
+    pvVideo.hidden = true;
+
+    const pvVeil = el("div", { className: "loom-nt-pv-veil", hidden: true });
+
     const stage = el(
       "div",
       { className: "loom-nt-pv-stage", "aria-hidden": "true" },
+      pvVideo,
+      pvVeil,
       pvInner
     );
+    let pvMediaToken = 0;
 
     const updateClockDigits = () => {
       const clock24h = getPref("loom.newtab.clock24h", "bool", true);
@@ -3667,11 +3767,55 @@ export const gLoomPane = {
       pvBrandFoot.hidden = !showBrandFoot;
       pvInner.setAttribute("data-layout", layout);
 
-      const effectiveBackdrop = backdrop === "custom" && !wallUrl ? "vignette" : backdrop;
+      const gallery = readWallpaperGallery();
+      const activeWallId = getPref("loom.newtab.wallpaperActiveId", "string", "");
+      const activeItem =
+        gallery.find(it => it.id === activeWallId) || gallery[0] || null;
+      const hasCustomMedia = Boolean(activeItem || wallUrl);
+      const effectiveBackdrop =
+        backdrop === "custom" && !hasCustomMedia ? "vignette" : backdrop;
       stage.setAttribute("data-backdrop", effectiveBackdrop);
-      if (effectiveBackdrop === "custom" && wallUrl) {
+
+      const reqToken = ++pvMediaToken;
+      if (effectiveBackdrop === "custom" && activeItem) {
+        pvVeil.hidden = false;
+        getWallpaperBlobUrl(activeItem.file, activeItem.mime).then(blobUrl => {
+          if (reqToken !== pvMediaToken) {
+            return;
+          }
+          if (!blobUrl) {
+            pvVideo.hidden = true;
+            pvVideo.pause();
+            pvVideo.removeAttribute("src");
+            pvVeil.hidden = true;
+            stage.style.removeProperty("--pv-wall");
+            return;
+          }
+          if (activeItem.type === "video") {
+            stage.style.removeProperty("--pv-wall");
+            if (pvVideo.src !== blobUrl) {
+              pvVideo.src = blobUrl;
+            }
+            pvVideo.hidden = false;
+            pvVideo.play().catch(() => {});
+          } else {
+            pvVideo.hidden = true;
+            pvVideo.pause();
+            pvVideo.removeAttribute("src");
+            stage.style.setProperty("--pv-wall", `url("${blobUrl}")`);
+          }
+        });
+      } else if (effectiveBackdrop === "custom" && wallUrl) {
+        pvVideo.hidden = true;
+        pvVideo.pause();
+        pvVideo.removeAttribute("src");
+        pvVeil.hidden = true;
         stage.style.setProperty("--pv-wall", `url("${wallUrl}")`);
       } else {
+        pvVideo.hidden = true;
+        pvVideo.pause();
+        pvVideo.removeAttribute("src");
+        pvVeil.hidden = true;
         stage.style.removeProperty("--pv-wall");
       }
 
@@ -3750,17 +3894,112 @@ export const gLoomPane = {
       hidden: true,
     });
 
+    const wallpaperGalleryEl = el("div", {
+      className: "loom-wp-gallery",
+      hidden: true,
+    });
+
+    const renderWallpaperGallery = () => {
+      const items = readWallpaperGallery();
+      const activeId = getPref("loom.newtab.wallpaperActiveId", "string", "");
+      const currentActive = items.find(it => it.id === activeId)?.id || items[0]?.id || "";
+      wallpaperGalleryEl.textContent = "";
+      wallpaperGalleryEl.hidden = items.length === 0;
+      for (const item of items) {
+        const isActive = item.id === currentActive;
+        const thumbWrap = el("div", { className: "loom-wp-thumb-wrap" });
+        if (item.type === "video") {
+          const vid = document.createElementNS("http://www.w3.org/1999/xhtml", "video");
+          vid.className = "loom-wp-thumb";
+          vid.muted = true;
+          vid.preload = "metadata";
+          thumbWrap.appendChild(vid);
+          thumbWrap.appendChild(
+            el("span", { className: "loom-wp-badge" }, t("newtab.wallpaperVideoBadge"))
+          );
+          getWallpaperBlobUrl(item.file, item.mime).then(url => {
+            if (url) {
+              vid.src = url;
+            }
+          });
+        } else {
+          const img = el("img", { className: "loom-wp-thumb", alt: item.name || "" });
+          thumbWrap.appendChild(img);
+          getWallpaperBlobUrl(item.file, item.mime).then(url => {
+            if (url) {
+              img.src = url;
+            }
+          });
+        }
+        const removeBtn = el(
+          "button",
+          {
+            type: "button",
+            className: "loom-wp-remove",
+            title: t("newtab.wallpaperClear"),
+            onClick: async ev => {
+              ev.stopPropagation();
+              const next = readWallpaperGallery().filter(x => x.id !== item.id);
+              writeWallpaperGallery(next);
+              if (getPref("loom.newtab.wallpaperActiveId", "string", "") === item.id) {
+                setPref("loom.newtab.wallpaperActiveId", "string", next[0]?.id || "");
+              }
+              const cachedUrl = wallpaperBlobCache.get(item.file);
+              if (cachedUrl) {
+                try {
+                  URL.revokeObjectURL(cachedUrl);
+                } catch {}
+                wallpaperBlobCache.delete(item.file);
+              }
+              try {
+                await IOUtils.remove(
+                  PathUtils.join(PathUtils.profileDir, "loom-wallpapers", item.file),
+                  { ignoreAbsent: true }
+                );
+              } catch {}
+              refreshWallpaperFieldState();
+            },
+          },
+          "×"
+        );
+        const card = el(
+          "button",
+          {
+            type: "button",
+            className: `loom-wp-item${isActive ? " is-active" : ""}`,
+            title: item.name || item.file,
+            onClick: () => {
+              setPref("loom.newtab.wallpaperActiveId", "string", item.id);
+              setPref("loom.newtab.backdrop", "string", "custom");
+            },
+          },
+          thumbWrap,
+          removeBtn
+        );
+        wallpaperGalleryEl.appendChild(card);
+      }
+    };
+
     const refreshWallpaperFieldState = () => {
       const val = getPref("loom.newtab.wallpaperUrl", "string", "");
+      const gallery = readWallpaperGallery();
       const isDataUri = val.startsWith("data:image/");
       if (document.activeElement !== wallpaperInput) {
         wallpaperInput.value = isDataUri ? "" : val;
       }
-      wallpaperStatus.hidden = !isDataUri;
-      if (isDataUri) {
-        wallpaperStatus.textContent = t("newtab.wallpaperLocalSaved");
+      if (gallery.length > 0) {
+        wallpaperStatus.hidden = false;
+        wallpaperStatus.textContent = t("newtab.wallpaperLocalSaved", {
+          count: String(gallery.length),
+        });
+      } else if (isDataUri) {
+        wallpaperStatus.hidden = false;
+        wallpaperStatus.textContent = t("newtab.wallpaperLocalSaved", { count: "1" });
+      } else {
+        wallpaperStatus.hidden = true;
       }
-      wallpaperClearBtn.hidden = !val;
+      wallpaperClearBtn.hidden = !val && gallery.length === 0;
+      renderWallpaperGallery();
     };
 
     const applyWallpaperUrl = () => {
@@ -3790,71 +4029,68 @@ export const gLoomPane = {
       }
     });
 
-    const wallpaperFileInput = el("input", {
-      type: "file",
-      accept: "image/png,image/jpeg,image/webp,image/gif",
-      hidden: true,
-    });
-    wallpaperFileInput.addEventListener("change", () => {
-      const file = wallpaperFileInput.files?.[0];
-      wallpaperFileInput.value = "";
-      if (!file) {
-        return;
-      }
-      const reader = new FileReader();
-      reader.onerror = () => {
-        wallpaperStatus.hidden = false;
-        wallpaperStatus.textContent = t("newtab.wallpaperLoadError");
-      };
-      reader.onload = () => {
-        const rawData = typeof reader.result === "string" ? reader.result : "";
-        if (!rawData.startsWith("data:image/")) {
-          wallpaperStatus.hidden = false;
-          wallpaperStatus.textContent = t("newtab.wallpaperLoadError");
+    const pickLocalWallpapers = async () => {
+      try {
+        const fp = Cc["@mozilla.org/filepicker;1"].createInstance(Ci.nsIFilePicker);
+        fp.init(
+          window.browsingContext,
+          t("newtab.wallpaperPick"),
+          Ci.nsIFilePicker.modeOpenMultiple
+        );
+        fp.appendFilter(
+          "Images & Videos (*.png, *.jpg, *.webp, *.gif, *.mp4, *.webm)",
+          "*.png; *.jpg; *.jpeg; *.webp; *.gif; *.mp4; *.webm"
+        );
+        fp.appendFilters(Ci.nsIFilePicker.filterImages);
+        const result = await new Promise(resolve => fp.open(resolve));
+        if (result !== Ci.nsIFilePicker.returnOK) {
           return;
         }
-        const img = new Image();
-        img.onerror = () => {
+        const dir = PathUtils.join(PathUtils.profileDir, "loom-wallpapers");
+        await IOUtils.makeDirectory(dir, { ignoreExisting: true });
+        const gallery = readWallpaperGallery();
+        let lastAddedId = "";
+        let hadError = false;
+        for (const fileObj of fp.files) {
+          if (gallery.length >= 12) {
+            break;
+          }
+          const ext = String(fileObj.leafName || "")
+            .split(".")
+            .pop()
+            .toLowerCase();
+          const mime = WALLPAPER_MIME_MAP[ext];
+          if (!mime || fileObj.fileSize <= 0 || fileObj.fileSize > 25 * 1024 * 1024) {
+            hadError = true;
+            continue;
+          }
+          const bytes = await IOUtils.read(fileObj.path);
+          const id = `wp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+          const safeFile = `${id}.${ext}`;
+          await IOUtils.write(PathUtils.join(dir, safeFile), bytes);
+          gallery.push({
+            id,
+            name: String(fileObj.leafName || safeFile).slice(0, 64),
+            type: WALLPAPER_VIDEO_EXTS.has(ext) ? "video" : "image",
+            mime,
+            file: safeFile,
+          });
+          lastAddedId = id;
+        }
+        if (lastAddedId) {
+          writeWallpaperGallery(gallery);
+          setPref("loom.newtab.wallpaperActiveId", "string", lastAddedId);
+          setPref("loom.newtab.backdrop", "string", "custom");
+          refreshWallpaperFieldState();
+        } else if (hadError) {
           wallpaperStatus.hidden = false;
           wallpaperStatus.textContent = t("newtab.wallpaperLoadError");
-        };
-        img.onload = () => {
-          try {
-            const maxW = 1920;
-            const maxH = 1080;
-            let w = img.naturalWidth || img.width || 1280;
-            let h = img.naturalHeight || img.height || 720;
-            const scale = Math.min(1, maxW / w, maxH / h);
-            w = Math.max(1, Math.round(w * scale));
-            h = Math.max(1, Math.round(h * scale));
-            const canvas = document.createElement("canvas");
-            canvas.width = w;
-            canvas.height = h;
-            const ctx = canvas.getContext("2d");
-            ctx.drawImage(img, 0, 0, w, h);
-            let encoded = canvas.toDataURL("image/jpeg", 0.86);
-            if (encoded.length > 1400000) {
-              encoded = canvas.toDataURL("image/jpeg", 0.7);
-            }
-            const valid = validateWallpaperUrl(encoded);
-            if (!valid) {
-              wallpaperStatus.hidden = false;
-              wallpaperStatus.textContent = t("newtab.wallpaperLoadError");
-              return;
-            }
-            wallpaperInput.setCustomValidity("");
-            setPref("loom.newtab.wallpaperUrl", "string", valid);
-            setPref("loom.newtab.backdrop", "string", "custom");
-            refreshWallpaperFieldState();
-          } catch {
-            wallpaperStatus.hidden = false;
-            wallpaperStatus.textContent = t("newtab.wallpaperLoadError");
-          }
-        };
-        img.src = rawData;
-      };
-      reader.readAsDataURL(file);
-    });
+        }
+      } catch {
+        wallpaperStatus.hidden = false;
+        wallpaperStatus.textContent = t("newtab.wallpaperLoadError");
+      }
+    };
 
     const wallpaperApplyBtn = el(
       "button",
@@ -3870,9 +4106,9 @@ export const gLoomPane = {
       "button",
       {
         type: "button",
-        className: "loom-btn loom-btn-secondary",
+        className: "loom-btn loom-btn-primary",
         id: "loom-wallpaper-pick-btn",
-        onClick: () => wallpaperFileInput.click(),
+        onClick: () => pickLocalWallpapers(),
       },
       t("newtab.wallpaperPick")
     );
@@ -3883,10 +4119,28 @@ export const gLoomPane = {
         type: "button",
         className: "loom-btn loom-btn-ghost",
         hidden: true,
-        onClick: () => {
+        onClick: async () => {
+          const oldItems = readWallpaperGallery();
           wallpaperInput.value = "";
           wallpaperInput.setCustomValidity("");
           setPref("loom.newtab.wallpaperUrl", "string", "");
+          writeWallpaperGallery([]);
+          setPref("loom.newtab.wallpaperActiveId", "string", "");
+          for (const it of oldItems) {
+            const cachedUrl = wallpaperBlobCache.get(it.file);
+            if (cachedUrl) {
+              try {
+                URL.revokeObjectURL(cachedUrl);
+              } catch {}
+              wallpaperBlobCache.delete(it.file);
+            }
+            try {
+              await IOUtils.remove(
+                PathUtils.join(PathUtils.profileDir, "loom-wallpapers", it.file),
+                { ignoreAbsent: true }
+              );
+            } catch {}
+          }
           refreshWallpaperFieldState();
         },
       },
@@ -3899,21 +4153,41 @@ export const gLoomPane = {
       wallpaperInput,
       wallpaperApplyBtn,
       wallpaperPickBtn,
-      wallpaperClearBtn,
-      wallpaperFileInput
+      wallpaperClearBtn
     );
+
+    const wallpaperSlideshowRow = this._makeSegmentedRow({
+      title: t("newtab.wallpaperSlideshowTitle"),
+      desc: t("newtab.wallpaperSlideshowDesc"),
+      pref: "loom.newtab.wallpaperInterval",
+      type: "int",
+      defaultValue: 0,
+      options: [
+        { value: 0, label: t("newtab.wallpaperInterval.off") },
+        { value: 15, label: t("newtab.wallpaperInterval.15") },
+        { value: 30, label: t("newtab.wallpaperInterval.30") },
+        { value: 60, label: t("newtab.wallpaperInterval.60") },
+        { value: 300, label: t("newtab.wallpaperInterval.300") },
+      ],
+    });
 
     const wallpaperRow = el(
       "div",
-      { className: "loom-row loom-row-wrap" },
+      { className: "loom-wp-section" },
       el(
         "div",
-        { className: "loom-row-copy" },
-        el("div", { className: "loom-row-title" }, t("newtab.wallpaperTitle")),
-        el("div", { className: "loom-row-desc" }, t("newtab.wallpaperDesc")),
-        wallpaperStatus
+        { className: "loom-row loom-row-wrap" },
+        el(
+          "div",
+          { className: "loom-row-copy" },
+          el("div", { className: "loom-row-title" }, t("newtab.wallpaperTitle")),
+          el("div", { className: "loom-row-desc" }, t("newtab.wallpaperDesc")),
+          wallpaperStatus
+        ),
+        wallpaperControls
       ),
-      wallpaperControls
+      wallpaperGalleryEl,
+      wallpaperSlideshowRow
     );
 
     this._syncCallbacks.push(changedPref => {
@@ -3929,7 +4203,12 @@ export const gLoomPane = {
           noteInput.value = val;
         }
       }
-      if (!changedPref || changedPref === "loom.newtab.wallpaperUrl") {
+      if (
+        !changedPref ||
+        changedPref === "loom.newtab.wallpaperUrl" ||
+        changedPref === "loom.newtab.wallpaperGallery" ||
+        changedPref === "loom.newtab.wallpaperActiveId"
+      ) {
         refreshWallpaperFieldState();
       }
       if (!changedPref || changedPref === "loom.newtab.backdrop") {
@@ -6574,7 +6853,12 @@ export const gLoomPane = {
         el(
           "div",
           { className: "loom-about-titles" },
-          el("div", { className: "loom-about-name" }, "Loom Browser"),
+          el(
+            "div",
+            { className: "loom-about-name" },
+            el("span", {}, "Loom Browser"),
+            el("span", { className: "loom-beta-badge" }, "BETA")
+          ),
           el("div", { className: "loom-about-sub" }, t("about.subtitle"))
         )
       ),

@@ -334,6 +334,155 @@
     return "";
   }
 
+  function rpmInt(name, fallback) {
+    try {
+      if (typeof window.RPMGetIntPref === "function") {
+        const val = window.RPMGetIntPref(name);
+        return typeof val === "number" && Number.isFinite(val) ? val : fallback;
+      }
+    } catch {}
+    return fallback;
+  }
+
+  let pageUnloaded = false;
+  const ntMediaBlobCache = new Map();
+  let ntSlideshowTimer = null;
+  let ntSlideshowIndex = 0;
+  let ntSlideshowGalleryKey = "";
+  let ntMediaReqToken = 0;
+  let ntBgMediaWrap = null;
+  let ntBgVideo = null;
+  let ntBgVeil = null;
+
+  function readNtWallpaperGallery() {
+    try {
+      const raw = rpmStr("loom.newtab.wallpaperGallery", "[]");
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) {
+        return [];
+      }
+      return parsed
+        .filter(
+          it =>
+            it &&
+            typeof it.id === "string" &&
+            typeof it.file === "string" &&
+            /^[a-z0-9_-]{4,64}\.(jpg|jpeg|png|webp|gif|mp4|webm)$/i.test(it.file) &&
+            (it.type === "image" || it.type === "video")
+        )
+        .slice(0, 12);
+    } catch {
+      return [];
+    }
+  }
+
+  async function getNtWallpaperBlobUrl(file, mime) {
+    if (!file) {
+      return "";
+    }
+    if (ntMediaBlobCache.has(file)) {
+      return ntMediaBlobCache.get(file);
+    }
+    try {
+      if (typeof window.RPMSendQuery !== "function") {
+        return "";
+      }
+      const res = await window.RPMSendQuery("Loom:ReadWallpaperMedia", { file });
+      if (!res?.ok || !res.bytes) {
+        return "";
+      }
+      const url = URL.createObjectURL(
+        new Blob([res.bytes], { type: res.mime || mime || "application/octet-stream" })
+      );
+      ntMediaBlobCache.set(file, url);
+      return url;
+    } catch {
+      return "";
+    }
+  }
+
+  function ensureNtBgMediaLayer() {
+    if (ntBgMediaWrap || !document.body) {
+      return;
+    }
+    ntBgMediaWrap = document.createElement("div");
+    ntBgMediaWrap.id = "loom-nt-bg-media";
+    ntBgMediaWrap.setAttribute("aria-hidden", "true");
+    ntBgMediaWrap.hidden = true;
+
+    ntBgVideo = document.createElement("video");
+    ntBgVideo.className = "loom-nt-bg-video";
+    ntBgVideo.muted = true;
+    ntBgVideo.loop = true;
+    ntBgVideo.autoplay = true;
+    ntBgVideo.playsInline = true;
+    ntBgVideo.hidden = true;
+
+    ntBgVeil = document.createElement("div");
+    ntBgVeil.className = "loom-nt-bg-veil";
+    ntBgVeil.hidden = true;
+
+    ntBgMediaWrap.append(ntBgVideo, ntBgVeil);
+    document.body.prepend(ntBgMediaWrap);
+  }
+
+  function clearNtSlideshowTimer() {
+    if (ntSlideshowTimer !== null) {
+      window.clearInterval(ntSlideshowTimer);
+      ntSlideshowTimer = null;
+    }
+  }
+
+  function hideNtVideoLayer() {
+    if (ntBgVideo) {
+      try {
+        ntBgVideo.pause();
+        ntBgVideo.removeAttribute("src");
+        ntBgVideo.hidden = true;
+      } catch {}
+    }
+    if (ntBgVeil) {
+      ntBgVeil.hidden = true;
+    }
+    if (ntBgMediaWrap) {
+      ntBgMediaWrap.hidden = true;
+    }
+  }
+
+  function applyNtGalleryItem(item) {
+    ensureNtBgMediaLayer();
+    const token = ++ntMediaReqToken;
+    getNtWallpaperBlobUrl(item.file, item.mime).then(blobUrl => {
+      if (token !== ntMediaReqToken || pageUnloaded) {
+        return;
+      }
+      if (!blobUrl) {
+        hideNtVideoLayer();
+        return;
+      }
+      if (item.type === "video") {
+        document.documentElement.style.removeProperty("--loom-nt-wallpaper");
+        if (ntBgMediaWrap && ntBgVideo && ntBgVeil) {
+          ntBgMediaWrap.hidden = false;
+          ntBgVeil.hidden = false;
+          if (ntBgVideo.src !== blobUrl) {
+            ntBgVideo.src = blobUrl;
+          }
+          ntBgVideo.hidden = false;
+          if (!document.hidden) {
+            ntBgVideo.play().catch(() => {});
+          }
+        }
+      } else {
+        hideNtVideoLayer();
+        document.documentElement.style.setProperty(
+          "--loom-nt-wallpaper",
+          `url("${blobUrl}")`
+        );
+      }
+    });
+  }
+
   function safeWallpaperUrl(raw) {
     const trimmed = String(raw || "").trim();
     if (!trimmed || /[\x00-\x1f\x7f]/.test(trimmed)) {
@@ -905,18 +1054,52 @@
         "data-loom-perf-preview-anim",
         String(rpmBool("loom.perf.tabPreviewAnim", true))
       );
+      const ntGallery = readNtWallpaperGallery();
+      const ntActiveWallId = rpmStr("loom.newtab.wallpaperActiveId", "");
+      const ntWallInterval = Math.max(0, rpmInt("loom.newtab.wallpaperInterval", 0));
+      const hasCustomMedia = Boolean(ntGallery.length > 0 || wallpaperUrl);
+      const effectiveBackdrop =
+        backdrop === "custom" && !hasCustomMedia ? "vignette" : backdrop;
+
       document.documentElement.setAttribute("data-loom-nt-layout", layout);
       document.documentElement.setAttribute("data-loom-nt-search-style", searchStyle);
-      document.documentElement.setAttribute(
-        "data-loom-nt-backdrop",
-        backdrop === "custom" && !wallpaperUrl ? "vignette" : backdrop
-      );
-      if (backdrop === "custom" && wallpaperUrl) {
+      document.documentElement.setAttribute("data-loom-nt-backdrop", effectiveBackdrop);
+
+      if (effectiveBackdrop === "custom" && ntGallery.length > 0) {
+        const galleryKey = `${ntGallery.map(g => g.id).join(",")}|${ntActiveWallId}|${ntWallInterval}`;
+        if (galleryKey !== ntSlideshowGalleryKey) {
+          ntSlideshowGalleryKey = galleryKey;
+          const idx = ntGallery.findIndex(g => g.id === ntActiveWallId);
+          ntSlideshowIndex = idx >= 0 ? idx : 0;
+          applyNtGalleryItem(ntGallery[ntSlideshowIndex]);
+          clearNtSlideshowTimer();
+          if (ntWallInterval > 0 && ntGallery.length >= 2) {
+            ntSlideshowTimer = window.setInterval(() => {
+              if (document.hidden || pageUnloaded) {
+                return;
+              }
+              const latest = readNtWallpaperGallery();
+              if (latest.length < 2) {
+                clearNtSlideshowTimer();
+                return;
+              }
+              ntSlideshowIndex = (ntSlideshowIndex + 1) % latest.length;
+              applyNtGalleryItem(latest[ntSlideshowIndex]);
+            }, ntWallInterval * 1000);
+          }
+        }
+      } else if (effectiveBackdrop === "custom" && wallpaperUrl) {
+        ntSlideshowGalleryKey = "";
+        clearNtSlideshowTimer();
+        hideNtVideoLayer();
         document.documentElement.style.setProperty(
           "--loom-nt-wallpaper",
           `url("${wallpaperUrl}")`
         );
       } else {
+        ntSlideshowGalleryKey = "";
+        clearNtSlideshowTimer();
+        hideNtVideoLayer();
         document.documentElement.style.removeProperty("--loom-nt-wallpaper");
       }
 
@@ -1547,7 +1730,7 @@
     // Visibility-aware lifecycle: zero background polling, flush notes on hide/pagehide/unload
     const lifecycleAC = new AbortController();
     const listenerOpts = { signal: lifecycleAC.signal };
-    let pageUnloaded = false;
+    pageUnloaded = false;
 
     try {
       if (typeof window.RPMAddMessageListener === "function") {
@@ -1579,10 +1762,16 @@
             if (focusRunning) {
               armFocusInterval();
             }
+            if (ntBgVideo && !ntBgVideo.hidden && ntBgVideo.src) {
+              ntBgVideo.play().catch(() => {});
+            }
           } else {
             stopClockTimer();
             clearFocusInterval();
             flushScratchpad();
+            if (ntBgVideo && !ntBgVideo.paused) {
+              ntBgVideo.pause();
+            }
           }
         });
       },
@@ -1627,6 +1816,12 @@
     const teardownNewTabLifecycle = () => {
       stopClockTimer();
       clearFocusInterval();
+      clearNtSlideshowTimer();
+      if (ntBgVideo && !ntBgVideo.paused) {
+        try {
+          ntBgVideo.pause();
+        } catch {}
+      }
       flushScratchpad();
     };
 
@@ -1659,6 +1854,12 @@
         safeNt("unload", () => {
           pageUnloaded = true;
           teardownNewTabLifecycle();
+          for (const url of ntMediaBlobCache.values()) {
+            try {
+              URL.revokeObjectURL(url);
+            } catch {}
+          }
+          ntMediaBlobCache.clear();
           lifecycleAC.abort();
         });
       },
