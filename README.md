@@ -1,141 +1,80 @@
 <div align="center">
 
-<img src="overlay/browser/branding/unofficial/content/about-logo.svg" alt="Loom Browser — Aperture Loom" width="84" height="84" />
+# Loom Browser (Edap Digital)
 
-# Loom Browser
+**Sade, hızlı, gizlilik odaklı ve düşük bellekli masaüstü web tarayıcısı.**  
+*A calm, fast, privacy-focused desktop web browser built on Mozilla Gecko.*
 
-**Minimalist, düşük RAM tüketimli, stüdyo estetiğine sahip masaüstü web tarayıcısı.**  
-Mozilla Gecko motoru üzerine **Edap Digital** tarafından sıfırdan tasarlanmıştır.
-
-[![Engine](https://img.shields.io/badge/Engine-Mozilla%20Gecko-181b23?style=flat-square&logo=firefox&logoColor=eef0f4)](https://firefox-source-docs.mozilla.org/)
-[![Platform](https://img.shields.io/badge/Platform-Linux%20%7C%20Windows-181b23?style=flat-square)](https://github.com/Edap-Digital/Loom-Browser)
-[![Languages](https://img.shields.io/badge/Languages-TR%20%7C%20EN-181b23?style=flat-square)](#dil-paketi-yönetimi)
-[![License](https://img.shields.io/badge/License-MPL--2.0-181b23?style=flat-square)](https://www.mozilla.org/en-US/MPL/2.0/)
+[![Beta](https://img.shields.io/badge/Sürüm-Beta-1c2230?style=flat-square)](https://github.com/Edap-Digital/Loom-Browser/releases)
+[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS%20(Yakında)-2b5278?style=flat-square)](https://github.com/Edap-Digital/Loom-Browser/releases)
+[![Engine](https://img.shields.io/badge/Motor-Mozilla%20Gecko-0f6b4b?style=flat-square)](https://mozilla.org/MPL/2.0/)
+[![Web](https://img.shields.io/badge/Web-loom.edapdigital.com.tr-3f4a8f?style=flat-square)](https://loom.edapdigital.com.tr)
 
 </div>
 
 ---
 
-## Neden Loom?
+## Loom Browser Nedir?
 
-Loom, modern tarayıcıların görsel kalabalığını, reklam/öneri akışlarını ve gereksiz bellek tüketimini ortadan kaldırarak odağı yalnızca içeriğe ve üretkenliğe veren **mimari bir çalışma alanı** sunar.
+**Loom Browser (Edap Digital)**, Mozilla Gecko motoru üzerine geliştirilmiş; dikkat dağıtmayan stüdyo arayüzü, akıllı bellek yönetimi ve tam kullanıcı kontrollü gizlilik mimarisi sunan ücretsiz bir masaüstü tarayıcıdır.
 
 ### Öne Çıkan Özellikler
-
-| Alan | Özellikler |
-| :--- | :--- |
-| **Aperture Loom Kimliği** | Özel tasarlanmış Aperture Loom logosu, pencere/görev çubuğu simgeleri, özel gizli pencere amblemi ve mat darkroom yüzey dili. |
-| **Yeni Sekme & Ana Ekran** | Ekran boyutuna tam duyarlı (responsive) tek ekran yerleşim; **4 farklı saat stili** (_Minimal, Editorial Serif, Technical Mono, Split Tiles_), saniye/12-24 saat ayarı, **5 atmosferik arka plan** + özel duvar kağıdı, **Hızlı Bağlantılar**, otomatik kaydedilen **Not Defteri**, **Odak Sayacı (Pomodoro)** ve kapatılabilir alt marka çubuğu. |
-| **Loom Studio (`about:preferences`)** | Baştan sona yeniden tasarlanmış ayarlar deneyimi. Canlı **Tarayıcı Kabuğu Önizlemesi** ve **Ana Ekran Önizlemesi** (kaydırırken üstte sabit kalır), anlık yüzey tonları (_Obsidian, Slate, Warm Noir, Pine, Graphite_), vurgu renkleri ve tam Mozilla Hesabı / Eşitleme uyumu. |
-| **İki Dilli Arayüz (`TR ↔ EN`)** | Loom Studio, Yeni Sekme, Kenar Çubuğu, Komut Paleti, Loom Kasa, İndirilenler ve tüm yerleşik Gecko ayarları tek tıkla anında Türkçe veya İngilizce arasında geçiş yapar. |
-| **Dikey Sekmeler & Çalışma Alanları** | `52px ↔ 220px` daralabilen dikey sekme kenar çubuğu, özelleştirilebilir **Çalışma Alanları (Spaces)**, üst/alt taşınabilir araç çubuğu ve isteğe bağlı yüzen web tuvali. |
-| **Akıllı RAM Koruyucu** | Sabitlenmemiş ve ses çalmayan arka plan sekmelerini belirlenen süre sonunda otomatik uyutur (`discardBrowser`), tek tıkla manuel bellek temizliği sunar. |
-| **Yerleşik Üretkenlik Araçları** | **Loom Komut Paleti**, **Weaver Odak Modu**, **Split Studio** (bölünmüş ekran), **Loom Glance**, **Loom Kasa (`about:logins`)**, **Edap Digital Dev Kit** ve **Clean Copy**. |
+- **11 Yüzey Teması × 10 Vurgu Rengi:** Koyu stüdyo temaları (*Obsidian, Arduvaz, Sıcak Kömür, Çam, Grafit, Gece Laciverti, Pastel Şafak*), ferah açık/pastel temalar (*Açık Kâğıt, Adaçayı Pastel*) ve WCAG yüksek kontrast modları (*Yüksek Kontrast Koyu / Açık*) — üstelik açık tema seçildiğinde web siteleri otomatik gündüz moduna geçer.
+- **4 Kademeli Performans Profilleri:** *Saf Performans*, *Dengeli*, *Normal* (varsayılan) ve *Maksimum Görsellik* profilleri + tek tek özelleştirme ve opsiyonel *Hareketleri Azalt* anahtarı.
+- **Loom Studio (`about:preferences`):** Tema, kenar çubuğu, yeni sekme, kısayollar, performans, eşitleme ve hukuki/gizlilik kontrollerinin tamamı tek yerde.
+- **Çalışma Alanları (Spaces) & Akıllı RAM Uyutma:** İş, kişisel ve proje sekmelerinizi ayrı çalışma alanlarında düzenli tutun; arka plandaki boş sekmeler otomatik uyutularak bellek kullanımı düşürülür.
+- **Yeni Sekme Atmosferleri & Yerel Görsel/Video Galerisi:** 7 stüdyo atmosferi (*Mat, Stüdyo Vinyet, Teknik Izgara, Nokta Matrisi, Ufuk Tonu, Yumuşak Parıltı, Özel Görsel*), bilgisayarınızdan çoklu görsel/video seçimi, slayt döngüsü, hızlı not defteri ve odak sayacı.
+- **Üretkenlik Araçları:** Split Studio (bölünmüş görünüm), **Loom Snap** (bölge/tam sayfa ekran görüntüsü ve dahili düzenleyici), **Akıllı Metin Seçim Çubuğu** (tek tıkla çerezsiz hızlı çeviri ve arama), Komut Paleti (`Ctrl+K`) ve Glance hızlı önizleme.
+- **Sıfır Edap Digital Sunucusu & Sıfır Telemetri:** Edap Digital gezinme verilerinizi toplayan hiçbir sunucu işletmez; Mozilla telemetri, Shield, Normandy ve Crash Reporter varsayılan olarak kapalıdır.
 
 ---
 
-## Kısayollar
+## İndirme ve Kurulum (Son Kullanıcılar İçin)
 
-| Kısayol | İşlev |
-| :--- | :--- |
-| `Ctrl + K` | Loom Komut Paleti |
-| `Ctrl + Shift + S` | Split Studio (Yan Yana Bölünmüş Görünüm) |
-| `Alt + Z` | Weaver Odak Modu |
-| `Alt + Tık` | Loom Glance (Hızlı Önizleme) |
-| `Ctrl + Alt + 1..9` | Çalışma Alanları (Spaces) Arası Geçiş |
-| `Ctrl + Shift + D` | Edap Digital Dev Kit |
-| `Ctrl + Shift + C` | Clean Copy (Temiz Bağlantı Kopyala) |
+En güncel Beta kurulum paketlerini **[GitHub Releases](https://github.com/Edap-Digital/Loom-Browser/releases)** sayfasından indirebilirsiniz.
 
----
+### Windows (64-bit)
+1. [Releases](https://github.com/Edap-Digital/Loom-Browser/releases) sayfasından Windows kurulum paketini (`.exe`) indirin.
+2. İndirdiğiniz dosyayı çift tıklayıp kurulum adımlarını tamamlayın.
+   - *Beta Notu:* Dijital kod imzalama süreci devam ettiği için Windows Defender SmartScreen uyarısı çıkarsa **Ek bilgi → Yine de çalıştır** adımıyla devam edebilir ve indirilen dosyanın bütünlüğünü aynı sayfadaki `SHA256SUMS` özetiyle doğrulayabilirsiniz.
 
-## Ekip Kurulumu (Linux & Windows)
+### Linux (x86_64)
+1. [Releases](https://github.com/Edap-Digital/Loom-Browser/releases) sayfasından Linux kurulum paketini (`.tar.xz` veya `.AppImage`) indirin.
+2. Arşivi çıkarıp içindeki grafik **Loom Kurulum Sihirbazı** ile uygulama menüsü simgesi dahil kolayca kurun.
 
-Bu depo **overlay + patch** mimarisini kullanır. Tüm Loom dosyaları `overlay/`, Gecko çekirdek değişiklikleri ise `patches/loom.patch` içinde tutulur. Windows ve Linux geliştiricileri aynı repo üzerinden iki yönlü çalışır.
-
-### Windows Kurulumu (Önerilen Hızlı Yol — Artifact Build, 3–5 dk)
-
-1. [MozillaBuild](https://ftp.mozilla.org/pub/mozilla/libraries/win32/MozillaBuildSetup-Latest.exe) ve [Git](https://git-scm.com/) kurun.
-2. **`C:\mozilla-build\start-shell.bat`** terminalini açın _(PowerShell değil)_:
-   ```bash
-   cd /c
-   git clone https://github.com/Edap-Digital/Loom-Browser.git loom
-   cd loom
-   ./scripts/setup.sh --artifact
-   cd firefox
-   ./mach --no-interactive bootstrap --application-choice=browser_artifact_mode
-   ./mach build
-   cd .. && ./scripts/install-locales.sh
-   cd firefox && ./mach run
-   ```
-   > Tam C++ derlemesi ve `.exe` paketi için `--artifact` olmadan `./scripts/setup.sh` çalıştırıp Visual Studio 2022 C++ Build Tools ile `./mach build && ../scripts/install-locales.sh && ./mach package` kullanabilirsiniz.
-
-### Linux Kurulumu
-
-```bash
-git clone https://github.com/Edap-Digital/Loom-Browser.git
-cd loom-browser
-./scripts/setup.sh
-cd firefox
-$(uv python find 3.12) ./mach --no-interactive bootstrap --application-choice=browser
-$(uv python find 3.12) ./mach build
-cd .. && ./scripts/install-locales.sh
-cd firefox && $(uv python find 3.12) ./mach run
-```
+### macOS
+- **Yakında gelecek** *(Yol haritasında).*
 
 ---
 
-## Günlük Geliştirme Akışı (Windows ↔ Linux)
+## Gizlilik ve Şeffaflık
 
-1. **Son değişiklikleri çekin ve `firefox/` ağacına uygulayın:**
-   ```bash
-   git pull
-   ./scripts/apply.sh
-   ```
-2. **Arayüz (XHTML/CSS/JS) değişikliklerini saniyeler içinde derleyin ve Türkçe dil paketini tazeleyin:**
-   - **Linux:**
-     ```bash
-     cd firefox && $(uv python find 3.12) ./mach build faster
-     cd .. && ./scripts/install-locales.sh
-     cd firefox && $(uv python find 3.12) ./mach run
-     ```
-   - **Windows (MozillaBuild):**
-     ```bash
-     cd firefox && ./mach build faster
-     cd .. && ./scripts/install-locales.sh
-     cd firefox && ./mach run
-     ```
-3. **Kendi değişikliklerinizi depoya aktarıp gönderin:**
-   ```bash
-   ./scripts/sync-from-firefox.sh
-   git add .
-   git commit -m "feat: açıklama"
-   git push
-   ```
+- **Edap Digital merkezi bir sunucu üzerinden kişisel veri toplamaz;** gezinme geçmişi, yer imleri, çerezler, şifreler, çalışma alanları, notlar ve yerel duvar kağıtları yalnızca kendi cihazınızda saklanır ve kontrolü doğrudan size aittir.
+- **İsteğe Bağlı Üçüncü Taraf Servisleri:** Sürüm denetimi (GitHub Releases), Güvenli Tarama (Google/Mozilla), Yeni Sekme harici site ikonları (Google), Wi-Fi giriş algılama (Mozilla Captive Portal), tıkladığınızda çerezsiz Hızlı Çeviri ve isteğe bağlı Mozilla Hesap Eşitleme servisleri **Loom Studio → Gizlilik & Kasa → Gizlilik, Güvenlik ve Hukuki Bilgilendirme** ekranından şeffaf biçimde görüntülenip kapatılabilir.
+- **Gizlilik Politikası (Web):** https://loom.edapdigital.com.tr/gizlilik.html (yerel kopya: [docs/PRIVACY_POLICY.md](docs/PRIVACY_POLICY.md))
+- **Lisans & Kullanım Koşulları (Web):** https://loom.edapdigital.com.tr/lisans.html (yerel kopya: [docs/TERMS_AND_EULA.md](docs/TERMS_AND_EULA.md))
+- **Geliştirici & İletişim:** Edap Digital Geliştirici Ekibi (`destek@edapdigital.com.tr`)
 
 ---
 
-## Dil Paketi Yönetimi
+## Telif Hakkı ve Lisans Özeti / Copyright & License Summary
 
-Varsayılan kurulum `tr` (Türkçe) ve `en-US` (İngilizce) dillerini kurar:
+### Türkçe
+Loom Browser (Edap Digital) çift katmanlı lisans yapısına sahiptir (tam metin için [LICENSE](LICENSE)):
+- **Edap Digital Bileşenleri (`overlay/`, `overlay-l10n/`, `scripts/`, `docs/`, Loom Studio arayüzü, temalar ve marka varlıkları):** Kaynak görünür özel telif lisansı kapsamındadır. İnceleme ve kişisel, ticari olmayan kullanım ücretsizdir; Edap Digital Geliştirici Ekibi'nin önceden yazılı izni olmadan yeniden dağıtım, satış veya ticari kullanım yasaktır.
+- **Mozilla Gecko Çekirdek Bileşenleri (`firefox/` ve `patches/loom.patch`):** [Mozilla Public License 2.0 (MPL 2.0)](https://mozilla.org/MPL/2.0/) kapsamında lisanslıdır. Tüm açık kaynak atıfları tarayıcı içinden `about:license` adresinde yer alır.
 
-```bash
-./scripts/install-locales.sh
-```
-
-Yeni dil eklemek için (`de`, `fr`, `es` vb.) `LOOM_LOCALES="tr,de,fr" ./scripts/install-locales.sh` çalıştırıp `overlay/browser/base/content/loom-i18n.mjs` sözlüğüne ilgili dili eklemek yeterlidir.
-
----
-
-## Dağıtım Paketi (Linux)
-
-```bash
-./scripts/package-linux.sh
-```
-
-Çıktı `dist/loom-linux-x86_64.tar.xz` konumunda oluşturulur.
+### English
+Loom Browser (Edap Digital) uses a dual-layer license structure (see [LICENSE](LICENSE) for full terms):
+- **Edap Digital Components (`overlay/`, `overlay-l10n/`, `scripts/`, `docs/`, Loom Studio UI, themes, and brand assets):** Covered by the Edap Digital Proprietary Source-Available License. Free for source inspection and personal, non-commercial use; redistribution, resale, or commercial use without prior written permission from Edap Digital Geliştirici Ekibi is prohibited.
+- **Mozilla Gecko Engine Components (`firefox/` and `patches/loom.patch`):** Licensed under the [Mozilla Public License 2.0 (MPL 2.0)](https://mozilla.org/MPL/2.0/). Full open-source attributions are available inside the browser at `about:license`.
 
 ---
 
-<div align="center">
-  <sub>Crafted with precision by <strong>Edap Digital</strong>.</sub>
-</div>
+<details>
+<summary><strong>Geliştiriciler İçin Kaynaktan Derleme / Building from Source</strong></summary>
+
+- **Windows 10/11:** Adım adım rehber ve tek komutluk otomatik kurulum betiği (`scripts/setup-windows.ps1`) için [WINDOWS_BUILD.md](WINDOWS_BUILD.md) dosyasına bakın.
+- **Linux:** `./scripts/setup.sh`, `cd firefox && $(uv python find 3.12) ./mach build`, `./scripts/install-locales.sh` ve paketleme için `./scripts/package-linux.sh` betiklerini kullanabilirsiniz. Testler: `node scripts/test-loom.mjs` ve `python3 scripts/test-loom-e2e.py`.
+
+</details>
