@@ -17,20 +17,38 @@ serves a local HTTP test server on 127.0.0.1, and verifies real runtime behavior
  10. Bookmarks & History (PlacesUtils) CRUD + Popup window isolation
 """
 
+import base64
 import http.server
 import json
 import os
 import shutil
 import socket
+import struct
 import subprocess
 import sys
 import tempfile
 import threading
 import time
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BIN_DIR = ROOT / "obj-loom" / "dist" / "bin"
+
+
+def _make_solid_png_b64(r: int, g: int, b: int, size: int = 8) -> str:
+    def chunk(ctype: bytes, data: bytes) -> bytes:
+        c = ctype + data
+        return struct.pack(">I", len(data)) + c + struct.pack(">I", zlib.crc32(c) & 0xFFFFFFFF)
+
+    ihdr = struct.pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0)
+    row = b"\x00" + bytes([r, g, b, 255]) * size
+    idat = zlib.compress(row * size)
+    png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", idat) + chunk(b"IEND", b"")
+    return base64.b64encode(png).decode("ascii")
+
+
+_RED_PNG_B64 = _make_solid_png_b64(230, 30, 30)
 
 
 class LocalTestHandler(http.server.BaseHTTPRequestHandler):
@@ -127,6 +145,12 @@ class LocalTestHandler(http.server.BaseHTTPRequestHandler):
                 b'<section class="snap-sec-bot"><h2>Bottom Section</h2></section>'
                 b"</body></html>"
             )
+        elif self.path == "/ambient-red":
+            body = (
+                f'<!doctype html><html><head><title>YouTube Sim</title>'
+                f'<link rel="icon" type="image/png" href="data:image/png;base64,{_RED_PNG_B64}">'
+                f'</head><body><h1>Red Ambient Test</h1></body></html>'
+            ).encode("utf-8")
         else:
             body = b"<!doctype html><html><head><title>Loom Test Home</title></head><body><h1>Hello Loom</h1></body></html>"
         self.send_response(200)
@@ -2616,7 +2640,644 @@ def main() -> int:
 
         run_test("Unified Sync/About, 11 Moods & 10 Accents, 4-Tier Perf Profiles & Optional Reduce Motion", test_sync_unification_themes_and_perf_profiles)
 
-        # TEST 23: Check Browser Console for any Loom JS errors (errorFlag is 0x0 in nsIScriptError!)
+        # TEST 23: Comprehensive 11 Moods x 10 Accents x Perf Profiles Chrome Contrast & Shadow Matrix
+        def test_all_moods_accents_perf_matrix():
+            res = client.exec_chrome(
+                """
+                const win = Services.wm.getMostRecentWindow("navigator:browser");
+                const chromeRoot = win.document.documentElement;
+                const moods = [
+                  "obsidian", "slate", "noir", "pine", "graphite",
+                  "midnight", "aurora", "alabaster", "sage", "contrast-dark", "contrast-light",
+                ];
+                const lightSet = new Set(["alabaster", "sage", "contrast-light"]);
+                const accents = [
+                  "mono", "slate", "pine", "sand", "indigo", "amber", "rose", "mint", "cobalt", "coral",
+                ];
+                const parseLum = (str) => {
+                  const s = String(str || "").trim();
+                  if (s.startsWith("#")) {
+                    const h = s.slice(1);
+                    const full = h.length === 3 ? h.split("").map(c => c + c).join("") : h.slice(0, 6);
+                    const [r, g, b] = [0, 2, 4].map(i => parseInt(full.slice(i, i + 2), 16));
+                    return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+                  }
+                  const m = s.match(/rgba?\\(\\s*(\\d+(?:\\.\\d+)?)\\s*,\\s*(\\d+(?:\\.\\d+)?)\\s*,\\s*(\\d+(?:\\.\\d+)?)/i);
+                  if (!m) return null;
+                  return (0.2126 * Number(m[1]) + 0.7152 * Number(m[2]) + 0.0722 * Number(m[3])) / 255;
+                };
+                const sbEl = win.document.getElementById("sidebar-container");
+
+                let matrixCount = 0;
+                try {
+                  for (const mood of moods) {
+                    const isLight = lightSet.has(mood);
+                    for (const accent of accents) {
+                      Services.prefs.setStringPref("loom.ui.mood", mood);
+                      Services.prefs.setStringPref("loom.ui.accent", accent);
+                      if (chromeRoot.getAttribute("data-loom-mood") !== mood || chromeRoot.getAttribute("data-loom-accent") !== accent) {
+                        throw new Error(`Attr mismatch for ${mood}/${accent}`);
+                      }
+                      const cs = win.getComputedStyle(chromeRoot);
+                      if (cs.colorScheme !== (isLight ? "light" : "dark")) {
+                        throw new Error(`Color scheme mismatch for ${mood}/${accent}: ${cs.colorScheme}`);
+                      }
+                      const shellBg = cs.getPropertyValue("--loom-shell-bg").trim();
+                      const surf = cs.getPropertyValue("--loom-surface").trim();
+                      const textCol = cs.getPropertyValue("--loom-text").trim();
+                      const tabPassive = cs.getPropertyValue("--loom-tab-text").trim();
+                      const tabActive = cs.getPropertyValue("--loom-tab-text-selected").trim();
+                      const iconFill = sbEl ? win.getComputedStyle(sbEl).getPropertyValue("--toolbarbutton-icon-fill").trim() : "";
+
+                      if (!shellBg || !surf || !textCol || !iconFill) {
+                        throw new Error(`Missing computed theme token for ${mood}/${accent}`);
+                      }
+                      const shellLum = parseLum(shellBg);
+                      const textLum = parseLum(textCol);
+                      const iconLum = parseLum(iconFill);
+                      const passiveLum = parseLum(tabPassive);
+                      const activeLum = parseLum(tabActive);
+                      if (isLight) {
+                        if (shellLum < 0.7 || textLum > 0.15 || iconLum > 0.25) {
+                          throw new Error(`Light contrast broken on ${mood}/${accent}: shell=${shellLum}, text=${textLum}, icon=${iconLum}`);
+                        }
+                        if (activeLum > passiveLum + 0.01) {
+                          throw new Error(`Active tab text lighter than passive on ${mood}: active=${activeLum}, passive=${passiveLum}`);
+                        }
+                      } else {
+                        if (shellLum > 0.08 || textLum < 0.85 || iconLum < 0.5) {
+                          throw new Error(`Dark contrast broken on ${mood}/${accent}: shell=${shellLum}, text=${textLum}, icon=${iconLum}`);
+                        }
+                        if (activeLum < passiveLum - 0.01) {
+                          throw new Error(`Active tab text dimmer than passive on ${mood}: active=${activeLum}, passive=${passiveLum}`);
+                        }
+                      }
+                      if (mood === "contrast-dark" || mood === "contrast-light") {
+                        const bgA = cs.getPropertyValue("--loom-ambient-bg-alpha").trim();
+                        const sbA = cs.getPropertyValue("--loom-ambient-sidebar-alpha").trim();
+                        if (bgA !== "0" || sbA !== "0") {
+                          throw new Error(`${mood} leaked ambient alpha: bg=${bgA}, sb=${sbA}`);
+                        }
+                        if (mood === "contrast-dark" && shellBg !== "#000000") {
+                          throw new Error(`contrast-dark --loom-shell-bg !== #000000: ${shellBg}`);
+                        }
+                      }
+                      matrixCount++;
+                    }
+                  }
+
+                  // Verify all 4 perf modes + custom + reduceMotion on both obsidian & alabaster
+                  const perfMatrix = [
+                    ["ultra", false, false, false, false],
+                    ["balanced", false, true, true, false],
+                    ["normal", true, true, true, true],
+                    ["quality", true, true, true, true],
+                    ["custom", false, true, true, true],
+                  ];
+                  for (const mood of ["obsidian", "alabaster"]) {
+                    Services.prefs.setStringPref("loom.ui.mood", mood);
+                    for (const [mode, blur, shadows, anim, prevAnim] of perfMatrix) {
+                      Services.prefs.setStringPref("loom.perf.mode", mode);
+                      Services.prefs.setBoolPref("loom.perf.blur", blur);
+                      Services.prefs.setBoolPref("loom.perf.shadows", shadows);
+                      Services.prefs.setBoolPref("loom.perf.animations", anim);
+                      Services.prefs.setBoolPref("loom.perf.tabPreviewAnim", prevAnim);
+                      Services.prefs.setBoolPref("loom.perf.reduceMotion", false);
+
+                      if (chromeRoot.getAttribute("data-loom-perf") !== mode) {
+                        throw new Error(`Perf mode attr mismatch: expected ${mode}, got ${chromeRoot.getAttribute("data-loom-perf")}`);
+                      }
+                      const cs = win.getComputedStyle(chromeRoot);
+                      const loomShadow = cs.getPropertyValue("--loom-shadow").trim();
+                      const panelShadow = cs.getPropertyValue("--panel-box-shadow").trim();
+                      if (mood === "alabaster" && (mode === "balanced" || mode === "quality")) {
+                        if (loomShadow.includes("0, 0, 0") || panelShadow.includes("0, 0, 0")) {
+                          throw new Error(`Light ${mode} leaked dark drop shadow: ${loomShadow} / ${panelShadow}`);
+                        }
+                      }
+                      if (mode === "ultra") {
+                        if (loomShadow !== "none" || cs.getPropertyValue("--loom-duration-normal").trim() !== "0.01ms") {
+                          throw new Error(`Ultra failed on ${mood}: shadow=${loomShadow}`);
+                        }
+                      }
+                    }
+                    Services.prefs.setStringPref("loom.perf.mode", "normal");
+                    Services.prefs.setBoolPref("loom.perf.blur", true);
+                    Services.prefs.setBoolPref("loom.perf.shadows", true);
+                    Services.prefs.setBoolPref("loom.perf.animations", true);
+                    Services.prefs.setBoolPref("loom.perf.tabPreviewAnim", true);
+                    Services.prefs.setBoolPref("loom.perf.reduceMotion", true);
+                    const rmDur = win.getComputedStyle(chromeRoot).getPropertyValue("--loom-duration-normal").trim();
+                    if (chromeRoot.getAttribute("data-loom-reduce-motion") !== "true" || rmDur !== "0.01ms") {
+                      throw new Error(`reduceMotion=true failed on ${mood}: dur=${rmDur}`);
+                    }
+                  }
+                  return { matrixCount };
+                } finally {
+                  Services.prefs.setStringPref("loom.ui.mood", "obsidian");
+                  Services.prefs.setStringPref("loom.ui.accent", "mono");
+                  Services.prefs.setStringPref("loom.perf.mode", "normal");
+                  Services.prefs.setBoolPref("loom.perf.reduceMotion", false);
+                  Services.prefs.setBoolPref("loom.perf.blur", true);
+                  Services.prefs.setBoolPref("loom.perf.shadows", true);
+                  Services.prefs.setBoolPref("loom.perf.animations", true);
+                  Services.prefs.setBoolPref("loom.perf.tabPreviewAnim", true);
+                }
+                """
+            )
+            return f"verified {res['matrixCount']} moodxaccent combos + 5 perf modes + reduceMotion"
+
+        run_test("11 Moods x 10 Accents x 4+Custom+ReduceMotion Chrome Contrast & Shadow Matrix", test_all_moods_accents_perf_matrix)
+
+        # TEST 24: New Tab Dark & Light Visual Contracts (Technical Grid, Pill Search Host Transparency & + Add Tile)
+        def test_newtab_dark_light_grid_pill_addtile():
+            orig_handle = client.open_web_tab("about:newtab", trusted=True)
+            prev_prefs = client.exec_chrome(
+                """
+                const prev = {
+                  backdrop: Services.prefs.getStringPref("loom.newtab.backdrop", "vignette"),
+                  searchStyle: Services.prefs.getStringPref("loom.newtab.searchStyle", "rounded"),
+                  mood: Services.prefs.getStringPref("loom.ui.mood", "obsidian"),
+                };
+                Services.prefs.setStringPref("loom.newtab.backdrop", "grid");
+                Services.prefs.setStringPref("loom.newtab.searchStyle", "pill");
+                return prev;
+                """
+            )
+            try:
+                def inspect_newtab_mood(mood: str):
+                    client.exec_chrome(
+                        """
+                        const [mood] = arguments;
+                        Services.prefs.setStringPref("loom.ui.mood", mood);
+                        """,
+                        [mood],
+                    )
+                    client.set_context("content")
+                    res = client.cmd(
+                        "WebDriver:ExecuteAsyncScript",
+                        {
+                            "script": """
+                            const [mood, done] = arguments;
+                            try { window.dispatchEvent(new Event("focus")); } catch {}
+                            const deadline = Date.now() + 7000;
+                            function poll() {
+                              const root = document.documentElement;
+                              if (
+                                document.readyState === "complete" &&
+                                document.body &&
+                                root.getAttribute("data-loom-mood") === mood &&
+                                root.getAttribute("data-loom-nt-backdrop") === "grid" &&
+                                root.getAttribute("data-loom-nt-search-style") === "pill" &&
+                                document.querySelector(".loom-nt-link-add-tile")
+                              ) {
+                                setTimeout(() => {
+                                  const bodyCS = getComputedStyle(document.body);
+                                  const beforeCS = getComputedStyle(document.body, "::before");
+                                  let urlbar = document.querySelector(".search-wrapper moz-urlbar");
+                                  const handoff = document.querySelector(".search-wrapper .search-handoff-button");
+                                  let tempMount = null;
+                                  if (!urlbar && !handoff) {
+                                    const rootNode = document.getElementById("root") || document.body;
+                                    tempMount = document.createElement("div");
+                                    tempMount.className = "search-wrapper";
+                                    const innerWrap = document.createElement("div");
+                                    innerWrap.className = "search-inner-wrapper";
+                                    const mockUrlbar = document.createElement("moz-urlbar");
+                                    const mockBg = document.createElement("div");
+                                    mockBg.className = "urlbar-background";
+                                    mockBg.style.minHeight = "50px";
+                                    mockUrlbar.appendChild(mockBg);
+                                    innerWrap.appendChild(mockUrlbar);
+                                    tempMount.appendChild(innerWrap);
+                                    rootNode.appendChild(tempMount);
+                                    urlbar = mockUrlbar;
+                                  }
+                                  let searchInfo = null;
+                                  try {
+                                    if (urlbar) {
+                                      const hostCS = getComputedStyle(urlbar);
+                                      const innerBg = urlbar.querySelector(".urlbar-background") || urlbar.shadowRoot?.querySelector(".urlbar-background");
+                                      const bgCS = innerBg ? getComputedStyle(innerBg) : null;
+                                      searchInfo = {
+                                        kind: tempMount ? "moz-urlbar(css-probe)" : "moz-urlbar",
+                                        hostBg: hostCS.backgroundColor,
+                                        hostBorderStyle: hostCS.borderTopStyle,
+                                        hostBorderWidth: hostCS.borderTopWidth,
+                                        hostShadow: hostCS.boxShadow,
+                                        hostBlur: hostCS.backdropFilter || "none",
+                                        innerRadius: bgCS ? bgCS.borderTopLeftRadius : "",
+                                        innerShadow: bgCS ? bgCS.boxShadow : "",
+                                      };
+                                    } else if (handoff) {
+                                      const hCS = getComputedStyle(handoff);
+                                      searchInfo = {
+                                        kind: "handoff",
+                                        innerRadius: hCS.borderTopLeftRadius,
+                                        innerShadow: hCS.boxShadow,
+                                      };
+                                    }
+                                  } finally {
+                                    if (tempMount) tempMount.remove();
+                                  }
+                                  const addBtn = document.querySelector(".loom-nt-link-add");
+                                  const addTile = document.querySelector(".loom-nt-link-add-tile");
+                                  const addBtnCS = getComputedStyle(addBtn);
+                                  const tileCS = getComputedStyle(addTile);
+                                  done({
+                                    ok: true,
+                                    bgImg: bodyCS.backgroundImage || "",
+                                    beforeBgImg: beforeCS.backgroundImage || "none",
+                                    searchInfo,
+                                    addBtnBorderStyle: addBtnCS.borderTopStyle,
+                                    addBtnBorderWidth: addBtnCS.borderTopWidth,
+                                    tileBorderStyle: tileCS.borderTopStyle,
+                                    tileBorderWidth: tileCS.borderTopWidth,
+                                    tileBorderColor: tileCS.borderTopColor,
+                                  });
+                                }, 140);
+                                return;
+                              }
+                              if (Date.now() > deadline) {
+                                done({
+                                  ok: false,
+                                  err: `Timeout waiting for mood=${mood}, curMood=${root?.getAttribute("data-loom-mood")}, backdrop=${root?.getAttribute("data-loom-nt-backdrop")}, search=${root?.getAttribute("data-loom-nt-search-style")}`,
+                                });
+                                return;
+                              }
+                              setTimeout(poll, 80);
+                            }
+                            poll();
+                            """,
+                            "args": [mood],
+                            "scriptTimeout": 9000,
+                        },
+                    )["value"]
+                    if not res.get("ok"):
+                        raise AssertionError(res.get("err"))
+                    return res
+
+                for mood in ("obsidian", "alabaster", "contrast-light"):
+                    r = inspect_newtab_mood(mood)
+                    assert "linear-gradient" in r["bgImg"], f"{mood} grid missing linear-gradient: {r['bgImg']}"
+                    if mood == "obsidian":
+                        assert "255, 255, 255" in r["bgImg"], f"obsidian grid missing bright white contrast: {r['bgImg']}"
+                    else:
+                        assert "255, 255, 255" not in r["bgImg"] and ("15, 23, 42" in r["bgImg"] or "10, 13, 20" in r["bgImg"]), f"{mood} light grid missing dark slate lines: {r['bgImg']}"
+                    assert r["beforeBgImg"] == "none", f"{mood} unexpectedly styled body::before: {r['beforeBgImg']}"
+
+                ala = inspect_newtab_mood("alabaster")
+                si = ala["searchInfo"]
+                assert si is not None, "Missing search bar element on about:newtab"
+                if si["kind"] == "moz-urlbar":
+                    assert si["hostBg"] in ("rgba(0, 0, 0, 0)", "transparent"), f"Light pill moz-urlbar host not transparent: {si}"
+                    assert si["hostBorderStyle"] == "none" or float(si["hostBorderWidth"].rstrip("px") or 0) == 0, f"Light pill moz-urlbar host has border: {si}"
+                    assert si["hostShadow"] == "none" and si["hostBlur"] == "none", f"Light pill moz-urlbar host leaked shadow/blur: {si}"
+                    assert float(si["innerRadius"].rstrip("px") or 0) >= 20 and si["innerShadow"] != "none", f"Light pill .urlbar-background invalid: {si}"
+                else:
+                    assert float(si["innerRadius"].rstrip("px") or 0) >= 20 and si["innerShadow"] != "none", f"Light pill handoff invalid: {si}"
+
+                assert ala["addBtnBorderStyle"] == "none" or float(ala["addBtnBorderWidth"].rstrip("px") or 0) == 0, f".loom-nt-link-add outer button has border: {ala}"
+                assert ala["tileBorderStyle"] == "dashed" and float(ala["tileBorderWidth"].rstrip("px") or 0) >= 1, f".loom-nt-link-add-tile missing dashed border: {ala}"
+                import re
+                m = re.search(r"rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)", ala["tileBorderColor"])
+                assert m and int(m.group(1)) < 120 and int(m.group(2)) < 120 and int(m.group(3)) < 120, f"Light + Add tile border too pale: {ala['tileBorderColor']}"
+
+                return f"grids(obs/ala/hcl)=OK, pill={si['kind']}(r={si['innerRadius']}), addTile={ala['tileBorderColor']}"
+            finally:
+                client.exec_chrome(
+                    """
+                    const [prev] = arguments;
+                    Services.prefs.setStringPref("loom.newtab.backdrop", prev.backdrop);
+                    Services.prefs.setStringPref("loom.newtab.searchStyle", prev.searchStyle);
+                    Services.prefs.setStringPref("loom.ui.mood", prev.mood);
+                    """,
+                    [prev_prefs],
+                )
+                client.close_current_web_tab(orig_handle)
+
+        run_test("New Tab Dark & Light Technical Grid, Pill Search Host Transparency & + Add Tile", test_newtab_dark_light_grid_pill_addtile)
+
+        # TEST 25: Light Theme Sidebar Ambient Tint & Polarity-Aware colorCache Switch
+        def test_light_ambient_tint_and_polarity_cache():
+            orig_handle = client.open_web_tab(base_url + "/ambient-red")
+            try:
+                res = client.exec_chrome(
+                    """
+                    const win = Services.wm.getMostRecentWindow("navigator:browser");
+                    const chromeRoot = win.document.documentElement;
+                    const tab = win.gBrowser.selectedTab;
+                    const prevMood = Services.prefs.getStringPref("loom.ui.mood", "obsidian");
+                    const prevEnabled = Services.prefs.getBoolPref("loom.ui.ambientTint.enabled", true);
+                    const prevInt = Services.prefs.getStringPref("loom.ui.ambientTint.intensity", "subtle");
+                    try {
+                      Services.prefs.setBoolPref("loom.ui.ambientTint.enabled", true);
+                      Services.prefs.setStringPref("loom.ui.ambientTint.intensity", "balanced");
+                      Services.prefs.setStringPref("loom.ui.mood", "obsidian");
+
+                      // Wait for favicon image or ambient RGB to settle
+                      const deadline = Date.now() + 4500;
+                      while (Date.now() < deadline && !tab.image) {
+                        await new Promise(r => win.setTimeout(r, 80));
+                      }
+                      await new Promise(r => win.setTimeout(r, 250));
+
+                      const rgbSum = s => s.split(",").reduce((a, x) => a + Number(x.trim()), 0);
+                      const darkRgb = chromeRoot.style.getPropertyValue("--loom-ambient-rgb").trim();
+                      if (!darkRgb) throw new Error("Missing --loom-ambient-rgb on obsidian");
+
+                      // Switch to light mood -> polarity cache must re-normalize immediately
+                      Services.prefs.setStringPref("loom.ui.mood", "alabaster");
+                      await new Promise(r => win.setTimeout(r, 220));
+                      const lightRgb = chromeRoot.style.getPropertyValue("--loom-ambient-rgb").trim();
+                      const lightSidebarAlpha = parseFloat(win.getComputedStyle(chromeRoot).getPropertyValue("--loom-ambient-sidebar-alpha"));
+                      if (!lightRgb || lightRgb === darkRgb) {
+                        throw new Error(`Ambient RGB did not adapt on light polarity switch: dark=${darkRgb}, light=${lightRgb}`);
+                      }
+                      if (rgbSum(lightRgb) >= rgbSum(darkRgb)) {
+                        throw new Error(`Light ambient RGB not deeper than dark pastel: dark=${darkRgb}, light=${lightRgb}`);
+                      }
+                      if (!(lightSidebarAlpha >= 0.095 && lightSidebarAlpha <= 0.22)) {
+                        throw new Error(`Unexpected light sidebar ambient alpha: ${lightSidebarAlpha}`);
+                      }
+
+                      // High-contrast moods lock sidebar ambient alpha to 0
+                      for (const hc of ["contrast-light", "contrast-dark"]) {
+                        Services.prefs.setStringPref("loom.ui.mood", hc);
+                        const a = win.getComputedStyle(chromeRoot).getPropertyValue("--loom-ambient-sidebar-alpha").trim();
+                        if (a !== "0") {
+                          throw new Error(`${hc} failed to lock --loom-ambient-sidebar-alpha to 0: ${a}`);
+                        }
+                      }
+
+                      // Switch back to obsidian -> must revert to darkRgb cleanly from raw cache
+                      Services.prefs.setStringPref("loom.ui.mood", "obsidian");
+                      await new Promise(r => win.setTimeout(r, 220));
+                      const backDarkRgb = chromeRoot.style.getPropertyValue("--loom-ambient-rgb").trim();
+                      if (backDarkRgb !== darkRgb) {
+                        throw new Error(`Switching back to obsidian did not restore darkRgb: expected ${darkRgb}, got ${backDarkRgb}`);
+                      }
+                      return { darkRgb, lightRgb, lightSidebarAlpha, hasIcon: Boolean(tab.image) };
+                    } finally {
+                      Services.prefs.setStringPref("loom.ui.mood", prevMood);
+                      Services.prefs.setBoolPref("loom.ui.ambientTint.enabled", prevEnabled);
+                      Services.prefs.setStringPref("loom.ui.ambientTint.intensity", prevInt);
+                    }
+                    """
+                )
+                return f"dark={res['darkRgb']}, light={res['lightRgb']}, sbAlpha={res['lightSidebarAlpha']}, favicon={res['hasIcon']}"
+            finally:
+                client.close_current_web_tab(orig_handle)
+
+        run_test("Light Theme Sidebar Ambient Tint & Polarity-Aware colorCache Switch", test_light_ambient_tint_and_polarity_cache)
+
+        # TEST 26: Website Theme Auto-Sync, Legacy Pref Normalization & Downloads/Places Light Polarity
+        def test_website_theme_autosync_legacy_migration_and_surfaces():
+            orig_handle = client.open_web_tab("about:newtab", trusted=True)
+            prev = client.exec_chrome(
+                """
+                return {
+                  mood: Services.prefs.getStringPref("loom.ui.mood", "obsidian"),
+                  accent: Services.prefs.getStringPref("loom.ui.accent", "mono"),
+                  perf: Services.prefs.getStringPref("loom.perf.mode", "normal"),
+                  autoSync: Services.prefs.getBoolPref("loom.ui.websiteThemeAutoSync", true),
+                  contentOverride: Services.prefs.getIntPref("layout.css.prefers-color-scheme.content-override", 0),
+                };
+                """
+            )
+            try:
+                res = client.exec_chrome(
+                    """
+                    const win = Services.wm.getMostRecentWindow("navigator:browser");
+                    const chromeRoot = win.document.documentElement;
+                    const parseLum = (str) => {
+                      const s = String(str || "").trim();
+                      if (s.startsWith("#")) {
+                        const h = s.slice(1);
+                        const full = h.length === 3 ? h.split("").map(c => c + c).join("") : h.slice(0, 6);
+                        const [r, g, b] = [0, 2, 4].map(i => parseInt(full.slice(i, i + 2), 16));
+                        return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+                      }
+                      const m = s.match(/rgba?\\(\\s*(\\d+(?:\\.\\d+)?)\\s*,\\s*(\\d+(?:\\.\\d+)?)\\s*,\\s*(\\d+(?:\\.\\d+)?)/i);
+                      if (!m) return null;
+                      return (0.2126 * Number(m[1]) + 0.7152 * Number(m[2]) + 0.0722 * Number(m[3])) / 255;
+                    };
+
+                    let dlTab = null;
+                    let placesTab = null;
+                    try {
+                      // 1. Website Theme Auto-Sync ON/OFF
+                      Services.prefs.setBoolPref("loom.ui.websiteThemeAutoSync", true);
+                      Services.prefs.setStringPref("loom.ui.mood", "alabaster");
+                      if (Services.prefs.getIntPref("layout.css.prefers-color-scheme.content-override", -1) !== 1) {
+                        throw new Error("Auto-sync did not set content-override=1 on alabaster");
+                      }
+                      Services.prefs.setStringPref("loom.ui.mood", "obsidian");
+                      if (Services.prefs.getIntPref("layout.css.prefers-color-scheme.content-override", -1) !== 0) {
+                        throw new Error("Auto-sync did not set content-override=0 on obsidian");
+                      }
+                      Services.prefs.setBoolPref("loom.ui.websiteThemeAutoSync", false);
+                      Services.prefs.setIntPref("layout.css.prefers-color-scheme.content-override", 2);
+                      Services.prefs.setStringPref("loom.ui.mood", "sage");
+                      if (Services.prefs.getIntPref("layout.css.prefers-color-scheme.content-override", -1) !== 2) {
+                        throw new Error("Manual Auto(2) was clobbered when websiteThemeAutoSync=false");
+                      }
+                      Services.prefs.setBoolPref("loom.ui.websiteThemeAutoSync", true);
+                      if (Services.prefs.getIntPref("layout.css.prefers-color-scheme.content-override", -1) !== 1) {
+                        throw new Error("Re-enabling websiteThemeAutoSync did not sync sage->1");
+                      }
+
+                      // 2. Open about:downloads (selected so it loads immediately) and verify malformed pref normalization
+                      dlTab = win.gBrowser.addTrustedTab("about:downloads");
+                      win.gBrowser.selectedTab = dlTab;
+                      const waitDl = async () => {
+                        const deadline = Date.now() + 8000;
+                        while (Date.now() < deadline) {
+                          const d = dlTab.linkedBrowser.contentDocument;
+                          if (d && d.readyState === "complete" && d.getElementById("downloadsListBox")) return d;
+                          await new Promise(r => win.setTimeout(r, 80));
+                        }
+                        throw new Error("about:downloads timed out");
+                      };
+                      const dlDoc = await waitDl();
+
+                      Services.prefs.setStringPref("loom.ui.mood", "undefined");
+                      Services.prefs.setStringPref("loom.ui.accent", "null");
+                      Services.prefs.setStringPref("loom.perf.mode", "weird-tier");
+                      await new Promise(r => win.setTimeout(r, 180));
+
+                      for (const [ctxName, rootEl] of [
+                        ["chrome", chromeRoot],
+                        ["about:downloads", dlDoc.documentElement],
+                      ]) {
+                        if (
+                          rootEl.getAttribute("data-loom-mood") !== "obsidian" ||
+                          rootEl.getAttribute("data-loom-accent") !== "mono" ||
+                          rootEl.getAttribute("data-loom-perf") !== "normal"
+                        ) {
+                          throw new Error(`${ctxName} failed malformed pref normalization: mood=${rootEl.getAttribute("data-loom-mood")}, accent=${rootEl.getAttribute("data-loom-accent")}, perf=${rootEl.getAttribute("data-loom-perf")}`);
+                        }
+                      }
+
+                      // Legacy "light" alias -> "alabaster" + about:downloads light polarity
+                      Services.prefs.setStringPref("loom.ui.mood", "  light ");
+                      await new Promise(r => win.setTimeout(r, 200));
+                      if (dlDoc.documentElement.getAttribute("data-loom-mood") !== "alabaster") {
+                        throw new Error("about:downloads did not normalize '  light ' -> 'alabaster'");
+                      }
+                      const dlCS = dlDoc.defaultView.getComputedStyle(dlDoc.documentElement);
+                      const dlBgLight = dlCS.backgroundColor;
+                      if (dlCS.colorScheme !== "light" || parseLum(dlBgLight) < 0.85 || parseLum(dlCS.color) > 0.15) {
+                        throw new Error(`about:downloads light polarity failed: scheme=${dlCS.colorScheme}, bg=${dlBgLight}, fg=${dlCS.color}`);
+                      }
+
+                      // 3. Places Bookmarks & History Sidebars (places/sidebar.css) light polarity under alabaster
+                      let sbBg = "";
+                      for (const sidebarUrl of [
+                        "chrome://browser/content/places/bookmarksSidebar.xhtml",
+                        "chrome://browser/content/places/historySidebar.xhtml",
+                      ]) {
+                        placesTab = win.gBrowser.addTrustedTab(sidebarUrl);
+                        win.gBrowser.selectedTab = placesTab;
+                        let sbPanel = null;
+                        let sbWin = null;
+                        const sbDeadline = Date.now() + 6000;
+                        while (Date.now() < sbDeadline) {
+                          const sbDoc = placesTab.linkedBrowser.contentDocument;
+                          const p = sbDoc?.querySelector(".sidebar-panel");
+                          if (sbDoc && sbDoc.readyState === "complete" && p) {
+                            sbPanel = p;
+                            sbWin = sbDoc.defaultView;
+                            break;
+                          }
+                          await new Promise(r => win.setTimeout(r, 80));
+                        }
+                        if (!sbPanel) throw new Error(`Places sidebar did not load: ${sidebarUrl}`);
+                        const sbPanelCS = sbWin.getComputedStyle(sbPanel);
+                        if (parseLum(sbPanelCS.backgroundColor) < 0.85 || parseLum(sbPanelCS.color) > 0.15) {
+                          throw new Error(`Places sidebar stayed dark under alabaster (${sidebarUrl}): bg=${sbPanelCS.backgroundColor}, fg=${sbPanelCS.color}`);
+                        }
+                        sbBg = sbPanelCS.backgroundColor;
+                        win.gBrowser.removeTab(placesTab);
+                        placesTab = null;
+                      }
+
+                      // 4. Revamped sidebar (sidebar-bookmarks.html + browser/components/sidebar/sidebar.css)
+                      //    Verify dark readable text & colorScheme=light under alabaster, and light text & dark scheme under obsidian
+                      const prevUpdatedBm = Services.prefs.getBoolPref("sidebar.updatedBookmarks.enabled", true);
+                      try {
+                        Services.prefs.setStringPref("loom.ui.mood", "alabaster");
+                        Services.prefs.setBoolPref("sidebar.updatedBookmarks.enabled", true);
+                        await win.SidebarController.show("viewBookmarksSidebar");
+                        const scDeadline = Date.now() + 5000;
+                        let scDoc = null;
+                        while (Date.now() < scDeadline) {
+                          const d = win.document.getElementById("sidebar")?.contentDocument;
+                          if (d && d.URL && d.URL !== "about:blank" && d.readyState === "complete" && d.documentElement) {
+                            scDoc = d;
+                            break;
+                          }
+                          await new Promise(r => win.setTimeout(r, 80));
+                        }
+                        if (!scDoc) throw new Error("Revamped sidebar-bookmarks.html did not load");
+
+                        const sbBox = win.document.getElementById("sidebar-box");
+                        const sbBoxBg = sbBox ? win.getComputedStyle(sbBox).backgroundColor : "";
+                        const scLightCS = scDoc.defaultView.getComputedStyle(scDoc.documentElement);
+                        const scLightTextVar = scLightCS.getPropertyValue("--sidebar-text-color").trim();
+                        if (
+                          scLightCS.colorScheme !== "light" ||
+                          parseLum(sbBoxBg) < 0.85 ||
+                          parseLum(scLightCS.color) > 0.25 ||
+                          parseLum(scLightTextVar) > 0.25
+                        ) {
+                          throw new Error(`Revamped sidebar stayed dark/white-text under alabaster: scheme=${scLightCS.colorScheme}, boxBg=${sbBoxBg}, color=${scLightCS.color}, var=${scLightTextVar}, url=${scDoc.URL}`);
+                        }
+
+                        // Switch to obsidian -> revamped sidebar must flip to dark scheme & light text
+                        Services.prefs.setStringPref("loom.ui.mood", "obsidian");
+                        await new Promise(r => win.setTimeout(r, 150));
+                        const scDarkCS = scDoc.defaultView.getComputedStyle(scDoc.documentElement);
+                        const scDarkTextVar = scDarkCS.getPropertyValue("--sidebar-text-color").trim();
+                        if (
+                          scDarkCS.colorScheme !== "dark" ||
+                          parseLum(scDarkCS.color) < 0.75 ||
+                          parseLum(scDarkTextVar) < 0.75
+                        ) {
+                          throw new Error(`Revamped sidebar did not flip to light text under obsidian: scheme=${scDarkCS.colorScheme}, color=${scDarkCS.color}, var=${scDarkTextVar}`);
+                        }
+                      } finally {
+                        win.SidebarController.hide();
+                        Services.prefs.setBoolPref("sidebar.updatedBookmarks.enabled", prevUpdatedBm);
+                      }
+
+                      return { dlBg: dlBgLight, sbBg };
+                    } finally {
+                      try { win.SidebarController.hide(); } catch {}
+                      if (placesTab) win.gBrowser.removeTab(placesTab);
+                      if (dlTab) win.gBrowser.removeTab(dlTab);
+                    }
+                    """
+                )
+
+                # Also verify about:newtab normalizes malformed/legacy prefs in its privilegedabout content process
+                client.exec_chrome(
+                    """
+                    Services.prefs.setStringPref("loom.ui.mood", "undefined");
+                    Services.prefs.setStringPref("loom.ui.accent", "null");
+                    Services.prefs.setStringPref("loom.perf.mode", "weird-tier");
+                    """
+                )
+                client.set_context("content")
+                nt_res = client.cmd(
+                    "WebDriver:ExecuteAsyncScript",
+                    {
+                        "script": """
+                        const done = arguments[arguments.length - 1];
+                        try { window.dispatchEvent(new Event("focus")); } catch {}
+                        const deadline = Date.now() + 6000;
+                        function poll() {
+                          const r = document.documentElement;
+                          if (
+                            r.getAttribute("data-loom-mood") === "obsidian" &&
+                            r.getAttribute("data-loom-accent") === "mono" &&
+                            r.getAttribute("data-loom-perf") === "normal"
+                          ) {
+                            done({ ok: true });
+                            return;
+                          }
+                          if (Date.now() > deadline) {
+                            done({ ok: false, mood: r.getAttribute("data-loom-mood"), accent: r.getAttribute("data-loom-accent"), perf: r.getAttribute("data-loom-perf") });
+                            return;
+                          }
+                          setTimeout(poll, 80);
+                        }
+                        poll();
+                        """,
+                        "args": [],
+                        "scriptTimeout": 7000,
+                    },
+                )["value"]
+                assert nt_res.get("ok"), f"about:newtab malformed pref normalization failed: {nt_res}"
+
+                return f"autoSync+legacyNorm(chrome+dl+nt)=OK, downloadsBg={res['dlBg']}, placesBg={res['sbBg']}"
+            finally:
+                client.exec_chrome(
+                    """
+                    const [prev] = arguments;
+                    Services.prefs.setStringPref("loom.ui.mood", prev.mood);
+                    Services.prefs.setStringPref("loom.ui.accent", prev.accent);
+                    Services.prefs.setStringPref("loom.perf.mode", prev.perf);
+                    Services.prefs.setBoolPref("loom.ui.websiteThemeAutoSync", prev.autoSync);
+                    Services.prefs.setIntPref("layout.css.prefers-color-scheme.content-override", prev.contentOverride);
+                    """,
+                    [prev],
+                )
+                client.close_current_web_tab(orig_handle)
+
+        run_test("Website Theme Auto-Sync, Legacy Normalization & Downloads/Places Light Polarity", test_website_theme_autosync_legacy_migration_and_surfaces)
+
+        # TEST 27: Check Browser Console for any Loom JS errors (errorFlag is 0x0 in nsIScriptError!)
         def test_zero_loom_console_errors():
             errors = client.exec_chrome(
                 """

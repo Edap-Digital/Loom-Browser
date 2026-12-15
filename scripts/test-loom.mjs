@@ -1125,6 +1125,399 @@ test("4-tier Performance Profiles default to Normal, Reduce Motion defaults OFF,
   );
 });
 
+// ---------------------------------------------------------------------------
+// 11. Overlay <-> Firefox Parity & Tracked Gecko Hygiene
+// ---------------------------------------------------------------------------
+console.log("\n[11/13] Overlay <-> Firefox Parity & Tracked Gecko Hygiene");
+
+test("overlay/ and firefox/ are byte-identical for all overlay files with zero tracked Gecko copies in overlay/", () => {
+  assert.ok(fs.existsSync(OVERLAY), "overlay/ directory must exist");
+  const walkFiles = dir => {
+    const out = [];
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, ent.name);
+      if (ent.isDirectory()) out.push(...walkFiles(full));
+      else if (ent.isFile()) out.push(full);
+    }
+    return out;
+  };
+  const overlayFiles = walkFiles(OVERLAY);
+  assert.ok(overlayFiles.length > 0, "Expected files in overlay/");
+  for (const ovFile of overlayFiles) {
+    const rel = path.relative(OVERLAY, ovFile);
+    const ffFile = path.join(FF, rel);
+    assert.ok(fs.existsSync(ffFile), `Missing firefox/ counterpart for overlay/${rel}`);
+    assert.equal(
+      Buffer.compare(fs.readFileSync(ovFile), fs.readFileSync(ffFile)),
+      0,
+      `overlay/${rel} differs from firefox/${rel}`
+    );
+  }
+  const trackedOnly = [
+    "browser/themes/shared/downloads/contentAreaDownloadsView.css",
+    "browser/components/downloads/content/contentAreaDownloadsView.js",
+    "browser/themes/shared/places/sidebar.css",
+    "browser/components/sidebar/sidebar.css",
+    "browser/themes/shared/downloads/progressmeter.css",
+    "browser/app/profile/firefox.js",
+  ];
+  for (const rel of trackedOnly) {
+    assert.ok(
+      !fs.existsSync(path.join(OVERLAY, rel)),
+      `Tracked upstream Gecko file must not be duplicated in overlay/: ${rel}`
+    );
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 12. Light/Dark CSS Parity, Wordmarks & Placeholder Parity
+// ---------------------------------------------------------------------------
+console.log("\n[12/13] Light/Dark CSS Parity, Wordmarks & i18n Placeholders");
+
+test("loom-ui.css enforces light-mode selector parity, semantic tokens, Windows body overrides & contrast isolation", () => {
+  for (const tok of ["--loom-surface-solid:", "--loom-text:", "--loom-text-muted:"]) {
+    assert.ok(uiCss.includes(tok), `Missing ${tok} in loom-ui.css`);
+  }
+  assert.ok(
+    uiCss.includes('[privatebrowsingmode="temporary"]:is(:not([data-loom-mood]), [data-loom-mood="obsidian"])'),
+    "Private browsing surface override must not clobber light or custom dark moods"
+  );
+  assert.ok(
+    uiCss.includes(':not([data-loom-mood^="contrast-"])') &&
+      /:root\[loom-ui="true"\]:is\(\[data-loom-mood="contrast-dark"\],\s*\[data-loom-mood="contrast-light"\]\)\s*\{\s*--loom-ambient-bg-alpha:\s*0\s*!important;\s*--loom-ambient-sidebar-alpha:\s*0\s*!important;/.test(
+        uiCss
+      ),
+    "contrast-dark and contrast-light must lock ambient alphas at 0"
+  );
+
+  const lightStart = uiCss.indexOf("/* Light / Pastel Light / High-Contrast Light — Full Cascade-Safe Overrides");
+  const lightAltStart = uiCss.indexOf("/* Light, Pastel Light & High Contrast Light Chrome Tokens");
+  assert.ok(lightAltStart > 0 && lightStart > 0 || uiCss.includes("@media (-moz-platform: windows)"), "Missing light section");
+  const winBlockIdx = uiCss.lastIndexOf("@media (-moz-platform: windows)");
+  const lightSection = uiCss.slice(winBlockIdx);
+
+  assert.ok(
+    /:root\[loom-ui="true"\]:is\(\[data-loom-mood="alabaster"\],\s*\[data-loom-mood="sage"\],\s*\[data-loom-mood="contrast-light"\]\),\s*:root\[loom-ui="true"\]:is\(\[data-loom-mood="alabaster"\],\s*\[data-loom-mood="sage"\],\s*\[data-loom-mood="contrast-light"\]\)\s*body\s*\{[\s\S]{0,220}--toolbarbutton-icon-fill:\s*var\(--loom-light-icon\)\s*!important;[\s\S]{0,220}--toolbar-field-text-color:\s*var\(--loom-light-ink\)\s*!important;/.test(
+      lightSection
+    ),
+    "Windows light override must target both :root and body with !important"
+  );
+  assert.ok(
+    lightSection.includes("--urlbar-background-color-focus: var(--loom-surface-elevated);") &&
+      lightSection.includes("#urlbar:is([focused], [focused=\"true\"], [open]) > .urlbar-background"),
+    "Light URL bar focus must use --loom-surface-elevated and :is([focused], [focused=\"true\"], [open])"
+  );
+
+  for (const sel of [
+    "#loom-sidebar-identity",
+    ".loom-util-btn",
+    ".loom-space-collapsed-btn",
+    ".loom-space-add-btn",
+    "#vertical-tabs-newtab-button",
+    "#loom-cmd-input",
+    "&.is-selected",
+    ".loom-glance-header",
+    ".loom-dk-action",
+    ".loom-dk-mini-btn",
+    ".loom-dk-textarea",
+    ".loom-dk-host",
+    ".loom-ext-item",
+    "#loom-extensions-menu",
+    "#loom-toast",
+    "#loom-onboarding-overlay",
+    "#loom-splash-overlay",
+    "#loom-sel-bar",
+    "#loom-update-panel",
+    "menupopup :is(menuitem, menu)",
+    "--panel-background-color: var(--loom-surface-elevated) !important;",
+    "color: var(--loom-light-ink) !important;",
+  ]) {
+    assert.ok(lightSection.includes(sel), `Missing light-mode rule/selector in loom-ui.css: ${sel}`);
+  }
+
+  for (const perfCheck of [
+    ':is([data-loom-mood="alabaster"], [data-loom-mood="sage"], [data-loom-mood="contrast-light"])[data-loom-perf="balanced"]',
+    ':is([data-loom-mood="alabaster"], [data-loom-mood="sage"], [data-loom-mood="contrast-light"])[data-loom-perf="quality"]',
+    ":focus-visible",
+  ]) {
+    assert.ok(uiCss.includes(perfCheck), `Missing perf/focus-visible rule in loom-ui.css: ${perfCheck}`);
+  }
+});
+
+test("loom-preferences.css enforces light-mode overrides, preview grid/vignette, and zero .loom-seg-group typo", () => {
+  const prefCss = readLoomFile("browser/themes/shared/loom-preferences.css");
+  assert.ok(!prefCss.includes(".loom-seg-group"), "Dead .loom-seg-group typo must be removed");
+  for (const needle of [
+    "input.loom-text-input:focus",
+    ".loom-space-row-icon",
+    ".loom-segmented",
+    ".loom-kbd-btn:hover",
+    ".loom-sync-info-chip",
+    ".loom-perf-status-pill",
+    '.loom-nt-pv-stage[data-backdrop="grid"]',
+    '.loom-nt-pv-stage[data-backdrop="vignette"]',
+    ".loom-nt-pv-search-dot",
+    ".loom-nt-pv-search-bar",
+    ".loom-nt-pv-widget-bar",
+    ".loom-nt-pv-widget-line",
+    ':is([data-loom-mood="alabaster"], [data-loom-mood="sage"], [data-loom-mood="contrast-light"])[data-loom-perf="balanced"]',
+    ':is([data-loom-mood="alabaster"], [data-loom-mood="sage"], [data-loom-mood="contrast-light"])[data-loom-perf="quality"]',
+    "*:not(:focus-visible)",
+  ]) {
+    assert.ok(prefCss.includes(needle), `Missing light/perf selector in loom-preferences.css: ${needle}`);
+  }
+});
+
+test("loom-newtab.css enforces dark & light Technical Grid, transparent moz-urlbar host, and .loom-nt-link-add-tile", () => {
+  const ntCss = readLoomFile("browser/themes/shared/loom-newtab.css");
+  assert.ok(!ntCss.includes("body.activity-stream::before"), "Grid must not use nonexistent body.activity-stream::before");
+  assert.ok(!ntCss.includes(".loom-nt-preset-btn"), "Dead .loom-nt-preset-btn must be removed");
+  assert.ok(!ntCss.includes(".loom-nt-seg-btn"), "Dead .loom-nt-seg-btn must be removed");
+  assert.ok(!ntCss.includes(".loom-nt-brand-mark"), "Dead .loom-nt-brand-mark must be removed");
+
+  assert.ok(
+    ntCss.includes('[data-loom-nt-backdrop="grid"] body.activity-stream'),
+    "Dark New Tab Technical Grid must target body.activity-stream"
+  );
+  const lightNtStart = ntCss.indexOf(':root:is([data-loom-mood="alabaster"], [data-loom-mood="sage"], [data-loom-mood="contrast-light"])');
+  assert.ok(lightNtStart > 0, "Missing light-mode block in loom-newtab.css");
+  const lightNt = ntCss.slice(lightNtStart);
+
+  assert.ok(lightNt.includes('&[data-loom-nt-backdrop="grid"] body.activity-stream'), "Light grid must override body.activity-stream");
+  assert.ok(
+    /& \.search-wrapper moz-urlbar\s*\{[\s\S]{0,260}background:\s*transparent\s*!important;[\s\S]{0,260}border:\s*none\s*!important;[\s\S]{0,260}box-shadow:\s*none\s*!important;[\s\S]{0,260}backdrop-filter:\s*none\s*!important;/.test(
+      lightNt
+    ),
+    "Light .search-wrapper moz-urlbar host must stay transparent/borderless/no-shadow/no-backdrop-filter"
+  );
+  assert.ok(
+    lightNt.includes("& .search-wrapper moz-urlbar .urlbar-background") &&
+      lightNt.includes("& .search-wrapper .search-handoff-button"),
+    "Light search styling must target .urlbar-background and .search-handoff-button"
+  );
+  assert.ok(
+    /& \.loom-nt-link-add\s*\{[\s\S]{0,120}border:\s*none\s*!important;[\s\S]{0,120}background:\s*transparent\s*!important;/.test(
+      lightNt
+    ) &&
+      /& \.loom-nt-link-add-tile\s*\{[\s\S]{0,160}border:\s*1px dashed rgba\(15,\s*23,\s*42,\s*0\.28\)\s*!important;/.test(
+        lightNt
+      ),
+    "Light + Add tile must apply dashed border to .loom-nt-link-add-tile while keeping .loom-nt-link-add borderless"
+  );
+  for (const sel of [
+    ".loom-nt-link-badge",
+    ".loom-nt-preset",
+    ".loom-nt-brand-emblem",
+    ".loom-nt-emblem",
+    "#loom-nt-note",
+    ".loom-nt-card-meta",
+    "#loom-nt-notes-area::placeholder",
+  ]) {
+    assert.ok(lightNt.includes(sel), `Missing light-mode selector in loom-newtab.css: ${sel}`);
+  }
+});
+
+test("contentAreaDownloadsView.css, places/sidebar.css, progressmeter.css, and wordmarks support light/dark & reduced motion", () => {
+  const dlCss = readGeckoOrPatch("browser/themes/shared/downloads/contentAreaDownloadsView.css").text;
+  assert.ok(
+    !/(?:^|,)\s*#contentAreaDownloadsView\s*[,{]/m.test(dlCss),
+    "contentAreaDownloadsView.css must not use bare #contentAreaDownloadsView ID selector (beats :root[data-loom-mood])"
+  );
+  for (const needle of [
+    ".loom-dlp-title",
+    ".loom-dlp-btn-subtle",
+    ".loom-dlp-btn:not(:disabled):hover",
+    ".loom-dl-stat-val",
+    ".loom-dl-cat",
+    ':root:is([data-loom-perf="ultra"], [data-loom-perf-shadows="false"])',
+  ]) {
+    assert.ok(dlCss.includes(needle), `Missing light/perf rule in contentAreaDownloadsView.css: ${needle}`);
+  }
+
+  const placesCss = readGeckoOrPatch("browser/themes/shared/places/sidebar.css").text;
+  assert.ok(placesCss.includes("color-scheme: light dark;"), "places/sidebar.css must declare color-scheme: light dark");
+  assert.ok(placesCss.includes("light-dark("), "places/sidebar.css must use light-dark() tokens");
+
+  const revampSbCss = readGeckoOrPatch("browser/components/sidebar/sidebar.css").text;
+  assert.ok(
+    revampSbCss.includes("color-scheme: dark !important;") &&
+      revampSbCss.includes("--sidebar-text-color: #e4e7ee !important;") &&
+      revampSbCss.includes('-moz-pref("loom.ui.mood", "alabaster")') &&
+      revampSbCss.includes("color-scheme: light !important;") &&
+      revampSbCss.includes("--sidebar-text-color: #141821 !important;"),
+    "browser/components/sidebar/sidebar.css must enforce dark/light color-scheme and --sidebar-text-color per loom.ui.mood"
+  );
+
+  const progCss = readGeckoOrPatch("browser/themes/shared/downloads/progressmeter.css").text;
+  assert.ok(progCss.includes("color-scheme: light dark;"), "progressmeter.css must declare color-scheme: light dark");
+  assert.ok(progCss.includes("light-dark("), "progressmeter.css must use light-dark() tokens");
+  assert.ok(
+    progCss.includes("@media (prefers-reduced-motion: reduce)") &&
+      progCss.includes('[data-loom-perf="ultra"], [data-loom-perf-anim="false"]'),
+    "progressmeter.css must honor reduced-motion and ultra/perf-anim=false"
+  );
+
+  for (const svgRel of [
+    "browser/branding/unofficial/content/about-wordmark.svg",
+    "browser/branding/unofficial/content/firefox-wordmark.svg",
+  ]) {
+    const svgSrc = readGeckoOrPatch(svgRel).text;
+    assert.ok(svgSrc.includes("color-scheme: light dark;"), `${svgRel} missing color-scheme: light dark`);
+    assert.ok(svgSrc.includes("light-dark("), `${svgRel} missing light-dark() fill`);
+  }
+});
+
+test("loom-i18n.mjs placeholders ({var}) match identically between en-US and tr", () => {
+  const src = readLoomFile("browser/base/content/loom-i18n.mjs");
+  const enStart = src.indexOf('"en-US": {');
+  const trStart = src.indexOf("  tr: {");
+  const endIdx = src.indexOf("\n};\n", trStart);
+  const parseDict = block => {
+    const map = new Map();
+    for (const m of block.matchAll(/^\s+"([^"]+)":\s*"((?:[^"\\]|\\.)*)"/gm)) {
+      const ph = [...m[2].matchAll(/\{([a-zA-Z0-9_]+)\}/g)].map(x => x[1]).sort();
+      map.set(m[1], ph);
+    }
+    return map;
+  };
+  const enMap = parseDict(src.slice(enStart, trStart));
+  const trMap = parseDict(src.slice(trStart, endIdx));
+  assert.equal(enMap.size, trMap.size, "Parsed dictionary size mismatch");
+  for (const [k, enPh] of enMap) {
+    assert.deepEqual(trMap.get(k), enPh, `Placeholder mismatch for i18n key "${k}"`);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 13. JS Normalization, Polarity-Aware Ambient Cache & Website Theme Sync
+// ---------------------------------------------------------------------------
+console.log("\n[13/13] JS Normalization, Ambient Polarity & Website Theme Sync");
+
+test("firefox.js declares loom.ui.websiteThemeAutoSync default and Sync allowlist", () => {
+  const { text: ffPrefs } = readGeckoOrPatch("browser/app/profile/firefox.js");
+  assert.ok(
+    ffPrefs.includes('pref("loom.ui.websiteThemeAutoSync", true);'),
+    "Missing loom.ui.websiteThemeAutoSync default"
+  );
+  assert.ok(
+    ffPrefs.includes('pref("services.sync.prefs.sync.loom.ui.websiteThemeAutoSync", true);'),
+    "Missing services.sync.prefs.sync.loom.ui.websiteThemeAutoSync allowlist"
+  );
+});
+
+test("normalizeMoodId, normalizeAccentId & normalizePerfMode match across experience, studio, newtab & downloads", () => {
+  const dlJsSrc = readGeckoOrPatch("browser/components/downloads/content/contentAreaDownloadsView.js").text;
+  const extractSetDefs = (src, names) =>
+    names
+      .map(n => {
+        const m = src.match(new RegExp(`const ${n} = new Set\\([\\s\\S]*?\\);`));
+        assert.ok(m, `Could not find ${n}`);
+        return m[0];
+      })
+      .join("\n");
+
+  const makeNormalizers = (src, setNames) =>
+    new Function(
+      `${extractSetDefs(src, setNames)}\n${extractFn(src, "normalizeMoodId")}\n${extractFn(src, "normalizeAccentId")}\n${extractFn(src, "normalizePerfMode")}\nreturn { normalizeMoodId, normalizeAccentId, normalizePerfMode };`
+    )();
+
+  const mods = [
+    ["loom-experience.js", makeNormalizers(expSrc, ["VALID_MOODS", "VALID_ACCENTS", "VALID_PERF_MODES"])],
+    ["loom-newtab.js", makeNormalizers(ntSrc, ["VALID_MOODS", "VALID_ACCENTS", "VALID_PERF_MODES"])],
+    [
+      "loom-studio.mjs",
+      new Function(
+        `const VALID_MOODS = new Set(["obsidian","slate","noir","pine","graphite","midnight","aurora","alabaster","sage","contrast-dark","contrast-light"]);\nconst VALID_ACCENTS = new Set(["mono","slate","pine","sand","indigo","amber","rose","mint","cobalt","coral"]);\n${extractSetDefs(studioSrc, ["VALID_PERF_MODES"])}\n${extractFn(studioSrc, "normalizeMoodId")}\n${extractFn(studioSrc, "normalizeAccentId")}\n${extractFn(studioSrc, "normalizePerfMode")}\nreturn { normalizeMoodId, normalizeAccentId, normalizePerfMode };`
+      )(),
+    ],
+    ["contentAreaDownloadsView.js", makeNormalizers(dlJsSrc, ["VALID_LOOM_MOODS", "VALID_LOOM_ACCENTS", "VALID_LOOM_PERF_MODES"])],
+  ];
+
+  const moodCases = [
+    ["", "obsidian"],
+    [null, "obsidian"],
+    [undefined, "obsidian"],
+    ["  NULL ", "obsidian"],
+    ["undefined", "obsidian"],
+    ["default", "obsidian"],
+    ["DARK", "obsidian"],
+    ["light", "alabaster"],
+    ["White", "alabaster"],
+    ["paper", "alabaster"],
+    ["hc-dark", "contrast-dark"],
+    ["high-contrast-dark", "contrast-dark"],
+    ["HC-LIGHT", "contrast-light"],
+    ["high-contrast-light", "contrast-light"],
+    [" SAGE ", "sage"],
+    ["unknown-mood", "obsidian"],
+  ];
+  const accentCases = [
+    ["", "mono"],
+    [null, "mono"],
+    ["undefined", "mono"],
+    ["default", "mono"],
+    ["white", "mono"],
+    [" COBALT ", "cobalt"],
+    ["unknown-accent", "mono"],
+  ];
+  const perfCases = [
+    ["", "normal"],
+    [null, "normal"],
+    ["ECO", "ultra"],
+    ["Performance", "quality"],
+    ["custom", "custom"],
+    ["weird-tier", "normal"],
+  ];
+
+  for (const [modName, api] of mods) {
+    for (const [raw, exp] of moodCases) {
+      assert.equal(api.normalizeMoodId(raw), exp, `${modName} normalizeMoodId(${String(raw)})`);
+    }
+    for (const [raw, exp] of accentCases) {
+      assert.equal(api.normalizeAccentId(raw), exp, `${modName} normalizeAccentId(${String(raw)})`);
+    }
+    for (const [raw, exp] of perfCases) {
+      assert.equal(api.normalizePerfMode(raw), exp, `${modName} normalizePerfMode(${String(raw)})`);
+    }
+  }
+});
+
+test("loom-experience.js handles polarity-aware ambient RGB, colorCache raw storage, websiteThemeAutoSync & popup perf observer", () => {
+  const normAmbient = new Function(
+    `${extractFn(expSrc, "normalizeAmbientRgb")}; return normalizeAmbientRgb;`
+  )();
+  const darkRed = normAmbient(230, 30, 30, false);
+  const lightRed = normAmbient(230, 30, 30, true);
+  assert.ok(darkRed && lightRed && darkRed !== lightRed, `Expected distinct dark vs light ambient RGB: ${darkRed} vs ${lightRed}`);
+  const rgbSum = s => s.split(",").reduce((a, x) => a + Number(x.trim()), 0);
+  assert.ok(rgbSum(lightRed) < rgbSum(darkRed), `Light ambient RGB (${lightRed}) should be deeper than dark pastel (${darkRed})`);
+  assert.equal(normAmbient(128, 128, 128, true), null, "Monochrome gray must return null");
+
+  assert.ok(
+    expSrc.includes("colorCache.set(iconUrl, raw);") &&
+      expSrc.includes("normalizeAmbientRgb(raw.r, raw.g, raw.b, isLightMood)"),
+    "colorCache must store raw weighted RGB and re-normalize per current mood polarity"
+  );
+  assert.ok(
+    expSrc.includes('Services.prefs.addObserver("loom.perf.", popupPrefObs);') &&
+      expSrc.includes('Services.prefs.removeObserver("loom.perf.", popupPrefObs);'),
+    "popupPrefObs must observe and clean up loom.perf."
+  );
+  assert.ok(
+    expSrc.includes('changedPref === "loom.ui.websiteThemeAutoSync"') &&
+      (expSrc.includes("!changedPref ||") || expSrc.includes('changedPref === "" ||')) &&
+      expSrc.includes("layout.css.prefers-color-scheme.content-override"),
+    "applyAllPrefs must sync website theme override on startup, mood change, and websiteThemeAutoSync change"
+  );
+  assert.ok(
+    studioSrc.includes('"loom.ui.websiteThemeAutoSync"') &&
+      studioSrc.includes("return { ok: true, value: normalizeMoodId(rawVal) };") &&
+      studioSrc.includes("return { ok: true, value: normalizeAccentId(rawVal) };") &&
+      studioSrc.includes("return { ok: true, value: normalizePerfMode(rawVal) };"),
+    "loom-studio.mjs must reset websiteThemeAutoSync and normalize mood/accent/perf in backup sanitizer"
+  );
+});
+
 console.log(`\nSummary: ${passed} passed, ${failed} failed.`);
 if (failed > 0) {
   process.exit(1);

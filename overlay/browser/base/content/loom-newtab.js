@@ -19,6 +19,7 @@
 (function initLoomNewTab() {
   const SVG_NS = "http://www.w3.org/2000/svg";
   const SCRATCH_KEY = "loom.newtab.scratchpad.v1";
+  const SCRATCH_SYNCED_KEY = "loom.newtab.scratchpad.synced.v1";
   const HEX_COLOR_RE =
     /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
 
@@ -59,6 +60,42 @@
   const VALID_BACKDROPS = new Set(["vignette", "matte", "grid", "horizon", "custom"]);
   const VALID_CLOCK_STYLES = new Set(["minimal", "editorial", "mono", "split"]);
   const VALID_CLOCK_SIZES = new Set(["compact", "normal", "large"]);
+
+  function normalizeMoodId(raw) {
+    const s = String(raw || "").trim().toLowerCase();
+    if (!s || s === "null" || s === "undefined" || s === "default" || s === "dark") {
+      return "obsidian";
+    }
+    if (s === "light" || s === "white" || s === "paper") {
+      return "alabaster";
+    }
+    if (s === "hc-dark" || s === "high-contrast-dark") {
+      return "contrast-dark";
+    }
+    if (s === "hc-light" || s === "high-contrast-light") {
+      return "contrast-light";
+    }
+    return VALID_MOODS.has(s) ? s : "obsidian";
+  }
+
+  function normalizeAccentId(raw) {
+    const s = String(raw || "").trim().toLowerCase();
+    if (!s || s === "null" || s === "undefined" || s === "default" || s === "white") {
+      return "mono";
+    }
+    return VALID_ACCENTS.has(s) ? s : "mono";
+  }
+
+  function normalizePerfMode(raw) {
+    const s = String(raw || "").trim().toLowerCase();
+    if (s === "eco") {
+      return "ultra";
+    }
+    if (s === "performance") {
+      return "quality";
+    }
+    return VALID_PERF_MODES.has(s) ? s : "normal";
+  }
 
   const DEFAULT_LINKS = [
     { title: "GitHub", url: "https://github.com" },
@@ -804,14 +841,14 @@
       const locale = resolveLocale();
       const rawMood = rpmStr("loom.ui.mood", "obsidian");
       const rawAccent = rpmStr("loom.ui.accent", "mono");
-      const rawLayout = rpmStr("loom.newtab.layout", "centered");
-      const rawSearchStyle = rpmStr("loom.newtab.searchStyle", "rounded");
-      const rawBackdrop = rpmStr("loom.newtab.backdrop", "vignette");
-      const rawClockStyle = rpmStr("loom.newtab.clockStyle", "minimal");
-      const rawClockSize = rpmStr("loom.newtab.clockSize", "normal");
+      const rawLayout = rpmStr("loom.newtab.layout", "centered").trim().toLowerCase();
+      const rawSearchStyle = rpmStr("loom.newtab.searchStyle", "rounded").trim().toLowerCase();
+      const rawBackdrop = rpmStr("loom.newtab.backdrop", "vignette").trim().toLowerCase();
+      const rawClockStyle = rpmStr("loom.newtab.clockStyle", "minimal").trim().toLowerCase();
+      const rawClockSize = rpmStr("loom.newtab.clockSize", "normal").trim().toLowerCase();
 
-      const mood = VALID_MOODS.has(rawMood) ? rawMood : "obsidian";
-      const accent = VALID_ACCENTS.has(rawAccent) ? rawAccent : "mono";
+      const mood = normalizeMoodId(rawMood);
+      const accent = normalizeAccentId(rawAccent);
       const layout = VALID_LAYOUTS.has(rawLayout) ? rawLayout : "centered";
       const searchStyle = VALID_SEARCH_STYLES.has(rawSearchStyle)
         ? rawSearchStyle
@@ -846,15 +883,7 @@
 
       document.documentElement.setAttribute("data-loom-mood", mood);
       document.documentElement.setAttribute("data-loom-accent", accent);
-      const rawPerf = rpmStr("loom.perf.mode", "normal");
-      const perfMode =
-        rawPerf === "eco"
-          ? "ultra"
-          : rawPerf === "performance"
-            ? "quality"
-            : VALID_PERF_MODES.has(rawPerf)
-              ? rawPerf
-              : "normal";
+      const perfMode = normalizePerfMode(rpmStr("loom.perf.mode", "normal"));
       document.documentElement.setAttribute("data-loom-perf", perfMode);
       document.documentElement.setAttribute(
         "data-loom-reduce-motion",
@@ -871,6 +900,10 @@
       document.documentElement.setAttribute(
         "data-loom-perf-anim",
         String(rpmBool("loom.perf.animations", true))
+      );
+      document.documentElement.setAttribute(
+        "data-loom-perf-preview-anim",
+        String(rpmBool("loom.perf.tabPreviewAnim", true))
       );
       document.documentElement.setAttribute("data-loom-nt-layout", layout);
       document.documentElement.setAttribute("data-loom-nt-search-style", searchStyle);
@@ -928,6 +961,9 @@
 
       renderClockAndHeaderFromCache();
       scheduleNextClockTick();
+      if (els.syncScratchFromPref) {
+        els.syncScratchFromPref();
+      }
     });
   }
 
@@ -1110,19 +1146,38 @@
     const readInitialScratch = () => {
       const prefVal = rpmStr("loom.newtab.scratchpad", "");
       let lsVal = "";
+      let lsSynced = false;
       try {
         lsVal = window.localStorage.getItem(SCRATCH_KEY) || "";
+        lsSynced = window.localStorage.getItem(SCRATCH_SYNCED_KEY) === "1";
       } catch {}
       if (prefVal) {
         try {
           if (lsVal !== prefVal) {
             window.localStorage.setItem(SCRATCH_KEY, prefVal);
           }
+          if (!lsSynced) {
+            window.localStorage.setItem(SCRATCH_SYNCED_KEY, "1");
+          }
         } catch {}
         return prefVal;
       }
+      if (lsSynced) {
+        try {
+          if (lsVal) {
+            window.localStorage.removeItem(SCRATCH_KEY);
+          }
+        } catch {}
+        return "";
+      }
       if (lsVal) {
-        rpmSetAsync("loom.newtab.scratchpad", lsVal).catch(() => {});
+        rpmSetAsync("loom.newtab.scratchpad", lsVal.slice(0, 32000))
+          .then(() => {
+            try {
+              window.localStorage.setItem(SCRATCH_SYNCED_KEY, "1");
+            } catch {}
+          })
+          .catch(() => {});
       }
       return lsVal;
     };
@@ -1134,11 +1189,32 @@
         return;
       }
       const prefVal = rpmStr("loom.newtab.scratchpad", "");
-      if (prefVal && prefVal !== scratchArea.value) {
-        scratchArea.value = prefVal;
-        scratchClearBtn.hidden = !prefVal.trim();
+      let lsSynced = false;
+      try {
+        lsSynced = window.localStorage.getItem(SCRATCH_SYNCED_KEY) === "1";
+      } catch {}
+      if (prefVal) {
+        if (prefVal !== scratchArea.value) {
+          scratchArea.value = prefVal;
+          scratchClearBtn.hidden = !prefVal.trim();
+          scratchState = "saved";
+          scratchStatus.textContent = msg("scratchSaved");
+        }
         try {
-          window.localStorage.setItem(SCRATCH_KEY, prefVal);
+          if ((window.localStorage.getItem(SCRATCH_KEY) || "") !== prefVal) {
+            window.localStorage.setItem(SCRATCH_KEY, prefVal);
+          }
+          if (!lsSynced) {
+            window.localStorage.setItem(SCRATCH_SYNCED_KEY, "1");
+          }
+        } catch {}
+      } else if (lsSynced && scratchArea.value !== "") {
+        scratchArea.value = "";
+        scratchClearBtn.hidden = true;
+        scratchState = "auto";
+        scratchStatus.textContent = msg("scratchAuto");
+        try {
+          window.localStorage.removeItem(SCRATCH_KEY);
         } catch {}
       }
     };
@@ -1154,7 +1230,13 @@
       scratchDirty = false;
       try {
         window.localStorage.setItem(SCRATCH_KEY, scratchArea.value);
-        rpmSetAsync("loom.newtab.scratchpad", scratchArea.value.slice(0, 32000)).catch(() => {});
+        rpmSetAsync("loom.newtab.scratchpad", scratchArea.value.slice(0, 32000))
+          .then(() => {
+            try {
+              window.localStorage.setItem(SCRATCH_SYNCED_KEY, "1");
+            } catch {}
+          })
+          .catch(() => {});
         scratchState = "saved";
         scratchStatus.textContent = msg("scratchSaved");
       } catch {
@@ -1173,6 +1255,7 @@
       scratchClearBtn.hidden = true;
       try {
         window.localStorage.removeItem(SCRATCH_KEY);
+        window.localStorage.setItem(SCRATCH_SYNCED_KEY, "1");
         rpmSetAsync("loom.newtab.scratchpad", "").catch(() => {});
         scratchState = "cleared";
         scratchStatus.textContent = msg("scratchCleared");
@@ -1456,6 +1539,7 @@
       presetBtns,
       brandCenter,
       customizeLabel,
+      syncScratchFromPref,
     };
 
     syncSettings();
@@ -1463,6 +1547,27 @@
     // Visibility-aware lifecycle: zero background polling, flush notes on hide/pagehide/unload
     const lifecycleAC = new AbortController();
     const listenerOpts = { signal: lifecycleAC.signal };
+    let pageUnloaded = false;
+
+    try {
+      if (typeof window.RPMAddMessageListener === "function") {
+        window.RPMAddMessageListener("ActivityStream:MainToContent", message => {
+          safeNt("activityStreamMsg", () => {
+            if (pageUnloaded || document.hidden || document.visibilityState !== "visible") {
+              return;
+            }
+            const msgType = String(message?.data?.type || "");
+            if (
+              msgType === "PREF_CHANGED" ||
+              msgType === "PREFS_INITIAL_VALUES" ||
+              msgType.startsWith("LOOM_")
+            ) {
+              scheduleSyncSettings();
+            }
+          });
+        });
+      }
+    } catch {}
 
     document.addEventListener(
       "visibilitychange",
@@ -1552,6 +1657,7 @@
       "unload",
       () => {
         safeNt("unload", () => {
+          pageUnloaded = true;
           teardownNewTabLifecycle();
           lifecycleAC.abort();
         });

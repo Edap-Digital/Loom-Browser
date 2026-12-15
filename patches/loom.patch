@@ -52,7 +52,7 @@ index c06993a8f543..15a851e44551 100644
      var where = lazy.BrowserUtils.whereToOpenLink(data);
      if (where == "current") {
 diff --git a/browser/app/profile/firefox.js b/browser/app/profile/firefox.js
-index 58b364b49e21..a556639ff0b2 100644
+index 58b364b49e21..5261d0ac8b1e 100644
 --- a/browser/app/profile/firefox.js
 +++ b/browser/app/profile/firefox.js
 @@ -82,10 +82,8 @@ pref("extensions.dataCollectionPermissions.enabled", true);
@@ -79,7 +79,7 @@ index 58b364b49e21..a556639ff0b2 100644
  pref("browser.startup.homepage.abouthome_cache.loglevel", "Warn");
  
  // Whether we should skip the homepage when opening the first-run page
-@@ -2354,22 +2352,136 @@ pref("pdfjs.handleOctetStream", true);
+@@ -2354,22 +2352,137 @@ pref("pdfjs.handleOctetStream", true);
  pref("sidebar.position_start", true);
  pref("sidebar.revamp", true);
  pref("sidebar.animation.enabled", true);
@@ -163,6 +163,7 @@ index 58b364b49e21..a556639ff0b2 100644
 +pref("loom.ui.locale", "");
 +pref("loom.ui.mood", "obsidian");
 +pref("loom.ui.accent", "mono");
++pref("loom.ui.websiteThemeAutoSync", true);
 +pref("loom.ui.ambientTint.enabled", true);
 +pref("loom.ui.ambientTint.intensity", "subtle");
 +pref("loom.ui.floatingCanvas", true);
@@ -220,7 +221,7 @@ index 58b364b49e21..a556639ff0b2 100644
  // Sidebar UI state is stored per-window via session restore. Use this pref
  // as a backup to restore the sidebar UI state when a user has PPB mode on
  // or has history cleared on browser close.
-@@ -2407,7 +2519,7 @@ pref(
+@@ -2407,7 +2520,7 @@ pref(
    '{"visibilityPref":"browser.resourceMonitor.enabled"}'
  );
  
@@ -229,7 +230,7 @@ index 58b364b49e21..a556639ff0b2 100644
  pref("browser.ml.chat.hideLocalhost", true);
  pref("browser.ml.chat.maxLength", 7000);
  pref("browser.ml.chat.menu", true);
-@@ -4005,3 +4117,221 @@ pref("distribution.mozillaonline.ignore", true);
+@@ -4005,3 +4118,222 @@ pref("distribution.mozillaonline.ignore", true);
  #ifdef XP_MACOSX
    pref("browser.macAppMenu.setAsDefaultShown", false);
  #endif
@@ -377,6 +378,7 @@ index 58b364b49e21..a556639ff0b2 100644
 +// Loom-to-Loom Safe Syncable Preferences (ignored safely by standard Firefox clients)
 +pref("services.sync.prefs.sync.loom.ui.mood", true);
 +pref("services.sync.prefs.sync.loom.ui.accent", true);
++pref("services.sync.prefs.sync.loom.ui.websiteThemeAutoSync", true);
 +pref("services.sync.prefs.sync.loom.ui.density", true);
 +pref("services.sync.prefs.sync.loom.ui.ambientTint.enabled", true);
 +pref("services.sync.prefs.sync.loom.ui.ambientTint.intensity", true);
@@ -2679,16 +2681,85 @@ index 7d6462dfd2eb..8ccac8e89b71 100644
  
  .menuitem-preferences {
 diff --git a/browser/components/downloads/content/contentAreaDownloadsView.js b/browser/components/downloads/content/contentAreaDownloadsView.js
-index 3f9c4ad956d7..f204f01b7a09 100644
+index 3f9c4ad956d7..2d5921161246 100644
 --- a/browser/components/downloads/content/contentAreaDownloadsView.js
 +++ b/browser/components/downloads/content/contentAreaDownloadsView.js
-@@ -7,6 +7,573 @@
+@@ -7,6 +7,650 @@
  const { PrivateBrowsingUtils } = ChromeUtils.importESModule(
    "resource://gre/modules/PrivateBrowsingUtils.sys.mjs"
  );
 +const { Downloads } = ChromeUtils.importESModule(
 +  "resource://gre/modules/Downloads.sys.mjs"
 +);
++
++const VALID_LOOM_MOODS = new Set([
++  "obsidian",
++  "slate",
++  "noir",
++  "pine",
++  "graphite",
++  "midnight",
++  "aurora",
++  "alabaster",
++  "sage",
++  "contrast-dark",
++  "contrast-light",
++]);
++const VALID_LOOM_ACCENTS = new Set([
++  "mono",
++  "slate",
++  "pine",
++  "sand",
++  "indigo",
++  "amber",
++  "rose",
++  "mint",
++  "cobalt",
++  "coral",
++]);
++const VALID_LOOM_PERF_MODES = new Set([
++  "ultra",
++  "balanced",
++  "normal",
++  "quality",
++  "custom",
++]);
++
++function normalizeMoodId(raw) {
++  const s = String(raw || "").trim().toLowerCase();
++  if (!s || s === "null" || s === "undefined" || s === "default" || s === "dark") {
++    return "obsidian";
++  }
++  if (s === "light" || s === "white" || s === "paper") {
++    return "alabaster";
++  }
++  if (s === "hc-dark" || s === "high-contrast-dark") {
++    return "contrast-dark";
++  }
++  if (s === "hc-light" || s === "high-contrast-light") {
++    return "contrast-light";
++  }
++  return VALID_LOOM_MOODS.has(s) ? s : "obsidian";
++}
++
++function normalizeAccentId(raw) {
++  const s = String(raw || "").trim().toLowerCase();
++  if (!s || s === "null" || s === "undefined" || s === "default" || s === "white") {
++    return "mono";
++  }
++  return VALID_LOOM_ACCENTS.has(s) ? s : "mono";
++}
++
++function normalizePerfMode(raw) {
++  const s = String(raw || "").trim().toLowerCase();
++  if (s === "eco") {
++    return "ultra";
++  }
++  if (s === "performance") {
++    return "quality";
++  }
++  return VALID_LOOM_PERF_MODES.has(s) ? s : "normal";
++}
 +
 +const LOOM_DL_FALLBACK_TEXT = Object.assign(Object.create(null), {
 +  "downloads.openFolder": "Open Folder",
@@ -3008,17 +3079,25 @@ index 3f9c4ad956d7..f204f01b7a09 100644
 +
 +  syncTheme() {
 +    const root = document.documentElement;
-+    const mood = Services.prefs.getStringPref("loom.ui.mood", "obsidian");
-+    const accent = Services.prefs.getStringPref("loom.ui.accent", "mono");
-+    const rawPerf = Services.prefs.getStringPref("loom.perf.mode", "normal");
-+    const perfMode =
-+      rawPerf === "eco" ? "ultra" : rawPerf === "performance" ? "quality" : rawPerf || "normal";
++    const mood = normalizeMoodId(
++      Services.prefs.getStringPref("loom.ui.mood", "obsidian")
++    );
++    const accent = normalizeAccentId(
++      Services.prefs.getStringPref("loom.ui.accent", "mono")
++    );
++    const perfMode = normalizePerfMode(
++      Services.prefs.getStringPref("loom.perf.mode", "normal")
++    );
 +    const reduceMotion = Services.prefs.getBoolPref("loom.perf.reduceMotion", false);
++    const perfBlur = Services.prefs.getBoolPref("loom.perf.blur", true);
++    const perfShadows = Services.prefs.getBoolPref("loom.perf.shadows", true);
 +    const perfAnim = Services.prefs.getBoolPref("loom.perf.animations", true);
-+    root.setAttribute("data-loom-mood", mood || "obsidian");
-+    root.setAttribute("data-loom-accent", accent || "mono");
++    root.setAttribute("data-loom-mood", mood);
++    root.setAttribute("data-loom-accent", accent);
 +    root.setAttribute("data-loom-perf", perfMode);
 +    root.setAttribute("data-loom-reduce-motion", String(reduceMotion));
++    root.setAttribute("data-loom-perf-blur", String(perfBlur));
++    root.setAttribute("data-loom-perf-shadows", String(perfShadows));
 +    root.setAttribute("data-loom-perf-anim", String(perfAnim));
 +  },
 +
@@ -3256,7 +3335,7 @@ index 3f9c4ad956d7..f204f01b7a09 100644
  
  var ContentAreaDownloadsView = {
    init() {
-@@ -15,32 +582,47 @@ var ContentAreaDownloadsView = {
+@@ -15,32 +659,47 @@ var ContentAreaDownloadsView = {
      box.addEventListener(
        "InitialDownloadsLoaded",
        () => {
@@ -4011,6 +4090,33 @@ index 94e3a232cd31..57044bd7cbed 100644
        </div>
      `;
    }
+diff --git a/browser/components/sidebar/sidebar.css b/browser/components/sidebar/sidebar.css
+index eebb29126f1e..d69ba4c85e3a 100644
+--- a/browser/components/sidebar/sidebar.css
++++ b/browser/components/sidebar/sidebar.css
+@@ -35,6 +35,22 @@
+   &[lwt-sidebar="dark"] {
+     color-scheme: dark;
+   }
++
++  @media not (forced-colors: active) {
++    color-scheme: dark !important;
++    --sidebar-text-color: #e4e7ee !important;
++    --sidebar-background-color: transparent !important;
++
++    @media -moz-pref("loom.ui.mood", "alabaster") or -moz-pref("loom.ui.mood", "sage") or -moz-pref("loom.ui.mood", "contrast-light") {
++      color-scheme: light !important;
++      --sidebar-text-color: #141821 !important;
++      --sidebar-background-color: transparent !important;
++    }
++
++    @media -moz-pref("loom.ui.mood", "contrast-light") {
++      --sidebar-text-color: #050608 !important;
++    }
++  }
+ }
+ 
+ body {
 diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/components/tabbrowser/Tabbrowser.sys.mjs
 index c9438c1d7d1c..a557184b8b2e 100644
 --- a/browser/components/tabbrowser/Tabbrowser.sys.mjs
@@ -4548,19 +4654,20 @@ index c9da6610fc32..38e2506e5dc7 100644
  :root,
  body {
 diff --git a/browser/themes/shared/downloads/contentAreaDownloadsView.css b/browser/themes/shared/downloads/contentAreaDownloadsView.css
-index 57d8b74cbbac..7b2cf3631b54 100644
+index 57d8b74cbbac..d0687ecf2375 100644
 --- a/browser/themes/shared/downloads/contentAreaDownloadsView.css
 +++ b/browser/themes/shared/downloads/contentAreaDownloadsView.css
-@@ -2,10 +2,537 @@
+@@ -2,10 +2,547 @@
   * License, v. 2.0. If a copy of the MPL was not distributed with this
   * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
  
 +/* Loom Downloads Page (about:downloads) — by Edap Digital */
  @import url("chrome://global/skin/in-content/common.css");
  
-+:root,
- #contentAreaDownloadsView {
+-#contentAreaDownloadsView {
 -  padding: var(--space-xlarge);
++:root,
++:where(#contentAreaDownloadsView) {
 +  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 +  --loom-dl-bg: #0b0c0f;
 +  --loom-dl-surface: #13151b;
@@ -4727,6 +4834,11 @@ index 57d8b74cbbac..7b2cf3631b54 100644
 +  --loom-dl-accent: #f09a82;
 +}
 +
++:root:is([data-loom-mood="alabaster"], [data-loom-mood="sage"], [data-loom-mood="contrast-light"])[data-loom-accent="mono"] {
++  --loom-dl-accent: #1d222b;
++  --loom-dl-accent-ink: #ffffff;
++}
++
 +:root:is([data-loom-mood="alabaster"], [data-loom-mood="sage"], [data-loom-mood="contrast-light"])[data-loom-accent="slate"] {
 +  --loom-dl-accent: #2b5278;
 +}
@@ -4772,14 +4884,14 @@ index 57d8b74cbbac..7b2cf3631b54 100644
 +
 +@media not (forced-colors: active) {
 +  :root,
-+  #contentAreaDownloadsView {
++  :where(#contentAreaDownloadsView) {
 +    color-scheme: dark;
 +    background-color: var(--loom-dl-bg);
 +    color: var(--loom-dl-text);
 +  }
 +}
 +
-+#contentAreaDownloadsView {
++:where(#contentAreaDownloadsView) {
 +  padding: 32px clamp(20px, 6vw, 72px) 48px;
 +  background-image: radial-gradient(
 +    ellipse 55% 38% at 50% 0%,
@@ -4831,7 +4943,7 @@ index 57d8b74cbbac..7b2cf3631b54 100644
 +  font-size: 19px;
 +  font-weight: 600;
 +  letter-spacing: -0.02em;
-+  color: #f4f6fa;
++  color: var(--loom-dl-text);
 +}
 +
 +.loom-dlp-sub {
@@ -4868,13 +4980,13 @@ index 57d8b74cbbac..7b2cf3631b54 100644
 +.loom-dlp-btn-subtle {
 +  background-color: var(--loom-dl-surface);
 +  border-color: var(--loom-dl-border);
-+  color: #cfd4de;
++  color: var(--loom-dl-muted);
 +}
 +
 +.loom-dlp-btn:not(:disabled):hover {
 +  background-color: var(--loom-dl-surface-hover);
-+  border-color: rgba(255, 255, 255, 0.24);
-+  color: #ffffff;
++  border-color: var(--loom-dl-border-strong);
++  color: var(--loom-dl-text);
 +}
 +
 +.loom-dlp-btn:focus-visible {
@@ -4914,7 +5026,7 @@ index 57d8b74cbbac..7b2cf3631b54 100644
 +  font-size: 17px;
 +  font-weight: 620;
 +  letter-spacing: -0.02em;
-+  color: #f5f7fb;
++  color: var(--loom-dl-text);
 +  font-variant-numeric: tabular-nums;
 +}
 +
@@ -4963,7 +5075,7 @@ index 57d8b74cbbac..7b2cf3631b54 100644
 +}
 +
 +#loom-dl-search::placeholder {
-+  color: #6f7685;
++  color: var(--loom-dl-muted);
 +}
 +
 +#loom-dl-search:hover {
@@ -4973,6 +5085,11 @@ index 57d8b74cbbac..7b2cf3631b54 100644
 +#loom-dl-search:focus {
 +  border-color: color-mix(in srgb, var(--loom-dl-accent) 55%, transparent);
 +  box-shadow: 0 0 0 2px color-mix(in srgb, var(--loom-dl-accent) 16%, transparent);
++}
++
++#loom-dl-search:focus-visible {
++  outline: 2px solid var(--loom-dl-accent);
++  outline-offset: 2px;
 +}
 +
 +.loom-dl-search-clear {
@@ -5020,7 +5137,7 @@ index 57d8b74cbbac..7b2cf3631b54 100644
 +  border-radius: 999px;
 +  border: 1px solid var(--loom-dl-border);
 +  background-color: var(--loom-dl-surface);
-+  color: #b7becb;
++  color: var(--loom-dl-muted);
 +  font-family: inherit;
 +  font-size: 12px;
 +  font-weight: 500;
@@ -5034,7 +5151,7 @@ index 57d8b74cbbac..7b2cf3631b54 100644
 +.loom-dl-cat:hover {
 +  background-color: var(--loom-dl-surface-elevated);
 +  border-color: var(--loom-dl-border-strong);
-+  color: #f4f6fa;
++  color: var(--loom-dl-text);
 +}
 +
 +.loom-dl-cat.is-active {
@@ -5090,7 +5207,7 @@ index 57d8b74cbbac..7b2cf3631b54 100644
  }
  
  #downloadsListBox:empty {
-@@ -13,14 +540,173 @@
+@@ -13,14 +550,202 @@
    background-color: transparent;
  }
  
@@ -5189,14 +5306,31 @@ index 57d8b74cbbac..7b2cf3631b54 100644
 +}
 +
 +:root:is([data-loom-mood="alabaster"], [data-loom-mood="sage"], [data-loom-mood="contrast-light"]) {
++  & .loom-dlp-mark {
++    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
++  }
++
++  & .loom-dlp-title,
++  & .loom-dl-stat-card:not(.is-active) .loom-dl-stat-val,
 +  & .loom-dlp-btn,
++  & .loom-dlp-btn-subtle,
 +  & .loom-dl-cat {
 +    color: var(--loom-dl-text);
 +  }
 +
-+  & .loom-dlp-btn:hover,
++  & .loom-dl-stat-card.is-active .loom-dl-stat-val {
++    color: var(--loom-dl-accent);
++  }
++
++  & .loom-dlp-btn:not(:disabled):hover,
 +  & .loom-dl-cat:hover {
++    background-color: var(--loom-dl-surface-hover);
 +    border-color: var(--loom-dl-border-strong);
++    color: var(--loom-dl-text);
++  }
++
++  & .loom-dl-search-clear:hover {
++    background-color: rgba(15, 23, 42, 0.08);
 +    color: var(--loom-dl-text);
 +  }
 +
@@ -5218,6 +5352,18 @@ index 57d8b74cbbac..7b2cf3631b54 100644
 +
 +  & #downloadsListBox.allDownloadsListBox {
 +    scrollbar-color: rgba(15, 23, 42, 0.24) transparent;
++  }
++}
++
++:root:is([data-loom-perf="ultra"], [data-loom-perf-shadows="false"]) {
++  & .loom-dlp-mark,
++  & #loom-dl-search:focus {
++    box-shadow: none !important;
++  }
++
++  & :focus-visible {
++    outline: 2px solid var(--loom-dl-accent) !important;
++    outline-offset: 2px !important;
 +  }
 +}
 +
@@ -5268,29 +5414,39 @@ index 57d8b74cbbac..7b2cf3631b54 100644
 +  }
  }
 diff --git a/browser/themes/shared/downloads/progressmeter.css b/browser/themes/shared/downloads/progressmeter.css
-index ae77294313f5..9483a78adc08 100644
+index ae77294313f5..ab10255fed5d 100644
 --- a/browser/themes/shared/downloads/progressmeter.css
 +++ b/browser/themes/shared/downloads/progressmeter.css
-@@ -5,14 +5,14 @@
+@@ -5,14 +5,22 @@
  /*** Common-styled progressmeter ***/
  
  :root {
 -  --download-progress-fill-color: var(--toolbarbutton-icon-fill-attention);
 -  --download-progress-paused-color: GrayText;
 -  --download-progress-flare-color: rgba(255, 255, 255, 0.75);
-+  --download-progress-fill-color: #e5e7ec;
-+  --download-progress-paused-color: #6d7382;
-+  --download-progress-flare-color: rgba(255, 255, 255, 0.45);
++  color-scheme: light dark;
++  --download-progress-track-color: light-dark(rgba(15, 23, 42, 0.12), rgba(255, 255, 255, 0.085));
++  --download-progress-fill-color: light-dark(#1c2230, #e5e7ec);
++  --download-progress-paused-color: light-dark(#7c8596, #6d7382);
++  --download-progress-flare-color: light-dark(rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.45));
  }
  
- @media (prefers-color-scheme: dark) {
-   #contentAreaDownloadsView {
+-@media (prefers-color-scheme: dark) {
+-  #contentAreaDownloadsView {
 -    --download-progress-fill-color: var(--color-accent-primary-selected);
-+    --download-progress-fill-color: #e5e7ec;
++@media not (forced-colors: active) {
++  :root {
++    color-scheme: dark;
++  }
++
++  @media -moz-pref("loom.ui.mood", "alabaster") or -moz-pref("loom.ui.mood", "sage") or -moz-pref("loom.ui.mood", "contrast-light") {
++    :root {
++      color-scheme: light;
++    }
    }
  }
  
-@@ -28,35 +28,25 @@
+@@ -28,35 +36,25 @@
  .downloadProgress {
    appearance: none;
    display: flex;
@@ -5314,15 +5470,15 @@ index ae77294313f5..9483a78adc08 100644
 -  }
 +  height: 3px;
 +  border-radius: 99px;
-+  background-color: rgba(255, 255, 255, 0.085);
++  background-color: var(--download-progress-track-color);
  }
  
  /* Ensure we have contrast in selected download items */
  #downloadsListBox.allDownloadsListBox richlistitem[selected] .downloadProgress::-moz-progress-bar {
 -  --download-progress-fill-color: currentColor;
 -  --download-progress-flare-color: AccentColor;
-+  --download-progress-fill-color: #ffffff;
-+  --download-progress-flare-color: rgba(255, 255, 255, 0.65);
++  --download-progress-fill-color: light-dark(#111520, #ffffff);
++  --download-progress-flare-color: light-dark(rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.65));
  }
  
  .downloadProgress::-moz-progress-bar {
@@ -5334,6 +5490,26 @@ index ae77294313f5..9483a78adc08 100644
  }
  
  .downloadProgress[paused]::-moz-progress-bar {
+@@ -92,3 +90,19 @@
+     background-position: -100% 0;
+   }
+ }
++
++@media (prefers-reduced-motion: reduce) {
++  .downloadProgress::-moz-progress-bar,
++  .downloadProgress:indeterminate::-moz-progress-bar {
++    transition-duration: 0.01ms !important;
++    animation-duration: 0.01ms !important;
++    animation: none !important;
++  }
++}
++
++:root:is([data-loom-reduce-motion="true"], [data-loom-perf="ultra"], [data-loom-perf-anim="false"]) .downloadProgress::-moz-progress-bar,
++:root:is([data-loom-reduce-motion="true"], [data-loom-perf="ultra"], [data-loom-perf-anim="false"]) .downloadProgress:indeterminate::-moz-progress-bar {
++  transition-duration: 0.01ms !important;
++  animation-duration: 0.01ms !important;
++  animation: none !important;
++}
 diff --git a/browser/themes/shared/icons/window-firefox.svg b/browser/themes/shared/icons/window-firefox.svg
 index de648f47bf8a..7f308ce6ce12 100644
 --- a/browser/themes/shared/icons/window-firefox.svg
@@ -5377,27 +5553,48 @@ index bef8f508d7af..5c7832e58a94 100644
    skin/classic/browser/identity-credential-notification.css    (../shared/identity-credential-notification.css)
    skin/classic/browser/menupanel.css                           (../shared/menupanel.css)
 diff --git a/browser/themes/shared/places/sidebar.css b/browser/themes/shared/places/sidebar.css
-index b954e4bd333f..88596a2d82d9 100644
+index b954e4bd333f..adf7736b0750 100644
 --- a/browser/themes/shared/places/sidebar.css
 +++ b/browser/themes/shared/places/sidebar.css
-@@ -6,43 +6,47 @@
+@@ -6,43 +6,67 @@
  
  .sidebar-panel {
    appearance: none;
 -  /* Background color comes from the embedder */
 -  background-color: transparent;
 -  color: var(--sidebar-text-color);
+-}
 +  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
- }
++}
++
++@media not (forced-colors: active) {
++  :root,
++  .sidebar-panel {
++    color-scheme: light dark;
++    color-scheme: dark !important;
++    --loom-places-bg: light-dark(#f7f9fc, #121318);
++    --loom-places-text: light-dark(#141821, #dfe2ea);
++    --loom-places-tree-text: light-dark(#1f2633, #cfd4df);
++    --loom-places-scrollbar: light-dark(rgba(15, 23, 42, 0.22), rgba(255, 255, 255, 0.16));
++    --loom-places-hover: light-dark(rgba(15, 23, 42, 0.065), rgba(255, 255, 255, 0.055));
++    --loom-places-selected: light-dark(rgba(15, 23, 42, 0.11), rgba(255, 255, 255, 0.095));
++    --loom-places-selected-focus: light-dark(rgba(15, 23, 42, 0.16), rgba(229, 231, 236, 0.15));
++    --loom-places-selected-text: light-dark(#050608, #ffffff);
++  }
++
++  @media -moz-pref("loom.ui.mood", "alabaster") or -moz-pref("loom.ui.mood", "sage") or -moz-pref("loom.ui.mood", "contrast-light") {
++    :root,
++    .sidebar-panel {
++      color-scheme: light !important;
++    }
++  }
  
 -/* Themed sidebars */
-+@media not (forced-colors: active) {
 +  .sidebar-panel {
-+    color-scheme: dark;
-+    background-color: #121318;
-+    color: #dfe2ea;
++    background-color: var(--loom-places-bg);
++    color: var(--loom-places-text);
 +    scrollbar-width: thin;
-+    scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
++    scrollbar-color: var(--loom-places-scrollbar) transparent;
 +  }
  
 -.sidebar-panel[lwt-sidebar] {
@@ -5413,7 +5610,7 @@ index b954e4bd333f..88596a2d82d9 100644
 -  color-scheme: dark;
 -}
 +    &::-moz-tree-row(hover) {
-+      background-color: rgba(255, 255, 255, 0.055);
++      background-color: var(--loom-places-hover);
 +    }
  
 -.sidebar-panel[lwt-sidebar] .sidebar-placesTreechildren {
@@ -5421,7 +5618,7 @@ index b954e4bd333f..88596a2d82d9 100644
 -    background-color: light-dark(hsla(0, 0%, 80%, 0.3), rgba(249, 249, 250, 0.1));
 -  }
 +    &::-moz-tree-row(selected) {
-+      background-color: rgba(255, 255, 255, 0.095);
++      background-color: var(--loom-places-selected);
 +    }
  
 -  &::-moz-tree-image(selected),
@@ -5431,7 +5628,7 @@ index b954e4bd333f..88596a2d82d9 100644
 -  }
 -}
 +    &::-moz-tree-row(selected, focus) {
-+      background-color: rgba(229, 231, 236, 0.15);
++      background-color: var(--loom-places-selected-focus);
 +    }
  
 -.sidebar-panel[lwt-sidebar-highlight] .sidebar-placesTreechildren {
@@ -5443,7 +5640,7 @@ index b954e4bd333f..88596a2d82d9 100644
 +    &::-moz-tree-image(selected, focus),
 +    &::-moz-tree-twisty(selected, focus),
 +    &::-moz-tree-cell-text(selected, focus) {
-+      color: #ffffff;
++      color: var(--loom-places-selected-text);
 +    }
    }
  
@@ -5452,11 +5649,11 @@ index b954e4bd333f..88596a2d82d9 100644
 -  &::-moz-tree-cell-text(selected, focus) {
 -    color: var(--lwt-sidebar-highlight-text-color, var(--sidebar-text-color));
 +  .sidebar-placesTree {
-+    color: #cfd4df;
++    color: var(--loom-places-tree-text);
    }
  }
  
-@@ -51,9 +55,9 @@
+@@ -51,9 +75,9 @@
  .sidebar-placesTree {
    appearance: none;
    background-color: transparent;
@@ -5468,6 +5665,15 @@ index b954e4bd333f..88596a2d82d9 100644
  }
  
  /* View button */
+@@ -172,7 +196,7 @@
+   }
+ 
+   .sidebar-placesTreechildren::-moz-tree-separator {
+-    border-top: 1px solid #505d6d;
++    border-top: 1px solid light-dark(rgba(15, 23, 42, 0.16), #505d6d);
+     margin: 0 10px;
+   }
+ 
 diff --git a/browser/themes/shared/preferences/fox-ai.svg b/browser/themes/shared/preferences/fox-ai.svg
 index 8ae09dcfb912..6716f1554f6b 100644
 --- a/browser/themes/shared/preferences/fox-ai.svg

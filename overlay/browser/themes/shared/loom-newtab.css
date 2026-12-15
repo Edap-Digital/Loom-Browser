@@ -324,16 +324,33 @@ body.activity-stream {
     ) !important;
 }
 
-/* Backdrop: Technical Drafting Grid (ultra-faint architectural lines) */
+/* Backdrop: Technical Drafting Grid (crisp architectural lines) */
 :root[data-loom-nt-backdrop="grid"] body.activity-stream {
   background-image:
     radial-gradient(
-      ellipse 78% 68% at 50% 24%,
+      ellipse 92% 84% at 50% 34%,
       transparent 0%,
-      var(--loom-nt-bg) 82%
+      transparent 46%,
+      color-mix(in srgb, var(--loom-nt-bg) 68%, transparent) 84%,
+      var(--loom-nt-bg) 100%
     ),
-    linear-gradient(to right, rgba(255, 255, 255, 0.028) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.028) 1px, transparent 1px) !important;
+    linear-gradient(to right, rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.06) 1px, transparent 1px) !important;
+  background-size: 100% 100%, 38px 38px, 38px 38px !important;
+  background-position: center, center, center !important;
+}
+
+:root[data-loom-mood="contrast-dark"][data-loom-nt-backdrop="grid"] body.activity-stream {
+  background-image:
+    radial-gradient(
+      ellipse 92% 84% at 50% 34%,
+      transparent 0%,
+      transparent 46%,
+      color-mix(in srgb, var(--loom-nt-bg) 68%, transparent) 84%,
+      var(--loom-nt-bg) 100%
+    ),
+    linear-gradient(to right, rgba(255, 255, 255, 0.09) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.09) 1px, transparent 1px) !important;
   background-size: 100% 100%, 38px 38px, 38px 38px !important;
   background-position: center, center, center !important;
 }
@@ -495,6 +512,11 @@ dialog.customize-menu,
 /* ---- Native <moz-urlbar> Single-Surface Styling ---- */
 .search-wrapper moz-urlbar {
   width: 100% !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
   --urlbar-height: 50px !important;
   --urlbar-border-radius: 14px !important;
   --urlbar-background-border-radius: 14px !important;
@@ -659,6 +681,9 @@ dialog.customize-menu,
 /* Fallback: Classic content-search-handoff-ui (Shadow DOM tokens) */
 .search-wrapper content-search-handoff-ui {
   width: 100% !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
   --content-search-handoff-ui-background-color: var(--loom-nt-surface) !important;
   --content-search-handoff-ui-color: var(--loom-nt-text) !important;
   --content-search-handoff-ui-fill: var(--loom-nt-muted) !important;
@@ -666,15 +691,35 @@ dialog.customize-menu,
   --content-search-handoff-ui-unfocused-border-color: var(--loom-nt-border) !important;
   --content-search-handoff-ui-fakefocus-border-color: var(--loom-nt-accent) !important;
   --content-search-handoff-ui-border-radius: 14px !important;
+  --box-shadow-level-3: 0 8px 22px rgba(0, 0, 0, 0.24), inset 0 1px 0 var(--loom-nt-specular) !important;
 }
 
 :root[data-loom-nt-search-style="pill"] .search-wrapper content-search-handoff-ui {
-  --content-search-handoff-ui-border-radius: 999px !important;
+  --content-search-handoff-ui-border-radius: 25px !important;
+}
+
+:root[data-loom-nt-search-style="pill"] .search-wrapper .search-handoff-button {
+  border-radius: 25px !important;
 }
 
 :root[data-loom-nt-search-style="minimal"] .search-wrapper content-search-handoff-ui {
   --content-search-handoff-ui-background-color: transparent !important;
+  --content-search-handoff-ui-color: var(--loom-nt-text) !important;
+  --content-search-handoff-ui-fill: var(--loom-nt-muted) !important;
+  --content-search-handoff-ui-caret-color: var(--loom-nt-accent) !important;
+  --content-search-handoff-ui-unfocused-border-color: transparent !important;
+  --content-search-handoff-ui-border-width: 0px !important;
   --content-search-handoff-ui-border-radius: 0px !important;
+  --box-shadow-level-3: none !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.18) !important;
+}
+
+:root[data-loom-nt-search-style="minimal"] .search-wrapper .search-handoff-button {
+  background-color: transparent !important;
+  border: none !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.18) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
 }
 
 /* ==========================================================================
@@ -1707,61 +1752,244 @@ dialog.customize-menu,
   contain: layout style;
 }
 
-:root[data-loom-perf="quality"][data-loom-perf-blur="true"] .loom-nt-card,
-:root[data-loom-perf="quality"][data-loom-perf-blur="true"] .search-wrapper moz-urlbar {
-  backdrop-filter: blur(18px) saturate(135%);
-}
-
-:root:is([data-loom-perf="ultra"], [data-loom-perf-blur="false"]) .loom-nt-card,
-:root:is([data-loom-perf="ultra"], [data-loom-perf-blur="false"]) .search-wrapper moz-urlbar {
-  backdrop-filter: none !important;
-}
-
-:root:is([data-loom-perf="ultra"], [data-loom-perf-shadows="false"]) * {
-  box-shadow: none !important;
-}
-
-:root:is([data-loom-reduce-motion="true"], [data-loom-perf="ultra"], [data-loom-perf-anim="false"]) {
-  &,
-  & *,
-  & *::before,
-  & *::after {
-    transition-duration: 0.01ms !important;
-    animation-duration: 0.01ms !important;
-  }
-}
-
 /* Light / Pastel Light / High-Contrast Light — Crisp Surface & Contrast Overrides */
 :root:is([data-loom-mood="alabaster"], [data-loom-mood="sage"], [data-loom-mood="contrast-light"]) {
-  &[data-loom-nt-backdrop="grid"] body.activity-stream::before {
+  &:is([data-loom-nt-backdrop="vignette"], :not([data-loom-nt-backdrop])) body.activity-stream {
     background-image:
-      linear-gradient(to right, rgba(15, 23, 42, 0.055) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(15, 23, 42, 0.055) 1px, transparent 1px);
+      radial-gradient(
+        900px 520px at 50% 0%,
+        var(--loom-nt-bg-top) 0%,
+        transparent 72%
+      ),
+      radial-gradient(
+        125% 100% at 50% 50%,
+        transparent 55%,
+        rgba(15, 23, 42, 0.045) 100%
+      ) !important;
   }
 
-  & .search-wrapper moz-urlbar,
+  &[data-loom-nt-backdrop="grid"] body.activity-stream {
+    background-image:
+      radial-gradient(
+        ellipse 92% 84% at 50% 34%,
+        transparent 0%,
+        transparent 46%,
+        color-mix(in srgb, var(--loom-nt-bg) 68%, transparent) 84%,
+        var(--loom-nt-bg) 100%
+      ),
+      linear-gradient(to right, rgba(15, 23, 42, 0.068) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(15, 23, 42, 0.068) 1px, transparent 1px) !important;
+    background-size: 100% 100%, 38px 38px, 38px 38px !important;
+    background-position: center, center, center !important;
+  }
+
+  &[data-loom-nt-backdrop="custom"] body.activity-stream {
+    background-image:
+      linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--loom-nt-bg) 72%, transparent) 0%,
+        color-mix(in srgb, var(--loom-nt-bg) 84%, transparent) 100%
+      ),
+      var(--loom-nt-wallpaper, none) !important;
+    background-size: cover !important;
+    background-position: center !important;
+    background-repeat: no-repeat !important;
+  }
+
+  & .search-wrapper moz-urlbar {
+    background: transparent !important;
+    background-color: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    color: var(--loom-nt-text) !important;
+    --urlbar-background-box-shadow-open: 0 14px 36px rgba(15, 23, 42, 0.14) !important;
+  }
+
+  & .search-wrapper moz-urlbar .urlbar-background,
   & .search-wrapper .search-handoff-button {
     background-color: var(--loom-nt-surface) !important;
     border-color: var(--loom-nt-border) !important;
     color: var(--loom-nt-text) !important;
-    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.07) !important;
+    box-shadow:
+      0 4px 14px rgba(15, 23, 42, 0.08),
+      inset 0 1px 0 var(--loom-nt-specular) !important;
   }
 
-  & .loom-nt-card,
-  & .loom-nt-link-chip,
-  & #loom-nt-space-pill,
+  & .search-wrapper content-search-handoff-ui {
+    --content-search-handoff-ui-background-color: var(--loom-nt-surface) !important;
+    --content-search-handoff-ui-color: var(--loom-nt-text) !important;
+    --content-search-handoff-ui-fill: var(--loom-nt-muted) !important;
+    --content-search-handoff-ui-caret-color: var(--loom-nt-accent) !important;
+    --content-search-handoff-ui-unfocused-border-color: var(--loom-nt-border) !important;
+    --content-search-handoff-ui-fakefocus-border-color: var(--loom-nt-accent) !important;
+    --box-shadow-level-3: 0 4px 14px rgba(15, 23, 42, 0.08), inset 0 1px 0 var(--loom-nt-specular) !important;
+  }
+
+  &[data-loom-nt-search-style="pill"] .search-wrapper content-search-handoff-ui {
+    --content-search-handoff-ui-border-radius: 25px !important;
+  }
+
+  & .search-wrapper moz-urlbar:not([popover-open]):hover .urlbar-background {
+    background-color: var(--loom-nt-surface-elevated) !important;
+    border-color: var(--loom-nt-border-focus) !important;
+  }
+
+  & .search-wrapper moz-urlbar:is([focused], :focus-within):not([popover-open]) .urlbar-background {
+    background-color: var(--loom-nt-surface-elevated) !important;
+    border-color: color-mix(in srgb, var(--loom-nt-accent) 55%, var(--loom-nt-border)) !important;
+    box-shadow:
+      0 8px 22px rgba(15, 23, 42, 0.12),
+      0 0 0 2px color-mix(in srgb, var(--loom-nt-accent) 26%, transparent) !important;
+  }
+
+  & .search-wrapper moz-urlbar[popover-open]:not([noresults]) > .urlbarView > .urlbarView-results {
+    scrollbar-color: rgba(15, 23, 42, 0.22) transparent !important;
+  }
+
+  & .search-wrapper moz-urlbar .searchmode-switcher {
+    background-color: rgba(15, 23, 42, 0.05) !important;
+    border-color: rgba(15, 23, 42, 0.10) !important;
+
+    &:hover {
+      background-color: rgba(15, 23, 42, 0.09) !important;
+      border-color: rgba(15, 23, 42, 0.18) !important;
+    }
+  }
+
+  &[data-loom-nt-search-style="minimal"] .search-wrapper moz-urlbar:not([popover-open]) .urlbar-background {
+    background-color: transparent !important;
+    border: none !important;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.24) !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+
+  &[data-loom-nt-search-style="minimal"] .search-wrapper moz-urlbar:not([popover-open]):hover .urlbar-background {
+    background-color: rgba(15, 23, 42, 0.03) !important;
+    border-bottom-color: rgba(15, 23, 42, 0.42) !important;
+    box-shadow: none !important;
+  }
+
+  &[data-loom-nt-search-style="minimal"] .search-wrapper moz-urlbar:is([focused], :focus-within):not([popover-open]) .urlbar-background {
+    background-color: rgba(15, 23, 42, 0.04) !important;
+    border-bottom: 1.5px solid var(--loom-nt-accent) !important;
+    box-shadow: none !important;
+  }
+
+  &[data-loom-nt-search-style="minimal"] .search-wrapper .search-handoff-button {
+    background-color: transparent !important;
+    border: none !important;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.24) !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+
+  &[data-loom-nt-search-style="minimal"] .search-wrapper content-search-handoff-ui {
+    --content-search-handoff-ui-background-color: transparent !important;
+    --content-search-handoff-ui-color: var(--loom-nt-text) !important;
+    --content-search-handoff-ui-fill: var(--loom-nt-muted) !important;
+    --content-search-handoff-ui-caret-color: var(--loom-nt-accent) !important;
+    --content-search-handoff-ui-unfocused-border-color: transparent !important;
+    --content-search-handoff-ui-border-width: 0px !important;
+    --content-search-handoff-ui-border-radius: 0px !important;
+    --box-shadow-level-3: none !important;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.24) !important;
+  }
+
+  & #loom-nt-space-pill {
+    background-color: rgba(15, 23, 42, 0.045);
+    border-color: var(--loom-nt-border);
+    color: var(--loom-nt-text-soft);
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+
+    &:hover {
+      background-color: rgba(15, 23, 42, 0.09);
+      border-color: var(--loom-nt-border-focus);
+      color: var(--loom-nt-text);
+    }
+  }
+
+  & #loom-nt-note {
+    color: var(--loom-nt-muted);
+  }
+
+  & .loom-nt-card {
+    border-top-color: var(--loom-nt-border);
+    box-shadow:
+      0 4px 16px rgba(15, 23, 42, 0.06),
+      inset 0 1px 0 var(--loom-nt-specular);
+  }
+
   & #loom-nt-customize-btn {
-    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+  }
+
+  & .loom-nt-link-badge {
+    border-color: var(--loom-nt-border);
+    border-top-color: var(--loom-nt-specular);
+    box-shadow:
+      0 4px 12px rgba(15, 23, 42, 0.08),
+      inset 0 1px 0 var(--loom-nt-specular);
+  }
+
+  & .loom-nt-link-chip:is(:hover, :focus-within) .loom-nt-link-badge {
+    box-shadow:
+      0 8px 20px rgba(15, 23, 42, 0.13),
+      0 0 0 1px color-mix(in srgb, var(--loom-nt-accent) 24%, transparent);
+  }
+
+  & .loom-nt-link-del {
+    border-color: var(--loom-nt-border);
+    background-color: var(--loom-nt-surface);
+    color: var(--loom-nt-muted);
+
+    &:hover {
+      color: var(--loom-nt-text);
+      background-color: var(--loom-nt-surface-hover);
+      border-color: var(--loom-nt-border-focus);
+    }
   }
 
   & .loom-nt-link-add {
-    border-color: var(--loom-nt-border-focus);
-    color: var(--loom-nt-text-soft);
+    border: none !important;
+    background: transparent !important;
+    color: var(--loom-nt-muted);
 
     &:hover {
-      background-color: var(--loom-nt-surface-hover);
-      color: var(--loom-nt-text);
+      background: transparent !important;
+
+      .loom-nt-link-add-tile {
+        background-color: var(--loom-nt-surface-hover) !important;
+        border-color: var(--loom-nt-border-focus) !important;
+        color: var(--loom-nt-text) !important;
+      }
+
+      .loom-nt-link-title {
+        color: var(--loom-nt-text);
+      }
     }
+  }
+
+  & .loom-nt-link-add-tile {
+    border: 1px dashed rgba(15, 23, 42, 0.28) !important;
+    background-color: rgba(15, 23, 42, 0.035) !important;
+    color: var(--loom-nt-text) !important;
+  }
+
+  & .loom-nt-card-meta {
+    color: var(--loom-nt-muted);
+  }
+
+  & .loom-nt-mini-ghost:hover {
+    color: var(--loom-nt-text);
+    background-color: rgba(15, 23, 42, 0.06);
+    border-color: var(--loom-nt-border-focus);
+  }
+
+  & #loom-nt-notes-area::placeholder {
+    color: var(--loom-nt-muted);
+    opacity: 0.82;
   }
 
   & #loom-nt-time:not([data-style="split"]) .loom-nt-time-hh,
@@ -1778,22 +2006,40 @@ dialog.customize-menu,
     box-shadow:
       0 6px 18px rgba(15, 23, 42, 0.08),
       inset 0 1px 0 var(--loom-nt-specular);
+
+    &::after {
+      background-color: rgba(15, 23, 42, 0.14);
+      box-shadow: 0 1px 0 rgba(255, 255, 255, 0.65);
+    }
   }
 
-  & .loom-nt-timer-ring-track,
-  & .loom-nt-timer-track {
+  & .loom-nt-timer-ring-track {
     stroke: rgba(15, 23, 42, 0.14);
   }
 
-  & .loom-nt-btn,
-  & .loom-nt-preset-btn,
-  & .loom-nt-seg-btn {
+  & .loom-nt-preset {
+    color: var(--loom-nt-muted);
+    background-color: transparent;
+    border-color: transparent;
+
+    &:hover {
+      background-color: var(--loom-nt-surface-hover);
+      color: var(--loom-nt-text);
+    }
+
+    &.is-active {
+      background-color: var(--loom-nt-surface-elevated);
+      border-color: var(--loom-nt-border);
+      color: var(--loom-nt-text);
+    }
+  }
+
+  & .loom-nt-btn {
     color: var(--loom-nt-text-soft);
     background-color: var(--loom-nt-surface-elevated);
     border-color: var(--loom-nt-border);
 
-    &:hover,
-    &.is-active {
+    &:hover {
       background-color: var(--loom-nt-surface-hover);
       border-color: var(--loom-nt-border-focus);
       color: var(--loom-nt-text);
@@ -1807,13 +2053,100 @@ dialog.customize-menu,
 
     &:hover {
       background-color: color-mix(in srgb, var(--loom-nt-accent) 84%, #000000);
-      color: #ffffff;
+      border-color: transparent;
+      color: var(--loom-nt-accent-ink);
     }
   }
 
-  & .loom-nt-brand-mark svg {
+  & .loom-nt-brand-emblem,
+  & .loom-nt-emblem {
     border-radius: 6px;
-    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.2);
+    filter: drop-shadow(0 1px 3px rgba(15, 23, 42, 0.18));
+  }
+}
+
+:root[data-loom-mood="contrast-light"][data-loom-nt-backdrop="grid"] body.activity-stream {
+  background-image:
+    radial-gradient(
+      ellipse 92% 84% at 50% 34%,
+      transparent 0%,
+      transparent 46%,
+      color-mix(in srgb, var(--loom-nt-bg) 68%, transparent) 84%,
+      var(--loom-nt-bg) 100%
+    ),
+    linear-gradient(to right, rgba(10, 13, 20, 0.11) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(10, 13, 20, 0.11) 1px, transparent 1px) !important;
+  background-size: 100% 100%, 38px 38px, 38px 38px !important;
+  background-position: center, center, center !important;
+}
+
+:root[data-loom-mood="contrast-light"][data-loom-nt-backdrop="custom"] body.activity-stream {
+  background-image:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--loom-nt-bg) 82%, transparent) 0%,
+      color-mix(in srgb, var(--loom-nt-bg) 90%, transparent) 100%
+    ),
+    var(--loom-nt-wallpaper, none) !important;
+}
+
+:root[data-loom-mood="contrast-light"][data-loom-nt-search-style="minimal"] .search-wrapper moz-urlbar:not([popover-open]) .urlbar-background,
+:root[data-loom-mood="contrast-light"][data-loom-nt-search-style="minimal"] .search-wrapper .search-handoff-button,
+:root[data-loom-mood="contrast-light"][data-loom-nt-search-style="minimal"] .search-wrapper content-search-handoff-ui {
+  border-bottom-color: rgba(5, 6, 8, 0.44) !important;
+}
+
+:root[data-loom-mood="contrast-light"] .loom-nt-link-add-tile {
+  border: 1px dashed rgba(5, 6, 8, 0.48) !important;
+  background-color: rgba(5, 6, 8, 0.05) !important;
+  color: var(--loom-nt-text) !important;
+}
+
+/* Graduated performance tier overrides (applied after mood surface rules) */
+:root[data-loom-perf="quality"][data-loom-perf-blur="true"] .loom-nt-card,
+:root[data-loom-perf="quality"][data-loom-perf-blur="true"]:not([data-loom-nt-search-style="minimal"]) .search-wrapper moz-urlbar .urlbar-background,
+:root[data-loom-perf="quality"][data-loom-perf-blur="true"]:not([data-loom-nt-search-style="minimal"]) .search-wrapper .search-handoff-button {
+  backdrop-filter: blur(18px) saturate(135%);
+}
+
+:root:is([data-loom-perf="ultra"], [data-loom-perf-blur="false"]) .loom-nt-card,
+:root:is([data-loom-perf="ultra"], [data-loom-perf-blur="false"]) .search-wrapper moz-urlbar .urlbar-background,
+:root:is([data-loom-perf="ultra"], [data-loom-perf-blur="false"]) .search-wrapper .search-handoff-button {
+  backdrop-filter: none !important;
+}
+
+:root:is([data-loom-perf="ultra"], [data-loom-perf-blur="false"]) .loom-nt-card {
+  background-color: var(--loom-nt-surface) !important;
+}
+
+:root:is([data-loom-perf="ultra"], [data-loom-perf-shadows="false"]) :is(*, .urlbar-background, .urlbarView-background, .search-handoff-button):not(:focus-visible),
+:root:is([data-loom-perf="ultra"], [data-loom-perf-shadows="false"]) .search-wrapper moz-urlbar .urlbar-background,
+:root:is([data-loom-perf="ultra"], [data-loom-perf-shadows="false"]) .search-wrapper moz-urlbar > .urlbarView > .urlbarView-background,
+:root:is([data-loom-perf="ultra"], [data-loom-perf-shadows="false"]) .search-wrapper .search-handoff-button {
+  box-shadow: none !important;
+}
+
+:root:is([data-loom-perf="ultra"], [data-loom-perf-shadows="false"]) .search-wrapper content-search-handoff-ui {
+  --box-shadow-level-3: none !important;
+}
+
+:root:is([data-loom-perf="ultra"], [data-loom-perf-shadows="false"]) .loom-nt-brand-emblem,
+:root:is([data-loom-perf="ultra"], [data-loom-perf-shadows="false"]) .loom-nt-emblem {
+  filter: none !important;
+}
+
+:root:is([data-loom-perf="ultra"], [data-loom-perf-shadows="false"]) .search-wrapper moz-urlbar:has(:focus-visible):not([popover-open]) .urlbar-background {
+  outline: 2px solid var(--loom-nt-accent) !important;
+  outline-offset: 1px !important;
+}
+
+:root:is([data-loom-reduce-motion="true"], [data-loom-perf="ultra"], [data-loom-perf-anim="false"]) {
+  &,
+  & *,
+  & *::before,
+  & *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
   }
 }
 

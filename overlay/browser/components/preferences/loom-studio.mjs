@@ -805,23 +805,51 @@ async function sampleLiveMemory() {
   }
 }
 
+const VALID_MOODS = new Set(MOODS.map(m => m.id));
+const LIGHT_MOODS = new Set(["alabaster", "sage", "contrast-light"]);
+const VALID_ACCENTS = new Set(ACCENTS.map(a => a.id));
+const VALID_PERF_MODES = new Set([
+  "ultra",
+  "balanced",
+  "normal",
+  "quality",
+  "custom",
+]);
+
+function normalizeMoodId(raw) {
+  const s = String(raw || "").trim().toLowerCase();
+  if (!s || s === "null" || s === "undefined" || s === "default" || s === "dark") {
+    return "obsidian";
+  }
+  if (s === "light" || s === "white" || s === "paper") {
+    return "alabaster";
+  }
+  if (s === "hc-dark" || s === "high-contrast-dark") {
+    return "contrast-dark";
+  }
+  if (s === "hc-light" || s === "high-contrast-light") {
+    return "contrast-light";
+  }
+  return VALID_MOODS.has(s) ? s : "obsidian";
+}
+
+function normalizeAccentId(raw) {
+  const s = String(raw || "").trim().toLowerCase();
+  if (!s || s === "null" || s === "undefined" || s === "default" || s === "white") {
+    return "mono";
+  }
+  return VALID_ACCENTS.has(s) ? s : "mono";
+}
+
 function normalizePerfMode(raw) {
-  if (raw === "eco") {
+  const s = String(raw || "").trim().toLowerCase();
+  if (s === "eco") {
     return "ultra";
   }
-  if (raw === "performance") {
+  if (s === "performance") {
     return "quality";
   }
-  if (
-    raw === "ultra" ||
-    raw === "balanced" ||
-    raw === "normal" ||
-    raw === "quality" ||
-    raw === "custom"
-  ) {
-    return raw;
-  }
-  return "normal";
+  return VALID_PERF_MODES.has(s) ? s : "normal";
 }
 
 function applyPerformanceMode(mode) {
@@ -921,8 +949,8 @@ function safeStudio(label, fn, fallback = undefined) {
 function syncDocumentThemeAttrs() {
   try {
     const root = document.documentElement;
-    const mood = getPref("loom.ui.mood", "string", "obsidian");
-    const accent = getPref("loom.ui.accent", "string", "mono");
+    const mood = normalizeMoodId(getPref("loom.ui.mood", "string", "obsidian"));
+    const accent = normalizeAccentId(getPref("loom.ui.accent", "string", "mono"));
     const perfMode = normalizePerfMode(getPref("loom.perf.mode", "string", "normal"));
     const reduceMotion = getPref("loom.perf.reduceMotion", "bool", false);
     const perfBlur = getPref("loom.perf.blur", "bool", true);
@@ -2006,6 +2034,7 @@ export const gLoomPane = {
           const prefs = [
             "loom.ui.mood",
             "loom.ui.accent",
+            "loom.ui.websiteThemeAutoSync",
             "loom.ui.density",
             "loom.ui.ambientTint.enabled",
             "loom.ui.ambientTint.intensity",
@@ -2350,8 +2379,8 @@ export const gLoomPane = {
     );
 
     this._syncCallbacks.push(() => {
-      const moodId = getPref("loom.ui.mood", "string", "obsidian");
-      const accentId = getPref("loom.ui.accent", "string", "mono");
+      const moodId = normalizeMoodId(getPref("loom.ui.mood", "string", "obsidian"));
+      const accentId = normalizeAccentId(getPref("loom.ui.accent", "string", "mono"));
       const density = getPref("loom.ui.density", "string", "normal");
       const floating = getPref("loom.ui.floatingCanvas", "bool", true);
       const gap = floating
@@ -2475,11 +2504,10 @@ export const gLoomPane = {
           className: "loom-mood-card",
           "data-mood": mood.id,
           onClick: () => {
-            setPref("loom.ui.mood", "string", mood.id);
-            const isLightMood =
-              mood.id === "alabaster" ||
-              mood.id === "sage" ||
-              mood.id === "contrast-light";
+            const normMood = normalizeMoodId(mood.id);
+            setPref("loom.ui.websiteThemeAutoSync", "bool", true);
+            setPref("loom.ui.mood", "string", normMood);
+            const isLightMood = LIGHT_MOODS.has(normMood);
             setPref(
               "layout.css.prefers-color-scheme.content-override",
               "int",
@@ -2517,8 +2545,8 @@ export const gLoomPane = {
     }
 
     this._syncCallbacks.push(() => {
-      const currentMood = getPref("loom.ui.mood", "string", "obsidian");
-      const currentAccent = getPref("loom.ui.accent", "string", "mono");
+      const currentMood = normalizeMoodId(getPref("loom.ui.mood", "string", "obsidian"));
+      const currentAccent = normalizeAccentId(getPref("loom.ui.accent", "string", "mono"));
       document.documentElement.setAttribute("data-loom-mood", currentMood);
       document.documentElement.setAttribute("data-loom-accent", currentAccent);
 
@@ -2592,6 +2620,9 @@ export const gLoomPane = {
               { value: 0, label: t("appearance.webTheme.dark") },
               { value: 1, label: t("appearance.webTheme.light") },
             ],
+            onSelect: () => {
+              setPref("loom.ui.websiteThemeAutoSync", "bool", false);
+            },
           })
         )
       ),
@@ -5929,6 +5960,15 @@ export const gLoomPane = {
       if (typeof rawVal !== "string" || rawVal.length > 65536) {
         return { ok: false, value: "" };
       }
+      if (k === "loom.ui.mood") {
+        return { ok: true, value: normalizeMoodId(rawVal) };
+      }
+      if (k === "loom.ui.accent") {
+        return { ok: true, value: normalizeAccentId(rawVal) };
+      }
+      if (k === "loom.perf.mode") {
+        return { ok: true, value: normalizePerfMode(rawVal) };
+      }
       if (k === "loom.boosts.rules") {
         try {
           const obj = JSON.parse(rawVal);
@@ -6704,7 +6744,7 @@ export const gLoomPane = {
     );
   },
 
-  _makeSegmentedRow({ title, desc, pref, type, defaultValue, options }) {
+  _makeSegmentedRow({ title, desc, pref, type, defaultValue, options, onSelect }) {
     const pillGroup = el("div", { className: "loom-segmented" });
     const btns = [];
 
@@ -6714,7 +6754,10 @@ export const gLoomPane = {
         {
           type: "button",
           className: "loom-seg-btn",
-          onClick: () => setPref(pref, type, opt.value),
+          onClick: () => {
+            setPref(pref, type, opt.value);
+            onSelect?.(opt.value);
+          },
         },
         opt.label
       );

@@ -72,23 +72,82 @@
     "contrast-light": "20, 24, 34",
   });
 
+  const VALID_MOODS = new Set([
+    "obsidian",
+    "slate",
+    "noir",
+    "pine",
+    "graphite",
+    "midnight",
+    "aurora",
+    "alabaster",
+    "sage",
+    "contrast-dark",
+    "contrast-light",
+  ]);
+  const LIGHT_MOODS = new Set(["alabaster", "sage", "contrast-light"]);
+  const VALID_ACCENTS = new Set([
+    "mono",
+    "slate",
+    "pine",
+    "sand",
+    "indigo",
+    "amber",
+    "rose",
+    "mint",
+    "cobalt",
+    "coral",
+  ]);
+  const VALID_PERF_MODES = new Set([
+    "ultra",
+    "balanced",
+    "normal",
+    "quality",
+    "custom",
+  ]);
+
+  function normalizeMoodId(raw) {
+    const s = String(raw || "").trim().toLowerCase();
+    if (!s || s === "null" || s === "undefined" || s === "default" || s === "dark") {
+      return "obsidian";
+    }
+    if (s === "light" || s === "white" || s === "paper") {
+      return "alabaster";
+    }
+    if (s === "hc-dark" || s === "high-contrast-dark") {
+      return "contrast-dark";
+    }
+    if (s === "hc-light" || s === "high-contrast-light") {
+      return "contrast-light";
+    }
+    return VALID_MOODS.has(s) ? s : "obsidian";
+  }
+
+  function normalizeAccentId(raw) {
+    const s = String(raw || "").trim().toLowerCase();
+    if (!s || s === "null" || s === "undefined" || s === "default" || s === "white") {
+      return "mono";
+    }
+    return VALID_ACCENTS.has(s) ? s : "mono";
+  }
+
+  function isLightMoodId(mood) {
+    return LIGHT_MOODS.has(normalizeMoodId(mood));
+  }
+
+  function isCurrentMoodLight() {
+    return isLightMoodId(getPref("loom.ui.mood", "string", "obsidian"));
+  }
+
   function normalizePerfMode(raw) {
-    if (raw === "eco") {
+    const s = String(raw || "").trim().toLowerCase();
+    if (s === "eco") {
       return "ultra";
     }
-    if (raw === "performance") {
+    if (s === "performance") {
       return "quality";
     }
-    if (
-      raw === "ultra" ||
-      raw === "balanced" ||
-      raw === "normal" ||
-      raw === "quality" ||
-      raw === "custom"
-    ) {
-      return raw;
-    }
-    return "normal";
+    return VALID_PERF_MODES.has(s) ? s : "normal";
   }
 
   function isMotionReduced() {
@@ -801,7 +860,7 @@
   }
 
   function getMoodAccentRgb() {
-    const mood = getPref("loom.ui.mood", "string", "obsidian");
+    const mood = normalizeMoodId(getPref("loom.ui.mood", "string", "obsidian"));
     return Object.hasOwn(MOOD_ACCENTS, mood)
       ? MOOD_ACCENTS[mood]
       : MOOD_ACCENTS.obsidian;
@@ -931,8 +990,8 @@
     if (!root) {
       return;
     }
-    const mood = getPref("loom.ui.mood", "string", "obsidian");
-    const accent = getPref("loom.ui.accent", "string", "mono");
+    const mood = normalizeMoodId(getPref("loom.ui.mood", "string", "obsidian"));
+    const accent = normalizeAccentId(getPref("loom.ui.accent", "string", "mono"));
     const density = getPref("loom.ui.density", "string", "normal");
     const winControlsSide =
       getPref("loom.ui.windowControlsSide", "string", "right") === "left"
@@ -978,18 +1037,50 @@
       const root = document.documentElement;
       const verticalTabsEnabled = getPref("sidebar.verticalTabs", "bool", true);
       root.toggleAttribute("loom-horizontal-tabs", !verticalTabsEnabled);
-      const mood = getPref("loom.ui.mood", "string", "obsidian");
-      if (changedPref === "loom.ui.mood") {
-        const isLightMood =
-          mood === "alabaster" || mood === "sage" || mood === "contrast-light";
+      const rawMoodPref = getPref("loom.ui.mood", "string", "obsidian");
+      const mood = normalizeMoodId(rawMoodPref);
+      // Persist normalized mood (legacy aliases / corrupt values) so chrome-only
+      // CSS (-moz-pref media queries in places/sidebar.css), other windows and
+      // Sync all see one canonical theme ID instead of stale/garbage strings.
+      if (rawMoodPref !== mood) {
         try {
-          Services.prefs.setIntPref(
-            "layout.css.prefers-color-scheme.content-override",
-            isLightMood ? 1 : 0
-          );
+          Services.prefs.setStringPref("loom.ui.mood", mood);
         } catch {}
       }
-      const accent = getPref("loom.ui.accent", "string", "mono");
+      const websiteThemeAutoSync = getPref(
+        "loom.ui.websiteThemeAutoSync",
+        "bool",
+        true
+      );
+      if (
+        websiteThemeAutoSync &&
+        (!changedPref ||
+          changedPref === "loom.ui.mood" ||
+          changedPref === "loom.ui.websiteThemeAutoSync")
+      ) {
+        const targetOverride = isLightMoodId(mood) ? 1 : 0;
+        try {
+          if (
+            getPref(
+              "layout.css.prefers-color-scheme.content-override",
+              "int",
+              -1
+            ) !== targetOverride
+          ) {
+            Services.prefs.setIntPref(
+              "layout.css.prefers-color-scheme.content-override",
+              targetOverride
+            );
+          }
+        } catch {}
+      }
+      const rawAccentPref = getPref("loom.ui.accent", "string", "mono");
+      const accent = normalizeAccentId(rawAccentPref);
+      if (rawAccentPref !== accent) {
+        try {
+          Services.prefs.setStringPref("loom.ui.accent", accent);
+        } catch {}
+      }
       const density = getPref("loom.ui.density", "string", "normal");
       const ambientEnabled = getPref("loom.ui.ambientTint.enabled", "bool", true);
       const ambientIntensity = getPref(
@@ -1226,7 +1317,7 @@
    * 2. Ambient Site Tint (Understated & Refined)
    * ------------------------------------------------------------------------ */
 
-  function hashHostnameToRgb(urlStr) {
+  function hashHostnameToRgb(urlStr, isLightMood = isCurrentMoodLight()) {
     if (!urlStr || urlStr.startsWith("about:")) {
       return getMoodAccentRgb();
     }
@@ -1236,13 +1327,18 @@
       for (let i = 0; i < host.length; i++) {
         hash = (hash * 31 + host.charCodeAt(i)) | 0;
       }
-      return CURATED_PALETTE[Math.abs(hash) % CURATED_PALETTE.length];
+      const baseRgb = CURATED_PALETTE[Math.abs(hash) % CURATED_PALETTE.length];
+      if (!isLightMood) {
+        return baseRgb;
+      }
+      const [r, g, b] = baseRgb.split(",").map(n => Number(n.trim()));
+      return normalizeAmbientRgb(r, g, b, true) || baseRgb;
     } catch {
       return getMoodAccentRgb();
     }
   }
 
-  function normalizeAmbientRgb(r, g, b) {
+  function normalizeAmbientRgb(r, g, b, isLightMood = false) {
     const rn = r / 255;
     const gn = g / 255;
     const bn = b / 255;
@@ -1269,8 +1365,12 @@
 
     const l = (max + min) / 2;
     const s = delta / (1 - Math.abs(2 * l - 1));
-    const clampedS = Math.min(0.45, Math.max(0.2, s * 0.6));
-    const clampedL = Math.min(0.68, Math.max(0.56, l));
+    const clampedS = isLightMood
+      ? Math.min(0.72, Math.max(0.42, s * 0.85))
+      : Math.min(0.45, Math.max(0.2, s * 0.6));
+    const clampedL = isLightMood
+      ? Math.min(0.52, Math.max(0.38, l * 0.85))
+      : Math.min(0.68, Math.max(0.56, l));
 
     const c = (1 - Math.abs(2 * clampedL - 1)) * clampedS;
     const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
@@ -1304,14 +1404,19 @@
       activeFaviconImg = null;
     }
 
+    const isLightMood = isCurrentMoodLight();
+
     if (!iconUrl || !isSafeFaviconUrl(iconUrl)) {
-      onResolved(hashHostnameToRgb(fallbackUrl));
+      onResolved(hashHostnameToRgb(fallbackUrl, isLightMood));
       return;
     }
 
     if (colorCache.has(iconUrl)) {
-      const cached = colorCache.get(iconUrl);
-      onResolved(cached || hashHostnameToRgb(fallbackUrl));
+      const raw = colorCache.get(iconUrl);
+      const resolved = raw
+        ? normalizeAmbientRgb(raw.r, raw.g, raw.b, isLightMood)
+        : null;
+      onResolved(resolved || hashHostnameToRgb(fallbackUrl, isLightMood));
       return;
     }
 
@@ -1330,6 +1435,7 @@
       if (window.closed) {
         return;
       }
+      const liveLightMood = isCurrentMoodLight();
       try {
         if (!sampleCanvas) {
           sampleCanvas = document.createElementNS(XHTML_NS, "canvas");
@@ -1367,32 +1473,35 @@
           weightSum += weight;
         }
 
+        let raw = null;
         let resolved = null;
         if (weightSum > 0.1) {
-          resolved = normalizeAmbientRgb(
-            rSum / weightSum,
-            gSum / weightSum,
-            bSum / weightSum
-          );
+          const avgR = rSum / weightSum;
+          const avgG = gSum / weightSum;
+          const avgB = bSum / weightSum;
+          resolved = normalizeAmbientRgb(avgR, avgG, avgB, liveLightMood);
+          if (resolved) {
+            raw = { r: avgR, g: avgG, b: avgB };
+          }
         }
         if (colorCache.size >= MAX_CACHE_SIZE) {
           colorCache.delete(colorCache.keys().next().value);
         }
-        // Store null for monochrome icons so each host keeps its own fallback hash color
-        colorCache.set(iconUrl, resolved);
+        // Store raw weighted RGB (or null for monochrome icons) so dark/light mood toggles re-normalize cleanly
+        colorCache.set(iconUrl, raw);
         if (token === faviconSampleToken) {
-          onResolved(resolved || hashHostnameToRgb(fallbackUrl));
+          onResolved(resolved || hashHostnameToRgb(fallbackUrl, liveLightMood));
         }
       } catch {
         if (token === faviconSampleToken) {
-          onResolved(hashHostnameToRgb(fallbackUrl));
+          onResolved(hashHostnameToRgb(fallbackUrl, liveLightMood));
         }
       }
     };
     img.onerror = () => {
       detachImg();
       if (!window.closed && token === faviconSampleToken) {
-        onResolved(hashHostnameToRgb(fallbackUrl));
+        onResolved(hashHostnameToRgb(fallbackUrl, isCurrentMoodLight()));
       }
     };
     img.src = iconUrl;
@@ -3882,7 +3991,13 @@
           keywords: m.kw,
           badge: t("cmd.badgeMood"),
           run: () => {
-            Services.prefs.setStringPref("loom.ui.mood", m.id);
+            const normMood = normalizeMoodId(m.id);
+            Services.prefs.setBoolPref("loom.ui.websiteThemeAutoSync", true);
+            Services.prefs.setStringPref("loom.ui.mood", normMood);
+            Services.prefs.setIntPref(
+              "layout.css.prefers-color-scheme.content-override",
+              isLightMoodId(normMood) ? 1 : 0
+            );
             showToast(t("cmd.moodToast", { name: label }));
           },
         };
@@ -4976,7 +5091,7 @@
         }
 
         // Mood pills
-        const curMood = getPref("loom.ui.mood", "string", "obsidian");
+        const curMood = normalizeMoodId(getPref("loom.ui.mood", "string", "obsidian"));
         const moodRow = el("div", { className: "loom-ob-row" });
         for (const m of MOOD_CHOICES) {
           const b = el(
@@ -4993,7 +5108,13 @@
           );
           b.addEventListener("click", () => {
             try {
-              Services.prefs.setStringPref("loom.ui.mood", m.id);
+              const normMood = normalizeMoodId(m.id);
+              Services.prefs.setBoolPref("loom.ui.websiteThemeAutoSync", true);
+              Services.prefs.setStringPref("loom.ui.mood", normMood);
+              Services.prefs.setIntPref(
+                "layout.css.prefers-color-scheme.content-override",
+                isLightMoodId(normMood) ? 1 : 0
+              );
             } catch {}
             renderStep();
           });
@@ -5001,7 +5122,7 @@
         }
 
         // Accent dots
-        const curAccent = getPref("loom.ui.accent", "string", "mono");
+        const curAccent = normalizeAccentId(getPref("loom.ui.accent", "string", "mono"));
         const accRow = el("div", { className: "loom-ob-row" });
         for (const a of ACCENT_CHOICES) {
           const b = el("button", {
@@ -5012,7 +5133,10 @@
           });
           b.addEventListener("click", () => {
             try {
-              Services.prefs.setStringPref("loom.ui.accent", a.id);
+              Services.prefs.setStringPref(
+                "loom.ui.accent",
+                normalizeAccentId(a.id)
+              );
             } catch {}
             renderStep();
           });
@@ -6444,18 +6568,24 @@
           if (
             data === "loom.ui.mood" ||
             data === "loom.ui.accent" ||
-            data === "loom.ui.density"
+            data === "loom.ui.density" ||
+            data === "loom.ui.windowControlsSide" ||
+            (typeof data === "string" && data.startsWith("loom.perf."))
           ) {
             safeRun("popupThemeObs", applyMinimalThemePrefs);
           }
         },
       };
       Services.prefs.addObserver("loom.ui.", popupPrefObs);
+      Services.prefs.addObserver("loom.perf.", popupPrefObs);
       window.addEventListener(
         "unload",
         () => {
           try {
             Services.prefs.removeObserver("loom.ui.", popupPrefObs);
+          } catch {}
+          try {
+            Services.prefs.removeObserver("loom.perf.", popupPrefObs);
           } catch {}
         },
         { once: true }
