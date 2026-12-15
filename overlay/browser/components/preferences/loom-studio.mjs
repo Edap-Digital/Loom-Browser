@@ -5213,6 +5213,135 @@ export const gLoomPane = {
         { className: "loom-group" },
         el("h2", { className: "loom-group-title" }, t("privacy.syncGroup")),
         el("div", { className: "loom-surface-panel" }, syncRow, addonsRow)
+      ),
+      this._buildLegalComplianceSection()
+    );
+  },
+
+  _buildLegalComplianceSection() {
+    const docBody = el("pre", { className: "loom-legal-doc" }, t("legal.docKvkk"));
+    const legalTabs = [
+      { id: "kvkk", labelKey: "legal.tabKvkk", docKey: "legal.docKvkk" },
+      { id: "privacy", labelKey: "legal.tabPrivacy", docKey: "legal.docPrivacy" },
+      { id: "eula", labelKey: "legal.tabEula", docKey: "legal.docEula" },
+      { id: "license", labelKey: "legal.tabLicense", docKey: "legal.docLicense" },
+    ];
+    const tabBtns = [];
+    const selectLegalDoc = id => {
+      const target = legalTabs.find(item => item.id === id) || legalTabs[0];
+      docBody.textContent = t(target.docKey);
+      for (const b of tabBtns) {
+        const active = b.getAttribute("data-legal-doc") === target.id;
+        b.classList.toggle("is-active", active);
+        b.setAttribute("aria-pressed", String(active));
+      }
+    };
+    const tabStrip = el("div", { className: "loom-legal-tabs" });
+    for (const item of legalTabs) {
+      const btn = el(
+        "button",
+        {
+          type: "button",
+          className: `loom-btn-secondary loom-legal-tab${item.id === "kvkk" ? " is-active" : ""}`,
+          "data-legal-doc": item.id,
+          "aria-pressed": String(item.id === "kvkk"),
+          onClick: () => selectLegalDoc(item.id),
+        },
+        t(item.labelKey)
+      );
+      tabBtns.push(btn);
+      tabStrip.appendChild(btn);
+    }
+
+    const zeroServerBanner = el(
+      "div",
+      { className: "loom-legal-banner" },
+      el(
+        "div",
+        { className: "loom-legal-banner-head" },
+        el("div", { className: "loom-row-title" }, t("legal.zeroServerTitle")),
+        el("span", { className: "loom-sync-badge is-ok" }, t("legal.telemetryBadge"))
+      ),
+      el("div", { className: "loom-row-desc" }, t("legal.zeroServerDesc"))
+    );
+
+    const legalFooterRow = el(
+      "div",
+      { className: "loom-row loom-row-wrap" },
+      el(
+        "div",
+        { className: "loom-row-copy" },
+        el("div", { className: "loom-row-title" }, "Edap Digital · destek@edapdigital.com.tr"),
+        el("div", { className: "loom-row-desc" }, "https://loom.edapdigital.com.tr")
+      ),
+      el(
+        "div",
+        { className: "loom-btn-group" },
+        el(
+          "button",
+          {
+            type: "button",
+            className: "loom-btn-secondary",
+            onClick: () => {
+              window.browsingContext?.topChromeWindow?.openTrustedLinkIn?.(
+                "https://loom.edapdigital.com.tr",
+                "tab"
+              );
+            },
+          },
+          t("about.openWebPrivacyBtn")
+        ),
+        el(
+          "button",
+          {
+            type: "button",
+            className: "loom-btn-secondary",
+            onClick: () => {
+              window.browsingContext?.topChromeWindow?.openTrustedLinkIn?.(
+                "about:license",
+                "tab"
+              );
+            },
+          },
+          t("about.openLicensesBtn")
+        )
+      )
+    );
+
+    return el(
+      "section",
+      { id: "loom-legal-section", className: "loom-group" },
+      el("h2", { className: "loom-group-title" }, t("legal.groupTitle")),
+      el(
+        "div",
+        { className: "loom-surface-panel" },
+        zeroServerBanner,
+        this._makeToggleRow({
+          title: t("legal.svcUpdatesTitle"),
+          desc: t("legal.svcUpdatesDesc"),
+          pref: "loom.updates.autoCheck",
+          defaultValue: true,
+        }),
+        this._makeToggleRow({
+          title: t("legal.svcFaviconsTitle"),
+          desc: t("legal.svcFaviconsDesc"),
+          pref: "loom.newtab.externalFavicons",
+          defaultValue: true,
+        }),
+        this._makeToggleRow({
+          title: t("legal.svcSafeBrowsingTitle"),
+          desc: t("legal.svcSafeBrowsingDesc"),
+          pref: "browser.safebrowsing.malware.enabled",
+          defaultValue: true,
+        }),
+        this._makeToggleRow({
+          title: t("legal.svcCaptiveTitle"),
+          desc: t("legal.svcCaptiveDesc"),
+          pref: "network.captive-portal-service.enabled",
+          defaultValue: true,
+        }),
+        el("div", { className: "loom-legal-reader" }, tabStrip, docBody),
+        legalFooterRow
       )
     );
   },
@@ -7064,6 +7193,66 @@ export const gLoomPane = {
       )
     );
 
+    const legalRow = el(
+      "div",
+      { className: "loom-row loom-row-wrap" },
+      el(
+        "div",
+        { className: "loom-row-copy" },
+        el("div", { className: "loom-row-title" }, t("about.legalGroup")),
+        el("div", { className: "loom-row-desc" }, t("about.legalDesc"))
+      ),
+      el(
+        "div",
+        { className: "loom-btn-group" },
+        el(
+          "button",
+          {
+            type: "button",
+            id: "loom-about-privacy-btn",
+            className: "loom-btn-primary",
+            onClick: () => {
+              this._selectTab("privacy");
+              window.requestAnimationFrame(() => {
+                document
+                  .getElementById("loom-legal-section")
+                  ?.scrollIntoView({ behavior: "smooth", block: "start" });
+              });
+            },
+          },
+          t("about.privacyRulesBtn")
+        ),
+        el(
+          "button",
+          {
+            type: "button",
+            className: "loom-btn-secondary",
+            onClick: () => {
+              window.browsingContext?.topChromeWindow?.openTrustedLinkIn?.(
+                "https://loom.edapdigital.com.tr",
+                "tab"
+              );
+            },
+          },
+          t("about.openWebPrivacyBtn")
+        ),
+        el(
+          "button",
+          {
+            type: "button",
+            className: "loom-btn-secondary",
+            onClick: () => {
+              window.browsingContext?.topChromeWindow?.openTrustedLinkIn?.(
+                "about:license",
+                "tab"
+              );
+            },
+          },
+          t("about.openLicensesBtn")
+        )
+      )
+    );
+
     return el(
       "div",
       { className: "loom-tab-stack" },
@@ -7078,6 +7267,12 @@ export const gLoomPane = {
         { className: "loom-group" },
         el("h2", { className: "loom-group-title" }, t("about.engineGroup")),
         el("div", { className: "loom-surface-panel" }, optSummaryRow, advancedRow)
+      ),
+      el(
+        "section",
+        { className: "loom-group" },
+        el("h2", { className: "loom-group-title" }, t("about.legalGroup")),
+        el("div", { className: "loom-surface-panel" }, legalRow)
       )
     );
   },

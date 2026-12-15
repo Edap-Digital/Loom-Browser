@@ -4098,6 +4098,57 @@ setting-pane[data-category="paneAbout"] setting-group,
   opacity: 1;
 }
 
+#loomStudioPane .loom-legal-banner {
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--loom-pref-border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#loomStudioPane .loom-legal-banner-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+#loomStudioPane .loom-legal-reader {
+  padding: 14px 18px 16px;
+  border-bottom: 1px solid var(--loom-pref-border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+#loomStudioPane .loom-legal-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+#loomStudioPane .loom-legal-tab.is-active {
+  background-color: var(--loom-pref-accent);
+  color: var(--loom-pref-accent-ink);
+  border-color: transparent;
+}
+
+#loomStudioPane .loom-legal-doc {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background-color: var(--loom-pref-well);
+  border: 1px solid var(--loom-pref-border);
+  color: var(--loom-pref-text-secondary);
+  font-family: inherit;
+  font-size: 12.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
 /* ==========================================================================
  * 15. Performance Tier, Blur, Shadow & Reduce Motion Overrides
  * ========================================================================== */

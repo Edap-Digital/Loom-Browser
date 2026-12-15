@@ -1,0 +1,52 @@
+===============================================================================
+LOOM BROWSER — DUAL-LAYER LICENSE & TRADEMARK NOTICE
+Copyright (c) 2025–2026 Edap Digital Developer Team. All rights reserved.
+Web: https://loom.edapdigital.com.tr | Contact: destek@edapdigital.com.tr
+===============================================================================
+
+Loom Browser combines two distinct legal layers. Please read both sections
+carefully before copying, modifying, or distributing any part of this project.
+
+-------------------------------------------------------------------------------
+SECTION 1: EDAP DIGITAL PROPRIETARY SOURCE-AVAILABLE LICENSE
+Applies to:
+  - All files under `overlay/` and `overlay-l10n/`
+  - Loom branding assets, logos, icons, wordmarks, themes, and Studio UI
+  - Build/packaging scripts under `scripts/` and documentation under `docs/`
+-------------------------------------------------------------------------------
+
+1. Source Visibility & Personal Use:
+   You may view the source code and compile or run Loom Browser strictly for
+   your own personal, non-commercial use.
+
+2. Prohibited Actions (Without Prior Written Permission from Edap Digital):
+   - Redistribution of compiled binaries, installers, or source code (whether
+     modified or unmodified) to third parties.
+   - Commercial use, resale, bundling, SaaS hosting, or monetization.
+   - Removal or alteration of Edap Digital copyright, license, or trademark
+     notices.
+
+3. Trademarks:
+   "Loom", "Loom Browser", "Loom Studio", "Edap Digital", and the Loom logo
+   are trademarks/brand identifiers of the Edap Digital Developer Team.
+   Nothing in this license grants you any right to use these marks.
+
+4. Disclaimer of Warranty:
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED. IN NO EVENT SHALL THE EDAP DIGITAL DEVELOPER TEAM BE LIABLE FOR
+   ANY CLAIM, DAMAGES, OR OTHER LIABILITY ARISING FROM THE USE OF THE SOFTWARE.
+
+-------------------------------------------------------------------------------
+SECTION 2: MOZILLA PUBLIC LICENSE 2.0 (MPL 2.0) — GECKO ENGINE COMPONENTS
+Applies to:
+  - Mozilla Gecko engine source files under `firefox/`
+  - Modifications to existing Mozilla Gecko files recorded in `patches/loom.patch`
+-------------------------------------------------------------------------------
+
+Mozilla Gecko engine components and all modifications made to MPL 2.0-covered
+Mozilla files remain licensed under the Mozilla Public License, Version 2.0.
+You can obtain a copy of the MPL 2.0 at:
+  https://mozilla.org/MPL/2.0/
+
+Complete third-party open-source attributions and license texts are also
+accessible inside the browser at `about:license`.

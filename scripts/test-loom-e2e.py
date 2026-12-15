@@ -3552,7 +3552,48 @@ def main() -> int:
                       if (brandName !== "Loom" || darkScheme !== "dark" || lightScheme !== "light") {
                         throw new Error(`about:sessionrestore mismatch: brand=${brandName}, dark=${darkScheme}, light=${lightScheme}`);
                       }
-                      return { brandName, darkScheme, lightScheme };
+                      // Verify About -> "Security & Privacy Rules" button opens #loom-legal-section + 4 legal tabs + telemetry-off parity
+                      const prefTab = win.gBrowser.addTrustedTab("about:preferences#loom");
+                      win.gBrowser.selectedTab = prefTab;
+                      let legalTabsCount = 0;
+                      try {
+                        let pDoc = null;
+                        const pDeadline = Date.now() + 6000;
+                        while (Date.now() < pDeadline) {
+                          const d = prefTab.linkedBrowser.contentDocument;
+                          if (d && d.getElementById("loom-about-privacy-btn")) {
+                            pDoc = d;
+                            break;
+                          }
+                          await new Promise(r => win.setTimeout(r, 80));
+                        }
+                        if (!pDoc) throw new Error("about:preferences#loom missing #loom-about-privacy-btn");
+                        pDoc.getElementById("loom-tab-about")?.click();
+                        await new Promise(r => win.setTimeout(r, 80));
+                        pDoc.getElementById("loom-about-privacy-btn").click();
+                        await new Promise(r => win.setTimeout(r, 120));
+                        const legalSec = pDoc.getElementById("loom-legal-section");
+                        const tabs = legalSec ? legalSec.querySelectorAll(".loom-legal-tab") : [];
+                        legalTabsCount = tabs.length;
+                        if (!legalSec || legalTabsCount !== 4) {
+                          throw new Error(`Legal section missing or wrong tab count: ${legalTabsCount}`);
+                        }
+                        const docBox = legalSec.querySelector(".loom-legal-doc");
+                        tabs[2].click(); // EULA
+                        if (!docBox?.textContent || docBox.textContent.length < 40) {
+                          throw new Error("Legal doc box did not update on tab click");
+                        }
+                        if (
+                          Services.prefs.getBoolPref("datareporting.policy.dataSubmissionEnabled", true) !== false ||
+                          Services.prefs.getBoolPref("toolkit.telemetry.unified", true) !== false
+                        ) {
+                          throw new Error("Telemetry parity failed: pref claims disabled but runtime pref is true");
+                        }
+                      } finally {
+                        win.gBrowser.removeTab(prefTab);
+                      }
+
+                      return { brandName, darkScheme, lightScheme, legalTabsCount };
                     } finally {
                       Services.prefs.setStringPref("loom.ui.mood", "obsidian");
                       Services.prefs.setStringPref("loom.newtab.backdrop", "vignette");

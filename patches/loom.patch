@@ -98,7 +98,7 @@ index c06993a8f543..15a851e44551 100644
      var where = lazy.BrowserUtils.whereToOpenLink(data);
      if (where == "current") {
 diff --git a/browser/app/profile/firefox.js b/browser/app/profile/firefox.js
-index 58b364b49e21..626453849576 100644
+index 58b364b49e21..ca551e4473df 100644
 --- a/browser/app/profile/firefox.js
 +++ b/browser/app/profile/firefox.js
 @@ -82,10 +82,8 @@ pref("extensions.dataCollectionPermissions.enabled", true);
@@ -125,7 +125,7 @@ index 58b364b49e21..626453849576 100644
  pref("browser.startup.homepage.abouthome_cache.loglevel", "Warn");
  
  // Whether we should skip the homepage when opening the first-run page
-@@ -2354,22 +2352,140 @@ pref("pdfjs.handleOctetStream", true);
+@@ -2354,22 +2352,141 @@ pref("pdfjs.handleOctetStream", true);
  pref("sidebar.position_start", true);
  pref("sidebar.revamp", true);
  pref("sidebar.animation.enabled", true);
@@ -260,6 +260,7 @@ index 58b364b49e21..626453849576 100644
 +pref("loom.newtab.wallpaperActiveId", "");
 +pref("loom.newtab.wallpaperInterval", 0);
 +pref("loom.newtab.showQuickLinks", true);
++pref("loom.newtab.externalFavicons", true);
 +pref("loom.newtab.quickLinks", "[{\"title\":\"GitHub\",\"url\":\"https://github.com\"},{\"title\":\"YouTube\",\"url\":\"https://youtube.com\"},{\"title\":\"MDN Docs\",\"url\":\"https://developer.mozilla.org\"},{\"title\":\"Wikipedia\",\"url\":\"https://wikipedia.org\"}]");
 +pref("loom.newtab.showScratchpad", true);
 +pref("loom.newtab.showFocusTimer", true);
@@ -270,7 +271,7 @@ index 58b364b49e21..626453849576 100644
  // Sidebar UI state is stored per-window via session restore. Use this pref
  // as a backup to restore the sidebar UI state when a user has PPB mode on
  // or has history cleared on browser close.
-@@ -2407,7 +2523,7 @@ pref(
+@@ -2407,7 +2524,7 @@ pref(
    '{"visibilityPref":"browser.resourceMonitor.enabled"}'
  );
  
@@ -279,7 +280,7 @@ index 58b364b49e21..626453849576 100644
  pref("browser.ml.chat.hideLocalhost", true);
  pref("browser.ml.chat.maxLength", 7000);
  pref("browser.ml.chat.menu", true);
-@@ -4005,3 +4121,222 @@ pref("distribution.mozillaonline.ignore", true);
+@@ -4005,3 +4122,222 @@ pref("distribution.mozillaonline.ignore", true);
  #ifdef XP_MACOSX
    pref("browser.macAppMenu.setAsDefaultShown", false);
  #endif
@@ -6840,10 +6841,10 @@ index f5bd0ad0277e..24377cbbd3d0 100644
  
  export class AsyncPrefsParent extends JSProcessActorParent {
 diff --git a/toolkit/modules/RemotePageAccessManager.sys.mjs b/toolkit/modules/RemotePageAccessManager.sys.mjs
-index ceb8c7a6864c..ed6e7d5c0b5d 100644
+index ceb8c7a6864c..798f9ae7a1b0 100644
 --- a/toolkit/modules/RemotePageAccessManager.sys.mjs
 +++ b/toolkit/modules/RemotePageAccessManager.sys.mjs
-@@ -73,6 +73,47 @@ export let RemotePageAccessManager = {
+@@ -73,6 +73,48 @@ export let RemotePageAccessManager = {
        RPMSendAsyncMessage: ["ActivityStream:ContentToMain"],
        RPMAddMessageListener: ["ActivityStream:MainToContent"],
        RPMGetFormatURLPref: ["app.support.baseURL"],
@@ -6855,6 +6856,7 @@ index ceb8c7a6864c..ed6e7d5c0b5d 100644
 +        "loom.newtab.showGreeting",
 +        "loom.newtab.showSearch",
 +        "loom.newtab.showQuickLinks",
++        "loom.newtab.externalFavicons",
 +        "loom.newtab.showScratchpad",
 +        "loom.newtab.showFocusTimer",
 +        "loom.newtab.showSpaceBadge",
@@ -6891,7 +6893,7 @@ index ceb8c7a6864c..ed6e7d5c0b5d 100644
      },
      "about:httpsonlyerror": {
        RPMGetFormatURLPref: ["app.support.baseURL"],
-@@ -166,6 +207,47 @@ export let RemotePageAccessManager = {
+@@ -166,6 +208,48 @@ export let RemotePageAccessManager = {
        RPMSendAsyncMessage: ["ActivityStream:ContentToMain"],
        RPMAddMessageListener: ["ActivityStream:MainToContent"],
        RPMGetFormatURLPref: ["app.support.baseURL"],
@@ -6903,6 +6905,7 @@ index ceb8c7a6864c..ed6e7d5c0b5d 100644
 +        "loom.newtab.showGreeting",
 +        "loom.newtab.showSearch",
 +        "loom.newtab.showQuickLinks",
++        "loom.newtab.externalFavicons",
 +        "loom.newtab.showScratchpad",
 +        "loom.newtab.showFocusTimer",
 +        "loom.newtab.showSpaceBadge",

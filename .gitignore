@@ -4,6 +4,7 @@ obj-loom/
 .l10n-upstream/
 dist/
 notes/
+denetim/
 
 # OS / editor artifacts
 .DS_Store

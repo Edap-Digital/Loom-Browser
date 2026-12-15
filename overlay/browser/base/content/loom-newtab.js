@@ -773,7 +773,8 @@
           (parsedUrl.protocol === "https:" || parsedUrl.protocol === "http:") &&
           host &&
           host !== "localhost" &&
-          !/^(\d{1,3}\.){3}\d{1,3}$/.test(host)
+          !/^(\d{1,3}\.){3}\d{1,3}$/.test(host) &&
+          rpmBool("loom.newtab.externalFavicons", true)
         ) {
           const favImg = document.createElement("img");
           favImg.className = "loom-nt-link-favicon";
