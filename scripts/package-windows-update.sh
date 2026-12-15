@@ -28,19 +28,25 @@ if [[ -d "${ROOT_DIR}/firefox/.git" ]]; then
 fi
 
 rm -rf "${STAGE_DIR}" "${ZIP_PATH}" "${ZIP_PATH}.sha256"
-mkdir -p "${STAGE_DIR}/overlay" "${STAGE_DIR}/overlay-l10n" "${STAGE_DIR}/patches" "${STAGE_DIR}/scripts"
+mkdir -p "${STAGE_DIR}/overlay" "${STAGE_DIR}/overlay-l10n" "${STAGE_DIR}/patches" "${STAGE_DIR}/scripts" "${STAGE_DIR}/docs"
 
-# 1. Copy all Loom design & l10n overlay files
+# 1. Copy all Loom design, l10n, legal docs & config files
 cp -a "${ROOT_DIR}/overlay/." "${STAGE_DIR}/overlay/"
 cp -a "${ROOT_DIR}/overlay-l10n/." "${STAGE_DIR}/overlay-l10n/"
 cp -f "${ROOT_DIR}/patches/loom.patch" "${STAGE_DIR}/patches/loom.patch"
 cp -f "${ROOT_DIR}/gecko.env" "${STAGE_DIR}/gecko.env"
 cp -f "${ROOT_DIR}/mozconfig" "${STAGE_DIR}/mozconfig"
+[[ -f "${ROOT_DIR}/LICENSE" ]] && cp -f "${ROOT_DIR}/LICENSE" "${STAGE_DIR}/LICENSE"
+[[ -f "${ROOT_DIR}/WINDOWS_BUILD.md" ]] && cp -f "${ROOT_DIR}/WINDOWS_BUILD.md" "${STAGE_DIR}/WINDOWS_BUILD.md"
+[[ -f "${ROOT_DIR}/.gitignore" ]] && cp -f "${ROOT_DIR}/.gitignore" "${STAGE_DIR}/.gitignore"
+[[ -f "${ROOT_DIR}/.gitattributes" ]] && cp -f "${ROOT_DIR}/.gitattributes" "${STAGE_DIR}/.gitattributes"
+[[ -d "${ROOT_DIR}/docs" ]] && cp -a "${ROOT_DIR}/docs/." "${STAGE_DIR}/docs/"
 
 # 2. Copy Windows-compatible scripts only (exclude __pycache__ & Linux-only installers)
 WIN_SCRIPTS=(
   apply.sh
   setup.sh
+  setup-windows.ps1
   install-locales.sh
   stage_locales.py
   generate_icons.py
@@ -115,15 +121,20 @@ if [[ ! -d "$TARGET_REPO/firefox/.git" ]]; then
   exit 1
 fi
 
-echo "[1/6] overlay/, overlay-l10n/, patches/loom.patch, gecko.env, mozconfig ve scripts/ kopyalaniyor..."
+echo "[1/6] overlay/, overlay-l10n/, patches/loom.patch, docs/, LICENSE, mozconfig ve scripts/ kopyalaniyor..."
 if [[ "$PKG_DIR" != "$TARGET_REPO" ]]; then
   rm -rf "$TARGET_REPO/overlay"
-  mkdir -p "$TARGET_REPO/overlay" "$TARGET_REPO/overlay-l10n" "$TARGET_REPO/patches" "$TARGET_REPO/scripts"
+  mkdir -p "$TARGET_REPO/overlay" "$TARGET_REPO/overlay-l10n" "$TARGET_REPO/patches" "$TARGET_REPO/scripts" "$TARGET_REPO/docs"
   cp -a "$PKG_DIR/overlay/." "$TARGET_REPO/overlay/"
   cp -a "$PKG_DIR/overlay-l10n/." "$TARGET_REPO/overlay-l10n/"
   cp -f "$PKG_DIR/patches/loom.patch" "$TARGET_REPO/patches/loom.patch"
   cp -f "$PKG_DIR/gecko.env" "$TARGET_REPO/gecko.env"
   cp -f "$PKG_DIR/mozconfig" "$TARGET_REPO/mozconfig"
+  [[ -f "$PKG_DIR/LICENSE" ]] && cp -f "$PKG_DIR/LICENSE" "$TARGET_REPO/LICENSE"
+  [[ -f "$PKG_DIR/WINDOWS_BUILD.md" ]] && cp -f "$PKG_DIR/WINDOWS_BUILD.md" "$TARGET_REPO/WINDOWS_BUILD.md"
+  [[ -f "$PKG_DIR/.gitignore" ]] && cp -f "$PKG_DIR/.gitignore" "$TARGET_REPO/.gitignore"
+  [[ -f "$PKG_DIR/.gitattributes" ]] && cp -f "$PKG_DIR/.gitattributes" "$TARGET_REPO/.gitattributes"
+  [[ -d "$PKG_DIR/docs" ]] && cp -a "$PKG_DIR/docs/." "$TARGET_REPO/docs/"
   cp -a "$PKG_DIR/scripts/." "$TARGET_REPO/scripts/"
 fi
 chmod +x "$TARGET_REPO/scripts/"*.sh "$TARGET_REPO/scripts/"*.py 2>/dev/null || true
@@ -236,34 +247,31 @@ content = f"""==================================================================
   Commit: {git_rev}  |  by Edap Digital
 ========================================================================
 
-PAKET ICERIGI
--------------
-1. Bellek & Performans Optimizasyonlari (patches/loom.patch):
-   - firefox.js: webIsolated=1, prelaunch=0, bfcache=2, 16 MB RAM onbellek,
-     64 MB surface cache, sikilastirilmis SpiderMonkey GC, arka plan zamanlayici
-     kisitlamasi, telemetri & Normandy kapali.
-   - Tabbrowser.sys.mjs: Adaptif Calisma Kumesi uyutma (varsayilan 3 dk,
-     3+ arka plan sekmesinde 60 sn) + 45 sn proaktif bosta bellek kirpma.
-   - intl/locale/LocaleService.cpp: Windows ters-egik cizgi dil yolu duzeltmesi.
-
-2. Tum Guncel Loom Tasarimi (overlay/ + overlay-l10n/ + patches/loom.patch):
-   - Loom Atelier Yeni Sekme: Yuzen squircle Hizli Baglantilar, Aperture kose
-     isaretli mat studyo kartlari, dairesel SVG Odak Sayaci ve widget/saat
-     kapatildiginda otomatik dikey ortalama.
-   - 8 bolumlu bagimsiz Loom Ayarlari (about:preferences) + canli RAM gostergesi.
-   - Minimal 3 cizgili Loom menusu (#loom-app-menu), ozel Uzantilar menusu
-     (#loom-extensions-menu), #alltabs-button -> Komut Paleti, Obsidian sag tik.
-   - Gelistirilmis about:downloads (canli arama, 7 kategori, istatistikler).
-   - 4 adimli tam ekran Ilk Kurulum Sihirbazi (Adim 2: baska tarayicidan
-     ayri pencere aktarimi, CSV parola, HTML yer imi ve Loom JSON geri yukleme).
-   - Aperture Loom marka ikonlari (about-logo.svg + loom.ico + generate_icons.py).
-
-3. Windows Uyumlu Betikler (scripts/):
-   - apply.sh (artifact modunda --enable-optimize ve MOZ_APP_NAME=loom otomatik
-     temizlenir; firefox.exe sorunu cozuldu).
-   - setup.sh (40 karakterlik tam Gecko SHA + dogru mach --no-interactive sirasi).
-   - install-locales.sh, stage_locales.py, generate_icons.py, pack_omni.py,
-     test-loom.mjs, test-loom-e2e.py.
+PAKET ICERIGI (12 Aralik -> {date_stamp} Beta Guncellemesi)
+-----------------------------------------------------------
+1. 11 Yuzey Temasi x 10 Vurgu Rengi + Tam Acik/Koyu Uyumlastirma:
+   - Acik Kagit, Adacayi Pastel, Yuksek Kontrast Acik/Koyu, Gece Laciverti,
+     Pastel Safak ve klasik koyu temalar; acik/koyu otomatik site modu,
+     Places/Indirmeler/Oturum Kurtarma acik tema uyumu, YouTube ortam tonu.
+2. 4 Kademeli Performans Profilleri + Opsiyonel Hareketleri Azalt:
+   - Saf Performans, Dengeli, Normal (varsayilan), Maksimum Gorsellik + Ozel.
+3. 7 Arka Plan Atmosferi + Yerel Coklu Gorsel/Video Galerisi & Slayt:
+   - Teknik Izgara tekrar duzeltmesi + Nokta Matrisi + Yumusak Parilti.
+   - Bilgisayardan coklu PNG/JPG/WebP/GIF + MP4/WebM video secici (nsIFilePicker),
+     canli Studio onizleme ve sirayla dondurme (slayt) motoru.
+4. Beta Kimligi, Oturum Kurtarma & Yasal/Gizlilik Uyumu:
+   - Loom Beta tasarimli about:sessionrestore (TR + EN), Studio BETA rozetleri,
+     LICENSE (Edap Digital + MPL 2.0), docs/PRIVACY_POLICY.md, docs/TERMS_AND_EULA.md,
+     Loom Hakkinda -> Guvenlik & Gizlilik Kurallari butonu, Studio hukuk paneli
+     ve loom.newtab.externalFavicons anahtari.
+5. Yeni Ozellikler & Kararlilik:
+   - YouTube Shorts video donma duzeltmesi, Loom Sync Studio + tema/tercih kalkani,
+     Loom Snap yenilemesi, Akilli Metin Secim Cubugu, Karanlik Mod, Sekme Onizleme,
+     canli ses gostergesi, tam ekran gecis animasyonu, yeni repo guncelleyici
+     (Edap-Digital/Loom-Browser), merkezi kisayollar ve bellek optimizasyonlari.
+6. Windows Betikleri (scripts/):
+   - apply-on-windows.sh, apply-on-windows.bat, setup-windows.ps1, WINDOWS_BUILD.md,
+     .gitattributes (LF/CRLF korumasi), test-loom.mjs (44 test), test-loom-e2e.py (26 test).
 
 ========================================================================
 WINDOWS'TA TEK KOMUTLA UYGULAMA (Mevcut C:\\loom Kurulumuna)
