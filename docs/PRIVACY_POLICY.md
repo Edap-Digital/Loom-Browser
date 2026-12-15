@@ -15,7 +15,7 @@
 ## 2. Üçüncü Taraf ve İsteğe Bağlı Ağ Bağlantıları
 Loom Browser (Edap Digital) çalışırken belirli güvenlik ve kolaylık işlevleri için cihazınızdan doğrudan aşağıdaki üçüncü taraf servislere bağlantı kurulabilir (bu servisler Edap Digital tarafından değil ilgili sağlayıcılar tarafından işletilir ve ilgili sağlayıcıların kendi gizlilik koşulları geçerlidir):
 
-1. **Sürüm Kontrolü (GitHub Inc. — ABD):** Yeni sürüm kontrolü için `api.github.com/repos/Edap-Digital/loom-browser/releases/latest` adresine yalnızca sürüm bilgisi sorgusu yapılır. Ayarlar → Gizlilik & Güvenlik → *Loom Sürüm Denetimi* (`loom.updates.autoCheck`) ile kapatılabilir.
+1. **Sürüm Kontrolü (GitHub Inc. — ABD):** Yeni sürüm kontrolü için `api.github.com/repos/Edap-Digital/Loom-Browser/releases/latest` adresine yalnızca sürüm bilgisi sorgusu yapılır. Ayarlar → Gizlilik & Güvenlik → *Loom Sürüm Denetimi* (`loom.updates.autoCheck`) ile kapatılabilir.
 2. **Yeni Sekme Site İkonları (Google LLC — ABD):** Yeni Sekme'deki Hızlı Bağlantılar için alan adı ikonu (`www.google.com/s2/favicons`) alınabilir. *Yeni Sekme Harici Site İkonları* (`loom.newtab.externalFavicons`) kapatıldığında yalnızca yerel harf rozeti kullanılır.
 3. **Güvenli Tarama / Safe Browsing (Google LLC / Mozilla — ABD):** Zararlı web siteleri ve indirmelere karşı koruma sağlar (`browser.safebrowsing.*`). Ayarlardan kapatılabilir.
 4. **Ağ Giriş Algılama / Captive Portal (Mozilla — ABD):** Halka açık Wi-Fi giriş ekranlarını algılar (`network.captive-portal-service.enabled`). Ayarlardan kapatılabilir.

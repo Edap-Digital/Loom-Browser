@@ -1494,7 +1494,7 @@ function initLoomSettingsShell() {
                 onClick: () => {
                   try {
                     window.browsingContext?.topChromeWindow?.openWebLinkIn?.(
-                      "https://github.com/Edap-Digital/loom-browser",
+                      "https://github.com/Edap-Digital/Loom-Browser",
                       "tab"
                     );
                   } catch {}
@@ -7146,7 +7146,7 @@ export const gLoomPane = {
           className: "loom-btn-secondary",
           onClick: () => {
             window.browsingContext?.topChromeWindow?.openWebLinkIn?.(
-              "https://github.com/Edap-Digital/loom-browser",
+              "https://github.com/Edap-Digital/Loom-Browser",
               "tab"
             );
           },

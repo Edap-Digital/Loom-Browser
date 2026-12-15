@@ -288,7 +288,7 @@ Yontem B — Cift Tiklama / CMD:
 SIFIRDAN WINDOWS KURULUMU ICIN:
   1. C:\\mozilla-build\\start-shell.bat acin:
      cd /c
-     git clone https://github.com/Edap-Digital/loom-browser.git loom
+     git clone https://github.com/Edap-Digital/Loom-Browser.git loom
      cd loom
      ./scripts/setup.sh --artifact
      cd firefox && ./mach --no-interactive bootstrap --application-choice=browser_artifact_mode

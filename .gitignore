@@ -1,13 +1,30 @@
-# Large Gecko checkout, compiled object directory, and upstream l10n cache
+# Large Gecko checkout, compiled object directories, and upstream l10n cache
 firefox/
-obj-loom/
+obj-*/
 .l10n-upstream/
 dist/
 notes/
 denetim/
+_quarantine_backup/
+node_modules/
+profiles/
+*.profile/
 
-# OS / editor artifacts
+# Release binaries and archives
+*.AppImage
+*.exe
+*.msi
+*.dmg
+*.deb
+*.rpm
+*.tar.xz
+*.tar.gz
+*.zip
+
+# OS / editor / Python artifacts
 .DS_Store
+Thumbs.db
+desktop.ini
 *.swp
 *.log
 __pycache__/

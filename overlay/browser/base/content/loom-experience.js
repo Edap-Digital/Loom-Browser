@@ -6638,7 +6638,7 @@
      * 14. Loom In-Browser Auto & Manual Updater (GitHub Releases + SHA-256)
      * ---------------------------------------------------------------------- */
     const LOOM_RELEASES_API =
-      "https://api.github.com/repos/Edap-Digital/loom-browser/releases/latest";
+      "https://api.github.com/repos/Edap-Digital/Loom-Browser/releases/latest";
     const LOOM_UPDATE_INTERVAL_MS = 6 * 60 * 60 * 1000;
     const procGlobal = Cu.getGlobalForObject(Services);
     if (!procGlobal.__loomUpdaterState) {
@@ -7124,7 +7124,7 @@
           tag,
           notes: String(data?.body || ""),
           htmlUrl: String(
-            data?.html_url || "https://github.com/Edap-Digital/loom-browser/releases"
+            data?.html_url || "https://github.com/Edap-Digital/Loom-Browser/releases"
           ),
           assetUrl: asset?.browser_download_url || "",
           assetName: asset?.name || "",
@@ -7195,7 +7195,7 @@
           notes:
             notes ||
             "• Yeni Loom Atelier favori ikonları\n• Gelişmiş bellek optimizasyonları\n• Tam ekran Aperture geçişleri",
-          htmlUrl: "https://github.com/Edap-Digital/loom-browser/releases",
+          htmlUrl: "https://github.com/Edap-Digital/Loom-Browser/releases",
           assetUrl: "",
           assetName: "",
           sha256Url: "",

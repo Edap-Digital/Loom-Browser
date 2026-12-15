@@ -8,7 +8,7 @@
 Mozilla Gecko motoru üzerine **Edap Digital** tarafından sıfırdan tasarlanmıştır.
 
 [![Engine](https://img.shields.io/badge/Engine-Mozilla%20Gecko-181b23?style=flat-square&logo=firefox&logoColor=eef0f4)](https://firefox-source-docs.mozilla.org/)
-[![Platform](https://img.shields.io/badge/Platform-Linux%20%7C%20Windows-181b23?style=flat-square)](https://github.com/Edap-Digital/loom-browser)
+[![Platform](https://img.shields.io/badge/Platform-Linux%20%7C%20Windows-181b23?style=flat-square)](https://github.com/Edap-Digital/Loom-Browser)
 [![Languages](https://img.shields.io/badge/Languages-TR%20%7C%20EN-181b23?style=flat-square)](#dil-paketi-yönetimi)
 [![License](https://img.shields.io/badge/License-MPL--2.0-181b23?style=flat-square)](https://www.mozilla.org/en-US/MPL/2.0/)
 
@@ -58,7 +58,7 @@ Bu depo **overlay + patch** mimarisini kullanır. Tüm Loom dosyaları `overlay/
 2. **`C:\mozilla-build\start-shell.bat`** terminalini açın _(PowerShell değil)_:
    ```bash
    cd /c
-   git clone https://github.com/Edap-Digital/loom-browser.git loom
+   git clone https://github.com/Edap-Digital/Loom-Browser.git loom
    cd loom
    ./scripts/setup.sh --artifact
    cd firefox
@@ -72,7 +72,7 @@ Bu depo **overlay + patch** mimarisini kullanır. Tüm Loom dosyaları `overlay/
 ### Linux Kurulumu
 
 ```bash
-git clone https://github.com/Edap-Digital/loom-browser.git
+git clone https://github.com/Edap-Digital/Loom-Browser.git
 cd loom-browser
 ./scripts/setup.sh
 cd firefox
