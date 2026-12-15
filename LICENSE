@@ -1,23 +1,26 @@
 ===============================================================================
-LOOM BROWSER — DUAL-LAYER LICENSE & TRADEMARK NOTICE
-Copyright (c) 2025–2026 Edap Digital Developer Team. All rights reserved.
-Web: https://loom.edapdigital.com.tr | Contact: destek@edapdigital.com.tr
+LOOM BROWSER (EDAP DIGITAL) — DUAL-LAYER LICENSE & TRADEMARK NOTICE
+Copyright (c) 2025–2026 Edap Digital Geliştirici Ekibi
+Contact: Edap Digital Geliştirici Ekibi (E-posta: destek@edapdigital.com.tr)
+Web: https://loom.edapdigital.com.tr
 ===============================================================================
 
-Loom Browser combines two distinct legal layers. Please read both sections
-carefully before copying, modifying, or distributing any part of this project.
+Loom Browser (Edap Digital) combines two distinct legal layers. Please read
+both sections carefully before copying, modifying, or distributing any part
+of this project.
 
 -------------------------------------------------------------------------------
 SECTION 1: EDAP DIGITAL PROPRIETARY SOURCE-AVAILABLE LICENSE
 Applies to:
   - All files under `overlay/` and `overlay-l10n/`
-  - Loom branding assets, logos, icons, wordmarks, themes, and Studio UI
+  - Loom Browser (Edap Digital) branding assets, logos, icons, wordmarks,
+    themes, and Loom Studio UI
   - Build/packaging scripts under `scripts/` and documentation under `docs/`
 -------------------------------------------------------------------------------
 
 1. Source Visibility & Personal Use:
-   You may view the source code and compile or run Loom Browser strictly for
-   your own personal, non-commercial use.
+   You may view the source code and compile or run Loom Browser (Edap Digital)
+   strictly for your own personal, non-commercial use.
 
 2. Prohibited Actions (Without Prior Written Permission from Edap Digital):
    - Redistribution of compiled binaries, installers, or source code (whether
@@ -27,13 +30,13 @@ Applies to:
      notices.
 
 3. Trademarks:
-   "Loom", "Loom Browser", "Loom Studio", "Edap Digital", and the Loom logo
-   are trademarks/brand identifiers of the Edap Digital Developer Team.
-   Nothing in this license grants you any right to use these marks.
+   "Loom Browser (Edap Digital)", "Loom Studio", "Edap Digital", and the Loom
+   logo are brand identifiers of Edap Digital Geliştirici Ekibi. Nothing in
+   this license grants you any right to use these marks.
 
 4. Disclaimer of Warranty:
    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-   IMPLIED. IN NO EVENT SHALL THE EDAP DIGITAL DEVELOPER TEAM BE LIABLE FOR
+   IMPLIED. IN NO EVENT SHALL EDAP DIGITAL GELİŞTİRİCİ EKİBİ BE LIABLE FOR
    ANY CLAIM, DAMAGES, OR OTHER LIABILITY ARISING FROM THE USE OF THE SOFTWARE.
 
 -------------------------------------------------------------------------------
