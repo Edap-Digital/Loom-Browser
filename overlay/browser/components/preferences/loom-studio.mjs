@@ -3742,7 +3742,7 @@ export const gLoomPane = {
     wallpaperInput.addEventListener("input", () =>
       wallpaperInput.setCustomValidity("")
     );
-    wallpaperInput.addEventListener("change", () => {
+    const applyWallpaperUrl = () => {
       const cleaned = wallpaperInput.value.trim();
       if (!cleaned) {
         wallpaperInput.setCustomValidity("");
@@ -3758,7 +3758,31 @@ export const gLoomPane = {
       wallpaperInput.setCustomValidity("");
       setPref("loom.newtab.wallpaperUrl", "string", valid);
       setPref("loom.newtab.backdrop", "string", "custom");
+    };
+    wallpaperInput.addEventListener("change", applyWallpaperUrl);
+    wallpaperInput.addEventListener("keydown", e => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        applyWallpaperUrl();
+      }
     });
+
+    const wallpaperApplyBtn = el(
+      "button",
+      {
+        type: "button",
+        className: "loom-btn loom-btn-secondary",
+        onClick: applyWallpaperUrl,
+      },
+      t("chrome.dkApply")
+    );
+
+    const wallpaperControls = el(
+      "div",
+      { className: "loom-row-actions" },
+      wallpaperInput,
+      wallpaperApplyBtn
+    );
 
     const wallpaperRow = el(
       "div",
@@ -3769,7 +3793,7 @@ export const gLoomPane = {
         el("div", { className: "loom-row-title" }, t("newtab.wallpaperTitle")),
         el("div", { className: "loom-row-desc" }, t("newtab.wallpaperDesc"))
       ),
-      wallpaperInput
+      wallpaperControls
     );
 
     this._syncCallbacks.push(changedPref => {

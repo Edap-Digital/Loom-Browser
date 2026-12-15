@@ -1712,32 +1712,39 @@ setting-pane[data-category="paneAbout"] setting-group,
 }
 
 #loomStudioPane .loom-nt-pv-stage[data-backdrop="vignette"] {
-  background-image: radial-gradient(
-    420px 220px at 50% 0%,
-    rgba(255, 255, 255, 0.045) 0%,
-    transparent 74%
-  );
+  background-image:
+    radial-gradient(
+      360px 180px at 50% -6%,
+      color-mix(in srgb, var(--loom-pref-accent) 20%, rgba(255, 255, 255, 0.1)) 0%,
+      transparent 74%
+    ),
+    radial-gradient(
+      ellipse 115% 100% at 50% 50%,
+      transparent 52%,
+      rgba(0, 0, 0, 0.44) 100%
+    );
 }
 
 #loomStudioPane .loom-nt-pv-stage[data-backdrop="grid"] {
   background-image:
-    radial-gradient(ellipse 80% 75% at 50% 35%, transparent 0%, var(--loom-pref-bg) 92%),
-    linear-gradient(to right, rgba(255, 255, 255, 0.055) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.055) 1px, transparent 1px);
+    radial-gradient(ellipse 84% 78% at 50% 35%, transparent 0%, var(--loom-pref-bg) 92%),
+    linear-gradient(to right, rgba(255, 255, 255, 0.11) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.11) 1px, transparent 1px);
   background-size: 100% 100%, 22px 22px, 22px 22px;
 }
 
 #loomStudioPane .loom-nt-pv-stage[data-backdrop="horizon"] {
   background-image: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--loom-pref-surface-elevated) 85%, var(--loom-pref-accent) 6%) 0%,
-    var(--loom-pref-bg) 68%
+    color-mix(in srgb, var(--loom-pref-accent) 24%, var(--loom-pref-surface-elevated)) 0%,
+    color-mix(in srgb, var(--loom-pref-accent) 8%, var(--loom-pref-bg)) 42%,
+    var(--loom-pref-bg) 78%
   );
 }
 
 #loomStudioPane .loom-nt-pv-stage[data-backdrop="custom"] {
   background-image:
-    linear-gradient(180deg, rgba(9, 10, 14, 0.56) 0%, rgba(9, 10, 14, 0.68) 100%),
+    linear-gradient(180deg, rgba(9, 10, 14, 0.42) 0%, rgba(9, 10, 14, 0.58) 100%),
     var(--pv-wall);
   background-size: cover;
   background-position: center;
@@ -3729,19 +3736,47 @@ setting-pane[data-category="paneAbout"] setting-group,
   }
 
   & #loomStudioPane .loom-nt-pv-stage[data-backdrop="vignette"] {
-    background-image: radial-gradient(
-      420px 220px at 50% 0%,
-      rgba(15, 23, 42, 0.05) 0%,
-      transparent 74%
-    );
+    background-image:
+      radial-gradient(
+        360px 180px at 50% -6%,
+        #ffffff 0%,
+        color-mix(in srgb, var(--loom-pref-accent) 12%, transparent) 46%,
+        transparent 74%
+      ),
+      radial-gradient(
+        ellipse 115% 100% at 50% 50%,
+        transparent 52%,
+        rgba(15, 23, 42, 0.13) 100%
+      );
   }
 
   & #loomStudioPane .loom-nt-pv-stage[data-backdrop="grid"] {
     background-image:
-      radial-gradient(ellipse 80% 75% at 50% 35%, transparent 0%, var(--loom-pref-bg) 90%),
-      linear-gradient(to right, rgba(15, 23, 42, 0.08) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(15, 23, 42, 0.08) 1px, transparent 1px);
+      radial-gradient(ellipse 84% 78% at 50% 35%, transparent 0%, var(--loom-pref-bg) 92%),
+      linear-gradient(to right, rgba(15, 23, 42, 0.12) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(15, 23, 42, 0.12) 1px, transparent 1px);
     background-size: 100% 100%, 22px 22px, 22px 22px;
+  }
+
+  & #loomStudioPane .loom-nt-pv-stage[data-backdrop="horizon"] {
+    background-image: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--loom-pref-accent) 20%, #ffffff) 0%,
+      color-mix(in srgb, var(--loom-pref-accent) 7%, var(--loom-pref-surface)) 44%,
+      var(--loom-pref-bg) 80%
+    );
+  }
+
+  & #loomStudioPane .loom-nt-pv-stage[data-backdrop="custom"] {
+    background-image:
+      linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--loom-pref-bg) 42%, transparent) 0%,
+        color-mix(in srgb, var(--loom-pref-bg) 56%, transparent) 100%
+      ),
+      var(--pv-wall);
+    background-size: cover;
+    background-position: center;
   }
 
   & #loomStudioPane .loom-nt-pv-stage[data-backdrop="custom"] {
