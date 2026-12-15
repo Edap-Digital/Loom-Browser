@@ -1,7 +1,7 @@
 # Loom Browser (Edap Digital) — Kullanım Koşulları (EULA), Lisans ve Marka Hakları
 
 **Son Güncelleme:** 15 Aralık 2026  
-**Geliştirici ve İletişim:** Edap Digital Geliştirici Ekibi (E-posta: `destek@edapdigital.com.tr`)  
+**Geliştirici & İletişim:** Edap Digital Geliştirici Ekibi (E-posta: `destek@edapdigital.com.tr`)  
 **Web:** `https://loom.edapdigital.com.tr`
 
 ## 1. Kullanım Hakkı (Ücretsiz Kişisel Kullanım)
