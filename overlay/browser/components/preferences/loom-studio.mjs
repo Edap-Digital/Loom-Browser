@@ -5274,7 +5274,7 @@ export const gLoomPane = {
         el(
           "div",
           { className: "loom-row-title" },
-          "Edap Digital Geliştirici Ekibi (E-posta: destek@edapdigital.com.tr)"
+          "Edap Digital (Bağımsız Geliştirici Kolektifi — İletişim: destek@edapdigital.com.tr)"
         ),
         el("div", { className: "loom-row-desc" }, "https://loom.edapdigital.com.tr")
       ),

@@ -14,7 +14,7 @@
 
 <br />
 
-*Mozilla Gecko motoru üzerine **Edap Digital Geliştirici Ekibi** tarafından geliştirilen; sade, hızlı, düşük bellekli ve gizlilik odaklı masaüstü web tarayıcısı.*
+*Mozilla Gecko motoru üzerine **Edap Digital (Bağımsız Geliştirici Kolektifi)** tarafından geliştirilen; Kaynak Görünür (Source-Available) + Mozilla Gecko (MPL 2.0) lisanslı, sade, hızlı, düşük bellekli ve gizlilik odaklı masaüstü web tarayıcısı.*
 
 <br />
 
@@ -98,21 +98,23 @@ En güncel **Beta** sürümlerini **[GitHub Releases](https://github.com/Edap-Di
 - **İsteğe Bağlı Üçüncü Taraf Servisleri:** Sürüm denetimi (GitHub Releases), Güvenli Tarama (Google/Mozilla), Yeni Sekme harici site ikonları (Google), Wi-Fi giriş algılama (Mozilla Captive Portal), yalnızca tıklandığında çerezsiz Hızlı Çeviri ve isteğe bağlı Mozilla Hesap Eşitleme servisleri **Loom Studio → Gizlilik & Kasa → Gizlilik, Güvenlik ve Hukuki Bilgilendirme** ekranından şeffaf biçimde görüntülenip kapatılabilir. Bu servislerde ilgili sağlayıcıların kendi gizlilik koşulları geçerlidir.
 - **Gizlilik Politikası:** https://loom.edapdigital.com.tr/gizlilik.html *(yerel kopya: [docs/PRIVACY_POLICY.md](docs/PRIVACY_POLICY.md))*
 - **Lisans & EULA:** https://loom.edapdigital.com.tr/lisans.html *(yerel kopya: [docs/TERMS_AND_EULA.md](docs/TERMS_AND_EULA.md))*
-- **Geliştirici & İletişim:** Edap Digital Geliştirici Ekibi (`destek@edapdigital.com.tr`)
+- **Hak Sahibi & İletişim:** Edap Digital (Bağımsız Geliştirici Kolektifi — İletişim: `destek@edapdigital.com.tr`)
 
 ---
 
 ## Telif Hakkı ve Çift Katmanlı Lisans Özeti
 
 ### Türkçe
-**Loom Browser (Edap Digital)** çift katmanlı lisans yapısına sahiptir (tam metin: [LICENSE](LICENSE)):
-- **Katman 1 — Edap Digital Kaynak Görünür Özel Telif Lisansı (`overlay/`, `overlay-l10n/`, `scripts/`, `docs/`, Loom Studio arayüzü, temalar ve marka varlıkları):** Kaynak kod incelemesi ve kişisel, ticari olmayan kullanım ücretsizdir. Edap Digital Geliştirici Ekibi'nin önceden yazılı izni olmadan ikili dosyaların/kurulum paketlerinin veya kaynak kodun yeniden dağıtımı, satışı, ticari kullanımı ya da telif/marka bildirimlerinin kaldırılması yasaktır.
-- **Katman 2 — Mozilla Public License 2.0 (MPL 2.0) (`firefox/` ve `patches/loom.patch`):** Mozilla Gecko çekirdek bileşenleri ve bu dosyalardaki değişiklikler [MPL 2.0](https://mozilla.org/MPL/2.0/) kapsamında lisanslıdır. Tüm açık kaynak atıflarına tarayıcı içinden `about:license` adresinden ulaşılabilir.
+**Loom Browser (Edap Digital)**, **Kaynak Görünür (Source-Available) + Mozilla Gecko (MPL 2.0)** çift katmanlı lisans yapısına sahiptir (tam metin: [LICENSE](LICENSE)):
+- **Katman 1 (Edap Digital Özel Lisansı):** `overlay/`, `overlay-l10n/` içindeki Edap Digital özgün metinleri, `scripts/`, `docs/`, Loom Studio arayüzü, temalar ve görsel kimlik unsurları; yalnızca kaynak kod incelemesi ve kullanıcının kendi cihazında kişisel, ticari olmayan derleme/kullanımı için serbesttir. Orijinal veya değiştirilmiş derlemelerin/kaynakların üçüncü kişilere dağıtımı, sunucuda barındırılması, satışı veya ticari kullanımı yasaktır. Yazılı izin talepleri `destek@edapdigital.com.tr` üzerinden iletilir.
+- **Katman 2 (Mozilla Public License 2.0):** `firefox/` altındaki Mozilla Gecko çekirdek dosyaları ve `patches/loom.patch` içindeki değişiklikler [MPL 2.0](https://mozilla.org/MPL/2.0/) kapsamındadır. Tüm üçüncü taraf lisans atıflarına tarayıcı içinden `about:license` adresinden ulaşılabilir.
+- **Proje Adı ve Görsel Kimlik Kullanımı:** © 2026 Edap Digital (Bağımsız Geliştirici Kolektifi). "Loom Browser (Edap Digital)", "Loom Studio", "Edap Digital" ve Loom logosu izinsiz kullanılamaz.
 
 ### English
-**Loom Browser (Edap Digital)** uses a dual-layer license structure (full text: [LICENSE](LICENSE)):
-- **Layer 1 — Edap Digital Proprietary Source-Available License (`overlay/`, `overlay-l10n/`, `scripts/`, `docs/`, Loom Studio UI, themes, and brand assets):** Free for source inspection and personal, non-commercial use. Redistribution of binaries/installers or source code, resale, commercial use, or removal of copyright/trademark notices without prior written permission from Edap Digital Geliştirici Ekibi is prohibited.
-- **Layer 2 — Mozilla Public License 2.0 (MPL 2.0) (`firefox/` and `patches/loom.patch`):** Mozilla Gecko core engine components and modifications remain licensed under [MPL 2.0](https://mozilla.org/MPL/2.0/). Complete open-source attributions are available inside the browser at `about:license`.
+**Loom Browser (Edap Digital)** uses a **Source-Available + Mozilla Gecko (MPL 2.0)** dual-layer license structure (full text: [LICENSE](LICENSE)):
+- **Layer 1 (Edap Digital Proprietary License):** `overlay/`, original Edap Digital assets under `overlay-l10n/`, `scripts/`, `docs/`, Loom Studio UI, themes, and visual identity elements are free solely for source inspection and personal, non-commercial building/use on the user's own device. Redistribution of original or modified builds/sources to third parties, server hosting, resale, or commercial use is prohibited. Written permission requests: `destek@edapdigital.com.tr`.
+- **Layer 2 (Mozilla Public License 2.0):** Mozilla Gecko core engine files under `firefox/` and modifications in `patches/loom.patch` remain governed by [MPL 2.0](https://mozilla.org/MPL/2.0/). Complete third-party license attributions are available inside the browser at `about:license`.
+- **Project Name and Visual Identity Usage:** © 2026 Edap Digital (Independent Developer Collective). "Loom Browser (Edap Digital)", "Loom Studio", "Edap Digital", and the Loom logo may not be used without permission.
 
 ---
 

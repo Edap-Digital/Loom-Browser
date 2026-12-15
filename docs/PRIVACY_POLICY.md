@@ -1,13 +1,13 @@
 # Loom Browser (Edap Digital) — Gizlilik Politikası ve KVKK Bilgilendirme Metni
 
-**Son Güncelleme:** 15 Aralık 2026  
-**Geliştirici & İletişim:** Edap Digital Geliştirici Ekibi (E-posta: `destek@edapdigital.com.tr`)  
+**Son Güncelleme:** 16 Aralık 2026  
+**Hak Sahibi & İletişim:** Edap Digital (Bağımsız Geliştirici Kolektifi — İletişim: `destek@edapdigital.com.tr`)  
 **Web:** `https://loom.edapdigital.com.tr` · `https://edapdigital.com.tr`
 
 ---
 
 ## 1. Özet: Edap Digital Sunucularına Veri Toplanmaz
-**Loom Browser (Edap Digital)**, Mozilla Gecko motoru üzerine geliştirilmiş masaüstü bir web tarayıcısıdır. **Edap Digital merkezi bir sunucu üzerinden kişisel veri toplamaz; cihazda tutulan tüm yerel tarayıcı verilerinin kontrolü doğrudan kullanıcıya aittir. Yukarıdaki anahtarlardan isteğe bağlı olarak aktif edilen üçüncü taraf servislerde (GitHub, Google, Mozilla) ilgili sağlayıcıların kendi gizlilik koşulları geçerlidir.**
+**Loom Browser (Edap Digital)**, Mozilla Gecko motoru üzerine geliştirilmiş Kaynak Görünür (Source-Available) + Mozilla Gecko (MPL 2.0) lisanslı masaüstü bir web tarayıcısıdır. **Edap Digital merkezi bir sunucu üzerinden kişisel veri toplamaz; cihazda tutulan tüm yerel tarayıcı verilerinin kontrolü doğrudan kullanıcıya aittir. Yukarıdaki anahtarlardan isteğe bağlı olarak aktif edilen üçüncü taraf servislerde (GitHub, Google, Mozilla) ilgili sağlayıcıların kendi gizlilik koşulları geçerlidir.**
 
 - Gezinme geçmişiniz, yer imleriniz, çerezleriniz, kayıtlı şifreleriniz, çalışma alanlarınız, not defteriniz ve yerel duvar kağıtlarınız **yalnızca kendi cihazınızdaki tarayıcı profil klasöründe** saklanır.
 - Mozilla telemetri, Shield deneyleri, Normandy ve Crash Reporter (`--disable-crashreporter`, `datareporting.policy.dataSubmissionEnabled = false`, `toolkit.telemetry.unified = false`) Loom Browser (Edap Digital) varsayılanlarında kapalıdır.
@@ -23,16 +23,16 @@ Loom Browser (Edap Digital) çalışırken belirli güvenlik ve kolaylık işlev
 6. **Mozilla Hesap Eşitleme & Eklenti Mağazası (Mozilla — ABD, Yalnızca İsteğe Bağlı):** Varsayılan olarak oturum kapalıdır. Kendi tercihinizle Mozilla hesabıyla giriş yaparsanız veya eklenti kurarsanız ilgili veriler Mozilla'nın kendi gizlilik politikası kapsamında işlenir.
 
 ## 3. İletişim ve Veri Kontrolü
-Cihazınızda yerel olarak tutulan tüm tarayıcı verilerini istediğiniz an tarayıcı ayarlarından silebilirsiniz. Soru, gizlilik talepleri ve bildirimler için **Geliştirici & İletişim: Edap Digital Geliştirici Ekibi (E-posta: `destek@edapdigital.com.tr`)** adresi üzerinden bize ulaşabilirsiniz.
+Cihazınızda yerel olarak tutulan tüm tarayıcı verilerini istediğiniz an tarayıcı ayarlarından silebilirsiniz. Soru, gizlilik talepleri ve bildirimler için **Edap Digital (Bağımsız Geliştirici Kolektifi — İletişim: `destek@edapdigital.com.tr`)** adresi üzerinden bize ulaşabilirsiniz.
 
 ---
 
 # Loom Browser (Edap Digital) — Privacy Policy & Data Protection Notice (English)
 
-**Last Updated:** December 15, 2026  
-**Developer & Contact:** Edap Digital Geliştirici Ekibi (E-posta: `destek@edapdigital.com.tr`)  
-**Website:** `https://loom.edapdigital.com.tr`
+**Last Updated:** December 16, 2026  
+**Maintainer & Contact:** Edap Digital (Independent Developer Collective — Contact: `destek@edapdigital.com.tr`)  
+**Website:** `https://loom.edapdigital.com.tr` · `https://edapdigital.com.tr`
 
-**Loom Browser (Edap Digital)** is a desktop web browser built on Mozilla Gecko. **Edap Digital does not collect personal data through any central server; all local browser data stored on the device remains strictly under the user's direct control. For optional third-party services enabled via the switches above (GitHub, Google, Mozilla), each provider's own privacy terms apply.**
+**Loom Browser (Edap Digital)** is a Source-Available + Mozilla Gecko (MPL 2.0) desktop web browser. **Edap Digital does not collect personal data through any central server; all local browser data stored on the device remains strictly under the user's direct control. For optional third-party services enabled via the switches above (GitHub, Google, Mozilla), each provider's own privacy terms apply.**
 
 Mozilla telemetry, Shield studies, Normandy, and the Crash Reporter are disabled by default. Optional or security-related direct connections from your device to third parties (GitHub Releases for update checks, Google Safe Browsing, Google Favicons for Quick Links, Mozilla Captive Portal, on-demand Quick Translate, and opt-in Mozilla Sync / Add-ons) are transparently listed and controllable inside **Loom Studio → Privacy & Legal**.
