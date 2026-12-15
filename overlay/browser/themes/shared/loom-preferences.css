@@ -3943,7 +3943,7 @@ setting-pane[data-category="paneAbout"] setting-group,
 
 #loomStudioPane .loom-studio-h1,
 #loomStudioPane .loom-about-name {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 8px;
 }
