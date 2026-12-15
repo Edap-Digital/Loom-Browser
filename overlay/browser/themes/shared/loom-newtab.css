@@ -335,20 +335,21 @@ body.activity-stream {
   background-image:
     radial-gradient(
       ellipse 82% 52% at 50% 0%,
-      color-mix(in srgb, var(--loom-nt-accent) 10%, transparent) 0%,
+      color-mix(in srgb, var(--loom-nt-accent) 12%, transparent) 0%,
       transparent 68%
     ),
     radial-gradient(
       ellipse 94% 86% at 50% 34%,
       transparent 0%,
-      transparent 48%,
-      color-mix(in srgb, var(--loom-nt-bg) 64%, transparent) 84%,
+      transparent 52%,
+      color-mix(in srgb, var(--loom-nt-bg) 56%, transparent) 86%,
       var(--loom-nt-bg) 100%
     ),
-    linear-gradient(to right, rgba(255, 255, 255, 0.095) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.095) 1px, transparent 1px) !important;
+    linear-gradient(to right, rgba(255, 255, 255, 0.085) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.085) 1px, transparent 1px) !important;
   background-size: 100% 100%, 100% 100%, 38px 38px, 38px 38px !important;
   background-position: center, center, center, center !important;
+  background-repeat: no-repeat, no-repeat, repeat, repeat !important;
 }
 
 :root[data-loom-mood="contrast-dark"][data-loom-nt-backdrop="grid"] body.activity-stream {
@@ -356,14 +357,31 @@ body.activity-stream {
     radial-gradient(
       ellipse 94% 86% at 50% 34%,
       transparent 0%,
-      transparent 48%,
-      color-mix(in srgb, var(--loom-nt-bg) 64%, transparent) 84%,
+      transparent 52%,
+      color-mix(in srgb, var(--loom-nt-bg) 56%, transparent) 86%,
       var(--loom-nt-bg) 100%
     ),
     linear-gradient(to right, rgba(255, 255, 255, 0.14) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(255, 255, 255, 0.14) 1px, transparent 1px) !important;
   background-size: 100% 100%, 38px 38px, 38px 38px !important;
   background-position: center, center, center !important;
+  background-repeat: no-repeat, repeat, repeat !important;
+}
+
+/* Backdrop: Dot Matrix (precision micro-dot canvas) */
+:root[data-loom-nt-backdrop="dots"] body.activity-stream {
+  background-image:
+    radial-gradient(
+      ellipse 92% 86% at 50% 36%,
+      transparent 0%,
+      transparent 54%,
+      color-mix(in srgb, var(--loom-nt-bg) 62%, transparent) 88%,
+      var(--loom-nt-bg) 100%
+    ),
+    radial-gradient(circle, rgba(255, 255, 255, 0.16) 1.15px, transparent 1.15px) !important;
+  background-size: 100% 100%, 24px 24px !important;
+  background-position: center, center !important;
+  background-repeat: no-repeat, repeat !important;
 }
 
 /* Backdrop: Horizon (calm architectural twilight wash with soft horizon band) */
@@ -375,6 +393,23 @@ body.activity-stream {
       color-mix(in srgb, var(--loom-nt-accent) 9%, var(--loom-nt-bg)) 34%,
       var(--loom-nt-bg) 72%
     ) !important;
+  background-repeat: no-repeat !important;
+}
+
+/* Backdrop: Soft Glow / Aurora (dual-point studio ambient bloom) */
+:root[data-loom-nt-backdrop="aurora"] body.activity-stream {
+  background-image:
+    radial-gradient(
+      ellipse 64% 48% at 22% 10%,
+      color-mix(in srgb, var(--loom-nt-accent) 24%, transparent) 0%,
+      transparent 70%
+    ),
+    radial-gradient(
+      ellipse 58% 46% at 80% 82%,
+      color-mix(in srgb, var(--loom-nt-accent) 16%, rgba(124, 168, 255, 0.14)) 0%,
+      transparent 72%
+    ) !important;
+  background-repeat: no-repeat, no-repeat !important;
 }
 
 /* Backdrop: Custom Wallpaper URL with balanced readability veil */
@@ -1787,20 +1822,36 @@ dialog.customize-menu,
     background-image:
       radial-gradient(
         ellipse 82% 52% at 50% 0%,
-        color-mix(in srgb, var(--loom-nt-accent) 9%, transparent) 0%,
+        color-mix(in srgb, var(--loom-nt-accent) 10%, transparent) 0%,
         transparent 68%
       ),
       radial-gradient(
         ellipse 94% 86% at 50% 34%,
         transparent 0%,
-        transparent 48%,
-        color-mix(in srgb, var(--loom-nt-bg) 64%, transparent) 84%,
+        transparent 52%,
+        color-mix(in srgb, var(--loom-nt-bg) 56%, transparent) 86%,
         var(--loom-nt-bg) 100%
       ),
       linear-gradient(to right, rgba(15, 23, 42, 0.11) 1px, transparent 1px),
       linear-gradient(to bottom, rgba(15, 23, 42, 0.11) 1px, transparent 1px) !important;
     background-size: 100% 100%, 100% 100%, 38px 38px, 38px 38px !important;
     background-position: center, center, center, center !important;
+    background-repeat: no-repeat, no-repeat, repeat, repeat !important;
+  }
+
+  &[data-loom-nt-backdrop="dots"] body.activity-stream {
+    background-image:
+      radial-gradient(
+        ellipse 92% 86% at 50% 36%,
+        transparent 0%,
+        transparent 54%,
+        color-mix(in srgb, var(--loom-nt-bg) 62%, transparent) 88%,
+        var(--loom-nt-bg) 100%
+      ),
+      radial-gradient(circle, rgba(15, 23, 42, 0.2) 1.15px, transparent 1.15px) !important;
+    background-size: 100% 100%, 24px 24px !important;
+    background-position: center, center !important;
+    background-repeat: no-repeat, repeat !important;
   }
 
   &[data-loom-nt-backdrop="horizon"] body.activity-stream {
@@ -1811,6 +1862,22 @@ dialog.customize-menu,
         color-mix(in srgb, var(--loom-nt-accent) 7%, var(--loom-nt-bg-top)) 38%,
         var(--loom-nt-bg) 78%
       ) !important;
+    background-repeat: no-repeat !important;
+  }
+
+  &[data-loom-nt-backdrop="aurora"] body.activity-stream {
+    background-image:
+      radial-gradient(
+        ellipse 64% 48% at 22% 10%,
+        color-mix(in srgb, var(--loom-nt-accent) 18%, transparent) 0%,
+        transparent 70%
+      ),
+      radial-gradient(
+        ellipse 58% 46% at 80% 82%,
+        color-mix(in srgb, var(--loom-nt-accent) 13%, rgba(59, 130, 246, 0.1)) 0%,
+        transparent 72%
+      ) !important;
+    background-repeat: no-repeat, no-repeat !important;
   }
 
   &[data-loom-nt-backdrop="custom"] body.activity-stream {
@@ -2101,14 +2168,15 @@ dialog.customize-menu,
     radial-gradient(
       ellipse 94% 86% at 50% 34%,
       transparent 0%,
-      transparent 48%,
-      color-mix(in srgb, var(--loom-nt-bg) 64%, transparent) 84%,
+      transparent 52%,
+      color-mix(in srgb, var(--loom-nt-bg) 56%, transparent) 86%,
       var(--loom-nt-bg) 100%
     ),
     linear-gradient(to right, rgba(10, 13, 20, 0.16) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(10, 13, 20, 0.16) 1px, transparent 1px) !important;
   background-size: 100% 100%, 38px 38px, 38px 38px !important;
   background-position: center, center, center !important;
+  background-repeat: no-repeat, repeat, repeat !important;
 }
 
 :root[data-loom-mood="contrast-light"][data-loom-nt-backdrop="custom"] body.activity-stream {

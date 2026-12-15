@@ -3731,6 +3731,31 @@ index 981ba1075751..39a54f54b97e 100644
          data-l10n-id="pane-about-firefox-title">
        </html:moz-page-nav-button>
        <html:moz-page-nav-button id="category-more-from-mozilla"
+diff --git a/browser/components/sessionstore/content/aboutSessionRestore.xhtml b/browser/components/sessionstore/content/aboutSessionRestore.xhtml
+index c04f0a8488a9..6c79bff7e38b 100644
+--- a/browser/components/sessionstore/content/aboutSessionRestore.xhtml
++++ b/browser/components/sessionstore/content/aboutSessionRestore.xhtml
+@@ -16,7 +16,7 @@
+     <title data-l10n-id="restore-page-tab-title"></title>
+     <link rel="stylesheet" href="chrome://global/skin/in-content/info-pages.css" type="text/css" media="all"/>
+     <link rel="stylesheet" href="chrome://browser/skin/aboutSessionRestore.css" type="text/css" media="all"/>
+-    <link rel="icon" href="chrome://global/skin/icons/info.svg"/>
++    <link rel="icon" href="chrome://branding/content/about-logo.svg"/>
+     <link rel="localization" href="browser/aboutSessionRestore.ftl"/>
+     <link rel="localization" href="branding/brand.ftl"/>
+     <script src="chrome://browser/content/aboutSessionRestore.js"/>
+@@ -26,6 +26,11 @@
+ 
+     <div class="container tab-list-tree-container">
+       <div class="description-wrapper">
++        <div class="loom-sr-brand">
++          <img class="loom-sr-logo" src="chrome://branding/content/about-logo.svg" alt="" width="28" height="28"/>
++          <span class="loom-sr-brand-name">Loom</span>
++          <span class="loom-sr-badge">Beta</span>
++        </div>
+         <div class="title">
+           <h1 class="title-text" data-l10n-id="restore-page-error-title"></h1>
+         </div>
 diff --git a/browser/components/sidebar/SidebarManager.sys.mjs b/browser/components/sidebar/SidebarManager.sys.mjs
 index 37bb6e01c214..c0bee976c10e 100644
 --- a/browser/components/sidebar/SidebarManager.sys.mjs
@@ -4610,6 +4635,29 @@ index b2e58faedb5d..6faca9193ce5 100644
  
  ## Login
  
+diff --git a/browser/locales/en-US/browser/aboutSessionRestore.ftl b/browser/locales/en-US/browser/aboutSessionRestore.ftl
+index ddb7f9623842..ae55c8aec3df 100644
+--- a/browser/locales/en-US/browser/aboutSessionRestore.ftl
++++ b/browser/locales/en-US/browser/aboutSessionRestore.ftl
+@@ -2,13 +2,12 @@
+ # License, v. 2.0. If a copy of the MPL was not distributed with this
+ # file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ 
+-restore-page-tab-title = Restore Session
++restore-page-tab-title = Restore Loom Session
+ 
+-# The title is intended to be apologetic and disarming, expressing dismay
+-# and regret that we are unable to restore the session for the user
+-restore-page-error-title = Sorry. We’re having trouble getting your pages back.
+-restore-page-problem-desc = We are having trouble restoring your last browsing session. Select Restore Session to try again.
+-restore-page-try-this = Still not able to restore your session? Sometimes a tab is causing the issue. View previous tabs, remove the checkmark from the tabs you don’t need to recover, and then restore.
++# Calm, studio-grade Loom recovery copy
++restore-page-error-title = Loom closed unexpectedly — your tabs are safe.
++restore-page-problem-desc = Your previous session was saved automatically. Choose Restore Session to pick up right where you left off.
++restore-page-try-this = If a specific page caused the issue, expand your previous tabs below and uncheck the ones you want to skip before restoring.
+ 
+ restore-page-hide-tabs = Hide Previous Tabs
+ restore-page-show-tabs = View Previous Tabs
 diff --git a/browser/locales/en-US/browser/downloads.ftl b/browser/locales/en-US/browser/downloads.ftl
 index 84b92701acb2..956cf761f015 100644
 --- a/browser/locales/en-US/browser/downloads.ftl
@@ -4641,6 +4689,188 @@ index 85fb0f487647..53ff08febdb9 100644
  
  # This is used to determine the width of the search field in about:preferences,
  # in order to make the entire placeholder string visible
+diff --git a/browser/themes/shared/aboutSessionRestore.css b/browser/themes/shared/aboutSessionRestore.css
+index 47c467174a6f..7a9bc3f55b74 100644
+--- a/browser/themes/shared/aboutSessionRestore.css
++++ b/browser/themes/shared/aboutSessionRestore.css
+@@ -4,6 +4,153 @@
+ 
+ @import url("chrome://browser/skin/tab-list-tree.css");
+ 
++@media not (forced-colors: active) {
++  :root {
++    color-scheme: dark !important;
++    --loom-sr-bg: light-dark(#e6e9ef, #0b0c0f);
++    --loom-sr-surface: light-dark(#ffffff, #13151b);
++    --loom-sr-surface-elevated: light-dark(#f3f5f9, #181b23);
++    --loom-sr-border: light-dark(rgba(15, 23, 42, 0.14), rgba(255, 255, 255, 0.09));
++    --loom-sr-border-strong: light-dark(rgba(15, 23, 42, 0.26), rgba(255, 255, 255, 0.18));
++    --loom-sr-text: light-dark(#111520, #eef0f5);
++    --loom-sr-muted: light-dark(#556074, #9aa1b0);
++    --loom-sr-accent: light-dark(#1c2230, #e5e7ec);
++    --loom-sr-accent-ink: light-dark(#ffffff, #0b0c0f);
++    --loom-sr-shadow: light-dark(0 18px 46px rgba(15, 23, 42, 0.12), 0 22px 58px rgba(0, 0, 0, 0.56));
++    --in-content-page-background: var(--loom-sr-bg);
++    --in-content-page-color: var(--loom-sr-text);
++    --in-content-box-background: var(--loom-sr-surface-elevated);
++    --in-content-box-border-color: var(--loom-sr-border);
++    --in-content-primary-button-background: var(--loom-sr-accent);
++    --in-content-primary-button-text-color: var(--loom-sr-accent-ink);
++    --link-color: var(--loom-sr-text);
++  }
++
++  @media -moz-pref("loom.ui.mood", "alabaster") or -moz-pref("loom.ui.mood", "sage") or -moz-pref("loom.ui.mood", "contrast-light") {
++    :root {
++      color-scheme: light !important;
++    }
++  }
++
++  body {
++    background-color: var(--loom-sr-bg);
++    color: var(--loom-sr-text);
++    font-family: system-ui, -apple-system, "Segoe UI", Inter, sans-serif;
++    display: flex;
++    align-items: center;
++    justify-content: center;
++    min-height: 100vh;
++    margin: 0;
++    padding: 32px 20px;
++    box-sizing: border-box;
++  }
++
++  .container.tab-list-tree-container {
++    width: min(680px, 100%);
++    max-width: 680px;
++    margin: 0 auto;
++    padding: 32px 34px;
++    border-radius: 16px;
++    background-color: var(--loom-sr-surface);
++    border: 1px solid var(--loom-sr-border);
++    box-shadow: var(--loom-sr-shadow);
++    box-sizing: border-box;
++  }
++
++  .title {
++    background-image: none !important;
++    padding-inline-start: 0 !important;
++    margin-inline-start: 0 !important;
++    margin-bottom: 12px;
++  }
++
++  .title-text {
++    font-size: 22px;
++    font-weight: 650;
++    letter-spacing: -0.02em;
++    color: var(--loom-sr-text);
++    margin: 0;
++    padding: 0;
++    border-bottom: none;
++  }
++
++  .description p {
++    font-size: 13.5px;
++    line-height: 1.55;
++    color: var(--loom-sr-muted);
++    margin: 0 0 10px;
++  }
++
++  #tabList {
++    background-color: var(--loom-sr-surface-elevated);
++    border: 1px solid var(--loom-sr-border);
++    border-radius: 10px;
++    color: var(--loom-sr-text);
++    overflow: hidden;
++  }
++
++  .button-container {
++    display: flex;
++    justify-content: flex-end;
++    gap: 10px;
++    margin-top: 22px;
++    padding-top: 18px;
++    border-top: 1px solid var(--loom-sr-border);
++  }
++
++  .button-container button,
++  .button-container xul|button {
++    min-height: 36px;
++    padding: 0 16px;
++    border-radius: 9px;
++    font-size: 13px;
++    font-weight: 550;
++    border: 1px solid var(--loom-sr-border-strong);
++    background-color: var(--loom-sr-surface-elevated);
++    color: var(--loom-sr-text);
++    cursor: pointer;
++  }
++
++  .button-container .primary {
++    background-color: var(--loom-sr-accent) !important;
++    color: var(--loom-sr-accent-ink) !important;
++    border-color: transparent !important;
++  }
++}
++
++.loom-sr-brand {
++  display: inline-flex;
++  align-items: center;
++  gap: 9px;
++  margin-bottom: 18px;
++}
++
++.loom-sr-logo {
++  width: 28px;
++  height: 28px;
++  border-radius: 7px;
++  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.24);
++}
++
++.loom-sr-brand-name {
++  font-size: 15px;
++  font-weight: 650;
++  letter-spacing: -0.02em;
++  color: var(--loom-sr-text, currentColor);
++}
++
++.loom-sr-badge {
++  font-size: 10.5px;
++  font-weight: 600;
++  letter-spacing: 0.04em;
++  text-transform: uppercase;
++  padding: 2px 7px;
++  border-radius: 999px;
++  background-color: var(--loom-sr-surface-elevated, rgba(128, 128, 128, 0.16));
++  border: 1px solid var(--loom-sr-border-strong, rgba(128, 128, 128, 0.3));
++  color: var(--loom-sr-muted, currentColor);
++}
++
+ #tabsToggle {
+   cursor: pointer;
+   /* Override button background-color and color from common.css */
+@@ -12,10 +159,12 @@
+   -moz-context-properties: fill;
+   fill: currentColor;
+   border: none;
+-  padding: 0;
+-  margin: 0;
++  padding: 4px 0;
++  margin: 6px 0 0;
+   padding-inline-end: var(--space-xxlarge);
+   position: relative;
++  font-size: 13px;
++  font-weight: 550;
+ }
+ 
+ #tabsToggle::after {
+@@ -27,7 +176,7 @@
+   inset-inline-start: 0;
+   background-image: url("chrome://global/skin/icons/arrow-down.svg");
+   background-repeat: no-repeat;
+-  background-size: 20px;
++  background-size: 18px;
+   background-position: right center;
+ }
+ 
 diff --git a/browser/themes/shared/browser-shared.css b/browser/themes/shared/browser-shared.css
 index c9da6610fc32..38e2506e5dc7 100644
 --- a/browser/themes/shared/browser-shared.css

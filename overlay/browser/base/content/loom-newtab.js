@@ -57,7 +57,7 @@
   ]);
   const VALID_LAYOUTS = new Set(["centered", "editorial"]);
   const VALID_SEARCH_STYLES = new Set(["rounded", "pill", "minimal"]);
-  const VALID_BACKDROPS = new Set(["vignette", "matte", "grid", "horizon", "custom"]);
+  const VALID_BACKDROPS = new Set(["vignette", "matte", "grid", "dots", "horizon", "aurora", "custom"]);
   const VALID_CLOCK_STYLES = new Set(["minimal", "editorial", "mono", "split"]);
   const VALID_CLOCK_SIZES = new Set(["compact", "normal", "large"]);
 
@@ -340,7 +340,7 @@
       return "";
     }
     if (/^data:image\/(png|jpeg|jpg|webp|avif|gif);base64,[a-zA-Z0-9+/=]+$/i.test(trimmed)) {
-      return trimmed.length <= 4096 ? trimmed : "";
+      return trimmed.length <= 1800000 ? trimmed : "";
     }
     try {
       const parsed = new URL(trimmed);

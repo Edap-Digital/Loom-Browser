@@ -3431,6 +3431,112 @@ def main() -> int:
 
         run_test("Website Theme Auto-Sync, Legacy Normalization & Downloads/Places Light Polarity", test_website_theme_autosync_legacy_migration_and_surfaces)
 
+        # TEST 26: Technical Grid repeat, 7 Atmospheres, Local Data-URI Wallpaper & Loom SessionRestore
+        def test_beta_atmospheres_local_wallpaper_and_sessionrestore():
+            client.exec_chrome(
+                """
+                Services.prefs.setStringPref("loom.ui.mood", "obsidian");
+                Services.prefs.setStringPref("loom.newtab.backdrop", "grid");
+                """
+            )
+            orig_handle = client.open_web_tab("about:newtab")
+            try:
+                client.set_context("content")
+                time.sleep(0.5)
+                grid_info = client.cmd(
+                    "WebDriver:ExecuteScript",
+                    {
+                        "script": """
+                        const cs = getComputedStyle(document.body);
+                        return {
+                          backdrop: document.documentElement.getAttribute("data-loom-nt-backdrop"),
+                          repeat: cs.backgroundRepeat,
+                          bgImg: cs.backgroundImage,
+                        };
+                        """
+                    },
+                )["value"]
+                if grid_info["backdrop"] != "grid" or "repeat" not in grid_info["repeat"] or grid_info["repeat"] == "no-repeat":
+                    raise AssertionError(f"Technical Grid failed to repeat: {grid_info}")
+
+                # Test Dot Matrix (dots), Soft Glow (aurora) & Local Base64 Data-URI Wallpaper
+                for bd in ("dots", "aurora"):
+                    client.exec_chrome(f'Services.prefs.setStringPref("loom.newtab.backdrop", "{bd}");')
+                    client.set_context("content")
+                    client.cmd("WebDriver:Navigate", {"url": "about:newtab"})
+                    time.sleep(0.4)
+                    bd_val = client.cmd(
+                        "WebDriver:ExecuteScript",
+                        {"script": 'return document.documentElement.getAttribute("data-loom-nt-backdrop");'},
+                    )["value"]
+                    if bd_val != bd:
+                        raise AssertionError(f"Atmosphere {bd} did not apply: got {bd_val}")
+
+                data_uri = f"data:image/png;base64,{_RED_PNG_B64}"
+                client.exec_chrome(
+                    f"""
+                    Services.prefs.setStringPref("loom.newtab.wallpaperUrl", "{data_uri}");
+                    Services.prefs.setStringPref("loom.newtab.backdrop", "custom");
+                    """
+                )
+                client.set_context("content")
+                client.cmd("WebDriver:Navigate", {"url": "about:newtab"})
+                time.sleep(0.4)
+                wall_info = client.cmd(
+                    "WebDriver:ExecuteScript",
+                    {
+                        "script": """
+                        return {
+                          backdrop: document.documentElement.getAttribute("data-loom-nt-backdrop"),
+                          wallVar: document.documentElement.style.getPropertyValue("--loom-nt-wallpaper"),
+                        };
+                        """
+                    },
+                )["value"]
+                if wall_info["backdrop"] != "custom" or "data:image/png;base64," not in wall_info["wallVar"]:
+                    raise AssertionError(f"Local data-URI wallpaper did not apply: {wall_info}")
+
+                # Verify Loom-branded about:sessionrestore in dark & light themes
+                sr_res = client.exec_chrome(
+                    """
+                    const win = Services.wm.getMostRecentWindow("navigator:browser");
+                    const srTab = win.gBrowser.addTrustedTab("about:sessionrestore");
+                    win.gBrowser.selectedTab = srTab;
+                    try {
+                      let doc = null;
+                      const deadline = Date.now() + 6000;
+                      while (Date.now() < deadline) {
+                        const d = srTab.linkedBrowser.contentDocument;
+                        if (d && d.readyState === "complete" && d.querySelector(".loom-sr-brand")) {
+                          doc = d;
+                          break;
+                        }
+                        await new Promise(r => win.setTimeout(r, 80));
+                      }
+                      if (!doc) throw new Error("about:sessionrestore missing .loom-sr-brand");
+                      const brandName = doc.querySelector(".loom-sr-brand-name")?.textContent?.trim() || "";
+                      const darkScheme = doc.defaultView.getComputedStyle(doc.documentElement).colorScheme;
+                      Services.prefs.setStringPref("loom.ui.mood", "alabaster");
+                      await new Promise(r => win.setTimeout(r, 150));
+                      const lightScheme = doc.defaultView.getComputedStyle(doc.documentElement).colorScheme;
+                      if (brandName !== "Loom" || darkScheme !== "dark" || lightScheme !== "light") {
+                        throw new Error(`about:sessionrestore mismatch: brand=${brandName}, dark=${darkScheme}, light=${lightScheme}`);
+                      }
+                      return { brandName, darkScheme, lightScheme };
+                    } finally {
+                      Services.prefs.setStringPref("loom.ui.mood", "obsidian");
+                      Services.prefs.setStringPref("loom.newtab.backdrop", "vignette");
+                      Services.prefs.setStringPref("loom.newtab.wallpaperUrl", "");
+                      win.gBrowser.removeTab(srTab);
+                    }
+                    """
+                )
+                return f"gridRepeat=OK, dots+aurora+localDataURI=OK, sessionRestore={sr_res['brandName']}({sr_res['darkScheme']}/{sr_res['lightScheme']})"
+            finally:
+                client.close_current_web_tab(orig_handle)
+
+        run_test("Beta: Grid Repeat, 7 Atmospheres, Local Wallpaper & Loom SessionRestore", test_beta_atmospheres_local_wallpaper_and_sessionrestore)
+
         # TEST 27: Check Browser Console for any Loom JS errors (errorFlag is 0x0 in nsIScriptError!)
         def test_zero_loom_console_errors():
             errors = client.exec_chrome(

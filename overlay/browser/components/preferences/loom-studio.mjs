@@ -46,7 +46,7 @@ const VALID_CLOCK_STYLES = new Set(["minimal", "editorial", "mono", "split"]);
 const VALID_CLOCK_SIZES = new Set(["compact", "normal", "large"]);
 const VALID_LAYOUTS = new Set(["centered", "editorial"]);
 const VALID_SEARCH_STYLES = new Set(["rounded", "pill", "minimal"]);
-const VALID_BACKDROPS = new Set(["vignette", "matte", "grid", "horizon", "custom"]);
+const VALID_BACKDROPS = new Set(["vignette", "matte", "grid", "dots", "horizon", "aurora", "custom"]);
 
 const STUDIO_TABS = [
   { id: "appearance", labelKey: "studio.tab.appearance", icon: "swatch" },
@@ -425,6 +425,9 @@ function validateWallpaperUrl(raw) {
   const trimmed = String(raw || "").trim();
   if (!trimmed || /[\x00-\x1f\x7f]/.test(trimmed)) {
     return "";
+  }
+  if (/^data:image\/(png|jpeg|jpg|webp|avif|gif);base64,[a-zA-Z0-9+/=]+$/i.test(trimmed)) {
+    return trimmed.length <= 1800000 ? trimmed : "";
   }
   try {
     const parsed = new URL(trimmed);
@@ -3742,11 +3745,30 @@ export const gLoomPane = {
     wallpaperInput.addEventListener("input", () =>
       wallpaperInput.setCustomValidity("")
     );
+    const wallpaperStatus = el("span", {
+      className: "loom-metric-sub",
+      hidden: true,
+    });
+
+    const refreshWallpaperFieldState = () => {
+      const val = getPref("loom.newtab.wallpaperUrl", "string", "");
+      const isDataUri = val.startsWith("data:image/");
+      if (document.activeElement !== wallpaperInput) {
+        wallpaperInput.value = isDataUri ? "" : val;
+      }
+      wallpaperStatus.hidden = !isDataUri;
+      if (isDataUri) {
+        wallpaperStatus.textContent = t("newtab.wallpaperLocalSaved");
+      }
+      wallpaperClearBtn.hidden = !val;
+    };
+
     const applyWallpaperUrl = () => {
       const cleaned = wallpaperInput.value.trim();
       if (!cleaned) {
         wallpaperInput.setCustomValidity("");
         setPref("loom.newtab.wallpaperUrl", "string", "");
+        refreshWallpaperFieldState();
         return;
       }
       const valid = validateWallpaperUrl(cleaned);
@@ -3758,6 +3780,7 @@ export const gLoomPane = {
       wallpaperInput.setCustomValidity("");
       setPref("loom.newtab.wallpaperUrl", "string", valid);
       setPref("loom.newtab.backdrop", "string", "custom");
+      refreshWallpaperFieldState();
     };
     wallpaperInput.addEventListener("change", applyWallpaperUrl);
     wallpaperInput.addEventListener("keydown", e => {
@@ -3765,6 +3788,72 @@ export const gLoomPane = {
         e.preventDefault();
         applyWallpaperUrl();
       }
+    });
+
+    const wallpaperFileInput = el("input", {
+      type: "file",
+      accept: "image/png,image/jpeg,image/webp,image/gif",
+      hidden: true,
+    });
+    wallpaperFileInput.addEventListener("change", () => {
+      const file = wallpaperFileInput.files?.[0];
+      wallpaperFileInput.value = "";
+      if (!file) {
+        return;
+      }
+      const reader = new FileReader();
+      reader.onerror = () => {
+        wallpaperStatus.hidden = false;
+        wallpaperStatus.textContent = t("newtab.wallpaperLoadError");
+      };
+      reader.onload = () => {
+        const rawData = typeof reader.result === "string" ? reader.result : "";
+        if (!rawData.startsWith("data:image/")) {
+          wallpaperStatus.hidden = false;
+          wallpaperStatus.textContent = t("newtab.wallpaperLoadError");
+          return;
+        }
+        const img = new Image();
+        img.onerror = () => {
+          wallpaperStatus.hidden = false;
+          wallpaperStatus.textContent = t("newtab.wallpaperLoadError");
+        };
+        img.onload = () => {
+          try {
+            const maxW = 1920;
+            const maxH = 1080;
+            let w = img.naturalWidth || img.width || 1280;
+            let h = img.naturalHeight || img.height || 720;
+            const scale = Math.min(1, maxW / w, maxH / h);
+            w = Math.max(1, Math.round(w * scale));
+            h = Math.max(1, Math.round(h * scale));
+            const canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, w, h);
+            let encoded = canvas.toDataURL("image/jpeg", 0.86);
+            if (encoded.length > 1400000) {
+              encoded = canvas.toDataURL("image/jpeg", 0.7);
+            }
+            const valid = validateWallpaperUrl(encoded);
+            if (!valid) {
+              wallpaperStatus.hidden = false;
+              wallpaperStatus.textContent = t("newtab.wallpaperLoadError");
+              return;
+            }
+            wallpaperInput.setCustomValidity("");
+            setPref("loom.newtab.wallpaperUrl", "string", valid);
+            setPref("loom.newtab.backdrop", "string", "custom");
+            refreshWallpaperFieldState();
+          } catch {
+            wallpaperStatus.hidden = false;
+            wallpaperStatus.textContent = t("newtab.wallpaperLoadError");
+          }
+        };
+        img.src = rawData;
+      };
+      reader.readAsDataURL(file);
     });
 
     const wallpaperApplyBtn = el(
@@ -3777,11 +3866,41 @@ export const gLoomPane = {
       t("chrome.dkApply")
     );
 
+    const wallpaperPickBtn = el(
+      "button",
+      {
+        type: "button",
+        className: "loom-btn loom-btn-secondary",
+        id: "loom-wallpaper-pick-btn",
+        onClick: () => wallpaperFileInput.click(),
+      },
+      t("newtab.wallpaperPick")
+    );
+
+    const wallpaperClearBtn = el(
+      "button",
+      {
+        type: "button",
+        className: "loom-btn loom-btn-ghost",
+        hidden: true,
+        onClick: () => {
+          wallpaperInput.value = "";
+          wallpaperInput.setCustomValidity("");
+          setPref("loom.newtab.wallpaperUrl", "string", "");
+          refreshWallpaperFieldState();
+        },
+      },
+      t("newtab.wallpaperClear")
+    );
+
     const wallpaperControls = el(
       "div",
       { className: "loom-row-actions" },
       wallpaperInput,
-      wallpaperApplyBtn
+      wallpaperApplyBtn,
+      wallpaperPickBtn,
+      wallpaperClearBtn,
+      wallpaperFileInput
     );
 
     const wallpaperRow = el(
@@ -3791,7 +3910,8 @@ export const gLoomPane = {
         "div",
         { className: "loom-row-copy" },
         el("div", { className: "loom-row-title" }, t("newtab.wallpaperTitle")),
-        el("div", { className: "loom-row-desc" }, t("newtab.wallpaperDesc"))
+        el("div", { className: "loom-row-desc" }, t("newtab.wallpaperDesc")),
+        wallpaperStatus
       ),
       wallpaperControls
     );
@@ -3810,10 +3930,7 @@ export const gLoomPane = {
         }
       }
       if (!changedPref || changedPref === "loom.newtab.wallpaperUrl") {
-        const val = getPref("loom.newtab.wallpaperUrl", "string", "");
-        if (document.activeElement !== wallpaperInput) {
-          wallpaperInput.value = val;
-        }
+        refreshWallpaperFieldState();
       }
       if (!changedPref || changedPref === "loom.newtab.backdrop") {
         const bd = getPref("loom.newtab.backdrop", "string", "vignette");
@@ -3977,7 +4094,9 @@ export const gLoomPane = {
               { value: "matte", label: t("newtab.backdrop.matte") },
               { value: "vignette", label: t("newtab.backdrop.vignette") },
               { value: "grid", label: t("newtab.backdrop.grid") },
+              { value: "dots", label: t("newtab.backdrop.dots") },
               { value: "horizon", label: t("newtab.backdrop.horizon") },
+              { value: "aurora", label: t("newtab.backdrop.aurora") },
               { value: "custom", label: t("newtab.backdrop.custom") },
             ],
           }),
