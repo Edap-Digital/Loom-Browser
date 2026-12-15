@@ -2798,6 +2798,7 @@ def main() -> int:
                   backdrop: Services.prefs.getStringPref("loom.newtab.backdrop", "vignette"),
                   searchStyle: Services.prefs.getStringPref("loom.newtab.searchStyle", "rounded"),
                   mood: Services.prefs.getStringPref("loom.ui.mood", "obsidian"),
+                  perf: Services.prefs.getStringPref("loom.perf.mode", "normal"),
                 };
                 Services.prefs.setStringPref("loom.newtab.backdrop", "grid");
                 Services.prefs.setStringPref("loom.newtab.searchStyle", "pill");
@@ -2835,9 +2836,10 @@ def main() -> int:
                                   const bodyCS = getComputedStyle(document.body);
                                   const beforeCS = getComputedStyle(document.body, "::before");
                                   let urlbar = document.querySelector(".search-wrapper moz-urlbar");
-                                  const handoff = document.querySelector(".search-wrapper .search-handoff-button");
+                                  const handoffHost = document.querySelector(".search-wrapper content-search-handoff-ui");
+                                  const handoff = document.querySelector(".search-wrapper .search-handoff-button") || handoffHost?.shadowRoot?.querySelector(".search-handoff-button");
                                   let tempMount = null;
-                                  if (!urlbar && !handoff) {
+                                  if (!urlbar && !handoff && !handoffHost) {
                                     const rootNode = document.getElementById("root") || document.body;
                                     tempMount = document.createElement("div");
                                     tempMount.className = "search-wrapper";
@@ -2869,12 +2871,18 @@ def main() -> int:
                                         innerRadius: bgCS ? bgCS.borderTopLeftRadius : "",
                                         innerShadow: bgCS ? bgCS.boxShadow : "",
                                       };
-                                    } else if (handoff) {
-                                      const hCS = getComputedStyle(handoff);
+                                    } else if (handoff || handoffHost) {
+                                      const hCS = getComputedStyle(handoff || handoffHost);
+                                      const hhCS = handoffHost ? getComputedStyle(handoffHost) : null;
                                       searchInfo = {
                                         kind: "handoff",
-                                        innerRadius: hCS.borderTopLeftRadius,
-                                        innerShadow: hCS.boxShadow,
+                                        hasHandoffHost: Boolean(hhCS),
+                                        hostBg: hhCS ? hhCS.backgroundColor : "",
+                                        hostBorderStyle: hhCS ? hhCS.borderTopStyle : "",
+                                        hostBorderWidth: hhCS ? hhCS.borderTopWidth : "",
+                                        hostShadow: hhCS ? hhCS.boxShadow : "",
+                                        innerRadius: handoff ? hCS.borderTopLeftRadius : (hhCS?.getPropertyValue("--content-search-handoff-ui-border-radius")?.trim() || ""),
+                                        innerShadow: handoff ? hCS.boxShadow : (hhCS?.getPropertyValue("--box-shadow-level-3")?.trim() || ""),
                                       };
                                     }
                                   } finally {
@@ -2929,13 +2937,118 @@ def main() -> int:
                 ala = inspect_newtab_mood("alabaster")
                 si = ala["searchInfo"]
                 assert si is not None, "Missing search bar element on about:newtab"
-                if si["kind"] == "moz-urlbar":
+                if si["kind"].startswith("moz-urlbar"):
                     assert si["hostBg"] in ("rgba(0, 0, 0, 0)", "transparent"), f"Light pill moz-urlbar host not transparent: {si}"
                     assert si["hostBorderStyle"] == "none" or float(si["hostBorderWidth"].rstrip("px") or 0) == 0, f"Light pill moz-urlbar host has border: {si}"
                     assert si["hostShadow"] == "none" and si["hostBlur"] == "none", f"Light pill moz-urlbar host leaked shadow/blur: {si}"
                     assert float(si["innerRadius"].rstrip("px") or 0) >= 20 and si["innerShadow"] != "none", f"Light pill .urlbar-background invalid: {si}"
                 else:
+                    if si.get("hasHandoffHost"):
+                        assert si["hostBg"] in ("rgba(0, 0, 0, 0)", "transparent"), f"Light handoff host not transparent: {si}"
+                        assert si["hostBorderStyle"] == "none" or float(si["hostBorderWidth"].rstrip("px") or 0) == 0, f"Light handoff host has border: {si}"
+                        assert si["hostShadow"] == "none", f"Light handoff host leaked shadow: {si}"
                     assert float(si["innerRadius"].rstrip("px") or 0) >= 20 and si["innerShadow"] != "none", f"Light pill handoff invalid: {si}"
+
+                # Verify alabaster + perf="ultra" clears focused moz-urlbar .urlbar-background box-shadow while preserving :focus-visible outline
+                client.exec_chrome(
+                    """
+                    Services.prefs.setStringPref("loom.ui.mood", "alabaster");
+                    Services.prefs.setStringPref("loom.perf.mode", "ultra");
+                    """
+                )
+                client.set_context("content")
+                ultra_res = client.cmd(
+                    "WebDriver:ExecuteAsyncScript",
+                    {
+                        "script": """
+                        const done = arguments[arguments.length - 1];
+                        try { window.dispatchEvent(new Event("focus")); } catch {}
+                        const deadline = Date.now() + 7000;
+                        function poll() {
+                          const root = document.documentElement;
+                          if (
+                            document.readyState === "complete" &&
+                            root.getAttribute("data-loom-mood") === "alabaster" &&
+                            root.getAttribute("data-loom-perf") === "ultra"
+                          ) {
+                            setTimeout(() => {
+                              let urlbar = document.querySelector(".search-wrapper moz-urlbar");
+                              let tempMount = null;
+                              if (!urlbar) {
+                                const rootNode = document.getElementById("root") || document.body;
+                                tempMount = document.createElement("div");
+                                tempMount.className = "search-wrapper";
+                                const innerWrap = document.createElement("div");
+                                innerWrap.className = "search-inner-wrapper";
+                                const mockUrlbar = document.createElement("moz-urlbar");
+                                const mockBg = document.createElement("div");
+                                mockBg.className = "urlbar-background";
+                                mockBg.style.minHeight = "50px";
+                                const mockInput = document.createElement("input");
+                                mockInput.className = "urlbar-input";
+                                mockInput.type = "text";
+                                mockUrlbar.appendChild(mockBg);
+                                mockUrlbar.appendChild(mockInput);
+                                innerWrap.appendChild(mockUrlbar);
+                                tempMount.appendChild(innerWrap);
+                                rootNode.appendChild(tempMount);
+                                urlbar = mockUrlbar;
+                              }
+                              const hadFocused = urlbar.hasAttribute("focused");
+                              const prevActive = document.activeElement;
+                              try {
+                                const innerBg = urlbar.querySelector(".urlbar-background") || urlbar.shadowRoot?.querySelector(".urlbar-background");
+                                const focusTarget = urlbar.querySelector("input, .urlbar-input") || urlbar.shadowRoot?.querySelector("input, .urlbar-input") || urlbar;
+                                urlbar.setAttribute("focused", "true");
+                                try {
+                                  focusTarget.focus({ focusVisible: true });
+                                } catch {
+                                  focusTarget.focus();
+                                }
+                                const bgCS = innerBg ? getComputedStyle(innerBg) : null;
+                                done({
+                                  ok: Boolean(innerBg),
+                                  kind: tempMount ? "moz-urlbar(css-probe)" : "moz-urlbar",
+                                  hasFocusVisible: Boolean(urlbar.matches(":has(:focus-visible)") || focusTarget.matches(":focus-visible")),
+                                  boxShadow: bgCS ? bgCS.boxShadow : "",
+                                  outlineStyle: bgCS ? bgCS.outlineStyle : "",
+                                  outlineWidth: bgCS ? bgCS.outlineWidth : "",
+                                });
+                              } finally {
+                                if (!hadFocused) urlbar.removeAttribute("focused");
+                                try {
+                                  if (prevActive && typeof prevActive.focus === "function" && prevActive !== document.body) {
+                                    prevActive.focus();
+                                  } else {
+                                    document.activeElement?.blur?.();
+                                  }
+                                } catch {}
+                                if (tempMount) tempMount.remove();
+                              }
+                            }, 140);
+                            return;
+                          }
+                          if (Date.now() > deadline) {
+                            done({
+                              ok: false,
+                              err: `Timeout waiting for alabaster+ultra: mood=${root?.getAttribute("data-loom-mood")}, perf=${root?.getAttribute("data-loom-perf")}`,
+                            });
+                            return;
+                          }
+                          setTimeout(poll, 80);
+                        }
+                        poll();
+                        """,
+                        "args": [],
+                        "scriptTimeout": 9000,
+                    },
+                )["value"]
+                assert ultra_res.get("ok"), f"alabaster+ultra moz-urlbar probe failed: {ultra_res}"
+                assert ultra_res.get("hasFocusVisible"), f"Expected :focus-visible on focused moz-urlbar input: {ultra_res}"
+                assert ultra_res["boxShadow"] == "none", f"alabaster+ultra focused moz-urlbar .urlbar-background leaked box-shadow: {ultra_res}"
+                assert ultra_res["outlineStyle"] != "none" and float(ultra_res["outlineWidth"].rstrip("px") or 0) >= 1, (
+                    f"alabaster+ultra :focus-visible missing visible outline on .urlbar-background: {ultra_res}"
+                )
 
                 assert ala["addBtnBorderStyle"] == "none" or float(ala["addBtnBorderWidth"].rstrip("px") or 0) == 0, f".loom-nt-link-add outer button has border: {ala}"
                 assert ala["tileBorderStyle"] == "dashed" and float(ala["tileBorderWidth"].rstrip("px") or 0) >= 1, f".loom-nt-link-add-tile missing dashed border: {ala}"
@@ -2951,6 +3064,7 @@ def main() -> int:
                     Services.prefs.setStringPref("loom.newtab.backdrop", prev.backdrop);
                     Services.prefs.setStringPref("loom.newtab.searchStyle", prev.searchStyle);
                     Services.prefs.setStringPref("loom.ui.mood", prev.mood);
+                    Services.prefs.setStringPref("loom.perf.mode", prev.perf);
                     """,
                     [prev_prefs],
                 )
@@ -3220,7 +3334,47 @@ def main() -> int:
                     """
                 )
 
-                # Also verify about:newtab normalizes malformed/legacy prefs in its privilegedabout content process
+                # Also verify about:newtab normalizes malformed/legacy prefs in its privilegedabout content process.
+                # Seed non-default valid prefs first so the transition back to obsidian/mono/normal is genuine.
+                client.exec_chrome(
+                    """
+                    Services.prefs.setStringPref("loom.ui.mood", "sage");
+                    Services.prefs.setStringPref("loom.ui.accent", "cobalt");
+                    Services.prefs.setStringPref("loom.perf.mode", "quality");
+                    """
+                )
+                client.set_context("content")
+                nt_seed_res = client.cmd(
+                    "WebDriver:ExecuteAsyncScript",
+                    {
+                        "script": """
+                        const done = arguments[arguments.length - 1];
+                        try { window.dispatchEvent(new Event("focus")); } catch {}
+                        const deadline = Date.now() + 6000;
+                        function poll() {
+                          const r = document.documentElement;
+                          if (
+                            r.getAttribute("data-loom-mood") === "sage" &&
+                            r.getAttribute("data-loom-accent") === "cobalt" &&
+                            r.getAttribute("data-loom-perf") === "quality"
+                          ) {
+                            done({ ok: true });
+                            return;
+                          }
+                          if (Date.now() > deadline) {
+                            done({ ok: false, mood: r.getAttribute("data-loom-mood"), accent: r.getAttribute("data-loom-accent"), perf: r.getAttribute("data-loom-perf") });
+                            return;
+                          }
+                          setTimeout(poll, 80);
+                        }
+                        poll();
+                        """,
+                        "args": [],
+                        "scriptTimeout": 7000,
+                    },
+                )["value"]
+                assert nt_seed_res.get("ok"), f"about:newtab failed to reflect sage/cobalt/quality before malformed pref test: {nt_seed_res}"
+
                 client.exec_chrome(
                     """
                     Services.prefs.setStringPref("loom.ui.mood", "undefined");

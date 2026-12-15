@@ -1190,9 +1190,9 @@ test("loom-ui.css enforces light-mode selector parity, semantic tokens, Windows 
     "contrast-dark and contrast-light must lock ambient alphas at 0"
   );
 
-  const lightStart = uiCss.indexOf("/* Light / Pastel Light / High-Contrast Light — Full Cascade-Safe Overrides");
+  const lightStart = uiCss.indexOf(" * Light / Pastel Light / High-Contrast Light — Full Cascade-Safe Overrides");
   const lightAltStart = uiCss.indexOf("/* Light, Pastel Light & High Contrast Light Chrome Tokens");
-  assert.ok(lightAltStart > 0 && lightStart > 0 || uiCss.includes("@media (-moz-platform: windows)"), "Missing light section");
+  assert.ok(lightAltStart > 0 && lightStart > 0, "Missing light section");
   const winBlockIdx = uiCss.lastIndexOf("@media (-moz-platform: windows)");
   const lightSection = uiCss.slice(winBlockIdx);
 
@@ -1315,6 +1315,16 @@ test("loom-newtab.css enforces dark & light Technical Grid, transparent moz-urlb
   ]) {
     assert.ok(lightNt.includes(sel), `Missing light-mode selector in loom-newtab.css: ${sel}`);
   }
+
+  const perfStart = ntCss.indexOf("/* Graduated performance tier overrides");
+  assert.ok(perfStart > lightNtStart, "Graduated performance overrides must follow light-mode block in loom-newtab.css");
+  const perfNt = ntCss.slice(perfStart);
+  assert.ok(
+    /\[data-loom-perf="ultra"\][^{}]*\[data-loom-perf-shadows="false"\][^{}]*moz-urlbar:is\(\[focused\],\s*:focus-within\):not\(\[popover-open\]\)\s*\.urlbar-background[^{}]*\{[^}]*box-shadow:\s*none\s*!important;/s.test(
+      perfNt
+    ),
+    'loom-newtab.css ultra / perf-shadows="false" must reset focused light moz-urlbar .urlbar-background box-shadow'
+  );
 });
 
 test("contentAreaDownloadsView.css, places/sidebar.css, progressmeter.css, and wordmarks support light/dark & reduced motion", () => {
