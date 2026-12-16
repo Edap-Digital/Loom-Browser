@@ -1,0 +1,32 @@
+# Force LF line endings for Gecko sources, patches, and POSIX shell scripts
+# so unified patches and MozillaBuild/Linux scripts never break with CRLF.
+* text=auto eol=lf
+
+*.sh text eol=lf
+*.patch text eol=lf
+*.env text eol=lf
+mozconfig text eol=lf
+*.js text eol=lf
+*.mjs text eol=lf
+*.css text eol=lf
+*.html text eol=lf
+*.xhtml text eol=lf
+*.ftl text eol=lf
+*.svg text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+*.py text eol=lf
+
+# Windows-native scripts & Inno Setup installer require CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+*.iss text eol=crlf
+
+*.png binary
+*.ico binary
+*.icns binary
+*.woff2 binary
+*.exe binary
+*.dll binary
+*.zip binary

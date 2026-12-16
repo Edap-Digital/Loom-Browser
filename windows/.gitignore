@@ -1,0 +1,17 @@
+# Large Gecko checkout, compiled object directory, and upstream l10n cache
+firefox/
+obj-loom/
+.l10n-upstream/
+dist/
+notes/
+
+# OS / editor artifacts
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.log
+__pycache__/
+*.pyc
+*.exe
+*.msi

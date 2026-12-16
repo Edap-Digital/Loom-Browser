@@ -1,0 +1,17 @@
+# Loom Browser Geliştirme Kuralları
+- Bu proje Mozilla Gecko tabanlı özel bir tarayıcıdır (Loom).
+- Derleme çıktı dizini: `../obj-loom`
+- **Windows (PowerShell — Önerilen):**
+  - Kurulum: `.\scripts\setup.ps1 -Artifact` (hızlı UI) veya `.\scripts\setup.ps1` (tam C++/release)
+  - Overlay & yama uygulama + Windows `.ico`/`.png` üretimi: `.\scripts\apply.ps1`
+  - Arayüz (XHTML/CSS/JS) hızlı derleme: `.\scripts\build-windows.ps1 faster`
+  - Tam C++/Rust derleme: `.\scripts\build-windows.ps1 build`
+  - Dil paketlerini tazeleme: `.\scripts\install-locales.ps1`
+  - Tarayıcıyı başlatma: `.\scripts\build-windows.ps1 run`
+  - Windows dağıtım paketi (`.zip` + Inno Setup `.exe`): `.\scripts\package-windows.ps1`
+  - Birim / güvenlik testleri: `node scripts\test-loom.mjs`
+- **Linux:**
+  - Arayüz (XHTML/CSS/JS) değişikliklerini test etmek için `$(uv python find 3.12) ./mach build faster` komutunu kullan.
+  - C++ veya Rust çekirdek dosyaları değiştiğinde `$(uv python find 3.12) ./mach build` çalıştır.
+  - Tarayıcıyı başlatmak için `$(uv python find 3.12) ./mach run` kullan.
+- Arayüz iskeleti `browser/base/content/browser.xhtml`, temalar `browser/themes/shared/`, sekme ve RAM yönetimi `browser/components/tabbrowser/` altındadır.

@@ -3,6 +3,10 @@ firefox/
 obj-*/
 .l10n-upstream/
 dist/
+windows/firefox/
+windows/obj-*/
+windows/.l10n-upstream/
+windows/dist/
 notes/
 denetim/
 _quarantine_backup/

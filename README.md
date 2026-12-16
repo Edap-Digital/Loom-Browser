@@ -121,7 +121,7 @@ En güncel **Beta** sürümlerini **[GitHub Releases](https://github.com/Edap-Di
 <details>
 <summary><strong>Geliştiriciler İçin Kaynaktan Derleme / Building from Source</strong></summary>
 
-- **Windows 10/11:** Adım adım kurulum rehberi ve tek komutluk otomatik paketleyici (`scripts/setup-windows.ps1`) için **[WINDOWS_BUILD.md](WINDOWS_BUILD.md)** dosyasına bakın.
-- **Linux:** `./scripts/setup.sh`, `cd firefox && $(uv python find 3.12) ./mach build`, `./scripts/install-locales.sh` ve paketleme için `./scripts/package-linux.sh`. Otomatik testler: `node scripts/test-loom.mjs` ve `python3 scripts/test-loom-e2e.py`.
+- **Windows 10/11 (MozillaBuild):** Windows'a özel yerel derleme ve Inno Setup paketleme kaynakları **`windows/`** klasöründedir (`windows/scripts/setup.ps1`, `windows/scripts/build-windows.ps1`, `windows/scripts/package-windows.ps1`). Adım adım kurulum ve MozillaBuild rehberi için **[WINDOWS_BUILD.md](WINDOWS_BUILD.md)** dosyasına bakın.
+- **Linux:** Kök dizinde `./scripts/setup.sh`, `cd firefox && $(uv python find 3.12) ./mach build`, `./scripts/install-locales.sh` ve paketleme için `./scripts/package-linux.sh`. Otomatik testler: `node scripts/test-loom.mjs` ve `python3 scripts/test-loom-e2e.py`.
 
 </details>

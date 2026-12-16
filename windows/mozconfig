@@ -1,0 +1,7 @@
+ac_add_options --enable-application=browser
+export MOZ_APP_NAME=loom
+export MOZ_APP_DISPLAYNAME=Loom
+mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/../obj-loom
+ac_add_options --disable-crashreporter
+ac_add_options --disable-updater
+ac_add_options --enable-optimize
