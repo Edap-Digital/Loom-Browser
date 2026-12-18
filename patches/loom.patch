@@ -98,7 +98,7 @@ index c06993a8f543..15a851e44551 100644
      var where = lazy.BrowserUtils.whereToOpenLink(data);
      if (where == "current") {
 diff --git a/browser/app/profile/firefox.js b/browser/app/profile/firefox.js
-index 58b364b49e21..ca551e4473df 100644
+index 58b364b49e21..865a0b408872 100644
 --- a/browser/app/profile/firefox.js
 +++ b/browser/app/profile/firefox.js
 @@ -82,10 +82,8 @@ pref("extensions.dataCollectionPermissions.enabled", true);
@@ -280,7 +280,7 @@ index 58b364b49e21..ca551e4473df 100644
  pref("browser.ml.chat.hideLocalhost", true);
  pref("browser.ml.chat.maxLength", 7000);
  pref("browser.ml.chat.menu", true);
-@@ -4005,3 +4122,222 @@ pref("distribution.mozillaonline.ignore", true);
+@@ -4005,3 +4122,242 @@ pref("distribution.mozillaonline.ignore", true);
  #ifdef XP_MACOSX
    pref("browser.macAppMenu.setAsDefaultShown", false);
  #endif
@@ -347,38 +347,53 @@ index 58b364b49e21..ca551e4473df 100644
 +pref("loom.tabs.autoDiscard.timeoutMs", 180000);
 +pref("loom.tabs.autoDiscard.checkIntervalMs", 20000);
 +
-+// Balanced multi-process bounds: allow 2 webIsolated processes per origin so heavy video SPAs (YouTube Shorts) never stall
-+pref("dom.ipc.processCount", 4);
-+pref("dom.ipc.processCount.webIsolated", 2);
-+pref("dom.ipc.processPrelaunch.enabled", false);
-+pref("dom.ipc.processPrelaunch.fission.number", 0);
-+pref("dom.ipc.keepProcessesAlive.web", 0);
++// Balanced multi-process bounds: keep heavy JS SPAs & video sites responsive without main-thread contention
++pref("dom.ipc.processCount", 8);
++pref("dom.ipc.processCount.webIsolated", 4);
++// Keep 1 lightweight warm content process ready so new tabs/navigations open with zero cold-start lag
++pref("dom.ipc.processPrelaunch.enabled", true);
++pref("dom.ipc.processPrelaunch.fission.number", 1);
++pref("dom.ipc.keepProcessesAlive.web", 1);
 +
-+// Video-safe RAM caches, media buffers, background timer throttling & SpiderMonkey GC
-+pref("browser.cache.memory.capacity", 65536);
-+pref("browser.cache.memory.max_entry_size", 5120);
++// Video-safe RAM caches, media buffers, background timer throttling & jank-free SpiderMonkey GC
++pref("browser.cache.disk.enable", true);
++pref("browser.cache.memory.capacity", 131072);
++pref("browser.cache.memory.max_entry_size", 10240);
 +pref("browser.sessionhistory.max_entries", 20);
 +pref("image.mem.discardable", true);
 +pref("image.mem.animated.discardable", true);
 +pref("image.mem.surfacecache.max_size_kb", 131072);
 +pref("image.mem.surfacecache.min_expiration_ms", 30000);
++pref("image.mem.decode_bytes_at_a_time", 32768);
++pref("gfx.canvas.accelerated.cache-size", 256);
 +pref("media.cache_readahead_limit", 60);
 +pref("media.cache_resume_threshold", 30);
 +// Disable experimental Nightly Vulkan video decoder (causes frozen video / audio-only playback on Linux NVIDIA/Wayland YouTube Shorts)
 +pref("media.hardware-video-decoding-vulkan.enabled", false);
 +pref("media.hardware-video-decoding-vulkan.force-enabled", false);
 +pref("dom.min_background_timeout_value", 1000);
-+pref("javascript.options.mem.gc_allocation_threshold_mb", 16);
++pref("javascript.options.mem.gc_allocation_threshold_mb", 27);
 +pref("javascript.options.mem.gc_balanced_heap_limits", true);
-+pref("javascript.options.mem.gc_low_frequency_heap_growth", 115);
-+pref("javascript.options.mem.gc_high_frequency_small_heap_growth", 150);
-+pref("javascript.options.mem.gc_high_frequency_large_heap_growth", 120);
++pref("javascript.options.mem.gc_low_frequency_heap_growth", 140);
++pref("javascript.options.mem.gc_high_frequency_small_heap_growth", 250);
++pref("javascript.options.mem.gc_high_frequency_large_heap_growth", 145);
 +pref("javascript.options.mem.gc_incremental", true);
 +pref("browser.tabs.min_inactive_duration_before_unload", 120000);
 +
-+// Disable unused background prefetching, tab hover bitmaps, ML link preview & unused Activity Stream feeds
++// Fast page loads: HTTP/3, parallel connections, DNS/TLS caching & instant first paint (zero site breakage)
++pref("network.http.http3.enable", true);
++pref("network.http.max-connections", 1200);
++pref("network.http.max-persistent-connections-per-server", 10);
++pref("network.dns.disablePrefetch", false);
++pref("network.dnsCacheEntries", 1000);
++pref("network.dnsCacheExpiration", 3600);
++pref("network.ssl_tokens_cache_capacity", 10240);
++pref("nglayout.initialpaint.delay", 0);
++pref("nglayout.initialpaint.delay_in_oopif", 0);
++pref("content.notify.interval", 100000);
++
++// Disable unused background page prefetching, tab hover bitmaps, ML link preview & unused Activity Stream feeds
 +pref("network.prefetch-next", false);
-+pref("network.dns.disablePrefetch", true);
 +pref("browser.tabs.hoverPreview.enabled", false);
 +pref("browser.ml.enable", false);
 +pref("browser.ml.linkPreview.enabled", false);
@@ -424,6 +439,11 @@ index 58b364b49e21..ca551e4473df 100644
 +pref("loom.features.selectionBar.enabled", true);
 +pref("loom.ui.tabHoverPreview.enabled", true);
 +pref("loom.newtab.scratchpad", "");
++
++// Loom Tab Groups & Responsive Vertical Tab Drag-and-Drop
++pref("browser.tabs.groups.enabled", true);
++pref("browser.tabs.dragDrop.moveOverThresholdPercent", 50);
++pref("browser.tabs.dragDrop.createGroup.delayMS", 400);
 +
 +// Loom-to-Loom Safe Syncable Preferences (ignored safely by standard Firefox clients)
 +pref("services.sync.prefs.sync.loom.ui.mood", true);
@@ -4520,6 +4540,39 @@ index c9438c1d7d1c..a557184b8b2e 100644
      this.tabContainer.destroy();
      Services.obs.removeObserver(this, "contextual-identity-updated");
      Services.obs.removeObserver(this, "intl:app-locales-changed");
+diff --git a/browser/components/tabbrowser/content/tabs.mjs b/browser/components/tabbrowser/content/tabs.mjs
+index 8eb1b924c40b..3dd872003597 100644
+--- a/browser/components/tabbrowser/content/tabs.mjs
++++ b/browser/components/tabbrowser/content/tabs.mjs
+@@ -1135,6 +1135,9 @@ export class MozTabbrowserTabs extends MozElements.TabsBase {
+     let pinnedChildren = Array.from(this.pinnedTabsContainer.children);
+ 
+     for (let child of [...pinnedChildren, ...unpinnedChildren]) {
++      if (child.hasAttribute("loom-space-hidden")) {
++        continue;
++      }
+       if (
+         !(
+           (isTab(child) && child.visible) ||
+@@ -1146,12 +1149,15 @@ export class MozTabbrowserTabs extends MozElements.TabsBase {
+       }
+ 
+       if (isTabGroup(child)) {
++        let tabsAndSplitViews = child.tabsAndSplitViews.filter(
++          node => node.visible && !node.hasAttribute("loom-space-hidden")
++        );
++        if (!tabsAndSplitViews.length && !child.collapsed) {
++          continue;
++        }
+         child.labelElement.elementIndex = elementIndex++;
+         dragAndDropElements.push(child.labelElement);
+ 
+-        let tabsAndSplitViews = child.tabsAndSplitViews.filter(
+-          node => node.visible
+-        );
+         tabsAndSplitViews.forEach(ele => {
+           ele.elementIndex = elementIndex++;
+         });
 diff --git a/browser/extensions/newtab/lib/AboutPreferences.sys.mjs b/browser/extensions/newtab/lib/AboutPreferences.sys.mjs
 index 7f040d461158..f34831d9257d 100644
 --- a/browser/extensions/newtab/lib/AboutPreferences.sys.mjs

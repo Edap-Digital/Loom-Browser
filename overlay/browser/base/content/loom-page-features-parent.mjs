@@ -77,13 +77,13 @@ function getHostFromUri(uriStr) {
   }
 }
 
-function sanitizeHttpUrl(uriStr) {
+function sanitizeWebOrFileUrl(uriStr) {
   if (typeof uriStr !== "string" || uriStr.length > MAX_URL_LEN) {
     return "";
   }
   try {
     const u = new URL(uriStr);
-    if (u.protocol !== "http:" && u.protocol !== "https:") {
+    if (u.protocol !== "http:" && u.protocol !== "https:" && u.protocol !== "file:") {
       return "";
     }
     return u.href;
@@ -142,7 +142,7 @@ function sanitizeSelectionPayload(rawData) {
     typeof rawData.pageTitle === "string"
       ? rawData.pageTitle.slice(0, MAX_TITLE_LEN)
       : "";
-  const pageUrl = sanitizeHttpUrl(rawData.pageUrl);
+  const pageUrl = sanitizeWebOrFileUrl(rawData.pageUrl);
 
   return {
     text,
@@ -198,15 +198,16 @@ export class LoomPageFeaturesParent extends JSWindowActorParent {
 
       switch (msg.name) {
         case "LoomPage:InitQuery": {
-          const host = getHostFromUri(msg.data?.url);
-          if (!host) {
+          const validUrl = sanitizeWebOrFileUrl(msg.data?.url);
+          if (!validUrl) {
             return {
               darkMode: false,
               selectionBar: false,
             };
           }
+          const host = getHostFromUri(validUrl);
           return {
-            darkMode: this._isDarkEnabledForHost(host),
+            darkMode: host ? this._isDarkEnabledForHost(host) : false,
             selectionBar: Services.prefs.getBoolPref(
               "loom.features.selectionBar.enabled",
               true

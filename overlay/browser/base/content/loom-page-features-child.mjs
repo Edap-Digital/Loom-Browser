@@ -71,6 +71,7 @@ export class LoomPageFeaturesChild extends JSWindowActorChild {
     this._selectionEnabled = false;
     this._lastEditableFocus = false;
     this._selTimer = null;
+    this._pointerDown = false;
     this._listenersBound = false;
     this._onMouseDown = null;
     this._onScroll = null;
@@ -125,7 +126,7 @@ export class LoomPageFeaturesChild extends JSWindowActorChild {
   _bindDismissListeners() {
     if (
       !this._isTopContent() ||
-      !this._isHttpOrHttps() ||
+      !this._isWebOrFile() ||
       this._listenersBound ||
       !this.contentWindow ||
       !this.document
@@ -137,9 +138,12 @@ export class LoomPageFeaturesChild extends JSWindowActorChild {
     const doc = this.document;
 
     this._onMouseDown = () => {
+      this._pointerDown = true;
+      this._clearTimers();
       this._sendSelectionClear();
     };
     this._onScroll = () => {
+      this._clearTimers();
       this._sendSelectionClear();
     };
     doc.addEventListener("mousedown", this._onMouseDown, { passive: true });
@@ -158,7 +162,7 @@ export class LoomPageFeaturesChild extends JSWindowActorChild {
     }
     this._bindDismissListeners();
     this._initPromise = (async () => {
-      if (!this._isTopContent() || !this._isHttpOrHttps()) {
+      if (!this._isTopContent() || !this._isWebOrFile()) {
         this._initialized = true;
         return;
       }
@@ -168,14 +172,16 @@ export class LoomPageFeaturesChild extends JSWindowActorChild {
           url: String(this.document?.location?.href || ""),
         });
       } catch {
+        this._initPromise = null;
         return;
       }
       if (!config || !this.document) {
+        this._initPromise = null;
         return;
       }
       this._initialized = true;
       this._selectionEnabled = Boolean(config.selectionBar);
-      if (config.darkMode) {
+      if (config.darkMode && this._isHttpOrHttps()) {
         this._applyDarkMode(true);
       }
     })();
@@ -188,11 +194,11 @@ export class LoomPageFeaturesChild extends JSWindowActorChild {
     } catch {}
   }
 
-  _scheduleSelectionCheck(target) {
+  _scheduleSelectionCheck(target, delayMs = 95) {
     if (
       !this._selectionEnabled ||
       !this._isTopContent() ||
-      !this._isHttpOrHttps() ||
+      !this._isWebOrFile() ||
       !this.contentWindow
     ) {
       return;
@@ -203,14 +209,14 @@ export class LoomPageFeaturesChild extends JSWindowActorChild {
     this._selTimer = this.contentWindow.setTimeout(() => {
       this._selTimer = null;
       this._inspectSelection(target);
-    }, 110);
+    }, delayMs);
   }
 
   _inspectSelection(target) {
     if (
       !this._selectionEnabled ||
       !this._isTopContent() ||
-      !this._isHttpOrHttps() ||
+      !this._isWebOrFile() ||
       !this.contentWindow ||
       !this.document
     ) {
@@ -286,6 +292,9 @@ export class LoomPageFeaturesChild extends JSWindowActorChild {
   _handleEditableFocusIn(event) {
     const target = event.composedPath?.()[0] || event.target;
     const editable = isEditableNode(target);
+    if (editable === this._lastEditableFocus) {
+      return;
+    }
     this._lastEditableFocus = editable;
     try {
       this.sendAsyncMessage("LoomPage:EditableFocus", {
@@ -328,7 +337,7 @@ export class LoomPageFeaturesChild extends JSWindowActorChild {
       }
 
       case "pageshow": {
-        if (!this._isHttpOrHttps()) {
+        if (!this._isWebOrFile()) {
           return;
         }
         if (!this._initialized) {
@@ -337,22 +346,54 @@ export class LoomPageFeaturesChild extends JSWindowActorChild {
         return;
       }
 
-      case "mouseup": {
+      case "mouseup":
+      case "pointerup": {
+        this._pointerDown = false;
         if (
           !this._isTopContent() ||
-          !this._isHttpOrHttps() ||
+          !this._isWebOrFile() ||
           event.button !== 0
         ) {
           return;
         }
         await this._ensureInitialized();
         const target = event.composedPath?.()[0] || event.target;
-        this._scheduleSelectionCheck(target);
+        this._scheduleSelectionCheck(target, 90);
+        return;
+      }
+
+      case "dblclick": {
+        this._pointerDown = false;
+        if (!this._isTopContent() || !this._isWebOrFile()) {
+          return;
+        }
+        await this._ensureInitialized();
+        const target = event.composedPath?.()[0] || event.target;
+        this._scheduleSelectionCheck(target, 70);
+        return;
+      }
+
+      case "selectionchange": {
+        if (
+          this._pointerDown ||
+          !this._isTopContent() ||
+          !this._isWebOrFile()
+        ) {
+          return;
+        }
+        await this._ensureInitialized();
+        const sel = this.contentWindow?.getSelection?.();
+        if (!sel || sel.isCollapsed || sel.rangeCount === 0) {
+          this._clearTimers();
+          this._sendSelectionClear();
+          return;
+        }
+        this._scheduleSelectionCheck(sel.anchorNode || this.document?.activeElement, 180);
         return;
       }
 
       case "keyup": {
-        if (!this._isTopContent() || !this._isHttpOrHttps()) {
+        if (!this._isTopContent() || !this._isWebOrFile()) {
           return;
         }
         if (event.key === "Escape") {
@@ -368,7 +409,7 @@ export class LoomPageFeaturesChild extends JSWindowActorChild {
         ) {
           await this._ensureInitialized();
           const target = event.composedPath?.()[0] || event.target;
-          this._scheduleSelectionCheck(target);
+          this._scheduleSelectionCheck(target, 110);
         }
         return;
       }
@@ -395,7 +436,7 @@ export class LoomPageFeaturesChild extends JSWindowActorChild {
         return true;
 
       case "LoomPage:SetSelectionBar":
-        if (!this._isTopContent() || !this._isHttpOrHttps()) {
+        if (!this._isTopContent() || !this._isWebOrFile()) {
           return false;
         }
         this._selectionEnabled = Boolean(msg.data?.enabled);

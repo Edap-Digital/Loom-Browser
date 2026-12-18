@@ -1186,6 +1186,7 @@
 
 :root[loom-ui="true"] #vertical-tabs {
   #tabbrowser-tabs[orient="vertical"] {
+    position: relative;
     --tab-text-color: var(--loom-tab-text);
     --tab-text-color-hover: var(--loom-tab-text-selected);
     --tab-text-color-selected: var(--loom-tab-text-selected);
@@ -1198,7 +1199,7 @@
   .tabbrowser-tab {
     position: relative;
 
-    &:active > .tab-stack > .tab-background {
+    &:active:not([dragtarget]) > .tab-stack > .tab-background {
       transform: scale(0.985);
     }
 
@@ -1242,8 +1243,37 @@
     }
   }
 
-  .tabbrowser-tab[loom-space-hidden="true"] {
+  .tabbrowser-tab[loom-space-hidden="true"],
+  tab-group[loom-space-hidden="true"] {
     display: none !important;
+  }
+
+  /* Smooth 1:1 pointer tracking during vertical tab drag */
+  #tabbrowser-tabs[movingtab] .tabbrowser-tab[dragtarget],
+  #tabbrowser-tabs[movingtab] tab-group .tab-group-label-container[dragtarget] {
+    transition: none !important;
+  }
+
+  /* Native Tab Groups — Loom Obsidian & Multi-Theme Styling */
+  tab-group {
+    margin-block: 2px;
+  }
+
+  tab-group > .tab-group-label-container {
+    margin-block: 2px 3px;
+  }
+
+  tab-group > .tab-group-label-container > .tab-group-label {
+    border-radius: 7px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    transition:
+      opacity var(--loom-duration-fast) var(--loom-ease-out),
+      filter var(--loom-duration-fast) var(--loom-ease-out);
+
+    &:hover {
+      filter: brightness(1.08);
+    }
   }
 
   .tab-label-container {
@@ -4759,7 +4789,10 @@
  * 25. Containment, Graduated 4-Tier Performance Profiles & Reduce Motion
  * ========================================================================== */
 
-:root[loom-ui="true"] #sidebar-container,
+:root[loom-ui="true"] #sidebar-container {
+  contain: style;
+}
+
 :root[loom-ui="true"] #loom-command-list,
 :root[loom-ui="true"] #loom-media-dock,
 :root[loom-ui="true"] #loom-perf-hud,
@@ -5186,6 +5219,15 @@
     border-color: var(--loom-border-strong);
     color: var(--loom-light-ink);
     box-shadow: var(--loom-shadow);
+  }
+
+  & .loom-sel-btn {
+    color: var(--loom-light-ink);
+
+    &:hover {
+      background-color: var(--loom-light-pill-hover);
+      color: var(--loom-light-ink);
+    }
   }
 
   & .loom-cmd-input-wrap,

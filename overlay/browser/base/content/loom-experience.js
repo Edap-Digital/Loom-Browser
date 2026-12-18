@@ -1654,6 +1654,9 @@
         }
       }
     }
+    for (const grp of gBrowser.tabGroups || []) {
+      grp.removeAttribute("loom-space-hidden");
+    }
   }
 
   function openNewTabInSpace(spaceId) {
@@ -1778,6 +1781,15 @@
             gBrowser.tabContainer._invalidateCachedVisibleTabs?.();
           }
         }
+      }
+
+      // Sync native Tab Groups visibility with active Space
+      for (const grp of gBrowser.tabGroups || []) {
+        const grpTabs = grp.tabs || [];
+        const hasVisibleTab = grpTabs.some(
+          t => !t.closing && !t.hidden && !t.hasAttribute("loom-space-hidden")
+        );
+        grp.toggleAttribute("loom-space-hidden", grpTabs.length > 0 && !hasVisibleTab);
       }
 
       updateSpacesVisualState();
@@ -2286,14 +2298,16 @@
             }
           }
 
-          const spacesEnabled = hotPrefs.spaces;
-          // Hide Firefox Tab Groups items when Loom Spaces is active (Spaces replaces them)
-          if (spacesEnabled) {
-            for (const id of TAB_GROUP_ITEMS) {
-              const node = document.getElementById(id);
-              if (node) {
-                node.hidden = true;
-              }
+          // Native Tab Groups remain available alongside Loom Spaces; ensure lazy Fluent IDs resolve
+          try {
+            window.MozXULElement?.insertFTLIfNeeded?.("browser/tabbrowser.ftl");
+            window.MozXULElement?.insertFTLIfNeeded?.("browser/tabContextMenu.ftl");
+          } catch {}
+          for (const id of TAB_GROUP_ITEMS) {
+            const node = document.getElementById(id);
+            if (node && node.hasAttribute("data-lazy-l10n-id") && !node.hasAttribute("data-l10n-id")) {
+              node.setAttribute("data-l10n-id", node.getAttribute("data-lazy-l10n-id"));
+              node.removeAttribute("data-lazy-l10n-id");
             }
           }
 
@@ -6643,7 +6657,7 @@
     const procGlobal = Cu.getGlobalForObject(Services);
     if (!procGlobal.__loomUpdaterState) {
       procGlobal.__loomUpdaterState = {
-        currentVersion: getPref("loom.app.version", "string", "1.0.0"),
+        currentVersion: getPref("loom.app.version", "string", "1.0.1"),
         status: "idle", // idle | checking | upToDate | available | downloading | verifying | ready | error
         progress: 0,
         latest: null,
@@ -7035,7 +7049,9 @@
               procFile.initWithPath(stagedNorm);
               const proc = Cc["@mozilla.org/process/util;1"].createInstance(Ci.nsIProcess);
               proc.init(procFile);
-              proc.run(false, ["/S"], 1);
+              // Inno Setup silent update flags (closes running Loom & relaunches after install)
+              const args = ["/SILENT", "/CLOSEAPPLICATIONS", "/RESTARTAPPLICATIONS"];
+              proc.run(false, args, args.length);
               launched = true;
             } else {
               const cmdPath = PathUtils.join(PathUtils.tempDir, "loom-self-update.cmd");
@@ -7119,6 +7135,12 @@
           return updState;
         }
         const { asset, shaAsset } = pickReleaseAsset(data.assets);
+        if (!asset) {
+          updState.status = "upToDate";
+          updState.latest = null;
+          notifyUpdaterChanged();
+          return updState;
+        }
         updState.latest = {
           version: ver,
           tag,
@@ -7252,6 +7274,9 @@
             DOMContentLoaded: { capture: true },
             pageshow: { capture: true },
             mouseup: { capture: true },
+            pointerup: { capture: true },
+            dblclick: { capture: true },
+            selectionchange: { capture: true },
             keyup: { capture: true },
             focusin: { capture: true },
             focusout: { capture: true },
@@ -7625,21 +7650,25 @@
       );
       document.documentElement.appendChild(selBarEl);
 
-      // Position cleanly centered above selection inside browser viewport
+      // Position cleanly centered above selection inside browser viewport (zoom-aware)
       const brRect = browser.getBoundingClientRect();
+      const zoom = Number(browser.fullZoom) || 1;
       const barRect = selBarEl.getBoundingClientRect();
       const barW = barRect.width || 310;
       const barH = barRect.height || 36;
-      const centerX = brRect.left + data.rect.left + data.rect.width / 2;
-      const left = Math.max(
-        brRect.left + 10,
-        Math.min(centerX - barW / 2, brRect.right - barW - 10)
-      );
-      let top = brRect.top + data.rect.top - barH - 10;
-      if (top < brRect.top + 8) {
+      const selLeft = data.rect.left * zoom;
+      const selTop = data.rect.top * zoom;
+      const selWidth = data.rect.width * zoom;
+      const selBottom = data.rect.bottom * zoom;
+      const centerX = brRect.left + selLeft + selWidth / 2;
+      const maxLeft = Math.min(brRect.right, window.innerWidth) - barW - 10;
+      const minLeft = Math.max(brRect.left + 10, 10);
+      const left = Math.max(minLeft, Math.min(centerX - barW / 2, maxLeft));
+      let top = brRect.top + selTop - barH - 10;
+      if (top < Math.max(brRect.top + 8, 8)) {
         top = Math.min(
-          brRect.bottom - barH - 12,
-          brRect.top + data.rect.bottom + 10
+          Math.min(brRect.bottom, window.innerHeight) - barH - 12,
+          brRect.top + selBottom + 10
         );
       }
       selBarEl.style.left = `${Math.round(left)}px`;

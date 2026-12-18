@@ -1473,7 +1473,7 @@ const MESSAGES = {
       "Saate göre otomatik olarak Günaydın, İyi günler, İyi akşamlar veya İyi geceler yazar.",
     "newtab.nameTitle": "Karşılama İsmi",
     "newtab.nameDesc": "Boş bırakırsan yalnızca selamlama ve tarih görünür.",
-    "newtab.namePlaceholder": "Örn. Ege",
+    "newtab.namePlaceholder": "Örn. Deniz",
     "newtab.noteTitle": "Kişisel Odak Satırı",
     "newtab.noteDesc": "İsteğe bağlı; karşılamanın altında sade bir günlük not veya motto gösterir.",
     "newtab.notePlaceholder": "Örn. Sakin ve odaklı çalış.",
