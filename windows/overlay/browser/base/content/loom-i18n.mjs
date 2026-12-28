@@ -208,7 +208,6 @@ const MESSAGES = {
     "update.autoDesc":
       "Downloads new Loom releases silently and installs on restart. When off, an Update button appears next to Extensions.",
     "update.checkBtn": "Check for Updates",
-    "update.installLatestPlatform": "Install Latest {platform} Package",
     "update.checking": "Checking for updates…",
     "update.upToDate": "Loom is up to date (v{ver})",
     "update.available": "Update available: v{ver}",
@@ -1201,7 +1200,6 @@ const MESSAGES = {
     "update.autoDesc":
       "Açıkken yeni Loom sürümleri arka planda indirilip yeniden başlatmada kurulur. Kapalıyken Uzantılar yanında Güncelle düğmesi çıkar.",
     "update.checkBtn": "Güncellemeleri Denetle",
-    "update.installLatestPlatform": "Güncel {platform} Paketini Kur",
     "update.checking": "Güncellemeler denetleniyor…",
     "update.upToDate": "Loom güncel (v{ver})",
     "update.available": "Yeni sürüm hazır: v{ver}",

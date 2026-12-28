@@ -99,11 +99,9 @@
     if (VALID_MOODS.has(s)) {
       return s;
     }
-    if (typeof cachedRuntimePacks !== "undefined") {
-      for (const pack of cachedRuntimePacks) {
-        if ((pack.themes || []).some(th => th?.id === s)) {
-          return s;
-        }
+    for (const pack of cachedRuntimePacks) {
+      if ((pack.themes || []).some(th => th?.id === s)) {
+        return s;
       }
     }
     return "obsidian";
@@ -117,11 +115,9 @@
     if (VALID_ACCENTS.has(s)) {
       return s;
     }
-    if (typeof cachedRuntimePacks !== "undefined") {
-      for (const pack of cachedRuntimePacks) {
-        if ((pack.accents || []).some(ac => ac?.id === s)) {
-          return s;
-        }
+    for (const pack of cachedRuntimePacks) {
+      if ((pack.accents || []).some(ac => ac?.id === s)) {
+        return s;
       }
     }
     return "mono";

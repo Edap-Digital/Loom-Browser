@@ -981,7 +981,7 @@ function normalizeMoodId(raw) {
   if (VALID_MOODS.has(s)) {
     return s;
   }
-  if (typeof _loomPacks !== "undefined" && _loomPacks.getDynamicThemes().some(th => th.id === s)) {
+  if (_loomPacks.getDynamicThemes().some(th => th.id === s)) {
     return s;
   }
   return "obsidian";
@@ -995,7 +995,7 @@ function normalizeAccentId(raw) {
   if (VALID_ACCENTS.has(s)) {
     return s;
   }
-  if (typeof _loomPacks !== "undefined" && _loomPacks.getDynamicAccents().some(ac => ac.id === s)) {
+  if (_loomPacks.getDynamicAccents().some(ac => ac.id === s)) {
     return s;
   }
   return "mono";
@@ -7749,28 +7749,9 @@ export const gLoomPane = {
       },
       t("update.checkBtn")
     );
-    const updInstallLatestBtn = el(
-      "button",
-      {
-        type: "button",
-        className: "loom-btn loom-btn-primary",
-        onClick: () => {
-          if (!updApi) {
-            return;
-          }
-          updInstallLatestBtn.disabled = true;
-          updApi.installLatestForPlatform?.().finally(() => {
-            updInstallLatestBtn.disabled = false;
-            refreshUpdaterRow();
-          });
-          refreshUpdaterRow();
-        },
-      },
-      t("update.installLatestPlatform", { platform: platformLabel })
-    );
     const refreshUpdaterRow = () => {
       const st = updApi?.getState?.() || {
-        currentVersion: "1.0.1",
+        currentVersion: "1.0.0",
         status: "idle",
         progress: 0,
         latest: null,
@@ -7808,7 +7789,7 @@ export const gLoomPane = {
         updActionBtn.disabled = false;
       } else {
         updStatusText.textContent = t("update.upToDate", {
-          ver: st.currentVersion || "1.0.1",
+          ver: st.currentVersion || "1.0.0",
         });
         updActionBtn.textContent = t("update.checkBtn");
         updActionBtn.disabled = false;
@@ -7863,12 +7844,7 @@ export const gLoomPane = {
             el("div", { className: "loom-row-title" }, t("update.groupTitle")),
             updStatusText
           ),
-          el(
-            "div",
-            { style: { display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" } },
-            updActionBtn,
-            updInstallLatestBtn
-          )
+          updActionBtn
         )
       )
     );
