@@ -8,6 +8,9 @@ const _loomI18n = ChromeUtils.importESModule(
 const _loomShortcuts = ChromeUtils.importESModule(
   "chrome://browser/content/loom-shortcuts.mjs"
 );
+const _loomPacks = ChromeUtils.importESModule(
+  "chrome://browser/content/loom-pack-manager.mjs"
+);
 const { AppConstants } = ChromeUtils.importESModule(
   "resource://gre/modules/AppConstants.sys.mjs"
 );
@@ -50,6 +53,7 @@ const VALID_BACKDROPS = new Set(["vignette", "matte", "grid", "dots", "horizon",
 
 const STUDIO_TABS = [
   { id: "appearance", labelKey: "studio.tab.appearance", icon: "swatch" },
+  { id: "packs", labelKey: "studio.tab.packs", icon: "package" },
   { id: "spaces", labelKey: "studio.tab.spaces", icon: "grid" },
   { id: "sidebar", labelKey: "studio.tab.sidebar", icon: "sidebar" },
   { id: "newtab", labelKey: "studio.tab.newtab", icon: "clock" },
@@ -303,6 +307,15 @@ const UI_ICONS = Object.assign(Object.create(null), SPACE_ICONS, {
   ],
   cloud: [
     ["path", { d: "M4.5 12.2h7.2a2.6 2.6 0 0 0 .4-5.2A3.7 3.7 0 0 0 5 6.1a2.7 2.7 0 0 0-.5 6.1z" }],
+  ],
+  package: [
+    ["path", { d: "M8 2 13.5 5v6L8 14 2.5 11V5z" }],
+    ["path", { d: "M2.5 5 8 8l5.5-3" }],
+    ["path", { d: "M8 8v6" }],
+  ],
+  snowflake: [
+    ["path", { d: "M8 2v12M2.8 5l10.4 6M13.2 5 2.8 11" }],
+    ["path", { d: "M6.5 3.3 8 4.6l1.5-1.3M6.5 12.7 8 11.4l1.5 1.3" }],
   ],
 });
 
@@ -895,6 +908,62 @@ const VALID_PERF_MODES = new Set([
   "custom",
 ]);
 
+function getAllMoods() {
+  const dyn = _loomPacks.getDynamicThemes();
+  if (!dyn.length) {
+    return MOODS;
+  }
+  const seen = new Set(MOODS.map(m => m.id));
+  const merged = [...MOODS];
+  for (const th of dyn) {
+    if (!th?.id || seen.has(th.id)) {
+      continue;
+    }
+    seen.add(th.id);
+    merged.push({
+      id: th.id,
+      nameKey: th.nameKey || th.id,
+      descKey: th.descKey || "",
+      bg: th.bg || "#0c1220",
+      surface: th.surface || "#16243b",
+      dot: th.dot || "#8ad8ff",
+      light: Boolean(th.light),
+      packId: th.packId || "",
+    });
+  }
+  return merged;
+}
+
+function getAllAccents() {
+  const dyn = _loomPacks.getDynamicAccents();
+  if (!dyn.length) {
+    return ACCENTS;
+  }
+  const seen = new Set(ACCENTS.map(a => a.id));
+  const merged = [...ACCENTS];
+  for (const ac of dyn) {
+    if (!ac?.id || seen.has(ac.id)) {
+      continue;
+    }
+    seen.add(ac.id);
+    merged.push({
+      id: ac.id,
+      labelKey: ac.labelKey || ac.id,
+      color: ac.color || "#8ad8ff",
+      packId: ac.packId || "",
+    });
+  }
+  return merged;
+}
+
+function isLightMoodId(moodId) {
+  if (LIGHT_MOODS.has(moodId)) {
+    return true;
+  }
+  const found = _loomPacks.getDynamicThemes().find(th => th.id === moodId);
+  return Boolean(found?.light);
+}
+
 function normalizeMoodId(raw) {
   const s = String(raw || "").trim().toLowerCase();
   if (!s || s === "null" || s === "undefined" || s === "default" || s === "dark") {
@@ -909,7 +978,13 @@ function normalizeMoodId(raw) {
   if (s === "hc-light" || s === "high-contrast-light") {
     return "contrast-light";
   }
-  return VALID_MOODS.has(s) ? s : "obsidian";
+  if (VALID_MOODS.has(s)) {
+    return s;
+  }
+  if (typeof _loomPacks !== "undefined" && _loomPacks.getDynamicThemes().some(th => th.id === s)) {
+    return s;
+  }
+  return "obsidian";
 }
 
 function normalizeAccentId(raw) {
@@ -917,7 +992,13 @@ function normalizeAccentId(raw) {
   if (!s || s === "null" || s === "undefined" || s === "default" || s === "white") {
     return "mono";
   }
-  return VALID_ACCENTS.has(s) ? s : "mono";
+  if (VALID_ACCENTS.has(s)) {
+    return s;
+  }
+  if (typeof _loomPacks !== "undefined" && _loomPacks.getDynamicAccents().some(ac => ac.id === s)) {
+    return s;
+  }
+  return "mono";
 }
 
 function normalizePerfMode(raw) {
@@ -1728,8 +1809,30 @@ export const gLoomPane = {
           Services.prefs.addObserver(wp, prefObserver);
         } catch {}
       }
+      const packsObserver = {
+        observe: (_subject, topic, data) => {
+          if (topic !== _loomPacks.PACKS_CHANGED_TOPIC) {
+            return;
+          }
+          safeStudio("packsObserver", () => {
+            try {
+              const info = data ? JSON.parse(data) : null;
+              if (Array.isArray(info?.removeRootAttributes)) {
+                for (const attr of info.removeRootAttributes) {
+                  document.documentElement.removeAttribute(attr);
+                }
+              }
+            } catch {}
+            this._loadPackStudioState(true);
+          });
+        },
+      };
+
       Services.obs.addObserver(tabTopicObserver, "loom-studio-select-tab");
       Services.obs.addObserver(localeObserver, "intl:app-locales-changed");
+      Services.obs.addObserver(packsObserver, _loomPacks.PACKS_CHANGED_TOPIC);
+
+      this._loadPackStudioState(false);
 
       this._syncStatsTicker();
 
@@ -1876,6 +1979,12 @@ export const gLoomPane = {
           try {
             Services.obs.removeObserver(localeObserver, "intl:app-locales-changed");
           } catch {}
+          try {
+            Services.obs.removeObserver(
+              packsObserver,
+              _loomPacks.PACKS_CHANGED_TOPIC
+            );
+          } catch {}
           this._stopStatsTicker();
           this._stopPreviewClockTicker();
           if (this._resetBtnTimer) {
@@ -1972,6 +2081,114 @@ export const gLoomPane = {
     );
   },
 
+  _tPack(packId, key) {
+    if (!key) {
+      return "";
+    }
+    const dict = this._packLocales?.get(packId);
+    if (dict && Object.hasOwn(dict, key)) {
+      return dict[key];
+    }
+    const base = t(key);
+    if (base && base !== key) {
+      return base;
+    }
+    if (this._packLocales) {
+      for (const d of this._packLocales.values()) {
+        if (d && Object.hasOwn(d, key)) {
+          return d[key];
+        }
+      }
+    }
+    return base;
+  },
+
+  _getAllStudioTabs() {
+    const tabs = [...STUDIO_TABS];
+    const seen = new Set(tabs.map(tb => tb.id));
+    for (const entry of this._packSchemas || []) {
+      const tabDef = entry?.schema?.tab;
+      if (!tabDef?.id || seen.has(tabDef.id)) {
+        continue;
+      }
+      seen.add(tabDef.id);
+      tabs.splice(2, 0, {
+        id: tabDef.id,
+        labelKey: tabDef.labelKey || tabDef.id,
+        icon: tabDef.icon || "package",
+        packId: entry.pack.id,
+      });
+    }
+    return tabs;
+  },
+
+  _syncPackStudioStyles() {
+    const activePacks = _loomPacks.getRuntimeSnapshot();
+    const desired = new Set();
+    for (const pack of activePacks) {
+      for (const href of pack.styles?.studio || []) {
+        desired.add(href);
+      }
+    }
+    for (const link of Array.from(
+      document.querySelectorAll('link[data-loom-pack="studio"]')
+    )) {
+      const href = link.getAttribute("href") || "";
+      if (!desired.has(href)) {
+        link.remove();
+      } else {
+        desired.delete(href);
+      }
+    }
+    const head = document.head || document.documentElement;
+    for (const href of desired) {
+      const link = document.createElementNS(XHTML_NS, "link");
+      link.setAttribute("rel", "stylesheet");
+      link.setAttribute("href", href);
+      link.setAttribute("data-loom-pack", "studio");
+      head.appendChild(link);
+    }
+  },
+
+  async _loadPackStudioState(forceRender = false) {
+    try {
+      const loc = getActiveLocale();
+      this._packLocales = this._packLocales || new Map();
+      this._packCatalog = await _loomPacks.loadCatalog(false);
+      await _loomPacks.rebuildRuntimeSnapshot();
+
+      const activePacks = _loomPacks.getRuntimeSnapshot();
+      const schemas = [];
+      for (const pack of activePacks) {
+        const dict = await _loomPacks.getPackLocaleDict(pack.id, loc);
+        this._packLocales.set(pack.id, dict);
+        const schema = await _loomPacks.getPackStudioSchema(pack.id);
+        if (schema && schema.tab?.id) {
+          schemas.push({ pack, schema, dict });
+        }
+      }
+      // Also load locale dicts for installed-but-disabled & catalog packs for display
+      for (const rec of _loomPacks.getInstalledRecords()) {
+        if (!this._packLocales.has(rec.id)) {
+          const dict = await _loomPacks.getPackLocaleDict(rec.id, loc);
+          this._packLocales.set(rec.id, dict);
+        }
+      }
+      this._packSchemas = schemas;
+      this._syncPackStudioStyles();
+
+      const allTabIds = new Set(this._getAllStudioTabs().map(tb => tb.id));
+      if (!allTabIds.has(this._activeTab)) {
+        this._activeTab = "packs";
+      }
+      if (forceRender || this._container) {
+        this._renderSection();
+      }
+    } catch (err) {
+      console.error("[LoomStudio:_loadPackStudioState]", err);
+    }
+  },
+
   _renderSection() {
     safeStudio("renderSection", () => {
       if (!this._container) {
@@ -1987,6 +2204,7 @@ export const gLoomPane = {
 
       const panels = {
         appearance: this._buildAppearanceTab(),
+        packs: this._buildPacksTab(),
         spaces: this._buildSpacesTab(),
         sidebar: this._buildSidebarTab(),
         newtab: this._buildNewTabTab(),
@@ -1997,30 +2215,34 @@ export const gLoomPane = {
         about: this._buildAboutTab(),
       };
 
+      for (const entry of this._packSchemas || []) {
+        const tid = entry?.schema?.tab?.id;
+        if (tid && !Object.hasOwn(panels, tid)) {
+          panels[tid] = this._buildSchemaPackTab(entry);
+        }
+      }
+
+      const panelNodes = [];
       for (const [id, panel] of Object.entries(panels)) {
         panel.id = `loom-tabpanel-${id}`;
         panel.setAttribute("role", "tabpanel");
         panel.setAttribute("aria-labelledby", `loom-tab-${id}`);
         panel.classList.add("loom-tab-panel");
         this._tabPanels.set(id, panel);
+        panelNodes.push(panel);
       }
 
       this._container.append(
         this._buildHeader(),
         this._buildMetricsStrip(),
         tabNav,
-        panels.appearance,
-        panels.spaces,
-        panels.sidebar,
-        panels.newtab,
-        panels.browsing,
-        panels.privacy,
-        panels.sync,
-        panels.system,
-        panels.about,
+        ...panelNodes,
         this._buildFooter()
       );
 
+      if (!this._tabPanels.has(this._activeTab)) {
+        this._activeTab = "appearance";
+      }
       this._selectTab(this._activeTab);
       this._refreshAll();
       this._syncPreviewClockTicker();
@@ -2033,7 +2255,8 @@ export const gLoomPane = {
         "loom.studio.pendingTab",
         ""
       );
-      if (pending && STUDIO_TABS.some(tab => tab.id === pending)) {
+      const allTabs = this._getAllStudioTabs();
+      if (pending && allTabs.some(tab => tab.id === pending)) {
         this._activeTab = pending;
         if (this._tabPanels.has(pending)) {
           this._selectTab(pending);
@@ -2068,8 +2291,12 @@ export const gLoomPane = {
       "aria-label": t("studio.title"),
     });
 
-    const tabIds = STUDIO_TABS.map(tab => tab.id);
-    for (const tab of STUDIO_TABS) {
+    const allTabs = this._getAllStudioTabs();
+    const tabIds = allTabs.map(tab => tab.id);
+    for (const tab of allTabs) {
+      const labelText = tab.packId
+        ? this._tPack(tab.packId, tab.labelKey)
+        : t(tab.labelKey);
       const btn = el(
         "button",
         {
@@ -2100,7 +2327,7 @@ export const gLoomPane = {
           },
         },
         svgIcon(tab.icon, 13),
-        el("span", {}, t(tab.labelKey))
+        el("span", {}, labelText)
       );
       this._tabButtons.set(tab.id, btn);
       bar.appendChild(btn);
@@ -2516,13 +2743,21 @@ export const gLoomPane = {
       pvBody.setAttribute("data-dim", String(dimDiscarded));
       pvSidebar.setAttribute("data-tools", toolsPos === "bottom" ? "bottom" : "top");
 
-      const moodObj = MOODS.find(m => m.id === moodId) || MOODS[0];
-      const accentObj = ACCENTS.find(a => a.id === accentId) || ACCENTS[0];
+      const allMoods = getAllMoods();
+      const allAccents = getAllAccents();
+      const moodObj = allMoods.find(m => m.id === moodId) || allMoods[0];
+      const accentObj = allAccents.find(a => a.id === accentId) || allAccents[0];
+      const moodLabel = moodObj.packId
+        ? this._tPack(moodObj.packId, moodObj.nameKey)
+        : t(moodObj.nameKey);
+      const accentLabel = accentObj.packId
+        ? this._tPack(accentObj.packId, accentObj.labelKey)
+        : t(accentObj.labelKey);
       const floatTxt = floating
         ? `${t("preview.floatingOn")} ${gap}px · R${radius}`
         : t("preview.floatingOff");
       const ambTxt = ambient ? t("preview.ambientOn") : t("preview.ambientOff");
-      specsEl.textContent = `${t(moodObj.nameKey)} · ${t(accentObj.labelKey)} · ${floatTxt} · ${ambTxt}`;
+      specsEl.textContent = `${moodLabel} · ${accentLabel} · ${floatTxt} · ${ambTxt}`;
     });
 
     let folded = false;
@@ -2563,7 +2798,7 @@ export const gLoomPane = {
     const swatchGrid = el("div", { className: "loom-mood-grid" });
     const moodButtons = [];
 
-    for (const mood of MOODS) {
+    for (const mood of getAllMoods()) {
       const preview = el(
         "div",
         {
@@ -2587,6 +2822,13 @@ export const gLoomPane = {
         )
       );
 
+      const moodName = mood.packId
+        ? this._tPack(mood.packId, mood.nameKey)
+        : t(mood.nameKey);
+      const moodDesc = mood.packId
+        ? this._tPack(mood.packId, mood.descKey)
+        : t(mood.descKey);
+
       const btn = el(
         "button",
         {
@@ -2597,7 +2839,7 @@ export const gLoomPane = {
             const normMood = normalizeMoodId(mood.id);
             setPref("loom.ui.websiteThemeAutoSync", "bool", true);
             setPref("loom.ui.mood", "string", normMood);
-            const isLightMood = LIGHT_MOODS.has(normMood);
+            const isLightMood = isLightMoodId(normMood);
             setPref(
               "layout.css.prefers-color-scheme.content-override",
               "int",
@@ -2606,8 +2848,8 @@ export const gLoomPane = {
           },
         },
         preview,
-        el("span", { className: "loom-mood-name" }, t(mood.nameKey)),
-        el("span", { className: "loom-mood-desc" }, t(mood.descKey))
+        el("span", { className: "loom-mood-name" }, moodName),
+        el("span", { className: "loom-mood-desc" }, moodDesc)
       );
       moodButtons.push(btn);
       swatchGrid.appendChild(btn);
@@ -2615,7 +2857,10 @@ export const gLoomPane = {
 
     const accentRow = el("div", { className: "loom-accent-strip" });
     const accentButtons = [];
-    for (const acc of ACCENTS) {
+    for (const acc of getAllAccents()) {
+      const accLabel = acc.packId
+        ? this._tPack(acc.packId, acc.labelKey)
+        : t(acc.labelKey);
       const btn = el(
         "button",
         {
@@ -2628,7 +2873,7 @@ export const gLoomPane = {
           className: "loom-accent-swatch",
           style: { backgroundColor: acc.color },
         }),
-        el("span", {}, t(acc.labelKey))
+        el("span", {}, accLabel)
       );
       accentButtons.push(btn);
       accentRow.appendChild(btn);
@@ -6957,6 +7202,480 @@ export const gLoomPane = {
   },
 
   /* ------------------------------------------------------------------------
+   * TAB: Texture Pack Store (Texture Mağazası)
+   * ------------------------------------------------------------------------ */
+
+  _buildPacksTab() {
+    const loc = getActiveLocale();
+    const installed = _loomPacks.getInstalledRecords();
+    const installedMap = new Map(installed.map(r => [r.id, r]));
+    const enabledSet = new Set(_loomPacks.getEnabledIds());
+    const catalog = Array.isArray(this._packCatalog) ? this._packCatalog : [];
+
+    const statusBanner = el("div", {
+      className: "loom-packs-status",
+      hidden: !this._packsStatusMsg,
+    });
+    if (this._packsStatusMsg) {
+      statusBanner.textContent = this._packsStatusMsg;
+    }
+
+    const setStatus = msg => {
+      this._packsStatusMsg = msg || "";
+      statusBanner.textContent = this._packsStatusMsg;
+      statusBanner.hidden = !this._packsStatusMsg;
+    };
+
+    const installLocalBtn = el(
+      "button",
+      {
+        type: "button",
+        className: "loom-btn loom-btn-primary",
+        onClick: async () => {
+          try {
+            installLocalBtn.disabled = true;
+            const manifest = await _loomPacks.pickAndInstallLocalPack(window);
+            if (manifest) {
+              const name = _loomPacks.pickLocalizedText(manifest.name, loc) || manifest.id;
+              setStatus(t("packs.statusInstalled", { name }));
+              await this._loadPackStudioState(true);
+            }
+          } catch (err) {
+            setStatus(t("packs.statusError", { error: err?.message || String(err) }));
+          } finally {
+            installLocalBtn.disabled = false;
+          }
+        },
+      },
+      svgIcon("package", 14),
+      el("span", {}, t("packs.installLocal"))
+    );
+
+    const header = el(
+      "div",
+      { className: "loom-packs-header" },
+      el(
+        "div",
+        { className: "loom-packs-header-copy" },
+        el("h2", { className: "loom-packs-title" }, t("packs.title")),
+        el("p", { className: "loom-packs-subtitle" }, t("packs.subtitle"))
+      ),
+      installLocalBtn
+    );
+
+    const grid = el("div", { className: "loom-packs-grid" });
+
+    // Merge catalog entries + any locally installed packs not in catalog
+    const items = [];
+    const seenIds = new Set();
+    for (const cat of catalog) {
+      if (!cat?.id || !cat?.manifest) {
+        continue;
+      }
+      seenIds.add(cat.id);
+      items.push({
+        id: cat.id,
+        baseUri: installedMap.get(cat.id)?.baseUri || cat.baseUri,
+        manifest: cat.manifest,
+        official: Boolean(cat.official),
+        source: installedMap.get(cat.id)?.source || "builtin",
+      });
+    }
+    for (const rec of installed) {
+      if (seenIds.has(rec.id)) {
+        continue;
+      }
+      seenIds.add(rec.id);
+      items.push({
+        id: rec.id,
+        baseUri: rec.baseUri,
+        manifest: null,
+        official: false,
+        source: rec.source || "local",
+      });
+    }
+
+    if (!items.length) {
+      grid.appendChild(
+        el("div", { className: "loom-surface-panel loom-packs-empty" }, t("packs.empty"))
+      );
+    }
+
+    for (const item of items) {
+      const card = el("article", { className: "loom-pack-card loom-surface-panel" });
+      const renderCardContent = manifest => {
+        card.textContent = "";
+        const isInstalled = installedMap.has(item.id);
+        const isEnabled = enabledSet.has(item.id);
+        const packName = _loomPacks.pickLocalizedText(manifest?.name, loc) || item.id;
+        const tagline = _loomPacks.pickLocalizedText(manifest?.tagline, loc) || "";
+        const desc = _loomPacks.pickLocalizedText(manifest?.description, loc) || "";
+        const version = manifest?.version || "1.0.0";
+        const author = manifest?.author?.name || "Edap Digital";
+        const iconUri = _loomPacks.resolvePackAssetUri(
+          item.baseUri,
+          manifest?.assets?.icon || "assets/icon.png"
+        );
+
+        const badges = el("div", { className: "loom-pack-badges" });
+        if (isEnabled) {
+          badges.appendChild(
+            el("span", { className: "loom-pack-badge is-active" }, t("packs.badgeActive"))
+          );
+        } else if (isInstalled) {
+          badges.appendChild(
+            el("span", { className: "loom-pack-badge is-installed" }, t("packs.badgeInstalled"))
+          );
+        }
+        if (item.official) {
+          badges.appendChild(
+            el("span", { className: "loom-pack-badge is-official" }, t("packs.badgeOfficial"))
+          );
+        }
+
+        const topRow = el(
+          "div",
+          { className: "loom-pack-card-head" },
+          iconUri
+            ? el("img", {
+                className: "loom-pack-icon",
+                src: iconUri,
+                alt: packName,
+              })
+            : el("div", { className: "loom-pack-icon is-fallback" }, svgIcon("package", 24)),
+          el(
+            "div",
+            { className: "loom-pack-meta" },
+            el(
+              "div",
+              { className: "loom-pack-title-row" },
+              el("h3", { className: "loom-pack-name" }, packName),
+              badges
+            ),
+            tagline ? el("div", { className: "loom-pack-tagline" }, tagline) : null,
+            el(
+              "div",
+              { className: "loom-pack-submeta" },
+              el("span", {}, `v${version}`),
+              el("span", {}, "·"),
+              el("span", {}, t("packs.byAuthor", { author }))
+            )
+          )
+        );
+
+        const body = el("div", { className: "loom-pack-body" });
+        if (desc) {
+          body.appendChild(el("p", { className: "loom-pack-desc" }, desc));
+        }
+
+        const previews = Array.isArray(manifest?.assets?.previews)
+          ? manifest.assets.previews
+          : [];
+        if (previews.length) {
+          const previewRow = el("div", { className: "loom-pack-previews" });
+          for (const rel of previews.slice(0, 4)) {
+            const pUri = _loomPacks.resolvePackAssetUri(item.baseUri, rel);
+            if (pUri) {
+              previewRow.appendChild(
+                el("img", {
+                  className: "loom-pack-preview-img",
+                  src: pUri,
+                  alt: packName,
+                  loading: "lazy",
+                })
+              );
+            }
+          }
+          body.appendChild(previewRow);
+        }
+
+        const tags = Array.isArray(manifest?.tags) ? manifest.tags : [];
+        if (tags.length) {
+          const tagsRow = el("div", { className: "loom-pack-tags" });
+          for (const tag of tags.slice(0, 8)) {
+            tagsRow.appendChild(el("span", { className: "loom-pack-tag" }, `#${tag}`));
+          }
+          body.appendChild(tagsRow);
+        }
+
+        const perms = Array.isArray(manifest?.permissions) ? manifest.permissions : [];
+        if (perms.length) {
+          const permsBox = el(
+            "div",
+            { className: "loom-pack-perms" },
+            el("span", { className: "loom-pack-perms-label" }, `${t("packs.permissions")}: `),
+            el("span", { className: "loom-pack-perms-list" }, perms.join(" · "))
+          );
+          body.appendChild(permsBox);
+        }
+
+        const actions = el("div", { className: "loom-pack-actions" });
+        if (!isInstalled) {
+          const installBtn = el(
+            "button",
+            {
+              type: "button",
+              className: "loom-btn loom-btn-primary",
+              onClick: async () => {
+                try {
+                  installBtn.disabled = true;
+                  await _loomPacks.installBuiltinPack(item.id);
+                  setStatus(t("packs.statusInstalled", { name: packName }));
+                  await this._loadPackStudioState(true);
+                } catch (err) {
+                  setStatus(t("packs.statusError", { error: err?.message || String(err) }));
+                  installBtn.disabled = false;
+                }
+              },
+            },
+            t("packs.install")
+          );
+          actions.appendChild(installBtn);
+        } else {
+          if (isEnabled) {
+            const schemaEntry = (this._packSchemas || []).find(
+              s => s.pack.id === item.id && s.schema?.tab?.id
+            );
+            if (schemaEntry) {
+              actions.appendChild(
+                el(
+                  "button",
+                  {
+                    type: "button",
+                    className: "loom-btn loom-btn-primary",
+                    onClick: () => this._selectTab(schemaEntry.schema.tab.id),
+                  },
+                  t("packs.openStudio")
+                )
+              );
+            }
+            const disableBtn = el(
+              "button",
+              {
+                type: "button",
+                className: "loom-btn",
+                onClick: async () => {
+                  try {
+                    disableBtn.disabled = true;
+                    await _loomPacks.disablePack(item.id);
+                    setStatus(t("packs.statusDisabled", { name: packName }));
+                    await this._loadPackStudioState(true);
+                  } catch (err) {
+                    setStatus(t("packs.statusError", { error: err?.message || String(err) }));
+                    disableBtn.disabled = false;
+                  }
+                },
+              },
+              t("packs.disable")
+            );
+            actions.appendChild(disableBtn);
+          } else {
+            const enableBtn = el(
+              "button",
+              {
+                type: "button",
+                className: "loom-btn loom-btn-primary",
+                onClick: async () => {
+                  try {
+                    enableBtn.disabled = true;
+                    await _loomPacks.enablePack(item.id);
+                    setStatus(t("packs.statusEnabled", { name: packName }));
+                    await this._loadPackStudioState(true);
+                  } catch (err) {
+                    setStatus(t("packs.statusError", { error: err?.message || String(err) }));
+                    enableBtn.disabled = false;
+                  }
+                },
+              },
+              t("packs.enable")
+            );
+            actions.appendChild(enableBtn);
+          }
+
+          const uninstallBtn = el(
+            "button",
+            {
+              type: "button",
+              className: "loom-btn loom-btn-danger",
+              onClick: async () => {
+                try {
+                  uninstallBtn.disabled = true;
+                  await _loomPacks.uninstallPack(item.id);
+                  setStatus(t("packs.statusUninstalled", { name: packName }));
+                  await this._loadPackStudioState(true);
+                } catch (err) {
+                  setStatus(t("packs.statusError", { error: err?.message || String(err) }));
+                  uninstallBtn.disabled = false;
+                }
+              },
+            },
+            t("packs.uninstall")
+          );
+          actions.appendChild(uninstallBtn);
+        }
+
+        card.append(topRow, body, actions);
+      };
+
+      if (item.manifest) {
+        renderCardContent(item.manifest);
+      } else {
+        card.appendChild(el("div", { className: "loom-pack-loading" }, item.id));
+        _loomPacks
+          .getPackManifest(item.id, item.baseUri)
+          .then(m => renderCardContent(m || { id: item.id }))
+          .catch(() => {});
+      }
+
+      grid.appendChild(card);
+    }
+
+    return el("div", { className: "loom-tab-stack" }, header, statusBanner, grid);
+  },
+
+  /* ------------------------------------------------------------------------
+   * DECLARATIVE PACK STUDIO TAB (from studio-schema.json)
+   * ------------------------------------------------------------------------ */
+
+  _buildSchemaPackTab(entry) {
+    const { pack, schema } = entry;
+    const packId = pack.id;
+    const tx = key => this._tPack(packId, key);
+    const children = [];
+
+    if (schema.hero) {
+      const hero = schema.hero;
+      const logoUri = hero.logo
+        ? _loomPacks.resolvePackAssetUri(pack.baseUri, hero.logo)
+        : "";
+      const actionsRow = el("div", { className: "loom-winter-banner-actions" });
+
+      for (const preset of hero.presets || []) {
+        const variantClass =
+          preset.variant === "warm"
+            ? " is-warm"
+            : preset.variant === "aurora"
+              ? " is-aurora"
+              : preset.variant === "ghost"
+                ? " is-ghost"
+                : "";
+        const btn = el(
+          "button",
+          {
+            type: "button",
+            className: `loom-winter-chip${variantClass}`,
+            onClick: () => {
+              if (preset.action === "loom.playStartupAnimation") {
+                try {
+                  Services.obs.notifyObservers(
+                    null,
+                    "loom-play-startup-animation",
+                    packId
+                  );
+                } catch {}
+                return;
+              }
+              if (preset.prefs && typeof preset.prefs === "object") {
+                for (const [prefName, val] of Object.entries(preset.prefs)) {
+                  if (typeof val === "boolean") {
+                    setPref(prefName, "bool", val);
+                  } else if (typeof val === "number") {
+                    setPref(prefName, "int", val);
+                  } else {
+                    setPref(prefName, "string", String(val));
+                  }
+                }
+                this._refreshAll();
+              }
+            },
+          },
+          preset.icon ? el("span", {}, `${preset.icon} `) : null,
+          el("span", {}, tx(preset.labelKey || preset.id))
+        );
+        actionsRow.appendChild(btn);
+      }
+
+      const heroEl = el(
+        "div",
+        { className: "loom-winter-banner" },
+        el(
+          "div",
+          { className: "loom-winter-banner-head" },
+          logoUri
+            ? el("img", {
+                className: "loom-winter-banner-logo",
+                src: logoUri,
+                alt: tx(hero.titleKey || ""),
+              })
+            : null,
+          el(
+            "div",
+            { className: "loom-winter-banner-copy" },
+            el(
+              "div",
+              { className: "loom-winter-banner-title-row" },
+              el("span", { className: "loom-winter-banner-title" }, tx(hero.titleKey)),
+              hero.badgeKey
+                ? el("span", { className: "loom-winter-badge" }, tx(hero.badgeKey))
+                : null
+            ),
+            hero.descKey
+              ? el("div", { className: "loom-winter-banner-desc" }, tx(hero.descKey))
+              : null
+          )
+        ),
+        actionsRow
+      );
+      children.push(heroEl);
+    }
+
+    for (const sec of schema.sections || []) {
+      const panel = el("div", {
+        className: "loom-surface-panel loom-winter-panel-card",
+      });
+      for (const ctrl of sec.controls || []) {
+        if (ctrl.type === "toggle") {
+          panel.appendChild(
+            this._makeToggleRow({
+              title: tx(ctrl.titleKey),
+              desc: tx(ctrl.descKey),
+              pref: ctrl.pref,
+              defaultValue: Boolean(ctrl.defaultValue),
+            })
+          );
+        } else if (ctrl.type === "segmented") {
+          panel.appendChild(
+            this._makeSegmentedRow({
+              title: tx(ctrl.titleKey),
+              desc: tx(ctrl.descKey),
+              pref: ctrl.pref,
+              type: ctrl.valueType || "string",
+              defaultValue: ctrl.defaultValue,
+              options: (ctrl.options || []).map(opt => ({
+                value: opt.value,
+                label: tx(opt.labelKey),
+              })),
+            })
+          );
+        }
+      }
+      const secTitle = sec.icon
+        ? `${sec.icon} ${tx(sec.titleKey)}`
+        : tx(sec.titleKey);
+      children.push(
+        el(
+          "section",
+          { className: "loom-group" },
+          el("h2", { className: "loom-group-title" }, secTitle),
+          panel
+        )
+      );
+    }
+
+    return el("div", { className: "loom-tab-stack loom-panel-stack" }, ...children);
+  },
+
+  /* ------------------------------------------------------------------------
    * TAB 8: About Loom & Advanced Tools
    * ------------------------------------------------------------------------ */
 
@@ -7030,9 +7749,28 @@ export const gLoomPane = {
       },
       t("update.checkBtn")
     );
+    const updInstallLatestBtn = el(
+      "button",
+      {
+        type: "button",
+        className: "loom-btn loom-btn-primary",
+        onClick: () => {
+          if (!updApi) {
+            return;
+          }
+          updInstallLatestBtn.disabled = true;
+          updApi.installLatestForPlatform?.().finally(() => {
+            updInstallLatestBtn.disabled = false;
+            refreshUpdaterRow();
+          });
+          refreshUpdaterRow();
+        },
+      },
+      t("update.installLatestPlatform", { platform: platformLabel })
+    );
     const refreshUpdaterRow = () => {
       const st = updApi?.getState?.() || {
-        currentVersion: "1.0.0",
+        currentVersion: "1.0.1",
         status: "idle",
         progress: 0,
         latest: null,
@@ -7070,7 +7808,7 @@ export const gLoomPane = {
         updActionBtn.disabled = false;
       } else {
         updStatusText.textContent = t("update.upToDate", {
-          ver: st.currentVersion || "1.0.0",
+          ver: st.currentVersion || "1.0.1",
         });
         updActionBtn.textContent = t("update.checkBtn");
         updActionBtn.disabled = false;
@@ -7125,7 +7863,12 @@ export const gLoomPane = {
             el("div", { className: "loom-row-title" }, t("update.groupTitle")),
             updStatusText
           ),
-          updActionBtn
+          el(
+            "div",
+            { style: { display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" } },
+            updActionBtn,
+            updInstallLatestBtn
+          )
         )
       )
     );

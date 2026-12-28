@@ -168,9 +168,11 @@ export class LoomPageFeaturesChild extends JSWindowActorChild {
           url: String(this.document?.location?.href || ""),
         });
       } catch {
+        this._initPromise = null;
         return;
       }
       if (!config || !this.document) {
+        this._initPromise = null;
         return;
       }
       this._initialized = true;
@@ -337,16 +339,33 @@ export class LoomPageFeaturesChild extends JSWindowActorChild {
         return;
       }
 
-      case "mouseup": {
+      case "mouseup":
+      case "pointerup":
+      case "dblclick": {
         if (
           !this._isTopContent() ||
           !this._isHttpOrHttps() ||
-          event.button !== 0
+          (event.type !== "dblclick" && event.button !== 0)
         ) {
           return;
         }
         await this._ensureInitialized();
         const target = event.composedPath?.()[0] || event.target;
+        this._scheduleSelectionCheck(target);
+        return;
+      }
+
+      case "selectionchange": {
+        if (!this._isTopContent() || !this._isHttpOrHttps()) {
+          return;
+        }
+        const sel = this.contentWindow?.getSelection?.();
+        if (!sel || sel.isCollapsed || sel.rangeCount === 0) {
+          this._sendSelectionClear();
+          return;
+        }
+        await this._ensureInitialized();
+        const target = sel.anchorNode || this.document?.activeElement || null;
         this._scheduleSelectionCheck(target);
         return;
       }

@@ -61,6 +61,27 @@
   const VALID_CLOCK_STYLES = new Set(["minimal", "editorial", "mono", "split"]);
   const VALID_CLOCK_SIZES = new Set(["compact", "normal", "large"]);
 
+  const activeNtPackControllers = new Map();
+  const activeNtPackUi = new Map();
+  const activeNtPackAttrs = new Map();
+  let cachedRuntimePacks = [];
+
+  function readRuntimePacks() {
+    try {
+      const raw = rpmStr("loom.packs.runtime", "");
+      if (!raw) {
+        cachedRuntimePacks = [];
+        return cachedRuntimePacks;
+      }
+      const parsed = JSON.parse(raw);
+      cachedRuntimePacks = Array.isArray(parsed?.packs) ? parsed.packs : [];
+      return cachedRuntimePacks;
+    } catch {
+      cachedRuntimePacks = [];
+      return cachedRuntimePacks;
+    }
+  }
+
   function normalizeMoodId(raw) {
     const s = String(raw || "").trim().toLowerCase();
     if (!s || s === "null" || s === "undefined" || s === "default" || s === "dark") {
@@ -75,7 +96,17 @@
     if (s === "hc-light" || s === "high-contrast-light") {
       return "contrast-light";
     }
-    return VALID_MOODS.has(s) ? s : "obsidian";
+    if (VALID_MOODS.has(s)) {
+      return s;
+    }
+    if (typeof cachedRuntimePacks !== "undefined") {
+      for (const pack of cachedRuntimePacks) {
+        if ((pack.themes || []).some(th => th?.id === s)) {
+          return s;
+        }
+      }
+    }
+    return "obsidian";
   }
 
   function normalizeAccentId(raw) {
@@ -83,7 +114,17 @@
     if (!s || s === "null" || s === "undefined" || s === "default" || s === "white") {
       return "mono";
     }
-    return VALID_ACCENTS.has(s) ? s : "mono";
+    if (VALID_ACCENTS.has(s)) {
+      return s;
+    }
+    if (typeof cachedRuntimePacks !== "undefined") {
+      for (const pack of cachedRuntimePacks) {
+        if ((pack.accents || []).some(ac => ac?.id === s)) {
+          return s;
+        }
+      }
+    }
+    return "mono";
   }
 
   function normalizePerfMode(raw) {
@@ -982,12 +1023,248 @@
     els.customizeLabel.textContent = msg("customizeBtn");
   }
 
+  function readWinterNewTabOptions() {
+    return {
+      ornaments: rpmBool("loom.winter.ornaments", true),
+      ornamentStyle: rpmStr("loom.winter.ornamentStyle", "classic"),
+      ornamentLength: rpmStr("loom.winter.ornamentLength", "medium"),
+      snowDensity: rpmStr("loom.winter.snowDensity", "normal"),
+      snowAccumulation: rpmStr("loom.winter.snowAccumulation", "fast"),
+      reindeer: rpmBool("loom.winter.reindeer", true),
+      interactive: rpmBool("loom.winter.interactive", true),
+      aurora: rpmBool("loom.winter.aurora", true),
+      cursorTrail: rpmBool("loom.winter.cursorTrail", true),
+      snowmanStyle: rpmStr("loom.winter.snowmanStyle", "classic"),
+    };
+  }
+
+  function destroyNewTabPack(packId) {
+    const ctrl = activeNtPackControllers.get(packId);
+    if (ctrl) {
+      try {
+        ctrl.destroy?.();
+      } catch {}
+      activeNtPackControllers.delete(packId);
+    }
+    const ui = activeNtPackUi.get(packId);
+    if (ui) {
+      for (const node of [ui.toggleBtn, ui.blizzardBtn, ui.hintEl]) {
+        try {
+          node?.remove();
+        } catch {}
+      }
+      activeNtPackUi.delete(packId);
+    }
+    for (const attr of activeNtPackAttrs.get(packId) || []) {
+      try {
+        document.documentElement.removeAttribute(attr);
+      } catch {}
+    }
+    activeNtPackAttrs.delete(packId);
+  }
+
+  function destroyAllNewTabPacks() {
+    for (const pid of Array.from(activeNtPackControllers.keys())) {
+      destroyNewTabPack(pid);
+    }
+    for (const pid of Array.from(activeNtPackUi.keys())) {
+      destroyNewTabPack(pid);
+    }
+    for (const link of Array.from(
+      document.querySelectorAll('link[data-loom-pack="newtab"]')
+    )) {
+      try {
+        link.remove();
+      } catch {}
+    }
+  }
+
+  function applyNewTabPackOptions(packs) {
+    const opts = readWinterNewTabOptions();
+    const isTr = resolveLocale() === "tr";
+    for (const pack of packs) {
+      const qt = pack.modules?.newtab?.quickToggle;
+      const modePref = qt?.pref || "loom.ui.winterMode";
+      const enabled = rpmBool(modePref, true);
+      const ctrl = activeNtPackControllers.get(pack.id);
+      if (ctrl) {
+        try {
+          ctrl.setOptions?.(opts);
+          ctrl.setEnabled?.(enabled);
+          if (!document.hidden && document.visibilityState === "visible") {
+            ctrl.resume?.();
+          }
+        } catch {}
+      }
+      const ui = activeNtPackUi.get(pack.id);
+      if (ui) {
+        if (ui.toggleBtn) {
+          ui.toggleBtn.classList.toggle("is-active", enabled);
+          ui.toggleBtn.setAttribute("aria-pressed", String(enabled));
+          ui.toggleBtn.title = isTr ? "Kış Modu" : "Winter Mode";
+        }
+        if (ui.blizzardBtn) {
+          ui.blizzardBtn.hidden = !enabled;
+          ui.blizzardBtn.title = isTr ? "Kar Fırtınası" : "Snow Blizzard";
+        }
+      }
+      if (pack.id === "edap.winter-edition-2026" || pack.preferences?.namespace === "loom.winter.") {
+        document.documentElement.setAttribute(
+          "data-loom-winter",
+          enabled ? "true" : "false"
+        );
+        document.documentElement.setAttribute(
+          "data-loom-winter-aurora",
+          opts.aurora ? "true" : "false"
+        );
+        document.documentElement.setAttribute(
+          "data-loom-winter-ornaments",
+          opts.ornaments ? "true" : "false"
+        );
+        document.documentElement.setAttribute(
+          "data-loom-winter-style",
+          opts.ornamentStyle || "classic"
+        );
+      }
+    }
+  }
+
+  async function syncNewTabPacks(packs) {
+    if (pageUnloaded) {
+      return;
+    }
+    const activeIds = new Set(packs.map(p => p.id));
+
+    for (const pid of Array.from(activeNtPackControllers.keys())) {
+      if (!activeIds.has(pid)) {
+        destroyNewTabPack(pid);
+      }
+    }
+    for (const pid of Array.from(activeNtPackUi.keys())) {
+      if (!activeIds.has(pid)) {
+        destroyNewTabPack(pid);
+      }
+    }
+
+    // Sync dynamic newtab stylesheets
+    const desiredCss = new Set();
+    for (const pack of packs) {
+      for (const href of pack.styles?.newtab || []) {
+        desiredCss.add(href);
+      }
+    }
+    for (const link of Array.from(
+      document.querySelectorAll('link[data-loom-pack="newtab"]')
+    )) {
+      const href = link.getAttribute("href") || "";
+      if (!desiredCss.has(href)) {
+        link.remove();
+      } else {
+        desiredCss.delete(href);
+      }
+    }
+    const head = document.head || document.documentElement;
+    for (const href of desiredCss) {
+      const link = document.createElement("link");
+      link.rel = "stylesheet";
+      link.href = href;
+      link.setAttribute("data-loom-pack", "newtab");
+      head.appendChild(link);
+    }
+
+    // Load & mount dynamic newtab effect controllers
+    const footer = document.getElementById("loom-nt-footer");
+    const customizeBtn = document.getElementById("loom-nt-customize-btn");
+    for (const pack of packs) {
+      activeNtPackAttrs.set(
+        pack.id,
+        Array.isArray(pack.uninstall?.removeRootAttributes)
+          ? pack.uninstall.removeRootAttributes
+          : []
+      );
+
+      const modSpec = pack.modules?.newtab;
+      if (!modSpec?.entryUri || activeNtPackControllers.has(pack.id)) {
+        continue;
+      }
+
+      try {
+        const mod = await import(modSpec.entryUri);
+        if (pageUnloaded || !readRuntimePacks().some(p => p.id === pack.id)) {
+          continue;
+        }
+        const factory = mod[modSpec.export || "createWinterModeController"];
+        if (typeof factory !== "function") {
+          continue;
+        }
+
+        const hintEl = document.createElement("div");
+        hintEl.id = "loom-winter-hint";
+        hintEl.className = "loom-winter-hint";
+        hintEl.hidden = true;
+        document.body.appendChild(hintEl);
+
+        const ctrl = factory(hintEl);
+        activeNtPackControllers.set(pack.id, ctrl);
+
+        let toggleBtn = null;
+        let blizzardBtn = null;
+        if (footer) {
+          const qtPref = modSpec.quickToggle?.pref || "loom.ui.winterMode";
+          toggleBtn = document.createElement("button");
+          toggleBtn.id = "loom-nt-winter-btn";
+          toggleBtn.type = "button";
+          toggleBtn.className = "loom-nt-winter-btn";
+          if (typeof mod.createSnowflakeSvg === "function") {
+            toggleBtn.appendChild(mod.createSnowflakeSvg());
+          } else {
+            toggleBtn.textContent = "❄️";
+          }
+          toggleBtn.addEventListener("click", () => {
+            const cur = rpmBool(qtPref, true);
+            try {
+              if (typeof window.RPMSetPref === "function") {
+                window.RPMSetPref(qtPref, !cur);
+              }
+            } catch {}
+            applyNewTabPackOptions(readRuntimePacks());
+          });
+
+          blizzardBtn = document.createElement("button");
+          blizzardBtn.id = "loom-nt-blizzard-btn";
+          blizzardBtn.type = "button";
+          blizzardBtn.className = "loom-nt-winter-btn is-blizzard";
+          blizzardBtn.textContent = "🌨️";
+          blizzardBtn.addEventListener("click", () => {
+            try {
+              ctrl.triggerBlizzard?.();
+            } catch {}
+          });
+
+          if (customizeBtn && customizeBtn.parentElement === footer) {
+            footer.insertBefore(toggleBtn, customizeBtn);
+            footer.insertBefore(blizzardBtn, customizeBtn);
+          } else {
+            footer.append(toggleBtn, blizzardBtn);
+          }
+        }
+
+        activeNtPackUi.set(pack.id, { toggleBtn, blizzardBtn, hintEl });
+      } catch (err) {
+        console.error(`[LoomPack:newtab:${pack.id}]`, err);
+      }
+    }
+
+    applyNewTabPackOptions(packs);
+  }
+
   function syncSettings() {
     syncScheduled = false;
     safeNt("syncSettings", () => {
       if (!els) {
         return;
       }
+      const runtimePacks = readRuntimePacks();
       const locale = resolveLocale();
       const rawMood = rpmStr("loom.ui.mood", "obsidian");
       const rawAccent = rpmStr("loom.ui.accent", "mono");
@@ -1148,6 +1425,7 @@
       if (els.syncScratchFromPref) {
         els.syncScratchFromPref();
       }
+      syncNewTabPacks(runtimePacks).catch(() => {});
     });
   }
 
@@ -1766,12 +2044,22 @@
             if (ntBgVideo && !ntBgVideo.hidden && ntBgVideo.src) {
               ntBgVideo.play().catch(() => {});
             }
+            for (const ctrl of activeNtPackControllers.values()) {
+              try {
+                ctrl.resume?.();
+              } catch {}
+            }
           } else {
             stopClockTimer();
             clearFocusInterval();
             flushScratchpad();
             if (ntBgVideo && !ntBgVideo.paused) {
               ntBgVideo.pause();
+            }
+            for (const ctrl of activeNtPackControllers.values()) {
+              try {
+                ctrl.pause?.();
+              } catch {}
             }
           }
         });
@@ -1818,6 +2106,11 @@
       stopClockTimer();
       clearFocusInterval();
       clearNtSlideshowTimer();
+      for (const ctrl of activeNtPackControllers.values()) {
+        try {
+          ctrl.pause?.();
+        } catch {}
+      }
       if (ntBgVideo && !ntBgVideo.paused) {
         try {
           ntBgVideo.pause();
@@ -1855,6 +2148,7 @@
         safeNt("unload", () => {
           pageUnloaded = true;
           teardownNewTabLifecycle();
+          destroyAllNewTabPacks();
           for (const url of ntMediaBlobCache.values()) {
             try {
               URL.revokeObjectURL(url);

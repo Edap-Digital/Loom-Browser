@@ -21,6 +21,7 @@ OVERLAY_TO_BROWSER_OMNI = {
     "browser/base/content/loom-i18n.mjs": "chrome/browser/content/browser/loom-i18n.mjs",
     "browser/base/content/loom-shortcuts.mjs": "chrome/browser/content/browser/loom-shortcuts.mjs",
     "browser/base/content/loom-newtab.js": "chrome/browser/content/browser/loom-newtab.js",
+    "browser/base/content/loom-pack-manager.mjs": "chrome/browser/content/browser/loom-pack-manager.mjs",
     "browser/base/content/loom-page-features-parent.mjs": "chrome/browser/content/browser/loom-page-features-parent.mjs",
     "browser/base/content/loom-page-features-child.mjs": "chrome/browser/content/browser/loom-page-features-child.mjs",
     "browser/branding/unofficial/content/about-logo.svg": "chrome/browser/content/branding/about-logo.svg",
@@ -193,6 +194,12 @@ def main() -> int:
             src = overlay_dir / src_rel
             if src.is_file():
                 app_repl[zip_dst] = src.read_bytes()
+        packs_dir = overlay_dir / "browser" / "base" / "content" / "loom-packs"
+        if packs_dir.is_dir():
+            for p in packs_dir.rglob("*"):
+                if p.is_file() and not p.name.endswith((".loompack", ".sha256")):
+                    rel = p.relative_to(packs_dir).as_posix()
+                    app_repl[f"chrome/browser/content/browser/loom-packs/{rel}"] = p.read_bytes()
 
     gre_n = update_omni_ja(gre_omni, gre_repl, tuple(gre_rm), gre_manifests)
     app_n = update_omni_ja(app_omni, app_repl, tuple(app_rm), app_manifests)

@@ -37,6 +37,9 @@
   const _loomShortcuts = ChromeUtils.importESModule(
     "chrome://browser/content/loom-shortcuts.mjs"
   );
+  const _loomPacks = ChromeUtils.importESModule(
+    "chrome://browser/content/loom-pack-manager.mjs"
+  );
   const {
     LOOM_SHORTCUT_DEFS,
     DEFAULT_SHORTCUTS,
@@ -120,7 +123,13 @@
     if (s === "hc-light" || s === "high-contrast-light") {
       return "contrast-light";
     }
-    return VALID_MOODS.has(s) ? s : "obsidian";
+    if (VALID_MOODS.has(s)) {
+      return s;
+    }
+    if (typeof _loomPacks !== "undefined" && _loomPacks.getDynamicThemes().some(th => th.id === s)) {
+      return s;
+    }
+    return "obsidian";
   }
 
   function normalizeAccentId(raw) {
@@ -128,11 +137,22 @@
     if (!s || s === "null" || s === "undefined" || s === "default" || s === "white") {
       return "mono";
     }
-    return VALID_ACCENTS.has(s) ? s : "mono";
+    if (VALID_ACCENTS.has(s)) {
+      return s;
+    }
+    if (typeof _loomPacks !== "undefined" && _loomPacks.getDynamicAccents().some(ac => ac.id === s)) {
+      return s;
+    }
+    return "mono";
   }
 
   function isLightMoodId(mood) {
-    return LIGHT_MOODS.has(normalizeMoodId(mood));
+    const norm = normalizeMoodId(mood);
+    if (LIGHT_MOODS.has(norm)) {
+      return true;
+    }
+    const dyn = _loomPacks.getDynamicThemes().find(th => th.id === norm);
+    return Boolean(dyn?.light);
   }
 
   function isCurrentMoodLight() {
@@ -419,6 +439,10 @@
     sparkles: [
       ["path", { d: "M8 2.2 9.1 5.6 12.5 6.7 9.1 7.8 8 11.2 6.9 7.8 3.5 6.7 6.9 5.6z" }],
       ["path", { d: "M12.5 10.4 13 12l1.6.5-1.6.5-.5 1.6-.5-1.6-1.6-.5 1.6-.5z" }],
+    ],
+    snowflake: [
+      ["path", { d: "M8 2v12M2.8 5l10.4 6M13.2 5 2.8 11" }],
+      ["path", { d: "M6.5 3.3 8 4.6l1.5-1.3M6.5 12.7 8 11.4l1.5 1.3" }],
     ],
     undo: [
       ["path", { d: "M4 6.2H9.8a3.2 3.2 0 1 1 0 6.4H6.5" }],
@@ -861,9 +885,14 @@
 
   function getMoodAccentRgb() {
     const mood = normalizeMoodId(getPref("loom.ui.mood", "string", "obsidian"));
-    return Object.hasOwn(MOOD_ACCENTS, mood)
-      ? MOOD_ACCENTS[mood]
-      : MOOD_ACCENTS.obsidian;
+    if (Object.hasOwn(MOOD_ACCENTS, mood)) {
+      return MOOD_ACCENTS[mood];
+    }
+    const dyn = _loomPacks.getDynamicThemes().find(th => th.id === mood);
+    if (dyn?.ambientRgb) {
+      return dyn.ambientRgb;
+    }
+    return MOOD_ACCENTS.obsidian;
   }
 
   function el(tag, attrs = {}, ...children) {
@@ -6643,7 +6672,7 @@
     const procGlobal = Cu.getGlobalForObject(Services);
     if (!procGlobal.__loomUpdaterState) {
       procGlobal.__loomUpdaterState = {
-        currentVersion: getPref("loom.app.version", "string", "1.0.0"),
+        currentVersion: getPref("loom.app.version", "string", "1.0.1"),
         status: "idle", // idle | checking | upToDate | available | downloading | verifying | ready | error
         progress: 0,
         latest: null,
@@ -7182,11 +7211,65 @@
       syncUpdateButton();
     };
 
+    const installLatestForPlatform = async () => {
+      if (updState.status === "checking" || updState.status === "downloading") {
+        return updState;
+      }
+      updState.status = "checking";
+      updState.lastCheckedAt = Date.now();
+      notifyUpdaterChanged();
+      try {
+        const resp = await fetch(LOOM_RELEASES_API, {
+          headers: { Accept: "application/vnd.github+json" },
+          credentials: "omit",
+        });
+        if (!resp.ok) {
+          updState.status = "error";
+          notifyUpdaterChanged();
+          return updState;
+        }
+        const data = await resp.json();
+        const tag = String(data?.tag_name || "").trim();
+        const ver = tag.replace(/^v/i, "") || updState.currentVersion;
+        const { asset, shaAsset } = pickReleaseAsset(data.assets);
+        if (!asset) {
+          updState.status = "error";
+          notifyUpdaterChanged();
+          return updState;
+        }
+        updState.latest = {
+          version: ver,
+          tag,
+          notes: String(data?.body || ""),
+          htmlUrl: String(
+            data?.html_url || "https://github.com/Edap-Digital/Loom-Browser/releases"
+          ),
+          assetUrl: asset.browser_download_url || "",
+          assetName: asset.name || "",
+          sha256Url: shaAsset?.browser_download_url || "",
+        };
+        updState.status = "available";
+        notifyUpdaterChanged();
+
+        await downloadAndStageUpdate();
+        if (updState.status === "ready") {
+          applyStagedUpdateAndRestart();
+        }
+        return updState;
+      } catch (err) {
+        console.error("[Loom:updater.installLatestForPlatform]", err);
+        updState.status = "error";
+        notifyUpdaterChanged();
+        return updState;
+      }
+    };
+
     window.LoomBrowser.updater = {
       getState: () => ({ ...updState }),
       checkForUpdates: opts => checkForUpdates(opts),
       downloadAndStageUpdate: () => downloadAndStageUpdate(),
       applyStagedUpdateAndRestart: () => applyStagedUpdateAndRestart(),
+      installLatestForPlatform: () => installLatestForPlatform(),
       openUpdatePanel: () => safeRun("updater.openPanel", openUpdatePanel),
       simulateUpdateForPreview: (ver = "1.1.0", notes = "") => {
         updState.latest = {
@@ -7380,6 +7463,10 @@
             className: "loom-nav-pill-btn",
             title: t("dark.tooltip"),
             "aria-label": t("dark.tooltip"),
+            onMousedown: e => {
+              e.stopPropagation();
+              e.preventDefault();
+            },
             onClick: e => {
               e.stopPropagation();
               toggleSiteDarkMode();
@@ -9095,6 +9182,218 @@
           }
         }
       });
+    // =========================================================================
+    // 18. Modular Texture Pack Chrome Runtime (Dynamic CSS, Effects & Quick Toggle)
+    // =========================================================================
+    const activeChromePackControllers = new Map();
+    const activeChromePackButtons = new Map();
+    const activeChromePackAttrs = new Map();
+
+    const readWinterChromeOptions = () => ({
+      ornaments: getPref("loom.winter.ornaments", "bool", true),
+      ornamentStyle: getPref("loom.winter.ornamentStyle", "string", "classic"),
+      ornamentLength: getPref("loom.winter.ornamentLength", "string", "medium"),
+      snowDensity: getPref("loom.winter.snowDensity", "string", "normal"),
+      aurora: getPref("loom.winter.aurora", "bool", true),
+    });
+
+    const syncChromePackOptions = () => {
+      const root = document.documentElement;
+      const packs = _loomPacks.getRuntimeSnapshot();
+      const opts = readWinterChromeOptions();
+
+      for (const pack of packs) {
+        const qt = pack.modules?.chrome?.quickToggle;
+        const chromeModePref = qt?.pref || "loom.winter.chromeMode";
+        const chromeOn = getPref(chromeModePref, "bool", true);
+        const ctrl = activeChromePackControllers.get(pack.id);
+        if (ctrl) {
+          try {
+            ctrl.setOptions?.(opts);
+            ctrl.setEnabled?.(chromeOn);
+          } catch {}
+        }
+        const btn = activeChromePackButtons.get(pack.id);
+        if (btn) {
+          btn.classList.toggle("is-active", chromeOn);
+          btn.setAttribute("aria-pressed", String(chromeOn));
+        }
+        if (pack.id === "edap.winter-edition-2026" || pack.preferences?.namespace === "loom.winter.") {
+          root.setAttribute("data-loom-winter", chromeOn ? "true" : "false");
+          root.setAttribute("data-loom-winter-aurora", opts.aurora ? "true" : "false");
+          root.setAttribute("data-loom-winter-ornaments", opts.ornaments ? "true" : "false");
+          root.setAttribute("data-loom-winter-style", opts.ornamentStyle || "classic");
+        }
+      }
+    };
+
+    const notifyNewTabPacksChanged = () => {
+      try {
+        for (const tab of gBrowser?.tabs || []) {
+          const br = tab.linkedBrowser;
+          const spec = br?.currentURI?.spec || "";
+          if (spec.startsWith("about:newtab") || spec.startsWith("about:home")) {
+            try {
+              const actor = br?.browsingContext?.currentWindowGlobal?.getActor("AboutNewTab");
+              actor?.sendAsyncMessage("ActivityStream:MainToContent", {
+                type: "LOOM_PACKS_SYNC",
+              });
+            } catch {}
+          }
+        }
+      } catch {}
+    };
+
+    const destroyChromePack = (packId, extraRemoveAttrs = []) => {
+      const ctrl = activeChromePackControllers.get(packId);
+      if (ctrl) {
+        try {
+          ctrl.destroy?.();
+        } catch {}
+        activeChromePackControllers.delete(packId);
+      }
+      const btn = activeChromePackButtons.get(packId);
+      if (btn) {
+        try {
+          btn.remove();
+        } catch {}
+        activeChromePackButtons.delete(packId);
+      }
+      const attrs = new Set([
+        ...(activeChromePackAttrs.get(packId) || []),
+        ...(Array.isArray(extraRemoveAttrs) ? extraRemoveAttrs : []),
+      ]);
+      for (const attr of attrs) {
+        try {
+          document.documentElement.removeAttribute(attr);
+        } catch {}
+      }
+      activeChromePackAttrs.delete(packId);
+    };
+
+    const destroyAllChromePacks = () => {
+      for (const packId of Array.from(activeChromePackControllers.keys())) {
+        destroyChromePack(packId);
+      }
+      for (const packId of Array.from(activeChromePackButtons.keys())) {
+        destroyChromePack(packId);
+      }
+      for (const link of Array.from(
+        document.querySelectorAll('link[data-loom-pack="chrome"]')
+      )) {
+        try {
+          link.remove();
+        } catch {}
+      }
+    };
+
+    const syncActiveChromePacks = async () => {
+      if (window.closed) {
+        return;
+      }
+      let packs = _loomPacks.getRuntimeSnapshot();
+      if (!packs.length && _loomPacks.getEnabledIds().length) {
+        packs = await _loomPacks.rebuildRuntimeSnapshot();
+      }
+      const activeIds = new Set(packs.map(p => p.id));
+
+      for (const pid of Array.from(activeChromePackControllers.keys())) {
+        if (!activeIds.has(pid)) {
+          destroyChromePack(pid);
+        }
+      }
+      for (const pid of Array.from(activeChromePackButtons.keys())) {
+        if (!activeIds.has(pid)) {
+          destroyChromePack(pid);
+        }
+      }
+
+      const desiredCss = new Set();
+      for (const pack of packs) {
+        for (const href of pack.styles?.chrome || []) {
+          desiredCss.add(href);
+        }
+      }
+      for (const link of Array.from(
+        document.querySelectorAll('link[data-loom-pack="chrome"]')
+      )) {
+        const href = link.getAttribute("href") || "";
+        if (!desiredCss.has(href)) {
+          link.remove();
+        } else {
+          desiredCss.delete(href);
+        }
+      }
+      const head = document.head || document.documentElement;
+      for (const href of desiredCss) {
+        const link = document.createElementNS(XHTML_NS, "link");
+        link.setAttribute("rel", "stylesheet");
+        link.setAttribute("href", href);
+        link.setAttribute("data-loom-pack", "chrome");
+        head.appendChild(link);
+      }
+
+      const utilActionsEl = utilityRowEl?.querySelector(".loom-util-actions");
+      for (const pack of packs) {
+        activeChromePackAttrs.set(
+          pack.id,
+          Array.isArray(pack.uninstall?.removeRootAttributes)
+            ? pack.uninstall.removeRootAttributes
+            : []
+        );
+
+        const modSpec = pack.modules?.chrome;
+        if (modSpec?.entryUri && !activeChromePackControllers.has(pack.id)) {
+          try {
+            const mod = await import(modSpec.entryUri);
+            if (window.closed || !_loomPacks.isPackEnabled(pack.id)) {
+              continue;
+            }
+            const factory = mod[modSpec.export || "createChromeWinterController"];
+            if (typeof factory === "function") {
+              const ctrl = factory({
+                window,
+                document,
+                Services,
+                getPref,
+              });
+              activeChromePackControllers.set(pack.id, ctrl);
+            }
+          } catch (err) {
+            console.error(`[LoomPack:chrome:${pack.id}]`, err);
+          }
+        }
+
+        const qt = modSpec?.quickToggle;
+        if (qt && utilActionsEl && !activeChromePackButtons.has(pack.id)) {
+          const qtPref = qt.pref || "loom.winter.chromeMode";
+          const qtBtn = el(
+            "button",
+            {
+              type: "button",
+              className: "loom-util-btn loom-pack-quick-toggle",
+              "data-loom-pack-id": pack.id,
+              title: "Winter Mode",
+              "aria-label": "Winter Mode",
+              onClick: e => {
+                e.stopPropagation();
+                const cur = getPref(qtPref, "bool", true);
+                try {
+                  Services.prefs.setBoolPref(qtPref, !cur);
+                } catch {}
+                syncChromePackOptions();
+              },
+            },
+            svgIcon(qt.icon || "snowflake", 13)
+          );
+          utilActionsEl.prepend(qtBtn);
+          activeChromePackButtons.set(pack.id, qtBtn);
+        }
+      }
+
+      syncChromePackOptions();
+    };
+
     window.LoomBrowser._handlePageSelection = window.LoomBrowser.onSelection;
     window.LoomBrowser._hideSelectionBar = window.LoomBrowser.onSelectionClear;
 
@@ -9112,6 +9411,11 @@
     safeRun("mountDarkModeButton", mountDarkModeButton);
     safeRun("mountLoomContextMenus", mountLoomContextMenus);
     safeRun("applyAllPrefs", () => applyAllPrefs());
+    safeRun("syncActiveChromePacks", () => {
+      syncActiveChromePacks().catch(err =>
+        console.error("[Loom:syncActiveChromePacks]", err)
+      );
+    });
 
     const triggerPostInstallOnboarding = async () => {
       let forceFromInstaller = false;
@@ -9861,6 +10165,21 @@
           ) {
             syncDarkModeButton();
           }
+          if (
+            data &&
+            (data.startsWith("loom.winter.") || data === "loom.ui.winterMode")
+          ) {
+            syncChromePackOptions();
+            notifyNewTabPacksChanged();
+          }
+          if (data && data.startsWith("loom.packs.")) {
+            syncActiveChromePacks()
+              .then(() => {
+                applyAllPrefs();
+                notifyNewTabPacksChanged();
+              })
+              .catch(() => {});
+          }
           if (data === "loom.features.selectionBar.enabled") {
             const on = getPref("loom.features.selectionBar.enabled", "bool", true);
             if (!on) {
@@ -9890,10 +10209,38 @@
         });
       },
     };
+    const packsObserver = {
+      observe(_subject, topic, data) {
+        if (topic !== _loomPacks.PACKS_CHANGED_TOPIC) {
+          return;
+        }
+        safeRun("packsObserver", () => {
+          try {
+            const info = data ? JSON.parse(data) : null;
+            if (info?.packId && (info.action === "disable" || info.action === "uninstall")) {
+              destroyChromePack(info.packId, info.removeRootAttributes || []);
+            }
+          } catch {}
+          syncActiveChromePacks()
+            .then(() => {
+              applyAllPrefs();
+              notifyNewTabPacksChanged();
+            })
+            .catch(() => {});
+        });
+      },
+    };
+    const startupPreviewObserver = {
+      observe() {
+        safeRun("startupPreviewObserver", () => playStartupAnimation(true));
+      },
+    };
     Services.prefs.addObserver("loom.", prefObserver);
     Services.prefs.addObserver("extensions.activeThemeID", themeGuardObserver);
     Services.prefs.addObserver("sidebar.position_start", prefObserver);
     Services.prefs.addObserver("sidebar.visibility", prefObserver);
+    Services.obs.addObserver(packsObserver, _loomPacks.PACKS_CHANGED_TOPIC);
+    Services.obs.addObserver(startupPreviewObserver, "loom-play-startup-animation");
     Services.prefs.addObserver("sidebar.verticalTabs", prefObserver);
     Services.obs.addObserver(localeObserver, "intl:app-locales-changed");
 
@@ -10046,6 +10393,15 @@
         } catch {}
         try {
           Services.obs.removeObserver(localeObserver, "intl:app-locales-changed");
+        } catch {}
+        try {
+          Services.obs.removeObserver(packsObserver, _loomPacks.PACKS_CHANGED_TOPIC);
+        } catch {}
+        try {
+          Services.obs.removeObserver(startupPreviewObserver, "loom-play-startup-animation");
+        } catch {}
+        try {
+          destroyAllChromePacks();
         } catch {}
         try {
           gBrowser.removeProgressListener(progressListener);

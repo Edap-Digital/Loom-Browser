@@ -1,0 +1,14 @@
+{
+  "catalogVersion": 1,
+  "packs": [
+    {
+      "id": "edap.winter-edition-2026",
+      "slug": "winter-edition-2026",
+      "official": true,
+      "featured": true,
+      "baseUri": "chrome://browser/content/loom-packs/winter-edition-2026/",
+      "archiveUri": "chrome://browser/content/loom-packs/loom-winter-2026.loompack",
+      "manifestPath": "manifest.json"
+    }
+  ]
+}

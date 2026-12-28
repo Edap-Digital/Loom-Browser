@@ -1,0 +1,338 @@
+/* Loom Texture Pack: Winter Edition 2026 — Loom Studio Stylesheet */
+
+/* ==========================================================================
+ * Loom Winter Edition — Studio Themes, Hero Banner & About Showcase
+ * ========================================================================== */
+
+:root[data-loom-mood="frost"] {
+  --loom-pref-bg: #08101e;
+  --loom-pref-surface: #101d34;
+  --loom-pref-surface-elevated: #162745;
+  --loom-pref-border: rgba(154, 214, 255, 0.16);
+  --loom-pref-text: #eef6ff;
+  --loom-pref-muted: #92b0d4;
+}
+
+:root[data-loom-mood="hearth"] {
+  --loom-pref-bg: #0d1410;
+  --loom-pref-surface: #16221b;
+  --loom-pref-surface-elevated: #1f3026;
+  --loom-pref-border: rgba(242, 204, 128, 0.16);
+  --loom-pref-text: #f7f3e9;
+  --loom-pref-muted: #aeb8a5;
+}
+
+:root[data-loom-accent="ice"] {
+  --loom-pref-accent: #8ad8ff;
+}
+
+:root[data-loom-accent="holly"] {
+  --loom-pref-accent: #f05c6c;
+}
+
+#loomStudioPane {
+  background-color: #070d18 !important;
+  background-image:
+    radial-gradient(760px 320px at 82% -4%, rgba(114, 206, 255, 0.22), transparent 68%),
+    radial-gradient(620px 280px at 10% 8%, rgba(255, 208, 122, 0.11), transparent 66%),
+    radial-gradient(540px 340px at 50% 100%, rgba(92, 168, 245, 0.14), transparent 72%),
+    radial-gradient(2px 2px at 12% 18%, rgba(255, 255, 255, 0.35) 50%, transparent 100%),
+    radial-gradient(2px 2px at 28% 42%, rgba(210, 240, 255, 0.3) 50%, transparent 100%),
+    radial-gradient(2.5px 2.5px at 66% 24%, rgba(255, 255, 255, 0.32) 50%, transparent 100%),
+    radial-gradient(2px 2px at 86% 52%, rgba(210, 240, 255, 0.28) 50%, transparent 100%),
+    radial-gradient(2px 2px at 44% 74%, rgba(255, 255, 255, 0.24) 50%, transparent 100%) !important;
+}
+
+#loomStudioPane .loom-studio-header {
+  padding: 20px 24px !important;
+  border-radius: 18px !important;
+  background:
+    radial-gradient(circle at 88% 20%, rgba(124, 212, 255, 0.2), transparent 55%),
+    linear-gradient(145deg, rgba(16, 30, 54, 0.82), rgba(9, 16, 30, 0.92)) !important;
+  border: 1px solid rgba(156, 218, 255, 0.24) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(232, 248, 255, 0.22),
+    0 12px 32px rgba(3, 8, 20, 0.38) !important;
+  margin-bottom: 18px !important;
+}
+
+#loomStudioPane .loom-studio-tabs {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 4px !important;
+  padding: 6px !important;
+  margin-bottom: 20px !important;
+  border-radius: 14px !important;
+  background: rgba(12, 22, 40, 0.78) !important;
+  border: 1px solid rgba(154, 214, 255, 0.16) !important;
+  backdrop-filter: blur(16px);
+  box-shadow: inset 0 1px 0 rgba(224, 244, 255, 0.1) !important;
+}
+
+#loomStudioPane .loom-studio-tab {
+  padding: 7px 12px !important;
+  border-radius: 10px !important;
+  font-size: 12.5px !important;
+  color: #b4cce6 !important;
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  transition: background-color 160ms ease, color 160ms ease, box-shadow 180ms ease !important;
+}
+
+#loomStudioPane .loom-panel-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+#loomStudioPane .loom-group-title {
+  margin-bottom: 10px !important;
+  font-size: 12px !important;
+  letter-spacing: 0.08em !important;
+  color: #9ec4e8 !important;
+}
+
+#loomStudioPane .loom-row {
+  padding: 14px 18px !important;
+  border-bottom: 1px solid rgba(154, 214, 255, 0.08) !important;
+}
+
+#loomStudioPane .loom-row:last-child {
+  border-bottom: none !important;
+}
+
+#loomStudioPane .loom-studio-tab:hover {
+  background: rgba(114, 198, 255, 0.12) !important;
+  color: #e6f4ff !important;
+}
+
+#loomStudioPane .loom-studio-tab[aria-selected="true"] {
+  background: linear-gradient(135deg, rgba(114, 198, 255, 0.3), rgba(166, 224, 255, 0.16)) !important;
+  color: #f4faff !important;
+  border: 1px solid rgba(168, 224, 255, 0.45) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(240, 250, 255, 0.32),
+    0 4px 16px rgba(84, 178, 255, 0.24) !important;
+}
+
+#loomStudioPane #loom-tab-winter {
+  color: #c8ebff !important;
+}
+
+#loomStudioPane .loom-surface-panel,
+#loomStudioPane .loom-about-card,
+#loomStudioPane .loom-metrics-strip {
+  background: linear-gradient(160deg, rgba(16, 28, 50, 0.78), rgba(10, 18, 34, 0.88)) !important;
+  border: 1px solid rgba(154, 214, 255, 0.18) !important;
+  border-radius: 16px !important;
+  box-shadow:
+    inset 0 1px 0 rgba(226, 246, 255, 0.15),
+    0 10px 28px rgba(3, 8, 22, 0.32) !important;
+  backdrop-filter: blur(14px);
+}
+
+#loomStudioPane .loom-winter-panel-card {
+  border-color: rgba(156, 218, 255, 0.26) !important;
+}
+
+#loomStudioPane .loom-switch input:checked + .loom-switch-track,
+#loomStudioPane .loom-switch[aria-checked="true"] {
+  background: linear-gradient(135deg, #5eb8ff, #9ce0ff) !important;
+  box-shadow: 0 0 14px rgba(116, 202, 255, 0.45) !important;
+}
+
+#loomStudioPane .loom-seg-btn.is-active,
+#loomStudioPane .loom-seg-btn[aria-pressed="true"] {
+  background: linear-gradient(135deg, rgba(114, 198, 255, 0.32), rgba(168, 224, 255, 0.16)) !important;
+  color: #f4faff !important;
+  border-color: rgba(168, 224, 255, 0.48) !important;
+}
+
+.loom-winter-chip.is-aurora {
+  color: #f0e4ff;
+  background: rgba(176, 134, 255, 0.18);
+  border-color: rgba(196, 162, 255, 0.38);
+}
+
+.loom-winter-chip.is-aurora:hover {
+  background: rgba(176, 134, 255, 0.28);
+  border-color: rgba(214, 186, 255, 0.58);
+}
+
+.loom-winter-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #d9f2ff;
+  background: linear-gradient(135deg, rgba(102, 192, 255, 0.24), rgba(164, 224, 255, 0.12));
+  border: 1px solid rgba(154, 218, 255, 0.38);
+  box-shadow: 0 0 14px rgba(114, 198, 255, 0.18);
+  vertical-align: middle;
+}
+
+.loom-winter-badge.is-lg {
+  font-size: 11px;
+  padding: 4px 11px;
+}
+
+.loom-winter-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 22px;
+  border-radius: 16px;
+  background:
+    radial-gradient(circle at 86% 18%, rgba(126, 210, 255, 0.2), transparent 55%),
+    radial-gradient(circle at 12% 92%, rgba(242, 198, 107, 0.12), transparent 52%),
+    linear-gradient(145deg, rgba(16, 30, 54, 0.88), rgba(10, 17, 30, 0.94));
+  border: 1px solid rgba(156, 218, 255, 0.26);
+  box-shadow:
+    inset 0 1px 0 rgba(226, 246, 255, 0.2),
+    0 12px 32px rgba(4, 10, 24, 0.34);
+}
+
+.loom-winter-banner-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.loom-winter-banner-logo {
+  width: 46px;
+  height: 46px;
+  border-radius: 11px;
+  flex-shrink: 0;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+}
+
+.loom-winter-banner-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.loom-winter-banner-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.loom-winter-banner-title {
+  font-size: 15.5px;
+  font-weight: 650;
+  color: #f0f7ff;
+}
+
+.loom-winter-banner-desc {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #b5cde6;
+}
+
+.loom-winter-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+#loomStudioPane .loom-winter-chip {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  padding: 7px 14px !important;
+  min-height: 32px !important;
+  border-radius: 999px !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  color: #e4f4ff !important;
+  background: rgba(114, 198, 255, 0.18) !important;
+  border: 1px solid rgba(154, 218, 255, 0.38) !important;
+  cursor: pointer !important;
+  transition: transform 140ms ease, background-color 140ms ease, border-color 140ms ease !important;
+}
+
+#loomStudioPane .loom-winter-chip:hover {
+  transform: translateY(-1px);
+  background: rgba(114, 198, 255, 0.28) !important;
+  border-color: rgba(182, 232, 255, 0.58) !important;
+}
+
+#loomStudioPane .loom-winter-chip.is-warm {
+  color: #fff2d4 !important;
+  background: rgba(242, 198, 107, 0.18) !important;
+  border-color: rgba(242, 198, 107, 0.4) !important;
+}
+
+#loomStudioPane .loom-winter-chip.is-warm:hover {
+  background: rgba(242, 198, 107, 0.28) !important;
+  border-color: rgba(255, 220, 140, 0.6) !important;
+}
+
+#loomStudioPane .loom-winter-chip.is-aurora {
+  color: #f0e4ff !important;
+  background: rgba(176, 134, 255, 0.18) !important;
+  border-color: rgba(196, 162, 255, 0.38) !important;
+}
+
+#loomStudioPane .loom-winter-chip.is-aurora:hover {
+  background: rgba(176, 134, 255, 0.28) !important;
+  border-color: rgba(214, 186, 255, 0.58) !important;
+}
+
+#loomStudioPane .loom-winter-chip.is-ghost {
+  color: #d6e6f8 !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  border-color: rgba(255, 255, 255, 0.2) !important;
+}
+
+#loomStudioPane .loom-winter-chip.is-ghost:hover {
+  background: rgba(255, 255, 255, 0.15) !important;
+  border-color: rgba(255, 255, 255, 0.34) !important;
+}
+
+.loom-about-winter-hero {
+  background:
+    radial-gradient(circle at 88% 16%, rgba(126, 210, 255, 0.22), transparent 52%),
+    radial-gradient(circle at 12% 88%, rgba(240, 92, 108, 0.12), transparent 50%),
+    linear-gradient(145deg, rgba(16, 28, 50, 0.9), rgba(10, 16, 28, 0.96)) !important;
+  border-color: rgba(156, 218, 255, 0.28) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(226, 246, 255, 0.2),
+    0 14px 36px rgba(4, 10, 24, 0.36);
+}
+
+.loom-about-winter-logo {
+  width: 56px !important;
+  height: 56px !important;
+  border-radius: 14px !important;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+}
+
+.loom-winter-highlights {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(156, 218, 255, 0.14);
+}
+
+.loom-winter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #d6ecff;
+  background: rgba(120, 200, 255, 0.11);
+  border: 1px solid rgba(156, 218, 255, 0.22);
+}

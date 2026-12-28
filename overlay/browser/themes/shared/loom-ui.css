@@ -4194,6 +4194,8 @@
 
 :root[loom-ui="true"] .loom-nav-pill-btn {
   appearance: none;
+  -moz-window-dragging: no-drag;
+  pointer-events: auto;
   position: relative;
   display: inline-flex;
   align-items: center;

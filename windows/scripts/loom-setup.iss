@@ -50,7 +50,7 @@ WizardStyle=modern
 DisableProgramGroupPage=yes
 ChangesAssociations=yes
 CloseApplications=yes
-RestartApplications=no
+RestartApplications=yes
 
 [Languages]
 Name: "turkish"; MessagesFile: "compiler:Languages\Turkish.isl"

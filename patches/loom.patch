@@ -280,7 +280,7 @@ index 58b364b49e21..865a0b408872 100644
  pref("browser.ml.chat.hideLocalhost", true);
  pref("browser.ml.chat.maxLength", 7000);
  pref("browser.ml.chat.menu", true);
-@@ -4005,3 +4122,242 @@ pref("distribution.mozillaonline.ignore", true);
+@@ -4005,3 +4122,247 @@ pref("distribution.mozillaonline.ignore", true);
  #ifdef XP_MACOSX
    pref("browser.macAppMenu.setAsDefaultShown", false);
  #endif
@@ -514,6 +514,11 @@ index 58b364b49e21..865a0b408872 100644
 +pref("services.sync.prefs.sync.loom.tabs.autoDiscard.checkIntervalMs", true);
 +pref("services.sync.prefs.sync.privacy.query_stripping.enabled", true);
 +pref("services.sync.prefs.sync.privacy.query_stripping.enabled.pbmode", true);
++pref("loom.app.version", "1.0.1");
++pref("loom.packs.installed", "[]");
++pref("loom.packs.enabled", "[]");
++pref("loom.packs.runtime", "{\"version\":1,\"packs\":[]}");
++pref("loom.ui.winterMode", true);
 +
 +#ifdef XP_WIN
 +// Keep Loom's matte Obsidian shell & popups identical to Linux (prevent Windows 11 Mica/Acrylic/Accent bleed)
@@ -579,7 +584,7 @@ diff --git a/browser/base/jar.mn b/browser/base/jar.mn
 index 769a943bea58..038c8ae9363e 100644
 --- a/browser/base/jar.mn
 +++ b/browser/base/jar.mn
-@@ -50,6 +50,12 @@ browser.jar:
+@@ -50,6 +50,36 @@ browser.jar:
          content/browser/browser-gestureSupport.js           (content/browser-gestureSupport.js)
          content/browser/browser-init.js                     (content/browser-init.js)
          content/browser/browser-main.js                     (content/browser-main.js)
@@ -587,6 +592,30 @@ index 769a943bea58..038c8ae9363e 100644
 +        content/browser/loom-i18n.mjs                       (content/loom-i18n.mjs)
 +        content/browser/loom-shortcuts.mjs                  (content/loom-shortcuts.mjs)
 +        content/browser/loom-newtab.js                      (content/loom-newtab.js)
++        content/browser/loom-pack-manager.mjs               (content/loom-pack-manager.mjs)
++        content/browser/loom-packs/catalog.json             (content/loom-packs/catalog.json)
++        content/browser/loom-packs/winter-edition-2026/LICENSE (content/loom-packs/winter-edition-2026/LICENSE)
++        content/browser/loom-packs/winter-edition-2026/manifest.json (content/loom-packs/winter-edition-2026/manifest.json)
++        content/browser/loom-packs/winter-edition-2026/assets/icon.png (content/loom-packs/winter-edition-2026/assets/icon.png)
++        content/browser/loom-packs/winter-edition-2026/assets/logo.svg (content/loom-packs/winter-edition-2026/assets/logo.svg)
++        content/browser/loom-packs/winter-edition-2026/assets/branding/about-logo.png (content/loom-packs/winter-edition-2026/assets/branding/about-logo.png)
++        content/browser/loom-packs/winter-edition-2026/assets/branding/about-logo.svg (content/loom-packs/winter-edition-2026/assets/branding/about-logo.svg)
++        content/browser/loom-packs/winter-edition-2026/assets/branding/about-logo@2x.png (content/loom-packs/winter-edition-2026/assets/branding/about-logo@2x.png)
++        content/browser/loom-packs/winter-edition-2026/assets/branding/icon16.png (content/loom-packs/winter-edition-2026/assets/branding/icon16.png)
++        content/browser/loom-packs/winter-edition-2026/assets/branding/icon32.png (content/loom-packs/winter-edition-2026/assets/branding/icon32.png)
++        content/browser/loom-packs/winter-edition-2026/assets/branding/icon48.png (content/loom-packs/winter-edition-2026/assets/branding/icon48.png)
++        content/browser/loom-packs/winter-edition-2026/assets/branding/icon64.png (content/loom-packs/winter-edition-2026/assets/branding/icon64.png)
++        content/browser/loom-packs/winter-edition-2026/assets/branding/icon128.png (content/loom-packs/winter-edition-2026/assets/branding/icon128.png)
++        content/browser/loom-packs/winter-edition-2026/assets/previews/newtab.jpg (content/loom-packs/winter-edition-2026/assets/previews/newtab.jpg)
++        content/browser/loom-packs/winter-edition-2026/assets/previews/themes.jpg (content/loom-packs/winter-edition-2026/assets/previews/themes.jpg)
++        content/browser/loom-packs/winter-edition-2026/locales/en.json (content/loom-packs/winter-edition-2026/locales/en.json)
++        content/browser/loom-packs/winter-edition-2026/locales/tr.json (content/loom-packs/winter-edition-2026/locales/tr.json)
++        content/browser/loom-packs/winter-edition-2026/modules/chrome-effects.mjs (content/loom-packs/winter-edition-2026/modules/chrome-effects.mjs)
++        content/browser/loom-packs/winter-edition-2026/modules/newtab-effects.mjs (content/loom-packs/winter-edition-2026/modules/newtab-effects.mjs)
++        content/browser/loom-packs/winter-edition-2026/modules/studio-schema.json (content/loom-packs/winter-edition-2026/modules/studio-schema.json)
++        content/browser/loom-packs/winter-edition-2026/styles/chrome.css (content/loom-packs/winter-edition-2026/styles/chrome.css)
++        content/browser/loom-packs/winter-edition-2026/styles/newtab.css (content/loom-packs/winter-edition-2026/styles/newtab.css)
++        content/browser/loom-packs/winter-edition-2026/styles/studio.css (content/loom-packs/winter-edition-2026/styles/studio.css)
 +        content/browser/loom-page-features-parent.mjs       (content/loom-page-features-parent.mjs)
 +        content/browser/loom-page-features-child.mjs        (content/loom-page-features-child.mjs)
          content/browser/browser-menubar.js                  (content/browser-menubar.js)
@@ -6875,16 +6904,17 @@ diff --git a/toolkit/modules/AsyncPrefs.sys.mjs b/toolkit/modules/AsyncPrefs.sys
 index f5bd0ad0277e..24377cbbd3d0 100644
 --- a/toolkit/modules/AsyncPrefs.sys.mjs
 +++ b/toolkit/modules/AsyncPrefs.sys.mjs
-@@ -16,6 +16,8 @@ const kPrivilegedAboutPrefs = new Set([
+@@ -16,6 +16,9 @@ const kPrivilegedAboutPrefs = new Set([
    "browser.contentblocking.report.hide_vpn_banner",
    "browser.contentblocking.report.show_mobile_app",
    "browser.privatebrowsing.introAnimationShown",
 +  "loom.newtab.quickLinks",
 +  "loom.newtab.scratchpad",
++  "loom.ui.winterMode",
  ]);
  
  /**
-@@ -146,7 +148,7 @@ export var AsyncPrefs = {
+@@ -146,7 +149,7 @@ export var AsyncPrefs = {
  const methodForType = {
    number: "setIntPref",
    boolean: "setBoolPref",
@@ -6897,7 +6927,7 @@ diff --git a/toolkit/modules/RemotePageAccessManager.sys.mjs b/toolkit/modules/R
 index ceb8c7a6864c..798f9ae7a1b0 100644
 --- a/toolkit/modules/RemotePageAccessManager.sys.mjs
 +++ b/toolkit/modules/RemotePageAccessManager.sys.mjs
-@@ -73,6 +73,48 @@ export let RemotePageAccessManager = {
+@@ -73,6 +73,61 @@ export let RemotePageAccessManager = {
        RPMSendAsyncMessage: ["ActivityStream:ContentToMain"],
        RPMAddMessageListener: ["ActivityStream:MainToContent"],
        RPMGetFormatURLPref: ["app.support.baseURL"],
@@ -6919,6 +6949,12 @@ index ceb8c7a6864c..798f9ae7a1b0 100644
 +        "loom.perf.shadows",
 +        "loom.perf.animations",
 +        "loom.perf.tabPreviewAnim",
++        "loom.ui.winterMode",
++        "loom.winter.ornaments",
++        "loom.winter.reindeer",
++        "loom.winter.interactive",
++        "loom.winter.aurora",
++        "loom.winter.cursorTrail",
 +      ],
 +      RPMGetStringPref: [
 +        "loom.ui.locale",
@@ -6939,14 +6975,21 @@ index ceb8c7a6864c..798f9ae7a1b0 100644
 +        "loom.newtab.scratchpad",
 +        "loom.spaces.active",
 +        "loom.spaces.list",
++        "loom.packs.runtime",
++        "loom.packs.enabled",
++        "loom.winter.ornamentStyle",
++        "loom.winter.ornamentLength",
++        "loom.winter.snowDensity",
++        "loom.winter.snowAccumulation",
++        "loom.winter.snowmanStyle",
 +      ],
 +      RPMGetIntPref: ["loom.newtab.wallpaperInterval"],
 +      RPMSendQuery: ["Loom:ReadWallpaperMedia"],
-+      RPMSetPref: ["loom.newtab.quickLinks", "loom.newtab.scratchpad"],
++      RPMSetPref: ["loom.newtab.quickLinks", "loom.newtab.scratchpad", "loom.ui.winterMode"],
      },
      "about:httpsonlyerror": {
        RPMGetFormatURLPref: ["app.support.baseURL"],
-@@ -166,6 +208,48 @@ export let RemotePageAccessManager = {
+@@ -166,6 +221,61 @@ export let RemotePageAccessManager = {
        RPMSendAsyncMessage: ["ActivityStream:ContentToMain"],
        RPMAddMessageListener: ["ActivityStream:MainToContent"],
        RPMGetFormatURLPref: ["app.support.baseURL"],
@@ -6968,6 +7011,12 @@ index ceb8c7a6864c..798f9ae7a1b0 100644
 +        "loom.perf.shadows",
 +        "loom.perf.animations",
 +        "loom.perf.tabPreviewAnim",
++        "loom.ui.winterMode",
++        "loom.winter.ornaments",
++        "loom.winter.reindeer",
++        "loom.winter.interactive",
++        "loom.winter.aurora",
++        "loom.winter.cursorTrail",
 +      ],
 +      RPMGetStringPref: [
 +        "loom.ui.locale",
@@ -6988,10 +7037,17 @@ index ceb8c7a6864c..798f9ae7a1b0 100644
 +        "loom.newtab.scratchpad",
 +        "loom.spaces.active",
 +        "loom.spaces.list",
++        "loom.packs.runtime",
++        "loom.packs.enabled",
++        "loom.winter.ornamentStyle",
++        "loom.winter.ornamentLength",
++        "loom.winter.snowDensity",
++        "loom.winter.snowAccumulation",
++        "loom.winter.snowmanStyle",
 +      ],
 +      RPMGetIntPref: ["loom.newtab.wallpaperInterval"],
 +      RPMSendQuery: ["Loom:ReadWallpaperMedia"],
-+      RPMSetPref: ["loom.newtab.quickLinks", "loom.newtab.scratchpad"],
++      RPMSetPref: ["loom.newtab.quickLinks", "loom.newtab.scratchpad", "loom.ui.winterMode"],
      },
      "about:privatebrowsing": {
        RPMSendAsyncMessage: [

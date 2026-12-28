@@ -1,6 +1,6 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+* License, v. 2.0. If a copy of the MPL was not distributed with this
+* file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 "use strict";
 
@@ -36,6 +36,9 @@
   } = _loomI18n;
   const _loomShortcuts = ChromeUtils.importESModule(
     "chrome://browser/content/loom-shortcuts.mjs"
+  );
+  const _loomPacks = ChromeUtils.importESModule(
+    "chrome://browser/content/loom-pack-manager.mjs"
   );
   const {
     LOOM_SHORTCUT_DEFS,
@@ -120,7 +123,13 @@
     if (s === "hc-light" || s === "high-contrast-light") {
       return "contrast-light";
     }
-    return VALID_MOODS.has(s) ? s : "obsidian";
+    if (VALID_MOODS.has(s)) {
+      return s;
+    }
+    if (typeof _loomPacks !== "undefined" && _loomPacks.getDynamicThemes().some(th => th.id === s)) {
+      return s;
+    }
+    return "obsidian";
   }
 
   function normalizeAccentId(raw) {
@@ -128,11 +137,22 @@
     if (!s || s === "null" || s === "undefined" || s === "default" || s === "white") {
       return "mono";
     }
-    return VALID_ACCENTS.has(s) ? s : "mono";
+    if (VALID_ACCENTS.has(s)) {
+      return s;
+    }
+    if (typeof _loomPacks !== "undefined" && _loomPacks.getDynamicAccents().some(ac => ac.id === s)) {
+      return s;
+    }
+    return "mono";
   }
 
   function isLightMoodId(mood) {
-    return LIGHT_MOODS.has(normalizeMoodId(mood));
+    const norm = normalizeMoodId(mood);
+    if (LIGHT_MOODS.has(norm)) {
+      return true;
+    }
+    const dyn = _loomPacks.getDynamicThemes().find(th => th.id === norm);
+    return Boolean(dyn?.light);
   }
 
   function isCurrentMoodLight() {
@@ -420,6 +440,10 @@
       ["path", { d: "M8 2.2 9.1 5.6 12.5 6.7 9.1 7.8 8 11.2 6.9 7.8 3.5 6.7 6.9 5.6z" }],
       ["path", { d: "M12.5 10.4 13 12l1.6.5-1.6.5-.5 1.6-.5-1.6-1.6-.5 1.6-.5z" }],
     ],
+    snowflake: [
+      ["path", { d: "M8 2v12M2.8 5l10.4 6M13.2 5 2.8 11" }],
+      ["path", { d: "M6.5 3.3 8 4.6l1.5-1.3M6.5 12.7 8 11.4l1.5 1.3" }],
+    ],
     undo: [
       ["path", { d: "M4 6.2H9.8a3.2 3.2 0 1 1 0 6.4H6.5" }],
       ["path", { d: "M6.4 3.8 4 6.2l2.4 2.4" }],
@@ -493,7 +517,7 @@
       if (parsed && typeof parsed === "object" && typeof parsed[id] === "string" && parsed[id].trim()) {
         return parsed[id].trim();
       }
-    } catch {}
+    } catch { }
     return DEFAULT_SHORTCUTS[id] || "";
   }
 
@@ -508,7 +532,7 @@
       if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
         custom = parsed;
       }
-    } catch {}
+    } catch { }
     const out = {};
     for (const [id, def] of Object.entries(DEFAULT_SHORTCUTS)) {
       out[id] =
@@ -533,11 +557,11 @@
       const b = hotShortcuts.commandBar;
       const ownsCtrlK = Boolean(
         hotPrefs.commandBar &&
-          b &&
-          b.accel &&
-          !b.alt &&
-          !b.shift &&
-          b.key === "k"
+        b &&
+        b.accel &&
+        !b.alt &&
+        !b.shift &&
+        b.key === "k"
       );
       if (ownsCtrlK) {
         keySearch.setAttribute("disabled", "true");
@@ -704,7 +728,7 @@
       ) {
         return parsed.href;
       }
-    } catch {}
+    } catch { }
     return "";
   }
 
@@ -831,8 +855,8 @@
           homeUrl: sanitizeSpaceHomeUrl(item.homeUrl),
           userContextId:
             Number.isInteger(item.userContextId) &&
-            item.userContextId >= 0 &&
-            item.userContextId <= 4
+              item.userContextId >= 0 &&
+              item.userContextId <= 4
               ? item.userContextId
               : 0,
         });
@@ -861,9 +885,14 @@
 
   function getMoodAccentRgb() {
     const mood = normalizeMoodId(getPref("loom.ui.mood", "string", "obsidian"));
-    return Object.hasOwn(MOOD_ACCENTS, mood)
-      ? MOOD_ACCENTS[mood]
-      : MOOD_ACCENTS.obsidian;
+    if (Object.hasOwn(MOOD_ACCENTS, mood)) {
+      return MOOD_ACCENTS[mood];
+    }
+    const dyn = _loomPacks.getDynamicThemes().find(th => th.id === mood);
+    if (dyn?.ambientRgb) {
+      return dyn.ambientRgb;
+    }
+    return MOOD_ACCENTS.obsidian;
   }
 
   function el(tag, attrs = {}, ...children) {
@@ -942,11 +971,11 @@
   function openStudioTab(tabId = "appearance") {
     try {
       Services.prefs.setStringPref("loom.studio.pendingTab", tabId);
-    } catch {}
+    } catch { }
     window.openPreferences?.("loom");
     try {
       Services.obs.notifyObservers(null, "loom-studio-select-tab", tabId);
-    } catch {}
+    } catch { }
   }
 
   /* ------------------------------------------------------------------------
@@ -1045,7 +1074,7 @@
       if (rawMoodPref !== mood) {
         try {
           Services.prefs.setStringPref("loom.ui.mood", mood);
-        } catch {}
+        } catch { }
       }
       const websiteThemeAutoSync = getPref(
         "loom.ui.websiteThemeAutoSync",
@@ -1072,14 +1101,14 @@
               targetOverride
             );
           }
-        } catch {}
+        } catch { }
       }
       const rawAccentPref = getPref("loom.ui.accent", "string", "mono");
       const accent = normalizeAccentId(rawAccentPref);
       if (rawAccentPref !== accent) {
         try {
           Services.prefs.setStringPref("loom.ui.accent", accent);
-        } catch {}
+        } catch { }
       }
       const density = getPref("loom.ui.density", "string", "normal");
       const ambientEnabled = getPref("loom.ui.ambientTint.enabled", "bool", true);
@@ -1164,7 +1193,7 @@
             "0 0"
           );
         }
-      } catch {}
+      } catch { }
 
       hotPrefs.ambientTint = ambientEnabled;
       hotPrefs.spaces = spacesEnabled;
@@ -1222,7 +1251,7 @@
       ) {
         try {
           window.SidebarController._state.expandedLauncherWidth = sidebarWidth;
-        } catch {}
+        } catch { }
       }
 
       // Reload dynamic spaces list & keep per-window activeSpaceId intact unless deleted
@@ -1569,7 +1598,7 @@
     tab.setAttribute("loom-space", spaceId);
     try {
       window.SessionStore?.setCustomTabValue?.(tab, "loom-space", spaceId);
-    } catch {}
+    } catch { }
   }
 
   function restoreTabSpaceFromSession(tab) {
@@ -1582,7 +1611,7 @@
         tab.setAttribute("loom-space", saved);
         return;
       }
-    } catch {}
+    } catch { }
     if (!tab.hasAttribute("loom-space")) {
       persistTabSpace(tab, activeSpaceId);
     }
@@ -1900,7 +1929,7 @@
         space.id
       );
       Services.prefs.setStringPref("loom.spaces.active", space.id);
-    } catch {}
+    } catch { }
     syncSpaceTabsVisibility();
     scheduleTabStatsUpdate();
     if (notify) {
@@ -1935,7 +1964,7 @@
           window,
           "loom-active-space"
         ) || "";
-    } catch {}
+    } catch { }
     const prefActive =
       initialSpace || getPref("loom.spaces.active", "string", spacesList[0].id);
     activeSpaceId = spacesList.some(s => s.id === prefActive)
@@ -2005,7 +2034,7 @@
             ? t("chrome.movedTopToast")
             : t("chrome.movedBottomToast")
         );
-      } catch {}
+      } catch { }
     });
 
     const gearBtn = el(
@@ -2302,7 +2331,7 @@
           try {
             window.MozXULElement?.insertFTLIfNeeded?.("browser/tabbrowser.ftl");
             window.MozXULElement?.insertFTLIfNeeded?.("browser/tabContextMenu.ftl");
-          } catch {}
+          } catch { }
           for (const id of TAB_GROUP_ITEMS) {
             const node = document.getElementById(id);
             if (node && node.hasAttribute("data-lazy-l10n-id") && !node.hasAttribute("data-l10n-id")) {
@@ -2451,7 +2480,7 @@
       if (createdPartner && partner.isConnected && !partner.closing) {
         try {
           gBrowser.removeTab(partner);
-        } catch {}
+        } catch { }
       }
       showToast(t("chrome.splitUnsupported"));
     }
@@ -2543,13 +2572,13 @@
     if (glanceBrowserEl && glanceProgressListener) {
       try {
         glanceBrowserEl.removeProgressListener(glanceProgressListener);
-      } catch {}
+      } catch { }
     }
     glanceProgressListener = null;
     if (glanceBrowserEl) {
       try {
         glanceBrowserEl.remove();
-      } catch {}
+      } catch { }
       glanceBrowserEl = null;
     }
     if (glanceOverlayEl && !glanceOverlayEl.hidden) {
@@ -2711,13 +2740,13 @@
     if (glanceBrowserEl && glanceProgressListener) {
       try {
         glanceBrowserEl.removeProgressListener(glanceProgressListener);
-      } catch {}
+      } catch { }
     }
     glanceProgressListener = null;
     if (glanceBrowserEl) {
       try {
         glanceBrowserEl.remove();
-      } catch {}
+      } catch { }
       glanceBrowserEl = null;
     }
 
@@ -2765,7 +2794,7 @@
         progressListener,
         Ci.nsIWebProgress.NOTIFY_LOCATION
       );
-    } catch {}
+    } catch { }
 
     glanceOverlayEl.hidden = false;
     glanceOpenRaf = window.requestAnimationFrame(() => {
@@ -2848,7 +2877,7 @@
           if (sss.sheetRegistered(shared.uri, sss.USER_SHEET)) {
             sss.unregisterSheet(shared.uri, sss.USER_SHEET);
           }
-        } catch {}
+        } catch { }
         shared.uri = null;
       }
 
@@ -2906,7 +2935,7 @@
               Ci.nsIWebNavigation.LOAD_FLAGS_BYPASS_CACHE
             );
           }
-        } catch {}
+        } catch { }
       });
     } catch (e) {
       console.error(e);
@@ -3033,7 +3062,7 @@
             Ci.nsIWebNavigation.LOAD_FLAGS_BYPASS_CACHE
           );
           showToast(t("chrome.dkReloading"));
-        } catch {}
+        } catch { }
       });
 
       const clearBtn = el(
@@ -3223,17 +3252,17 @@
       ramLabelEl.textContent =
         sleepingCount > 0
           ? t("chrome.ramActiveSleeping", {
-              active: activeCount,
-              sleeping: sleepingCount,
-            })
+            active: activeCount,
+            sleeping: sleepingCount,
+          })
           : t("chrome.ramActiveOnly", { active: activeCount });
       ramPillEl.setAttribute(
         "title",
         sleepingCount > 0
           ? t("chrome.ramTitleSleeping", {
-              active: activeCount,
-              sleeping: sleepingCount,
-            })
+            active: activeCount,
+            sleeping: sleepingCount,
+          })
           : t("chrome.ramTitleActive", { active: activeCount })
       );
       ramPillEl.toggleAttribute("has-sleeping", sleepingCount > 0);
@@ -3276,7 +3305,7 @@
       if (scheme === "about" || scheme === "chrome") {
         return false;
       }
-    } catch {}
+    } catch { }
     return true;
   }
 
@@ -3286,8 +3315,8 @@
         try {
           Cc["@mozilla.org/memory-reporter-manager;1"]
             .getService(Ci.nsIMemoryReporterManager)
-            .minimizeMemoryUsage(() => {});
-        } catch {}
+            .minimizeMemoryUsage(() => { });
+        } catch { }
       });
       return true;
     } catch {
@@ -3489,7 +3518,7 @@
       if (controller && typeof controller.isActive === "boolean") {
         return controller.isActive;
       }
-    } catch {}
+    } catch { }
     return tab.hasAttribute("soundplaying") || tab.hasAttribute("activemedia-blocked");
   }
 
@@ -3941,23 +3970,23 @@
       }),
       ...(selectedTab && spacesList.length > 1
         ? spacesList
-            .filter(s => s.id !== getTabSpace(selectedTab))
-            .map(space => {
-              const displayName = localizeSpaceName(space);
-              return {
-                kind: "action",
-                iconName: space.icon,
-                title: t("cmd.moveTab", { name: displayName }),
-                subtitle: t("cmd.moveTabSub"),
-                keywords: `tasi move space alan workspace ${displayName} ${space.name}`,
-                badge: t("cmd.badgeMove"),
-                run: () => {
-                  if (selectedTab?.isConnected && !selectedTab.closing) {
-                    setTabSpace(selectedTab, space.id, true);
-                  }
-                },
-              };
-            })
+          .filter(s => s.id !== getTabSpace(selectedTab))
+          .map(space => {
+            const displayName = localizeSpaceName(space);
+            return {
+              kind: "action",
+              iconName: space.icon,
+              title: t("cmd.moveTab", { name: displayName }),
+              subtitle: t("cmd.moveTabSub"),
+              keywords: `tasi move space alan workspace ${displayName} ${space.name}`,
+              badge: t("cmd.badgeMove"),
+              run: () => {
+                if (selectedTab?.isConnected && !selectedTab.closing) {
+                  setTabSpace(selectedTab, space.id, true);
+                }
+              },
+            };
+          })
         : []),
       {
         kind: "action",
@@ -4057,7 +4086,7 @@
           try {
             const u = new URL(spec);
             host = u.protocol === "about:" ? spec : u.hostname || spec;
-          } catch {}
+          } catch { }
 
           const safeIcon = isSafeFaviconUrl(tab.image) ? tab.image : "";
           tabMatches.push({
@@ -4245,7 +4274,7 @@
     if (previousFocusEl && typeof previousFocusEl.focus === "function") {
       try {
         previousFocusEl.focus();
-      } catch {}
+      } catch { }
     }
     previousFocusEl = null;
   }
@@ -4359,7 +4388,7 @@
       if (getPref("loom.ui.locale", "string", "") !== active) {
         Services.prefs.setStringPref("loom.ui.locale", active);
       }
-    } catch {}
+    } catch { }
   }
 
   let themeGuardBusy = false;
@@ -4384,7 +4413,7 @@
         );
         AddonManager.getAddonByID("default-theme@mozilla.org")
           .then(addon => addon?.enable())
-          .catch(() => {})
+          .catch(() => { })
           .finally(() => {
             window.setTimeout(() => {
               themeGuardBusy = false;
@@ -4422,7 +4451,7 @@
         }
         return true;
       }
-    } catch {}
+    } catch { }
     return false;
   }
 
@@ -4767,7 +4796,7 @@
           if (target?.animate) {
             anims.push(target.animate(keyframes, { fill: "both", ...opts }));
           }
-        } catch {}
+        } catch { }
       };
 
       runAnim(
@@ -4874,7 +4903,7 @@
         for (const a of anims) {
           try {
             a.cancel();
-          } catch {}
+          } catch { }
         }
         overlay.remove();
         if (activeSplashCleanup === cleanup) {
@@ -4910,19 +4939,19 @@
     if (onboardingAC) {
       try {
         onboardingAC.abort();
-      } catch {}
+      } catch { }
       onboardingAC = null;
     }
     if (onboardingMigObserver) {
       try {
         Services.obs.removeObserver(onboardingMigObserver, "domwindowclosed");
-      } catch {}
+      } catch { }
       onboardingMigObserver = null;
     }
     if (markComplete) {
       try {
         Services.prefs.setBoolPref("loom.onboarding.completed", true);
-      } catch {}
+      } catch { }
     }
     if (onboardingOverlayEl) {
       onboardingOverlayEl.remove();
@@ -5129,7 +5158,7 @@
                 "layout.css.prefers-color-scheme.content-override",
                 isLightMoodId(normMood) ? 1 : 0
               );
-            } catch {}
+            } catch { }
             renderStep();
           });
           moodRow.appendChild(b);
@@ -5151,7 +5180,7 @@
                 "loom.ui.accent",
                 normalizeAccentId(a.id)
               );
-            } catch {}
+            } catch { }
             renderStep();
           });
           accRow.appendChild(b);
@@ -5187,7 +5216,7 @@
             if (existingMig && !existingMig.closed) {
               try {
                 existingMig.focus();
-              } catch {}
+              } catch { }
               setCardState("browser", "info", t("onboarding.importBrowserOpened"));
               return;
             }
@@ -5211,12 +5240,12 @@
             setCardState("browser", "info", t("onboarding.importBrowserOpened"));
             try {
               migWin.focus();
-            } catch {}
+            } catch { }
             // Track true outer-window close via domwindowclosed (survives initial about:blank swap)
             if (onboardingMigObserver) {
               try {
                 Services.obs.removeObserver(onboardingMigObserver, "domwindowclosed");
-              } catch {}
+              } catch { }
               onboardingMigObserver = null;
             }
             const onMigClosed = subject => {
@@ -5225,7 +5254,7 @@
               }
               try {
                 Services.obs.removeObserver(onMigClosed, "domwindowclosed");
-              } catch {}
+              } catch { }
               if (onboardingMigObserver === onMigClosed) {
                 onboardingMigObserver = null;
               }
@@ -5233,7 +5262,7 @@
                 setCardState("browser", "ok", t("onboarding.importBrowserDone"));
                 try {
                   window.focus();
-                } catch {}
+                } catch { }
               }
             };
             onboardingMigObserver = onMigClosed;
@@ -5384,10 +5413,10 @@
           });
           const badge = st
             ? el(
-                "div",
-                { className: `loom-ob-card-badge is-${st.kind}` },
-                st.kind === "ok" ? `✓ ${st.text}` : st.text
-              )
+              "div",
+              { className: `loom-ob-card-badge is-${st.kind}` },
+              st.kind === "ok" ? `✓ ${st.text}` : st.text
+            )
             : null;
           return el(
             "div",
@@ -5465,7 +5494,7 @@
           b.addEventListener("click", () => {
             try {
               Services.prefs.setStringPref("loom.newtab.searchStyle", s.id);
-            } catch {}
+            } catch { }
             renderStep();
           });
           searchRow.appendChild(b);
@@ -5490,7 +5519,7 @@
           b.addEventListener("click", () => {
             try {
               Services.prefs.setStringPref("loom.newtab.clockStyle", c.id);
-            } catch {}
+            } catch { }
             renderStep();
           });
           clockRow.appendChild(b);
@@ -5508,7 +5537,7 @@
         animBtn.addEventListener("click", () => {
           try {
             Services.prefs.setBoolPref("loom.ui.startupAnimation.enabled", !animOn);
-          } catch {}
+          } catch { }
           renderStep();
         });
 
@@ -5704,7 +5733,7 @@
           ramCleanBtn.textContent = t("appMenu.ramCleaning");
           try {
             await sleepBackgroundTabsNow();
-          } catch {}
+          } catch { }
           window.setTimeout(async () => {
             if (!ramBadge.isConnected) {
               return;
@@ -5716,7 +5745,7 @@
                 bytes += c?.memory || 0;
               }
               ramBadge.textContent = `${Math.round(bytes / 1048576)} MB`;
-            } catch {}
+            } catch { }
             if (ramCleanBtn.isConnected) {
               ramCleanBtn.textContent = t("appMenu.ramCleanBtn");
               ramCleanBtn.disabled = false;
@@ -5835,7 +5864,7 @@
           e.stopPropagation();
           try {
             window.FullZoom?.reset?.();
-          } catch {}
+          } catch { }
           zoomResetBtn.textContent = getZoomText();
         },
       },
@@ -5858,7 +5887,7 @@
               e.stopPropagation();
               try {
                 window.FullZoom?.reduce?.();
-              } catch {}
+              } catch { }
               zoomResetBtn.textContent = getZoomText();
             },
           },
@@ -5875,7 +5904,7 @@
               e.stopPropagation();
               try {
                 window.FullZoom?.enlarge?.();
-              } catch {}
+              } catch { }
               zoomResetBtn.textContent = getZoomText();
             },
           },
@@ -6048,7 +6077,7 @@
         }
         ramBadge.textContent = `${Math.round(bytes / 1048576)} MB`;
       })
-      .catch(() => {});
+      .catch(() => { });
   }
 
   function toggleAppMenu(anchorEl) {
@@ -6075,7 +6104,7 @@
         ({ AddonManager: cachedAddonManager } = ChromeUtils.importESModule(
           "resource://gre/modules/AddonManager.sys.mjs"
         ));
-      } catch {}
+      } catch { }
     }
     return cachedAddonManager;
   }
@@ -6254,7 +6283,7 @@
         addons = (all || []).filter(
           a => a && !a.isSystem && !a.hidden && !a.isBuiltin
         );
-      } catch {}
+      } catch { }
 
       if (!listWrap.isConnected) {
         return;
@@ -6281,12 +6310,12 @@
       for (const addon of addons) {
         const iconNode = addon.iconURL
           ? el("img", {
-              className: "loom-ext-icon",
-              src: addon.iconURL,
-              alt: "",
-              width: "18",
-              height: "18",
-            })
+            className: "loom-ext-icon",
+            src: addon.iconURL,
+            alt: "",
+            width: "18",
+            height: "18",
+          })
           : el("span", { className: "loom-ext-icon-fallback" }, svgIcon("puzzle", 15));
 
         const toggleBtn = el(
@@ -6350,7 +6379,7 @@
                   node.click();
                   return;
                 }
-              } catch {}
+              } catch { }
               if (addon.optionsURL && addon.isActive) {
                 closeExtensionsMenu();
                 window.openTrustedLinkIn?.(addon.optionsURL, "tab");
@@ -6597,10 +6626,10 @@
         () => {
           try {
             Services.prefs.removeObserver("loom.ui.", popupPrefObs);
-          } catch {}
+          } catch { }
           try {
             Services.prefs.removeObserver("loom.perf.", popupPrefObs);
-          } catch {}
+          } catch { }
         },
         { once: true }
       );
@@ -6692,7 +6721,7 @@
     const notifyUpdaterChanged = () => {
       try {
         Services.obs.notifyObservers(null, "loom-updater-changed");
-      } catch {}
+      } catch { }
     };
 
     const isDevBuildDir = () => {
@@ -6728,11 +6757,11 @@
       }
       const shaAsset = chosen
         ? assets.find(
-            a =>
-              a?.name === `${chosen.name}.sha256` &&
-              typeof a?.browser_download_url === "string" &&
-              a.browser_download_url.startsWith("https://")
-          ) || null
+          a =>
+            a?.name === `${chosen.name}.sha256` &&
+            typeof a?.browser_download_url === "string" &&
+            a.browser_download_url.startsWith("https://")
+        ) || null
         : null;
       return { asset: chosen, shaAsset };
     };
@@ -7204,11 +7233,65 @@
       syncUpdateButton();
     };
 
+    const installLatestForPlatform = async () => {
+      if (updState.status === "checking" || updState.status === "downloading") {
+        return updState;
+      }
+      updState.status = "checking";
+      updState.lastCheckedAt = Date.now();
+      notifyUpdaterChanged();
+      try {
+        const resp = await fetch(LOOM_RELEASES_API, {
+          headers: { Accept: "application/vnd.github+json" },
+          credentials: "omit",
+        });
+        if (!resp.ok) {
+          updState.status = "error";
+          notifyUpdaterChanged();
+          return updState;
+        }
+        const data = await resp.json();
+        const tag = String(data?.tag_name || "").trim();
+        const ver = tag.replace(/^v/i, "") || updState.currentVersion;
+        const { asset, shaAsset } = pickReleaseAsset(data.assets);
+        if (!asset) {
+          updState.status = "error";
+          notifyUpdaterChanged();
+          return updState;
+        }
+        updState.latest = {
+          version: ver,
+          tag,
+          notes: String(data?.body || ""),
+          htmlUrl: String(
+            data?.html_url || "https://github.com/Edap-Digital/Loom-Browser/releases"
+          ),
+          assetUrl: asset.browser_download_url || "",
+          assetName: asset.name || "",
+          sha256Url: shaAsset?.browser_download_url || "",
+        };
+        updState.status = "available";
+        notifyUpdaterChanged();
+
+        await downloadAndStageUpdate();
+        if (updState.status === "ready") {
+          applyStagedUpdateAndRestart();
+        }
+        return updState;
+      } catch (err) {
+        console.error("[Loom:updater.installLatestForPlatform]", err);
+        updState.status = "error";
+        notifyUpdaterChanged();
+        return updState;
+      }
+    };
+
     window.LoomBrowser.updater = {
       getState: () => ({ ...updState }),
       checkForUpdates: opts => checkForUpdates(opts),
       downloadAndStageUpdate: () => downloadAndStageUpdate(),
       applyStagedUpdateAndRestart: () => applyStagedUpdateAndRestart(),
+      installLatestForPlatform: () => installLatestForPlatform(),
       openUpdatePanel: () => safeRun("updater.openPanel", openUpdatePanel),
       simulateUpdateForPreview: (ver = "1.1.0", notes = "") => {
         updState.latest = {
@@ -7254,7 +7337,7 @@
         }
         try {
           Services.obs.removeObserver(updWinObs, "loom-updater-changed");
-        } catch {}
+        } catch { }
         closeUpdatePanel();
       },
       { once: true }
@@ -7288,7 +7371,7 @@
         messageManagerGroups: ["browsers"],
         safeForUntrustedWebProcess: true,
       });
-    } catch {}
+    } catch { }
 
     const browserLastUrlMap = new WeakMap();
     const browserEditableFocusMap = new WeakMap();
@@ -7340,9 +7423,9 @@
           try {
             const actor = ctx?.currentWindowGlobal?.getActor("LoomPageFeatures");
             actor?.sendAsyncMessage(msgName, data);
-          } catch {}
+          } catch { }
         }
-      } catch {}
+      } catch { }
     };
 
     const syncDarkModeButton = () => {
@@ -7370,7 +7453,7 @@
       map[host] = next;
       try {
         Services.prefs.setStringPref("loom.darkMode.sites", JSON.stringify(map));
-      } catch {}
+      } catch { }
       for (const tab of gBrowser?.tabs || []) {
         const br = tab.linkedBrowser;
         if (getActiveWebHost(br) === host) {
@@ -7405,6 +7488,10 @@
             className: "loom-nav-pill-btn",
             title: t("dark.tooltip"),
             "aria-label": t("dark.tooltip"),
+            onMousedown: e => {
+              e.stopPropagation();
+              e.preventDefault();
+            },
             onClick: e => {
               e.stopPropagation();
               toggleSiteDarkMode();
@@ -7434,7 +7521,7 @@
       if (selTranslateAC) {
         try {
           selTranslateAC.abort();
-        } catch {}
+        } catch { }
         selTranslateAC = null;
       }
       selCurrentData = null;
@@ -7453,7 +7540,7 @@
       let host = "";
       try {
         host = new URL(pageUrl).hostname.replace(/^www\./, "");
-      } catch {}
+      } catch { }
       const entry = host ? `• "${snippet}" — ${host}` : `• "${snippet}"`;
       const prev = getPref("loom.newtab.scratchpad", "string", "").trim();
       const combined = prev ? `${prev}\n${entry}` : entry;
@@ -7461,7 +7548,7 @@
         combined.length > 32000 ? combined.slice(combined.length - 32000) : combined;
       try {
         Services.prefs.setStringPref("loom.newtab.scratchpad", capped);
-      } catch {}
+      } catch { }
       showToast(t("sel.noteAddedToast"));
     };
 
@@ -7472,7 +7559,7 @@
       if (selTranslateAC) {
         try {
           selTranslateAC.abort();
-        } catch {}
+        } catch { }
         selTranslateAC = null;
       }
       const ac = new AbortController();
@@ -7482,7 +7569,7 @@
         timedOut = true;
         try {
           ac.abort();
-        } catch {}
+        } catch { }
       }, 8000);
 
       boxEl.hidden = false;
@@ -7512,9 +7599,9 @@
         const payload = await res.json();
         const translated = Array.isArray(payload?.[0])
           ? payload[0]
-              .map(seg => (Array.isArray(seg) ? String(seg[0] || "") : ""))
-              .join("")
-              .trim()
+            .map(seg => (Array.isArray(seg) ? String(seg[0] || "") : ""))
+            .join("")
+            .trim()
           : "";
         if (!translated) {
           throw new Error("Empty translation");
@@ -7534,7 +7621,7 @@
                   .getService(Ci.nsIClipboardHelper)
                   .copyString(translated);
                 showToast(t("sel.copiedToast"));
-              } catch {}
+              } catch { }
             },
           },
           t("sel.copy")
@@ -7613,7 +7700,7 @@
               .getService(Ci.nsIClipboardHelper)
               .copyString(data.text);
             showToast(t("sel.copiedToast"));
-          } catch {}
+          } catch { }
           hideSelectionBar();
         }),
         makeSelBtn("search", t("sel.search"), () => {
@@ -7624,7 +7711,7 @@
             if (sub?.uri?.spec) {
               searchUrl = sub.uri.spec;
             }
-          } catch {}
+          } catch { }
           window.openTrustedLinkIn?.(searchUrl, "tab");
           hideSelectionBar();
         }),
@@ -7712,13 +7799,13 @@
       if (snapPickerAC) {
         try {
           snapPickerAC.abort();
-        } catch {}
+        } catch { }
         snapPickerAC = null;
       }
       if (snapRegionAC) {
         try {
           snapRegionAC.abort();
-        } catch {}
+        } catch { }
         snapRegionAC = null;
       }
       const hadPickerOrRegion = Boolean(snapPickerEl || snapRegionEl);
@@ -7737,7 +7824,7 @@
           if (prev.isConnected && typeof prev.focus === "function") {
             try {
               prev.focus({ preventScroll: true });
-            } catch {}
+            } catch { }
           }
         } else if (!opts.keepFocusAnchor) {
           snapPreviousFocusEl = null;
@@ -7752,9 +7839,9 @@
       const activeEl = deepActiveElement(document) || document.activeElement;
       const focusWasInSnap = Boolean(
         activeEl &&
-          (snapPickerEl?.contains(activeEl) ||
-            snapRegionEl?.contains(activeEl) ||
-            snapEditorEl?.contains(activeEl))
+        (snapPickerEl?.contains(activeEl) ||
+          snapRegionEl?.contains(activeEl) ||
+          snapEditorEl?.contains(activeEl))
       );
       const focusLostOrInSnap =
         focusWasInSnap ||
@@ -7765,19 +7852,19 @@
       if (snapPickerAC) {
         try {
           snapPickerAC.abort();
-        } catch {}
+        } catch { }
         snapPickerAC = null;
       }
       if (snapRegionAC) {
         try {
           snapRegionAC.abort();
-        } catch {}
+        } catch { }
         snapRegionAC = null;
       }
       if (snapEditorAC) {
         try {
           snapEditorAC.abort();
-        } catch {}
+        } catch { }
         snapEditorAC = null;
       }
       if (snapPickerEl) {
@@ -7804,7 +7891,7 @@
         ) {
           try {
             prev.focus({ preventScroll: true });
-          } catch {}
+          } catch { }
         }
       }
     };
@@ -8011,7 +8098,7 @@
           activePointerId = ev.pointerId;
           try {
             viewCanvas.setPointerCapture?.(ev.pointerId);
-          } catch {}
+          } catch { }
           const [x, y] = toCanvasPoint(ev);
           if (activeTool === "highlight") {
             draft = { tool: "highlight", color: activeColor, points: [[x, y]] };
@@ -8060,7 +8147,7 @@
           } else {
             viewCanvas.releasePointerCapture?.(pointerId);
           }
-        } catch {}
+        } catch { }
         if (!draft) {
           return;
         }
@@ -8070,7 +8157,7 @@
               ? draft.points.length > 1
               : draft.tool === "blur"
                 ? Math.abs(draft.x2 - draft.x1) > 4 &&
-                  Math.abs(draft.y2 - draft.y1) > 4
+                Math.abs(draft.y2 - draft.y1) > 4
                 : Math.hypot(draft.x2 - draft.x1, draft.y2 - draft.y1) > 4;
           if (keep) {
             annotations.push(draft);
@@ -8400,7 +8487,7 @@
       render();
       try {
         snapEditorEl.focus({ preventScroll: true });
-      } catch {}
+      } catch { }
     };
 
     const captureSnap = async (mode = "visible") => {
@@ -8463,7 +8550,7 @@
             metrics = await wg
               .getActor("LoomPageFeatures")
               .sendQuery("LoomPage:GetPageMetrics", {});
-          } catch {}
+          } catch { }
           if (isCaptureStale()) {
             return;
           }
@@ -8578,9 +8665,9 @@
           const dimTop =
             ry < 36
               ? Math.min(
-                  Math.max(8, Math.round(brRect.height - 28)),
-                  Math.round(ry + rh + 8)
-                )
+                Math.max(8, Math.round(brRect.height - 28)),
+                Math.round(ry + rh + 8)
+              )
               : Math.round(ry - 28);
           dimEl.style.left = `${dimLeft}px`;
           dimEl.style.top = `${dimTop}px`;
@@ -8610,7 +8697,7 @@
             updateSelectionBox(startX, startY);
             try {
               snapRegionEl.setPointerCapture?.(ev.pointerId);
-            } catch {}
+            } catch { }
           },
           regionSig
         );
@@ -8646,7 +8733,7 @@
           activePointerId = null;
           try {
             snapRegionEl?.releasePointerCapture?.(pointerId);
-          } catch {}
+          } catch { }
           closeSnapUi();
         };
 
@@ -8664,7 +8751,7 @@
             activePointerId = null;
             try {
               snapRegionEl?.releasePointerCapture?.(pointerId);
-            } catch {}
+            } catch { }
             const curX = Math.max(
               0,
               Math.min(brRect.width, ev.clientX - brRect.left)
@@ -8681,7 +8768,7 @@
             if (snapRegionAC) {
               try {
                 snapRegionAC.abort();
-              } catch {}
+              } catch { }
               snapRegionAC = null;
             }
             if (snapRegionEl) {
@@ -8775,7 +8862,7 @@
       const firstPickBtn = snapPickerEl.querySelector(".loom-snap-pick-btn");
       try {
         (firstPickBtn || snapPickerEl).focus({ preventScroll: true });
-      } catch {}
+      } catch { }
       window.addEventListener("blur", () => closeSnapUi(), pickerSig);
       window.addEventListener(
         "mousedown",
@@ -8796,7 +8883,7 @@
       PageThumbsMod = ChromeUtils.importESModule(
         "resource://gre/modules/PageThumbs.sys.mjs"
       ).PageThumbs;
-    } catch {}
+    } catch { }
 
     const tabThumbCache = new Map();
     const MAX_THUMB_CACHE = 24;
@@ -8994,7 +9081,7 @@
         try {
           const u = new URL(spec);
           canon = `${u.origin}${u.pathname.replace(/\/+$/, "")}${u.search}${u.hash}`;
-        } catch {}
+        } catch { }
         if (!groups.has(canon)) {
           groups.set(canon, []);
         }
@@ -9019,7 +9106,7 @@
       for (const tItem of toClose) {
         try {
           gBrowser.removeTab(tItem);
-        } catch {}
+        } catch { }
       }
       showToast(
         toClose.length > 0
@@ -9051,7 +9138,7 @@
           if (u.hostname) {
             key = u.hostname.replace(/^www\./, "").toLowerCase();
           }
-        } catch {}
+        } catch { }
         if (!buckets.has(key)) {
           buckets.set(key, []);
           domainOrder.push(key);
@@ -9066,7 +9153,7 @@
           } catch {
             try {
               gBrowser.moveTabTo(tab, targetIdx);
-            } catch {}
+            } catch { }
           }
           targetIdx += 1;
         }
@@ -9124,6 +9211,221 @@
           }
         }
       });
+    // =========================================================================
+    // 18. Modular Texture Pack Chrome Runtime (Dynamic CSS, Effects & Quick Toggle)
+    // =========================================================================
+    const activeChromePackControllers = new Map();
+    const activeChromePackButtons = new Map();
+    const activeChromePackAttrs = new Map();
+
+    const readWinterChromeOptions = () => ({
+      ornaments: getPref("loom.winter.ornaments", "bool", true),
+      ornamentStyle: getPref("loom.winter.ornamentStyle", "string", "classic"),
+      ornamentLength: getPref("loom.winter.ornamentLength", "string", "medium"),
+      snowDensity: getPref("loom.winter.snowDensity", "string", "normal"),
+      aurora: getPref("loom.winter.aurora", "bool", true),
+    });
+
+    const syncChromePackOptions = () => {
+      const root = document.documentElement;
+      const packs = _loomPacks.getRuntimeSnapshot();
+      const opts = readWinterChromeOptions();
+
+      for (const pack of packs) {
+        const qt = pack.modules?.chrome?.quickToggle;
+        const chromeModePref = qt?.pref || "loom.winter.chromeMode";
+        const chromeOn = getPref(chromeModePref, "bool", true);
+        const ctrl = activeChromePackControllers.get(pack.id);
+        if (ctrl) {
+          try {
+            ctrl.setOptions?.(opts);
+            ctrl.setEnabled?.(chromeOn);
+          } catch {}
+        }
+        const btn = activeChromePackButtons.get(pack.id);
+        if (btn) {
+          btn.classList.toggle("is-active", chromeOn);
+          btn.setAttribute("aria-pressed", String(chromeOn));
+        }
+        if (pack.id === "edap.winter-edition-2026" || pack.preferences?.namespace === "loom.winter.") {
+          root.setAttribute("data-loom-winter", chromeOn ? "true" : "false");
+          root.setAttribute("data-loom-winter-aurora", opts.aurora ? "true" : "false");
+          root.setAttribute("data-loom-winter-ornaments", opts.ornaments ? "true" : "false");
+          root.setAttribute("data-loom-winter-style", opts.ornamentStyle || "classic");
+        }
+      }
+    };
+
+    const notifyNewTabPacksChanged = () => {
+      try {
+        for (const tab of gBrowser?.tabs || []) {
+          const br = tab.linkedBrowser;
+          const spec = br?.currentURI?.spec || "";
+          if (spec.startsWith("about:newtab") || spec.startsWith("about:home")) {
+            try {
+              const actor = br?.browsingContext?.currentWindowGlobal?.getActor("AboutNewTab");
+              actor?.sendAsyncMessage("ActivityStream:MainToContent", {
+                type: "LOOM_PACKS_SYNC",
+              });
+            } catch {}
+          }
+        }
+      } catch {}
+    };
+
+    const destroyChromePack = (packId, extraRemoveAttrs = []) => {
+      const ctrl = activeChromePackControllers.get(packId);
+      if (ctrl) {
+        try {
+          ctrl.destroy?.();
+        } catch {}
+        activeChromePackControllers.delete(packId);
+      }
+      const btn = activeChromePackButtons.get(packId);
+      if (btn) {
+        try {
+          btn.remove();
+        } catch {}
+        activeChromePackButtons.delete(packId);
+      }
+      const attrs = new Set([
+        ...(activeChromePackAttrs.get(packId) || []),
+        ...(Array.isArray(extraRemoveAttrs) ? extraRemoveAttrs : []),
+      ]);
+      for (const attr of attrs) {
+        try {
+          document.documentElement.removeAttribute(attr);
+        } catch {}
+      }
+      activeChromePackAttrs.delete(packId);
+    };
+
+    const destroyAllChromePacks = () => {
+      for (const packId of Array.from(activeChromePackControllers.keys())) {
+        destroyChromePack(packId);
+      }
+      for (const packId of Array.from(activeChromePackButtons.keys())) {
+        destroyChromePack(packId);
+      }
+      for (const link of Array.from(
+        document.querySelectorAll('link[data-loom-pack="chrome"]')
+      )) {
+        try {
+          link.remove();
+        } catch {}
+      }
+    };
+
+    const syncActiveChromePacks = async () => {
+      if (window.closed) {
+        return;
+      }
+      let packs = _loomPacks.getRuntimeSnapshot();
+      if (!packs.length && _loomPacks.getEnabledIds().length) {
+        packs = await _loomPacks.rebuildRuntimeSnapshot();
+      }
+      const activeIds = new Set(packs.map(p => p.id));
+
+      // 1. Destroy controllers & buttons for packs no longer enabled
+      for (const pid of Array.from(activeChromePackControllers.keys())) {
+        if (!activeIds.has(pid)) {
+          destroyChromePack(pid);
+        }
+      }
+      for (const pid of Array.from(activeChromePackButtons.keys())) {
+        if (!activeIds.has(pid)) {
+          destroyChromePack(pid);
+        }
+      }
+
+      // 2. Sync dynamic chrome CSS stylesheets
+      const desiredCss = new Set();
+      for (const pack of packs) {
+        for (const href of pack.styles?.chrome || []) {
+          desiredCss.add(href);
+        }
+      }
+      for (const link of Array.from(
+        document.querySelectorAll('link[data-loom-pack="chrome"]')
+      )) {
+        const href = link.getAttribute("href") || "";
+        if (!desiredCss.has(href)) {
+          link.remove();
+        } else {
+          desiredCss.delete(href);
+        }
+      }
+      const head = document.head || document.documentElement;
+      for (const href of desiredCss) {
+        const link = document.createElementNS(XHTML_NS, "link");
+        link.setAttribute("rel", "stylesheet");
+        link.setAttribute("href", href);
+        link.setAttribute("data-loom-pack", "chrome");
+        head.appendChild(link);
+      }
+
+      // 3. Instantiate chrome effect controllers & quick toggle buttons for newly enabled packs
+      const utilActionsEl = utilityRowEl?.querySelector(".loom-util-actions");
+      for (const pack of packs) {
+        activeChromePackAttrs.set(
+          pack.id,
+          Array.isArray(pack.uninstall?.removeRootAttributes)
+            ? pack.uninstall.removeRootAttributes
+            : []
+        );
+
+        const modSpec = pack.modules?.chrome;
+        if (modSpec?.entryUri && !activeChromePackControllers.has(pack.id)) {
+          try {
+            const mod = await import(modSpec.entryUri);
+            if (window.closed || !_loomPacks.isPackEnabled(pack.id)) {
+              continue;
+            }
+            const factory = mod[modSpec.export || "createChromeWinterController"];
+            if (typeof factory === "function") {
+              const ctrl = factory({
+                window,
+                document,
+                Services,
+                getPref,
+              });
+              activeChromePackControllers.set(pack.id, ctrl);
+            }
+          } catch (err) {
+            console.error(`[LoomPack:chrome:${pack.id}]`, err);
+          }
+        }
+
+        const qt = modSpec?.quickToggle;
+        if (qt && utilActionsEl && !activeChromePackButtons.has(pack.id)) {
+          const qtPref = qt.pref || "loom.winter.chromeMode";
+          const qtBtn = el(
+            "button",
+            {
+              type: "button",
+              className: "loom-util-btn loom-pack-quick-toggle",
+              "data-loom-pack-id": pack.id,
+              title: "Winter Mode",
+              "aria-label": "Winter Mode",
+              onClick: e => {
+                e.stopPropagation();
+                const cur = getPref(qtPref, "bool", true);
+                try {
+                  Services.prefs.setBoolPref(qtPref, !cur);
+                } catch {}
+                syncChromePackOptions();
+              },
+            },
+            svgIcon(qt.icon || "snowflake", 13)
+          );
+          utilActionsEl.prepend(qtBtn);
+          activeChromePackButtons.set(pack.id, qtBtn);
+        }
+      }
+
+      syncChromePackOptions();
+    };
+
     window.LoomBrowser._handlePageSelection = window.LoomBrowser.onSelection;
     window.LoomBrowser._hideSelectionBar = window.LoomBrowser.onSelectionClear;
 
@@ -9141,6 +9443,11 @@
     safeRun("mountDarkModeButton", mountDarkModeButton);
     safeRun("mountLoomContextMenus", mountLoomContextMenus);
     safeRun("applyAllPrefs", () => applyAllPrefs());
+    safeRun("syncActiveChromePacks", () => {
+      syncActiveChromePacks().catch(err =>
+        console.error("[Loom:syncActiveChromePacks]", err)
+      );
+    });
 
     const triggerPostInstallOnboarding = async () => {
       let forceFromInstaller = false;
@@ -9149,7 +9456,7 @@
           forceFromInstaller = true;
           Services.env.set("LOOM_SHOW_ONBOARDING", "");
         }
-      } catch {}
+      } catch { }
       try {
         const greDir = Services.dirsvc.get("GreD", Ci.nsIFile)?.path;
         if (greDir) {
@@ -9158,10 +9465,10 @@
             try {
               await IOUtils.remove(markerPath, { ignoreAbsent: true });
               forceFromInstaller = true;
-            } catch {}
+            } catch { }
           }
         }
-      } catch {}
+      } catch { }
 
       if (window.closed) {
         return;
@@ -9205,7 +9512,7 @@
       for (const a of fsAnims) {
         try {
           a.cancel();
-        } catch {}
+        } catch { }
       }
       fsAnims = [];
       const existing = document.getElementById("loom-fs-fx");
@@ -9214,7 +9521,7 @@
           if (typeof existing.hidePopover === "function") {
             existing.hidePopover();
           }
-        } catch {}
+        } catch { }
         existing.remove();
       }
     };
@@ -9264,7 +9571,7 @@
           if (typeof fxHost.showPopover === "function") {
             fxHost.showPopover();
           }
-        } catch {}
+        } catch { }
 
         const easeOut = "cubic-bezier(0.22, 1, 0.36, 1)";
         const runFs = (node, frames, opts) => {
@@ -9272,7 +9579,7 @@
             if (node?.animate) {
               fsAnims.push(node.animate(frames, { fill: "none", ...opts }));
             }
-          } catch {}
+          } catch { }
         };
 
         const deck = document.getElementById("browser");
@@ -9293,16 +9600,16 @@
             apertureEl,
             entering
               ? [
-                  { opacity: 0, transform: "scale(0.8)", offset: 0 },
-                  { opacity: 1, transform: "scale(0.96)", offset: 0.34 },
-                  { opacity: 1, transform: "scale(0.99)", offset: 0.58 },
-                  { opacity: 0, transform: "scale(1.04)", offset: 1 },
-                ]
+                { opacity: 0, transform: "scale(0.8)", offset: 0 },
+                { opacity: 1, transform: "scale(0.96)", offset: 0.34 },
+                { opacity: 1, transform: "scale(0.99)", offset: 0.58 },
+                { opacity: 0, transform: "scale(1.04)", offset: 1 },
+              ]
               : [
-                  { opacity: 0, transform: "scale(1.04)", offset: 0 },
-                  { opacity: 0.95, transform: "scale(0.95)", offset: 0.34 },
-                  { opacity: 0, transform: "scale(0.82)", offset: 1 },
-                ],
+                { opacity: 0, transform: "scale(1.04)", offset: 0 },
+                { opacity: 0.95, transform: "scale(0.95)", offset: 0.34 },
+                { opacity: 0, transform: "scale(0.82)", offset: 1 },
+              ],
             { duration: 680, easing: easeOut }
           );
           if (deck) {
@@ -9366,16 +9673,16 @@
             apertureEl,
             entering
               ? [
-                  { opacity: 0, transform: "scale(0.8)", offset: 0 },
-                  { opacity: 1, transform: "scale(0.96)", offset: 0.34 },
-                  { opacity: 1, transform: "scale(0.99)", offset: 0.56 },
-                  { opacity: 0, transform: "scale(1.04)", offset: 1 },
-                ]
+                { opacity: 0, transform: "scale(0.8)", offset: 0 },
+                { opacity: 1, transform: "scale(0.96)", offset: 0.34 },
+                { opacity: 1, transform: "scale(0.99)", offset: 0.56 },
+                { opacity: 0, transform: "scale(1.04)", offset: 1 },
+              ]
               : [
-                  { opacity: 0, transform: "scale(1.04)", offset: 0 },
-                  { opacity: 0.95, transform: "scale(0.95)", offset: 0.34 },
-                  { opacity: 0, transform: "scale(0.84)", offset: 1 },
-                ],
+                { opacity: 0, transform: "scale(1.04)", offset: 0 },
+                { opacity: 0.95, transform: "scale(0.95)", offset: 0.34 },
+                { opacity: 0, transform: "scale(0.84)", offset: 1 },
+              ],
             { duration: 640, easing: easeOut }
           );
           if (deck) {
@@ -9440,7 +9747,7 @@
           }
           try {
             fsAttrObserver.disconnect();
-          } catch {}
+          } catch { }
           clearFsFx();
         },
         { once: true }
@@ -9488,7 +9795,7 @@
                 activeSpaceId
               );
               Services.prefs.setStringPref("loom.spaces.active", activeSpaceId);
-            } catch {}
+            } catch { }
             syncSpaceTabsVisibility();
           }
         }
@@ -9591,7 +9898,7 @@
           e.stopPropagation();
           try {
             tab.toggleMuteAudio();
-          } catch {}
+          } catch { }
         });
         const closeBtn = content.querySelector(".tab-close-button");
         if (closeBtn) {
@@ -9768,7 +10075,7 @@
               );
               const isUrlBar = Boolean(
                 chromeActiveEl?.id === "urlbar-input" ||
-                  chromeActiveEl?.closest?.("#urlbar")
+                chromeActiveEl?.closest?.("#urlbar")
               );
               const isCmdInput = chromeActiveEl?.id === "loom-cmd-input";
               return isCmdOpen || isUrlBar || isCmdInput;
@@ -9890,6 +10197,21 @@
           ) {
             syncDarkModeButton();
           }
+          if (
+            data &&
+            (data.startsWith("loom.winter.") || data === "loom.ui.winterMode")
+          ) {
+            syncChromePackOptions();
+            notifyNewTabPacksChanged();
+          }
+          if (data && data.startsWith("loom.packs.")) {
+            syncActiveChromePacks()
+              .then(() => {
+                applyAllPrefs();
+                notifyNewTabPacksChanged();
+              })
+              .catch(() => {});
+          }
           if (data === "loom.features.selectionBar.enabled") {
             const on = getPref("loom.features.selectionBar.enabled", "bool", true);
             if (!on) {
@@ -9919,10 +10241,38 @@
         });
       },
     };
+    const packsObserver = {
+      observe(_subject, topic, data) {
+        if (topic !== _loomPacks.PACKS_CHANGED_TOPIC) {
+          return;
+        }
+        safeRun("packsObserver", () => {
+          try {
+            const info = data ? JSON.parse(data) : null;
+            if (info?.packId && (info.action === "disable" || info.action === "uninstall")) {
+              destroyChromePack(info.packId, info.removeRootAttributes || []);
+            }
+          } catch {}
+          syncActiveChromePacks()
+            .then(() => {
+              applyAllPrefs();
+              notifyNewTabPacksChanged();
+            })
+            .catch(() => {});
+        });
+      },
+    };
+    const startupPreviewObserver = {
+      observe() {
+        safeRun("startupPreviewObserver", () => playStartupAnimation(true));
+      },
+    };
     Services.prefs.addObserver("loom.", prefObserver);
     Services.prefs.addObserver("extensions.activeThemeID", themeGuardObserver);
     Services.prefs.addObserver("sidebar.position_start", prefObserver);
     Services.prefs.addObserver("sidebar.visibility", prefObserver);
+    Services.obs.addObserver(packsObserver, _loomPacks.PACKS_CHANGED_TOPIC);
+    Services.obs.addObserver(startupPreviewObserver, "loom-play-startup-animation");
     Services.prefs.addObserver("sidebar.verticalTabs", prefObserver);
     Services.obs.addObserver(localeObserver, "intl:app-locales-changed");
 
@@ -9969,7 +10319,7 @@
         }
         syncDarkModeButton();
         if (prevTab) {
-          cacheTabThumbnail(prevTab).catch(() => {});
+          cacheTabThumbnail(prevTab).catch(() => { });
         }
       },
       sig
@@ -10041,50 +10391,59 @@
       () => {
         try {
           lifecycleAC.abort();
-        } catch {}
+        } catch { }
         try {
           Services.prefs.removeObserver("loom.", prefObserver);
-        } catch {}
+        } catch { }
         try {
           Services.obs.removeObserver(shortcutRecordObserver, "loom-shortcut-recording");
-        } catch {}
+        } catch { }
         isStudioRecordingShortcut = false;
         try {
           Services.prefs.removeObserver("extensions.activeThemeID", themeGuardObserver);
-        } catch {}
+        } catch { }
         try {
           gBrowser.removeTabsProgressListener(tabsProgressListener);
-        } catch {}
+        } catch { }
         try {
           hideSelectionBar();
           closeSnapUi({ restoreFocus: false });
           hideTabPreview();
           tabThumbCache.clear();
-        } catch {}
+        } catch { }
         closeSnapPickerOrRegionHook = null;
         handleSnapEditorKeyDownHook = null;
         isSnapBlockingShortcutsHook = null;
         try {
           Services.prefs.removeObserver("sidebar.position_start", prefObserver);
-        } catch {}
+        } catch { }
         try {
           Services.prefs.removeObserver("sidebar.visibility", prefObserver);
-        } catch {}
+        } catch { }
         try {
           Services.prefs.removeObserver("sidebar.verticalTabs", prefObserver);
-        } catch {}
+        } catch { }
         try {
           Services.obs.removeObserver(localeObserver, "intl:app-locales-changed");
-        } catch {}
+        } catch { }
+        try {
+          Services.obs.removeObserver(packsObserver, _loomPacks.PACKS_CHANGED_TOPIC);
+        } catch { }
+        try {
+          Services.obs.removeObserver(startupPreviewObserver, "loom-play-startup-animation");
+        } catch { }
+        try {
+          destroyAllChromePacks();
+        } catch { }
         try {
           gBrowser.removeProgressListener(progressListener);
-        } catch {}
+        } catch { }
 
         try {
           if (activeSplashCleanup) {
             activeSplashCleanup();
           }
-        } catch {}
+        } catch { }
         if (toastTimer) {
           window.clearTimeout(toastTimer);
           toastTimer = null;
@@ -10127,22 +10486,22 @@
 
         try {
           setPerfHudActive(false);
-        } catch {}
+        } catch { }
         try {
           closeOnboarding(false);
-        } catch {}
+        } catch { }
         try {
           closeGlance();
-        } catch {}
+        } catch { }
         try {
           closeCommandBar();
-        } catch {}
+        } catch { }
         try {
           closeAppMenu();
-        } catch {}
+        } catch { }
         try {
           closeExtensionsMenu();
-        } catch {}
+        } catch { }
 
         trackedMediaTab = null;
         previousFocusEl = null;
@@ -10152,7 +10511,7 @@
         sampleCtx = null;
         try {
           delete window.LoomBrowser;
-        } catch {}
+        } catch { }
       },
       { once: true }
     );
